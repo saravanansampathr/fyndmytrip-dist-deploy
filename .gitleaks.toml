@@ -15,6 +15,4 @@ paths = [
 regexes = [
   '''rzp_(test|live)_\.\.\.''',
   '''sk_(test|live)_\.\.\.''',
-  # bcrypt of random bytes used only to keep sign-in timing constant
-  '''\$2y\$12\$M8DpEbIiNplUm7Ii4z51EeT2/TEMhAzV0AtZVwbPiwzLSGzxhZFvi''',
 ]

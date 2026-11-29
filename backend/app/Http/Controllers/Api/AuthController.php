@@ -19,8 +19,13 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    /** bcrypt of a random string: compared against when the email is unknown. */
-    protected const DUMMY_HASH = '$2y$12$M8DpEbIiNplUm7Ii4z51EeT2/TEMhAzV0AtZVwbPiwzLSGzxhZFvi';
+    /** Hash of a random string, compared against when the email is unknown. */
+    protected static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make(Str::random(32));
+    }
 
     /**
      * Register a new B2C customer against the current storefront tenant
@@ -132,7 +137,7 @@ class AuthController extends Controller
 
         // Check a dummy hash for unknown emails too, so response time does
         // not reveal which email addresses have accounts.
-        $passwordOk = Hash::check($data['password'], $user?->password_hash ?: self::DUMMY_HASH);
+        $passwordOk = Hash::check($data['password'], $user?->password_hash ?: self::dummyHash());
         if (! $user || ! $user->password_hash || ! $passwordOk) {
             RateLimiter::hit($throttleKey, $lockSeconds);
             RateLimiter::hit($accountKey, $lockSeconds * 3);

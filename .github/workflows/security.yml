@@ -73,9 +73,6 @@ jobs:
   static:
     runs-on: ubuntu-latest
     container: { image: semgrep/semgrep }
-    # Advisory for now: review the findings in the job log; make it blocking
-    # once the existing findings are triaged.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Semgrep (PHP, JavaScript, secrets, OWASP Top 10)
