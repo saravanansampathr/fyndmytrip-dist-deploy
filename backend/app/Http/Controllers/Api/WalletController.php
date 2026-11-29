@@ -72,8 +72,19 @@ class WalletController extends Controller
     public function topup(Request $request)
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:10000000'],
         ]);
+
+        // This credits the wallet without taking any money (demo only). On a
+        // live server wallets are funded through Offline payments (bank
+        // transfer, reviewed by staff) until a gateway top-up is built.
+        if (! config('security.allow_simulated_payments')) {
+            \App\Support\Security\SecurityEvents::record('free_topup_blocked', ['amount' => $data['amount']], $request->user()->id, $request->user()->tenant_id);
+
+            return response()->json([
+                'message' => 'Instant top-up is not available. Please add money with an offline payment (bank transfer / UPI) request.',
+            ], 422);
+        }
 
         $wallet = $this->resolveOwnWallet($request);
         $amount = number_format((float) $data['amount'], 2, '.', '');

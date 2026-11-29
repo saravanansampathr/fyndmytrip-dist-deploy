@@ -116,25 +116,7 @@ class WebhookController extends Controller
     /** Only public https addresses (never the server's own network). */
     public static function assertPublicUrl(string $url): void
     {
-        $p = parse_url($url);
-        $host = $p['host'] ?? '';
-        $fail = fn ($m) => throw ValidationException::withMessages(['url' => [$m]]);
-        if (($p['scheme'] ?? '') !== 'https' && ! app()->environment('local', 'testing')) {
-            $fail('Use an https:// address.');
-        }
-        if (app()->environment('testing')) {
-            return;
-        }
-        $records = filter_var($host, FILTER_VALIDATE_IP) ? [] : (@dns_get_record($host, DNS_A | DNS_AAAA) ?: []);
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : array_filter(array_merge(array_column($records, 'ip'), array_column($records, 'ipv6')));
-        if (! $ips) {
-            $fail('That address could not be found.');
-        }
-        foreach ($ips as $ip) {
-            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                $fail('Use a public internet address.');
-            }
-        }
+        \App\Support\Security\UrlGuard::assertPublic($url, 'url', ! app()->environment('local', 'testing'));
     }
 
     protected function tenant(Request $request): Tenant

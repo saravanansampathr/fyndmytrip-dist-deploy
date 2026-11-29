@@ -22,7 +22,7 @@ echo "== backend tests"; (cd "$BACKEND_DIR" && CACHE_STORE=array php artisan tes
 echo "== preparing database"
 CACHE_STORE=file SESSION_DRIVER=file "$ROOT/e2e/reset_db.sh"
 
-(cd "$BACKEND_DIR" && CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL" CACHE_STORE=file SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan serve --host=127.0.0.1 --port="${API_URL##*:}" > "$RESULTS_DIR/serve.log" 2>&1) &
+(cd "$BACKEND_DIR" && RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL" CACHE_STORE=file SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan serve --host=127.0.0.1 --port="${API_URL##*:}" > "$RESULTS_DIR/serve.log" 2>&1) &
 API_PID=$!
 python3 "$ROOT/e2e/spa_server.py" "$ROOT/frontend" "${FE_URL##*:}" & FE_PID=$!
 python3 "$ROOT/e2e/spa_server.py" "$ROOT/storefront" "${SF_URL##*:}" & SF_PID=$!

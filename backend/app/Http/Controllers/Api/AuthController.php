@@ -19,6 +19,9 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    /** bcrypt of a random string: compared against when the email is unknown. */
+    protected const DUMMY_HASH = '$2y$12$M8DpEbIiNplUm7Ii4z51EeT2/TEMhAzV0AtZVwbPiwzLSGzxhZFvi';
+
     /**
      * Register a new B2C customer against the current storefront tenant
      * (resolved by ResolveTenant from the request Host header). Agent/
@@ -102,9 +105,14 @@ class AuthController extends Controller
         $maxAttempts = max(1, (int) $security['login_max_attempts']);
         $lockSeconds = max(1, (int) $security['login_lockout_minutes']) * 60;
         $throttleKey = 'login:'.Str::lower($data['email']).'|'.$request->ip();
+        // Same email from every address together: stops password guessing
+        // spread over many IPs (botnets, rotating proxies).
+        $accountKey = 'login-account:'.Str::lower($data['email']);
+        $accountMax = $maxAttempts * max(1, (int) config('security.account_lock_multiplier', 3));
 
-        if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts)) {
-            $minutes = (int) ceil(RateLimiter::availableIn($throttleKey) / 60);
+        if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts) || RateLimiter::tooManyAttempts($accountKey, $accountMax)) {
+            $minutes = (int) ceil(max(RateLimiter::availableIn($throttleKey), RateLimiter::availableIn($accountKey)) / 60);
+            \App\Support\Security\SecurityEvents::record('login_locked', ['email' => Str::lower($data['email'])]);
 
             return response()->json([
                 'message' => "Too many sign-in attempts. Please try again in {$minutes} minute(s).",
@@ -122,8 +130,13 @@ class AuthController extends Controller
 
         $user = $usersQuery->first();
 
-        if (! $user || ! $user->password_hash || ! Hash::check($data['password'], $user->password_hash)) {
+        // Check a dummy hash for unknown emails too, so response time does
+        // not reveal which email addresses have accounts.
+        $passwordOk = Hash::check($data['password'], $user?->password_hash ?: self::DUMMY_HASH);
+        if (! $user || ! $user->password_hash || ! $passwordOk) {
             RateLimiter::hit($throttleKey, $lockSeconds);
+            RateLimiter::hit($accountKey, $lockSeconds * 3);
+            \App\Support\Security\SecurityEvents::record('login_failed', ['email' => Str::lower($data['email'])], $user?->id, $user?->tenant_id);
             throw ValidationException::withMessages([
                 'email' => ['These credentials do not match our records.'],
             ]);
@@ -146,6 +159,8 @@ class AuthController extends Controller
             }
             if (! $twoFactor->attempt($user, $data['two_factor_code'])) {
                 RateLimiter::hit($throttleKey, $lockSeconds);
+                RateLimiter::hit($accountKey, $lockSeconds * 3);
+                \App\Support\Security\SecurityEvents::record('2fa_failed', ['email' => $user->email], $user->id, $user->tenant_id);
 
                 return response()->json([
                     'message' => 'That code is not valid. Check the time on your phone and try again.',
@@ -157,6 +172,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
         $user->forceFill(['last_login_at' => now()])->save();
+        \App\Support\Security\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role], $user->id, $user->tenant_id);
 
         $token = $user->issueApiToken();
 
@@ -301,7 +317,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'token' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'max:200', 'confirmed'],
         ]);
 
         $record = DB::table('password_reset_tokens')
@@ -309,21 +325,33 @@ class AuthController extends Controller
             ->where('email', $data['email'])
             ->first();
 
-        $codeIsValid = $record
-            && Hash::check($data['token'], $record->token)
-            && now()->diffInMinutes($record->created_at) <= 60;
+        // Codes last config('security.password_reset_minutes') and are thrown
+        // away after a few wrong tries, so they cannot be guessed. (The old
+        // check, now()->diffInMinutes(created_at) <= 60, was always true on
+        // Carbon 3 because the difference is negative: codes never expired.)
+        $attemptsKey = 'reset-attempts:'.$tenant->id.'|'.Str::lower($data['email']);
+        $expired = $record && \Illuminate\Support\Carbon::parse($record->created_at)
+            ->addMinutes(max(1, (int) config('security.password_reset_minutes', 30)))->isPast();
+        $codeIsValid = $record && ! $expired && Hash::check($data['token'], $record->token);
 
         if (! $codeIsValid) {
+            if ($record && RateLimiter::hit($attemptsKey, 3600) >= max(1, (int) config('security.password_reset_max_attempts', 5))) {
+                DB::table('password_reset_tokens')->where('tenant_id', $tenant->id)->where('email', $data['email'])->delete();
+                RateLimiter::clear($attemptsKey);
+            }
+            \App\Support\Security\SecurityEvents::record('reset_failed', ['email' => Str::lower($data['email'])], null, $tenant->id);
             throw ValidationException::withMessages([
                 'token' => ['This reset code is invalid or has expired.'],
             ]);
         }
+        RateLimiter::clear($attemptsKey);
 
         $user = User::query()->where('tenant_id', $tenant->id)->where('email', $data['email'])->firstOrFail();
         $user->forceFill(['password_hash' => Hash::make($data['password'])])->save();
         $user->tokens()->delete();
 
         DB::table('password_reset_tokens')->where('tenant_id', $tenant->id)->where('email', $data['email'])->delete();
+        \App\Support\Security\SecurityEvents::record('password_reset', ['email' => $user->email], $user->id, $tenant->id);
 
         return response()->json(['message' => 'Password updated. You can now sign in.']);
     }

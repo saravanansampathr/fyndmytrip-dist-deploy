@@ -30,7 +30,7 @@ class CmsPageController extends Controller
         return response()->json(['data' => [
             'slug' => $page->slug,
             'title' => $page->title,
-            'body' => $page->body,
+            'body' => self::clean((string) $page->body), // pages saved before the allow-list cleaner too
             'meta_description' => $page->meta_description,
             'updated_at' => $page->updated_at?->toDateString(),
         ]]);
@@ -86,11 +86,8 @@ class CmsPageController extends Controller
     /** Strips scripts and inline event handlers so a page can't run code on the site. */
     public static function clean(string $html): string
     {
-        $html = preg_replace('#<(script|style|iframe|object|embed)[^>]*>.*?</\1>#is', '', $html);
-        $html = preg_replace('#<(script|iframe|object|embed)[^>]*/?>#i', '', $html);
-        $html = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
-
-        return preg_replace('/(href|src)\s*=\s*(["\'])\s*javascript:[^"\']*\2/i', '$1="#"', $html);
+        // Allow-list cleaner: see App\Support\Security\HtmlSanitizer.
+        return \App\Support\Security\HtmlSanitizer::clean($html);
     }
 
     protected function row(string $slug, ?CmsPage $page, ?array $starter): array

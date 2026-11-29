@@ -1,0 +1,86 @@
+# Security checks on every change (docs/security/SECURITY_REVIEW.md):
+#   tests      - all backend tests, including tests/Feature/SecurityHardeningTest.php
+#   deps       - known-vulnerable PHP packages (composer audit) and mobile npm packages
+#   secrets    - keys, passwords or tokens committed by mistake (gitleaks, whole history)
+#   static     - PHP syntax and risky code patterns (Semgrep, PHP + JS rules)
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '30 2 * * 1' # Mondays 08:00 IST: catches new advisories in unchanged code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, gd, zip, intl, bcmath
+          coverage: none
+      - name: Install PHP packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: App key
+        run: cp .env.example .env && php artisan key:generate --force
+      - name: Security tests
+        run: php artisan test --filter=SecurityHardeningTest
+      - name: All backend tests
+        run: CACHE_STORE=array php artisan test
+
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', coverage: none }
+      - name: PHP package advisories
+        working-directory: backend
+        # Lists every advisory for an installed version. Reported but not
+        # blocking until the Laravel 11 -> 12 upgrade (SECURITY_REVIEW.md, H-1):
+        # the remaining Laravel advisories are only fixed in 12.x.
+        run: composer audit --locked --no-interaction
+        continue-on-error: true
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Mobile app npm advisories (high and critical)
+        working-directory: mobile
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  static:
+    runs-on: ubuntu-latest
+    container: { image: semgrep/semgrep }
+    # Advisory for now: review the findings in the job log; make it blocking
+    # once the existing findings are triaged.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep (PHP, JavaScript, secrets, OWASP Top 10)
+        run: >
+          semgrep scan --error --severity ERROR
+          --config p/php --config p/javascript --config p/secrets --config p/owasp-top-ten
+          --exclude backend/vendor --exclude 'frontend/assets' --exclude '*.min.js' --exclude 'index-*.js'
+          --exclude mobile/node_modules
