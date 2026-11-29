@@ -19,6 +19,17 @@ import sys
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2] / 'frontend')
 
 REPLACEMENTS = [
+    # Recent searches are saved per account. Visitors who are not signed in
+    # (and guests mid-checkout) used to call /recent-searches anyway and get a
+    # 401 on every search page; now the portal only asks when signed in.
+    (
+        'queryKey:[`recent-searches`,e],queryFn:()=>A5(e)})',
+        'queryKey:[`recent-searches`,e],queryFn:()=>A5(e),enabled:!!localStorage.getItem(Is)})',
+    ),
+    (
+        'function i(t,n){r.mutate({module:e,summary:t,params:n}',
+        'function i(t,n){if(!localStorage.getItem(Is))return;r.mutate({module:e,summary:t,params:n}',
+    ),
     (
         'credentialsReceived(e,t){e.user=t.payload.user,e.token=t.payload.token,localStorage.setItem(Fs,t.payload.token),localStorage.setItem(Is,JSON.stringify(t.payload.user))}',
         'credentialsReceived(e,t){let g=!!(t.payload.user&&t.payload.user.is_guest);e.user=g?null:t.payload.user,e.token=t.payload.token,localStorage.setItem(Fs,t.payload.token),g?localStorage.removeItem(Is):localStorage.setItem(Is,JSON.stringify(t.payload.user))}',
