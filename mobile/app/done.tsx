@@ -1,6 +1,8 @@
 // Confirmation: reference, PNR / ticket numbers, documents and what happens next.
-import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
@@ -9,8 +11,8 @@ import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText } from '../src/status';
-import { Button, Card, Empty, H1, Muted, Row, Steps } from '../src/components/ui';
-import { C } from '../src/theme';
+import { Button, Card, Empty, H2, Muted, Row } from '../src/components/ui';
+import { C, SVC_COLOR } from '../src/theme';
 
 const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
 
@@ -20,12 +22,16 @@ export default function Done() {
   const { brand, user, hasSession, toast } = useApp();
   const [b, setB] = useState<any>(flow.booking?.booking && String(flow.booking.booking.id) === String(id) ? flow.booking.booking : null);
   const [dl, setDl] = useState('');
+  const ins = useSafeAreaInsets();
+  const pop = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => { Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: false }).start(); }, []);
 
   useEffect(() => {
     if (svc.base && hasSession) api('GET', `${svc.base}/${id}`).then((r) => setB(r.data)).catch(() => {});
   }, []);
 
-  if (!b) return <Empty title="Booking not found" />;
+  const home = () => { flow.pick = null; router.dismissTo(user ? '/trips' : '/'); };
+  if (!b) return <View style={{ flex: 1, paddingTop: ins.top + 40 }}><Empty title="Booking not found"><Button title="Go home" onPress={() => router.dismissTo('/')} /></Empty></View>;
   const ok = ['ticketed', 'confirmed'].includes(b.status);
   const ref = b.booking_code || b.booking_reference || b.id;
   const doc = async (path: string, name: string) => {
@@ -36,17 +42,23 @@ export default function Done() {
   const docName = DOCS[svc.key];
 
   return (
-    <View style={{ flex: 1 }}>
-      <Steps at={ok ? 3 : 2} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
-          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: ok ? C.okBg : C.warnBg, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-            <Ionicons name={ok ? 'checkmark' : 'time-outline'} size={36} color={ok ? C.ok : C.warn} />
-          </View>
-          <H1 style={{ textAlign: 'center' }}>{ok ? 'Booking confirmed' : statusText(String(b.status))}</H1>
-          <Muted style={{ textAlign: 'center' }}>{b.contact_email ? `We've sent the details to ${mask(b.contact_email)}. ` : ''}Thank you for booking with {brand.name}.</Muted>
-        </Card>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ backgroundColor: ok ? C.ok : C.warn, paddingTop: ins.top + 8, paddingBottom: 56, paddingHorizontal: 16, alignItems: 'center', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+          <Pressable onPress={home} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ alignSelf: 'flex-end', width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }} testID="done-close"><Ionicons name="close" size={20} color="#fff" /></Pressable>
+          <Animated.View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
+            <Ionicons name={ok ? 'checkmark' : 'time-outline'} size={44} color={ok ? C.ok : C.warn} />
+          </Animated.View>
+          <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 14 }}>{ok ? 'Booking confirmed' : statusText(String(b.status))}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.9)', textAlign: 'center', marginTop: 4 }}>{b.contact_email ? `We've sent the details to ${mask(b.contact_email)}. ` : ''}Thank you for booking with {brand.name}.</Text>
+        </View>
+        <View style={{ paddingHorizontal: 16, marginTop: -36 }}>
         <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: SVC_COLOR[svc.key] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={svc.icon as any} size={18} color={SVC_COLOR[svc.key]} /></View>
+            <H2 style={{ marginBottom: 0, flex: 1 }}>{flow.booking?.offer ? svc.title(flow.booking.offer) : svc.label}</H2>
+          </View>
           <Row label="Booking ID" value={String(ref)} testID="done-ref" />
           <Row label="Status" value={statusText(String(b.status))} testID="done-status" />
           {b.supplier_booking_ref ? <Row label={svc.key === 'flight' ? 'Airline PNR' : 'Confirmation no.'} value={b.supplier_booking_ref} /> : null}
@@ -71,7 +83,8 @@ export default function Done() {
             ].map((t) => <View key={t} style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}><Ionicons name="checkmark-circle" size={16} color={C.ok} /><Text style={{ flex: 1, color: C.text }}>{t}</Text></View>)}
           </Card>
         ) : null}
-        <Button kind="ghost" title={user ? 'Go to My Trips' : 'Book another trip'} onPress={() => { flow.pick = null; router.dismissTo(user ? '/trips' : '/'); }} testID="done-home" />
+        <Button kind="ghost" title={user ? 'Go to My Trips' : 'Book another trip'} onPress={home} testID="done-home" />
+        </View>
       </ScrollView>
     </View>
   );

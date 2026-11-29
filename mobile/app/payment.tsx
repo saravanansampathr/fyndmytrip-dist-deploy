@@ -3,7 +3,7 @@
 // (Razorpay in the app, or Stripe's hosted page); without keys the API uses
 // its simulated payment, like the website.
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,9 +12,9 @@ import { SERVICES } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { charging, fmtDate, fx, inr, money } from '../src/money';
 import { fareRows } from '../src/fare';
-import { Button, Card, Empty, H2, Muted, Row, Steps, Trust } from '../src/components/ui';
+import { Button, Card, Empty, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
 import { RazorpaySheet, RzpOptions } from '../src/components/RazorpaySheet';
-import { C } from '../src/theme';
+import { C, elevate } from '../src/theme';
 import { WEBSITE_URL } from '../src/config';
 
 const METHODS: Record<string, [string, any, string]> = {
@@ -37,6 +37,8 @@ export default function Payment() {
   const [method, setMethod] = useState('');
   const [busy, setBusy] = useState(false);
   const [rzp, setRzp] = useState<RzpOptions | null>(null);
+  const [code, setCode] = useState('');
+  const [cBusy, setCBusy] = useState(false);
   const rzpDone = useRef<(r: any) => void>(() => {});
   const payBase = svc.payBase || (svc.base as string);
 
@@ -55,7 +57,7 @@ export default function Payment() {
   }, []);
 
   if (err) return <Empty icon="alert-circle" title="Booking not found" text={err}><Button title="Back to search" onPress={() => router.dismissTo('/')} /></Empty>;
-  if (!b) return <Empty icon="hourglass" title="Loading your booking…" />;
+  if (!b) return <SkeletonCards n={3} />;
 
   const total = Number(b.total_amount);
   // Partners can also spend their credit line.
@@ -85,6 +87,22 @@ export default function Payment() {
     return { fmt_checked: true }; // simulated: no gateway keys set
   }
 
+  // Promo codes: flights take a code while the booking is on hold; the API
+  // checks it and returns the new total.
+  const canCoupon = svc.key === 'flight' && !!svc.base;
+  async function applyCode() {
+    if (!code.trim()) return;
+    setCBusy(true);
+    try { const r = await api('POST', `${svc.base}/${id}/coupon`, { code: code.trim().toUpperCase() }); setB(r.data); toast(`Code ${String(r.data.coupon_code || code).toUpperCase()} applied.`); setCode(''); }
+    catch (e: any) { toast(e.message); }
+    setCBusy(false);
+  }
+  async function removeCode() {
+    setCBusy(true);
+    try { const r = await api('DELETE', `${svc.base}/${id}/coupon`); setB(r.data); } catch (e: any) { toast(e.message); }
+    setCBusy(false);
+  }
+
   async function pay() {
     if (!method) { toast('Choose how you would like to pay.'); return; }
     setBusy(true);
@@ -103,7 +121,7 @@ export default function Payment() {
   return (
     <View style={{ flex: 1 }}>
       <Steps at={2} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }}>
         <Card testID="pay-summary">
           <H2>Booking summary</H2>
           <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 6 }}>{offer ? svc.title(offer) : svc.label}</Text>
@@ -114,12 +132,29 @@ export default function Payment() {
           <Row label="Total payable" value={money(total, b.currency)} bold testID="pay-total" />
           {wallet ? <Muted style={{ marginTop: 6 }}>{partner ? 'Wallet and credit available' : 'Wallet balance'}: {money(bal)}</Muted> : null}
         </Card>
+        {canCoupon ? (
+          <Card testID="coupon">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}><Ionicons name="pricetag" size={18} color={C.primary} /><H2 style={{ marginBottom: 0 }}>Offers & promo code</H2></View>
+            {b.coupon_code ? (
+              <View style={st.applied}>
+                <Ionicons name="checkmark-circle" size={20} color={C.ok} />
+                <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', color: C.ink }} testID="coupon-applied">{b.coupon_code}</Text><Muted>You save {money(b.discount_amount, b.currency)}</Muted></View>
+                <Button kind="link" title="Remove" onPress={removeCode} busy={cBusy} testID="coupon-remove" />
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="Enter promo code" placeholderTextColor={C.faint} style={st.code} testID="coupon-input" accessibilityLabel="Promo code" />
+                <Button kind="soft" small title="Apply" onPress={applyCode} busy={cBusy} testID="coupon-apply" style={{ minHeight: 48 }} />
+              </View>
+            )}
+          </Card>
+        ) : null}
         <Card>
-          <H2>How would you like to pay?</H2>
+          <H2>Payment options</H2>
           {methods.map((m) => (
             <Pressable key={m} testID={`pm-${m}`} accessibilityRole="radio" accessibilityState={{ checked: method === m }} onPress={() => setMethod(m)} style={[st.pm, method === m && st.pmOn]}>
-              <Ionicons name={METHODS[m][1]} size={22} color={method === m ? C.primary : C.navy} />
-              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{METHODS[m][0]}</Text><Muted>{METHODS[m][2]}</Muted></View>
+              <View style={[st.pmIc, method === m && { backgroundColor: C.primarySoft }]}><Ionicons name={METHODS[m][1]} size={20} color={method === m ? C.primary : C.navy} /></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{METHODS[m][0]}</Text>{m === 'fmt_wallet' || m === 'upi' ? <Tag text={m === 'upi' ? 'Fastest' : 'Instant'} tone="ok" /> : null}</View><Muted>{m === 'fmt_wallet' ? `${METHODS[m][2]} · ${money(bal)} available` : METHODS[m][2]}</Muted></View>
               <Ionicons name={method === m ? 'radio-button-on' : 'radio-button-off'} size={20} color={method === m ? C.primary : '#94a3b8'} />
             </Pressable>
           ))}
@@ -136,17 +171,22 @@ export default function Payment() {
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/cancellation-policy`)}>cancellation policy</Text> and{' '}
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/privacy-policy`)}>privacy policy</Text>. Traveller names must match their ID.
         </Text>
-        <Button title={`Pay ${money(total, b.currency)}`} icon="lock-closed" busy={busy} onPress={pay} testID="pay-btn" />
         {charging() !== fx.base ? <Muted style={{ marginTop: 8 }}>You are charged {money(total, b.currency)} ({inr(total)}) in {charging()} at today's rate.</Muted> : null}
         <Muted style={{ marginTop: 8 }}>Payments are processed securely by our payment partner. Your booking is held while you pay.</Muted>
         <Trust />
       </ScrollView>
+      <StickyBar label="Total payable" amount={money(total, b.currency)}>
+        <Button title={method ? 'Pay now' : 'Choose a payment option'} icon="lock-closed" busy={busy} onPress={pay} testID="pay-btn" />
+      </StickyBar>
       <RazorpaySheet opts={rzp} onDone={(r) => rzpDone.current(r)} />
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  pm: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 10, marginBottom: 8, backgroundColor: '#fff' },
-  pmOn: { borderColor: C.primary, backgroundColor: '#fff5f7' },
+  pm: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1.5, borderColor: C.line, borderRadius: 14, marginBottom: 10, backgroundColor: '#fff' },
+  pmOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
+  pmIc: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  code: { flex: 1, minHeight: 48, borderWidth: 1.5, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, fontSize: 15, color: C.ink, letterSpacing: 1 },
+  applied: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: C.okBg },
 });

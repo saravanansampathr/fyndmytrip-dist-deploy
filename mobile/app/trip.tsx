@@ -1,6 +1,7 @@
 // One trip from My Trips: details, pay for a hold, documents, cancel.
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../src/api';
 import { MODULE_TO_SVC, SERVICES } from '../src/services';
@@ -8,8 +9,8 @@ import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText, statusTone } from '../src/status';
-import { Button, Card, Empty, H1, H2, Input, Muted, Row, Tag } from '../src/components/ui';
-import { C } from '../src/theme';
+import { Button, Card, Empty, H1, H2, Input, ListItem, Muted, Row, Tag } from '../src/components/ui';
+import { C, SVC_COLOR, elevate } from '../src/theme';
 
 export default function Trip() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,22 +52,28 @@ export default function Trip() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <Muted>{svc?.label}</Muted>
-      <H1>{r.summary}</H1>
-      <Tag text={statusText(r.status)} tone={statusTone(r.status)} />
-      <Card style={{ marginTop: 12 }}>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: SVC_COLOR[svcKey] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={(svc?.icon || 'briefcase') as any} size={20} color={SVC_COLOR[svcKey]} /></View>
+          <View style={{ flex: 1 }}><Muted>{svc?.label}</Muted><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
+        </View>
+        <H1>{r.summary}</H1>
+      </Card>
+      <Card>
         <Row label="Booking ID" value={String(ref)} testID="trip-ref" />
         {r.travel_date_start ? <Row label="Travel date" value={fmtDate(r.travel_date_start) + (r.travel_date_end && r.travel_date_end !== r.travel_date_start ? ' – ' + fmtDate(r.travel_date_end) : '')} /> : null}
         {ts.nights ? <Row label="Nights" value={String(ts.nights)} /> : null}
         <Row label="Booked on" value={`${fmtDate(r.booking_date)} ${r.booking_time || ''}`} />
         <Row label={r.status === 'held' ? 'Amount to pay' : 'Amount paid'} value={money(r.total_amount, r.currency)} bold />
       </Card>
-      <View style={{ gap: 10 }}>
-        {r.pay_path ? <Button title={`Pay ${money(r.total_amount, r.currency)} now`} icon="lock-closed" onPress={pay} testID="trip-pay" /> : null}
-        {r.pdf_url ? <Button kind="ghost" title={`Download ${r.module === 'holiday' ? 'itinerary' : 'ticket / voucher'}`} icon="download-outline" busy={busy === 'pdf'} onPress={() => doc(r.pdf_url, `${ref}.pdf`, 'pdf')} testID="trip-pdf" /> : null}
-        {r.invoice_url ? <Button kind="ghost" title="Download invoice" icon="receipt-outline" busy={busy === 'inv'} onPress={() => doc(r.invoice_url, `${ref}-invoice.pdf`, 'inv')} testID="trip-invoice" /> : null}
-        {r.can_cancel && !quote ? <Button kind="ghost" title={r.status === 'held' ? 'Cancel this hold' : 'Cancel booking'} icon="close-circle-outline" busy={busy === 'quote'} onPress={askCancel} testID="trip-cancel" /> : null}
-      </View>
+      {r.pay_path ? <Button title={`Pay ${money(r.total_amount, r.currency)} now`} icon="lock-closed" onPress={pay} testID="trip-pay" style={{ marginBottom: 12 }} /> : null}
+      {r.pdf_url || r.invoice_url || (r.can_cancel && !quote) ? (
+        <View style={[{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden' }, elevate(1)]}>
+          {r.pdf_url ? <ListItem icon="download-outline" title={busy === 'pdf' ? 'Downloading…' : `Download ${r.module === 'holiday' ? 'itinerary' : 'ticket / voucher'}`} onPress={() => doc(r.pdf_url, `${ref}.pdf`, 'pdf')} testID="trip-pdf" /> : null}
+          {r.invoice_url ? <ListItem icon="receipt-outline" title={busy === 'inv' ? 'Downloading…' : 'Download invoice'} detail="GST invoice (PDF)" onPress={() => doc(r.invoice_url, `${ref}-invoice.pdf`, 'inv')} testID="trip-invoice" /> : null}
+          {r.can_cancel && !quote ? <ListItem icon="close-circle-outline" danger title={busy === 'quote' ? 'Checking refund…' : r.status === 'held' ? 'Cancel this hold' : 'Cancel booking'} detail="See your refund before you confirm" onPress={askCancel} testID="trip-cancel" last /> : null}
+        </View>
+      ) : null}
       {quote ? (
         <Card style={{ marginTop: 12, borderColor: C.err }} testID="cancel-quote">
           <H2>Cancel this booking?</H2>
