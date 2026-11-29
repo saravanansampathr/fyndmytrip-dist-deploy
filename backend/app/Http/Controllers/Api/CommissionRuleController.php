@@ -61,6 +61,14 @@ class CommissionRuleController extends Controller
         return response()->json(['data' => $commissionRule->fresh()]);
     }
 
+    /** Every change ever made to this rule (from the change history), newest first. */
+    public function history(Request $request, CommissionRule $commissionRule)
+    {
+        $this->authorizeAccess($request->user(), $commissionRule);
+
+        return response()->json(['data' => \App\Domains\Pricing\Services\RuleHistory::for($commissionRule)]);
+    }
+
     public function destroy(Request $request, CommissionRule $commissionRule)
     {
         $user = $request->user();
@@ -95,6 +103,9 @@ class CommissionRuleController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'valid_from' => ['nullable', 'date'],
             'valid_until' => ['nullable', 'date', 'after_or_equal:valid_from'],
+            'target_tenant_id' => ['nullable', 'integer', 'exists:tenants,id'],
+            'supplier_code' => ['nullable', 'string', 'max:50'],
+            'product_codes' => ['nullable', 'string', 'max:500'],
         ]);
 
         $config = $data['rule_type'] === CommissionRule::TYPE_PERCENTAGE
@@ -112,6 +123,9 @@ class CommissionRuleController extends Controller
             'booking_scope' => $data['booking_scope'] ?? CommissionRule::SCOPE_BOTH,
             'is_active' => $data['is_active'] ?? true,
             'valid_from' => $data['valid_from'] ?? null,
+            'target_tenant_id' => $data['target_tenant_id'] ?? null,
+            'supplier_code' => ! empty($data['supplier_code']) ? strtoupper($data['supplier_code']) : null,
+            'product_codes' => \App\Domains\Pricing\Services\ProductMatch::normalise($data['product_codes'] ?? null),
             'valid_until' => isset($data['valid_until']) ? (strlen($data['valid_until']) <= 10 ? \Carbon\Carbon::parse($data['valid_until'])->endOfDay() : $data['valid_until']) : null,
         ];
 
@@ -123,6 +137,12 @@ class CommissionRuleController extends Controller
             $result['tenant_id'] = $user->tenant_id;
         } else {
             $result['tenant_id'] = $data['tenant_id'] ?? $existing->tenant_id ?? $user->tenant_id;
+        }
+
+        if ($result['target_tenant_id'] !== null) {
+            $below = app(\App\Domains\Tenancy\Services\TenantService::class)
+                ->getDescendantIdsRobust(\App\Domains\Tenancy\Models\Tenant::query()->findOrFail($result['tenant_id']));
+            abort_unless(in_array((int) $result['target_tenant_id'], array_map('intval', $below), true) && (int) $result['target_tenant_id'] !== (int) $result['tenant_id'], 422, 'The chosen account is not under this rule\'s account.');
         }
 
         return $result;

@@ -26,7 +26,8 @@ use Illuminate\Support\Collection;
  *     supplier all fit.
  *  2. The NEAREST tenant in the chain with any candidate wins.
  *  3. Within that tenant the MOST SPECIFIC candidate wins: a rule for one
- *     chosen user beats one for a chosen account, which beats one for a
+ *     chosen user beats one for a chosen account, which beats one for an
+ *     airline / bus operator / hotel (product_codes), which beats one for a
  *     single service, which beats an audience-specific rule, then a
  *     supplier-specific one, then a domestic/international one.
  *  4. Ceiling (§8.3, "a child can never out-configure its parent"): the
@@ -191,7 +192,8 @@ class MarkupService
             ->get()
             ->filter(fn (MarkupRule $r) => $this->matchesTarget($r, $tenant, $user)
                 && $this->matchesDestination($r, $context)
-                && $this->matchesScope($r, $context))
+                && $this->matchesScope($r, $context)
+                && \App\Domains\Pricing\Services\ProductMatch::matches($r->product_codes, $context))
             ->values();
 
         if ($role === $audience) {
@@ -227,8 +229,8 @@ class MarkupService
 
     /**
      * How narrowly a rule is scoped — picks between several matching rules
-     * of the same tenant: user > account > service > audience > supplier >
-     * domestic/international.
+     * of the same tenant: user > account > airline/operator/hotel > service >
+     * audience > supplier > domestic/international.
      */
     public function specificity(MarkupRule $rule, ?string $audience = null): int
     {
@@ -238,8 +240,9 @@ class MarkupService
             default => 4, // matched through the legacy agent/sub_agent/b2c role
         };
 
-        return ($rule->user_id !== null ? 64 : 0)
-            + ($rule->target_tenant_id !== null ? 32 : 0)
+        return ($rule->user_id !== null ? 128 : 0)
+            + ($rule->target_tenant_id !== null ? 64 : 0)
+            + (! empty($rule->product_codes) ? 32 : 0)
             + ($rule->module !== MarkupRule::MODULE_ALL ? 16 : 0)
             + $roleScore
             + ($rule->supplier_code !== null ? 2 : 0)

@@ -61,6 +61,9 @@ class CommissionRule extends Model
         'max_commission_amount',
         'booking_scope',
         'is_active',
+        'target_tenant_id',
+        'supplier_code',
+        'product_codes',
     ];
 
     protected $casts = [

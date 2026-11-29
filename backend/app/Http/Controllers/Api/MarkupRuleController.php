@@ -125,6 +125,15 @@ class MarkupRuleController extends Controller
         return response()->json(['data' => $this->present($markupRule->fresh())]);
     }
 
+    /** Every change ever made to this rule, newest first. */
+    public function history(Request $request, MarkupRule $markupRule)
+    {
+        $user = $this->authorizeView($request);
+        $this->authorizeAccess($user, $markupRule);
+
+        return response()->json(['data' => \App\Domains\Pricing\Services\RuleHistory::for($markupRule)]);
+    }
+
     public function destroy(Request $request, MarkupRule $markupRule)
     {
         $user = $this->authorizeManage($request);
@@ -207,6 +216,8 @@ class MarkupRuleController extends Controller
             'destination' => ['nullable', 'string', 'max:10'],
             'is_international' => ['nullable', 'boolean'],
             'supplier_code' => ['nullable', 'string', 'max:40'],
+            'carrier' => ['nullable', 'string', 'max:100'],
+            'flight_number' => ['nullable', 'string', 'max:20'],
         ]);
 
         $scopeIds = $this->manageableTenantIds($user);
@@ -228,6 +239,8 @@ class MarkupRuleController extends Controller
                 'destination' => $data['destination'] ?? null,
                 'is_international' => (bool) ($data['is_international'] ?? false),
                 'supplier_code' => $data['supplier_code'] ?? null,
+                'carrier' => $data['carrier'] ?? null,
+                'flight_number' => $data['flight_number'] ?? null,
             ],
         );
 
@@ -306,6 +319,8 @@ class MarkupRuleController extends Controller
             'destination' => ['required_if:rule_type,flat_per_destination', 'nullable', 'string', 'max:10'],
             'booking_scope' => ['nullable', 'in:'.implode(',', MarkupRule::BOOKING_SCOPES)],
             'supplier_code' => ['nullable', 'string', 'max:40'],
+            // Airline codes/names, bus operators or hotels, comma separated.
+            'product_codes' => ['nullable', 'string', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
             'valid_from' => ['nullable', 'date'],
             'valid_until' => ['nullable', 'date', 'after_or_equal:valid_from'],
@@ -329,6 +344,7 @@ class MarkupRuleController extends Controller
             'booking_scope' => $data['booking_scope'] ?? MarkupRule::SCOPE_BOTH,
             'supplier_code' => isset($data['supplier_code']) && trim($data['supplier_code']) !== ''
                 ? strtoupper(trim($data['supplier_code'])) : null,
+            'product_codes' => \App\Domains\Pricing\Services\ProductMatch::normalise($data['product_codes'] ?? null),
             'is_active' => $data['is_active'] ?? true,
             'valid_from' => $data['valid_from'] ?? null,
             // An end date without a time means "to the end of that day".

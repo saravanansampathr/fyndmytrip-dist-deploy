@@ -109,6 +109,7 @@ class MarkupRule extends Model
         'applies_to_role',
         'booking_scope',
         'supplier_code',
+        'product_codes',
         'is_active',
         'valid_from',
         'valid_until',

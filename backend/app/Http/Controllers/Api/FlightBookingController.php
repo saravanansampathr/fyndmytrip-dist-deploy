@@ -245,6 +245,9 @@ class FlightBookingController extends Controller
                     'destination' => $leg['destination'],
                     'is_international' => $legIsInternational,
                     'supplier_code' => $item['supplier_code'] ?? null,
+                    // Airline-specific margin rules (product_codes).
+                    'carrier' => $item['carrier_or_provider'] ?? null,
+                    'flight_number' => $item['flight_number'] ?? ($item['segments'][0]['flight_number'] ?? null),
                 ]);
 
                 return array_merge($item, $pricing);
@@ -476,6 +479,8 @@ class FlightBookingController extends Controller
                 // is_international update further down in this method).
                 'is_international' => $this->routeClassificationService->isInternationalCode($firstSegment['origin'] ?? null, $firstSegment['destination'] ?? null),
                 'supplier_code' => $leg['supplier_code'],
+                'carrier' => $firstSegment['carrier_or_provider'] ?? null,
+                'flight_number' => $firstSegment['flight_number'] ?? null,
             ]);
 
             // The airline's own taxes (K3 GST, YQ, airport...) for the

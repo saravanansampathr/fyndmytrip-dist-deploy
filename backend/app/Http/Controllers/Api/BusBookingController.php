@@ -272,6 +272,7 @@ class BusBookingController extends Controller
                     $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_BUS, $role, $netForSeat, [
                         'passenger_count' => 1,
                         'supplier_code' => $supplierCode,
+                        'carrier' => $request->input('carrier_or_provider'),
                     ]);
                     $priceBySeat[$multiplier] = $pricing['gross_amount'];
                 }
@@ -371,6 +372,7 @@ class BusBookingController extends Controller
                 // convention the original test-booking store() used.
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? null,
             ]);
 
             $merged = array_merge($item, $pricing);
@@ -389,6 +391,7 @@ class BusBookingController extends Controller
                 'destination' => $data['destination'],
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? null,
             ]);
             $merged['fare_starts_at'] = $minPricing['gross_amount'];
 
@@ -604,6 +607,7 @@ class BusBookingController extends Controller
             'destination' => $segment['destination'] ?? null,
             'is_international' => false,
             'supplier_code' => $data['supplier_code'],
+            'carrier' => $segment['carrier_or_provider'] ?? null,
         ]);
 
         $booking = Booking::create([
