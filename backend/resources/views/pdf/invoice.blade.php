@@ -163,7 +163,7 @@
     <table class="invoice-title-row">
         <tr>
             <td style="width: 50%;">
-                <div class="invoice-title">{{ !empty($creditNote) ? 'Credit Note' : 'Tax Invoice' }}</div>
+                <div class="invoice-title">{{ !empty($creditNote) ? 'Credit Note' : ($documentTitle ?? 'Tax Invoice') }}</div>
             </td>
             <td style="width: 50%;">
                 <div class="invoice-meta">
@@ -236,7 +236,7 @@
                 </tr>
             @endforeach
             <tr class="total">
-                <td>{{ !empty($creditNote) ? 'Total Amount Credited' : 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')' }}</td>
+                <td>{{ !empty($creditNote) ? 'Total Amount Credited' : ($totalLabel ?? 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')') }}</td>
                 <td class="amount">{{ $booking->currency }} {{ number_format($total, 2) }}</td>
             </tr>
             @if(!empty($foreignCharge))
@@ -247,6 +247,23 @@
             @endif
         </tbody>
     </table>
+
+    @if(!empty($summaryRows))
+    <table class="line-items" style="margin-top: 14px;">
+        <thead><tr><th>Commission and tax deducted</th><th class="amount">Amount</th></tr></thead>
+        <tbody>
+            @foreach($summaryRows as $row)
+                <tr @if(!empty($row['strong'])) class="total" @endif>
+                    <td>{{ $row['label'] }}</td>
+                    <td class="amount">{{ $row['amount'] < 0 ? '−' : '' }}{{ $booking->currency }} {{ number_format(abs($row['amount']), 2) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+    @endif
+    @if(!empty($footNote))
+        <p style="font-size: 10px; color: #475569; margin-top: 8px;">{{ $footNote }}</p>
+    @endif
 
     <ol class="notes">
         <li>This invoice is generated electronically and is valid without a signature.</li>
