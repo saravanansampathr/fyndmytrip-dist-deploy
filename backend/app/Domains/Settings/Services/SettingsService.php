@@ -24,6 +24,11 @@ class SettingsService
         $services = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'insurance', 'visa', 'cruise', 'activity'];
 
         return [
+            // Partner finance: alert levels for the balances screen.
+            'finance' => [
+                'low_supplier_balance' => 50000,
+                'low_wallet_balance' => 5000,
+            ],
             'tax' => [
                 // State code of the platform's own GST registration, used
                 // when the company GSTIN hasn't been entered yet.
