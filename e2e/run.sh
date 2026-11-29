@@ -6,6 +6,7 @@
 #   5. admin settings, website pages and two-factor login in the browser
 #   6. storefront run: a full booking through every template in storefront/
 #   7. Phase 2/3 portal screens, and storefront banners/offers/FAQ/SEO/tags
+#   8. Partner finance page (onboarding, balances, reconciliation, own markup, invoices)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,3 +37,4 @@ echo "== admin settings, website pages and two-factor login"; CACHE_STORE=file "
 echo "== phase 2 and 3 screens"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_phase2_e2e.js"
 echo "== storefront templates end-to-end"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_e2e.js"
 echo "== storefront banners, offers, FAQ, SEO and analytics tags"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_extras_e2e.js"
+echo "== partner finance (onboarding, balances, reconciliation, own markup, two invoices)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_finance_e2e.js"

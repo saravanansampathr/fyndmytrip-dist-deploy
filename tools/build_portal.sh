@@ -15,6 +15,8 @@ if [ -f "$ROOT/tools/fare-display-patch/patch_fare_display.py" ]; then
 fi
 # Booking flow upgrade (confirmation, trust, mobile pay bar, landing pages,
 # B2B page), then the pre-rendered SEO pages, sitemap, robots.txt, .htaccess.
+# Partner finance page (must run before booking-ux, which renames the bundle).
+python3 "$ROOT/tools/partner-finance/patch_partner_finance.py" "$TMP/out"
 python3 "$ROOT/tools/booking-ux/patch_booking_ux.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 node --check "$TMP/out/assets/"index-*.js

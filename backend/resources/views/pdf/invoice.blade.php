@@ -136,6 +136,8 @@
             <td style="width: 60%;">
                 @if($logo ?? null)
                     <img src="{{ $logo }}" class="logo-img">
+                @elseif(!empty($partnerIssued))
+                    <div class="brand-name" style="color:#0b2545;">{{ $brandName }}</div>
                 @else
                     <div class="brand-name"><span class="fynd">fynd</span><span class="my">my</span><span class="trip">trip</span></div>
                     <div class="brand-tag">A venture by Afynd</div>
@@ -146,10 +148,14 @@
                     <strong>{{ $brandName }}</strong><br>
                     @if($tenant?->business_address)
                         {{ $tenant->business_address }}<br>
-                    @else
+                    @elseif(empty($partnerIssued))
                         3rd Floor, No.17/A2, Daaru Complex, Gandhi Road, Alwarthirunagar, Chennai 600087<br>
                     @endif
+                    @if(empty($partnerIssued))
                     Tel: {{ $tenant?->support_phone ?? '9841811880' }} · {{ $tenant?->support_email ?? 'care@fyndmytrip.com' }}
+                    @elseif($tenant?->support_phone || $tenant?->support_email)
+                    Tel: {{ $tenant?->support_phone }} @if($tenant?->support_phone && $tenant?->support_email) · @endif {{ $tenant?->support_email }}
+                    @endif
                     @if(!empty($gst['seller_gstin']))
                         <br>GSTIN: {{ $gst['seller_gstin'] }}
                     @elseif($tenant?->business_registration_no)

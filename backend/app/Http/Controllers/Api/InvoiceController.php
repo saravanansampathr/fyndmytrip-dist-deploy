@@ -175,6 +175,8 @@ class InvoiceController extends Controller
                 $partnerGstin = \App\Domains\Booking\Services\GstService::gstin($issuingTenant?->business_registration_no);
                 $gstDetails = ['seller_gstin' => $partnerGstin, 'buyer_gstin' => null, 'place_of_supply' => null, 'sac' => $gstDetails['sac'], 'inter_state' => false, 'lines' => []];
                 $documentTitle = 'Invoice';
+                // The partner's own logo only; never ours on their customer's invoice.
+                $logo = $issuingTenant?->logo_url ? PdfBranding::resolveLogo($issuingTenant) : null;
                 $invoiceNumber = 'CI-'.($bookingModel->booking_code ?? $bookingModel->booking_reference);
                 $footNote = 'Fare includes all service charges and applicable taxes.';
             } else {
@@ -207,6 +209,8 @@ class InvoiceController extends Controller
             'totalLabel' => $totalLabel,
             'summaryRows' => $summaryRows,
             'footNote' => $footNote,
+            // The customer copy is the partner's document: no FyndMyTrip contact fallbacks.
+            'partnerIssued' => $documentTitle === 'Invoice',
             'invoiceDate' => ($creditNote ? $creditNote->issued_at : $document->issued_at)->format('d M Y'),
             'creditNote' => $creditNote,
             'originalInvoiceNumber' => $document->number,
