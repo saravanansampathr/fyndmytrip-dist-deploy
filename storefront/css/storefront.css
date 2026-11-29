@@ -448,3 +448,25 @@ input:focus,select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .ota-help p{color:var(--muted);font-size:14px;margin:0 0 6px}
 .ota-help a{display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-weight:600;color:var(--primary)}
 @media print{#hdr,#ftr,.ota-steps,.ota-acts,.done-actions,.skip{display:none!important}}
+
+/* ---- OTA design-system additions (recent searches, date strip, focus) ----
+   Same token names as the portal (docs/design-system.md); colours come from
+   the template theme, so every white-label template keeps its own look. */
+:where(a,button,input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ota-recent{padding-top:18px;padding-bottom:0}
+.ota-recent-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ota-recent-head h2{margin:0;font-size:18px}
+.ota-link-btn{background:none;border:0;color:var(--primary);font-weight:600;cursor:pointer;padding:6px}
+.ota-recent-row{display:flex;gap:10px;overflow-x:auto;padding:10px 0 4px}
+.ota-recent-chip{flex:none;display:flex;align-items:center;gap:10px;min-width:170px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm,10px);background:var(--surface,#fff);text-decoration:none;color:var(--ink)}
+.ota-recent-chip:hover{border-color:var(--primary)}
+.ota-recent-chip .ic{color:var(--primary);flex:none}
+.ota-recent-chip span{display:flex;flex-direction:column;min-width:0}
+.ota-recent-chip small{color:var(--muted);font-size:12px}
+.ota-dates{display:flex;overflow-x:auto;background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--radius-sm,10px);margin:0 0 14px}
+.ota-date{flex:1 0 104px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;text-decoration:none;color:var(--muted);border-right:1px solid var(--line);font-size:13px;font-weight:600}
+.ota-date:last-child{border-right:0}
+.ota-date small{font-size:12px;font-weight:500;min-height:16px}
+.ota-date.is-on{color:var(--primary);box-shadow:inset 0 -3px 0 var(--primary)}
+.ota-date.is-on small{color:#047857;font-weight:700}
+@media (max-width:640px){input:not([type=checkbox]):not([type=radio]),select{font-size:16px}}

@@ -115,7 +115,7 @@ const flows = {
   async bus(page) {
     await page.goto(FE + '/buses'); await page.waitForLoadState('networkidle');
     await click(page, /^Search buses$/); await click(page, /^View seats$/);
-    const seats = page.locator('button[title^="Seat "]:not([disabled])');
+    const seats = page.locator('button[title^="Seat "]:not([disabled]):not(.ring-rose-300)');
     let expected = 0;
     for (const i of [0, 1]) { const t = await seats.nth(i).getAttribute('title'); expected += money(t.split('—').pop()); await seats.nth(i).click(); await page.waitForTimeout(300); }
     await click(page, /Continue to passenger details/);

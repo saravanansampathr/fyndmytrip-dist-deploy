@@ -8,6 +8,7 @@ import { searchForm, readForm } from './chrome.js';
 import { gatewayCheckout } from './checkout.js';
 import { progress, trust, consent, confirmExtras, bindConfirm } from './ota.js';
 import { TEMPLATES, AXES } from './templates.js';
+import { remember, recentHtml, bindRecent, dateStrip } from './recent.js';
 
 export const go = (hash) => { location.hash = hash; };
 const qs = (o) => new URLSearchParams(o).toString();
@@ -61,12 +62,13 @@ export async function home(root, ctx) {
     p.forEach((val, i) => { if (placeFields[i]) q[placeFields[i].name] = val; });
     return `<a class="chip" href="#/results/${ctx.svc}?${qs(q)}">${icon(svc.icon, 16)}${p.join(' → ')}</a>`;
   }).join('');
-  root.innerHTML = `${hero}
+  root.innerHTML = `${hero}${recentHtml(ctx.svc)}
     <section class="sec"><div class="wrap"><h2>Popular ${svc.label.toLowerCase()} searches</h2><div class="chips">${popular}</div></div></section>
     <section class="sec sec-alt"><div class="wrap"><h2>Holiday packages</h2><div class="pkg-row" id="pkgs"><p class="muted">Loading packages…</p></div></div></section>
     <section class="sec"><div class="wrap"><h2>Offers for you</h2><div class="offer-row" id="offers"><p class="muted">Loading offers…</p></div></div></section>
     <section class="sec trust"><div class="wrap trust-row">${['Instant confirmation|check', 'Secure payments|lock', 'All services, one account|globe', 'Real people, 24×7|user'].map((s) => { const [l, i] = s.split('|'); return `<div>${icon(i, 24)}<b>${l}</b></div>`; }).join('')}</div></section>`;
   bindSearch(root, ctx);
+  bindRecent(root);
   api('GET', '/packages', { per_page: 4 }).then((r) => {
     const el = root.querySelector('#pkgs'); if (!el) return;
     el.innerHTML = (r.data || []).slice(0, 4).map((p) => `<a class="pkg" href="#/details/holiday/${encodeURIComponent(p.slug)}?${qs({ q: '', travel_date: defaults(SERVICES.holiday).travel_date, travellers: 2 })}" data-pkg="${esc(p.slug)}"><div class="pkg-img" style="background-image:url('${esc(p.cover_image_url)}')"></div><div class="pkg-body"><b>${esc(p.name)}</b><span>${p.duration_nights}N/${p.duration_days}D · ${esc(p.destination_city || '')}</span><strong>${money(p.sell_price, p.currency)}</strong></div></a>`).join('') || '<p class="muted">No packages yet.</p>';
@@ -100,6 +102,7 @@ export async function results(root, ctx) {
     offers = svc.offers(r);
     store.set('offers:' + ctx.svc, offers);
     store.set('query:' + ctx.svc, q);
+    remember(ctx.svc, q);
   } catch (e) {
     root.querySelector('.res-body').innerHTML = `<div class="empty">${icon('search', 32)}<h3>We couldn't search right now</h3><p>${esc(e.message)}</p></div>`;
     return;
@@ -117,6 +120,8 @@ export async function results(root, ctx) {
       const hi = Math.max(0, ...offers.map(svc.price));
       body.innerHTML = `<div class="res-sidebar"><aside class="filters"><h3>Filters</h3><label>Max price <b>${money(state.max)}</b><input type="range" min="0" max="${Math.ceil(hi)}" value="${Math.ceil(state.max)}" data-max></label><label class="chk"><input type="checkbox" data-refund ${state.refundable ? 'checked' : ''}> Refundable only</label><label>Sort<select data-sort><option value="price">Cheapest first</option><option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Most expensive first</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Name</option></select></label></aside><div><div class="res-toolbar"><b>${list.length} ${svc.label.toLowerCase()} found</b></div>${items}</div></div>`;
     } else body.innerHTML = toolbar + items;
+    const cheapest = offers.length ? money(Math.min(...offers.map(svc.price))) : '';
+    body.insertAdjacentHTML('afterbegin', dateStrip(ctx.svc, q, cheapest));
     body.querySelectorAll('[data-sort]').forEach((s) => s.addEventListener('change', () => { state.sort = s.value; draw(); }));
     body.querySelectorAll('[data-refund]').forEach((c) => c.addEventListener('change', () => { state.refundable = c.checked; draw(); }));
     body.querySelectorAll('[data-max]').forEach((r) => r.addEventListener('change', () => { state.max = +r.value; draw(); }));
