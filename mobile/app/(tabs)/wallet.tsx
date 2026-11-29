@@ -65,7 +65,7 @@ export default function Wallet() {
             {rows === null ? <Skeleton h={60} r={14} /> : null}
           </View>
         )}
-        ListEmptyComponent={rows ? <Text style={{ color: C.muted, textAlign: 'center', marginTop: 20 }}>No wallet transactions yet.</Text> : null}
+        ListEmptyComponent={rows ? <Text style={{ color: C.muted, textAlign: 'center', marginTop: 20 }}>No wallet transactions yet.</Text> : undefined}
         renderItem={({ item: e, index }) => {
           const inc = credit(e);
           return (

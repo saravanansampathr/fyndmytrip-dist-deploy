@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,8 +17,8 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false, tabBarActiveTintColor: C.primary, tabBarInactiveTintColor: '#7b8496',
-      tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: Platform.OS === 'web' ? 4 : 0 },
-      tabBarStyle: { height: 62 + ins.bottom, paddingTop: 6, paddingBottom: Math.max(ins.bottom, 6), borderTopColor: C.hair, backgroundColor: '#fff' },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+      tabBarStyle: { height: 64 + ins.bottom, paddingTop: 6, paddingBottom: Math.max(ins.bottom, 8), borderTopColor: C.hair, backgroundColor: '#fff' },
       sceneStyle: { backgroundColor: C.bg },
     }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: icon('home', 'home-outline') }} />

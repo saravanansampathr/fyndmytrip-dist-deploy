@@ -4,14 +4,17 @@ One app for customers (B2C) and partners (B2B), and one codebase for every white
 
 ## What the app does
 
-- **Book** every service: flights (airport search), hotels, buses (seat map, boarding and dropping points), cabs, holiday packages, cruises, activities, travel insurance and visas. Popular searches, holiday packages and live offers on the home screen.
-- **Results** with sort (cheapest, earliest, priciest) and filters (refundable, non-stop).
+- **Home**: brand hero with greeting, currency and notifications bell, a grid of every service, your recent searches, an offers carousel, holiday packages and popular routes.
+- **Search** every service on its own screen: flights (airport sheet with swap), hotels, buses (seat map, boarding and dropping points), cabs, holiday packages, cruises, activities, travel insurance and visas. Dates come from a calendar sheet and travellers / rooms / class from a counter sheet. Recent searches are kept on the phone.
+- **Results** with a date strip (cheaper day in one tap), Cheapest / Fastest tags, a flight timeline, and a floating Sort / Filter pill that opens sheets (price, departure, duration; non-stop, refundable, departure time, airline or operator).
+- **Promo codes** for flights on the payment screen (applied while the booking is held, total updates).
 - **Checkout**: traveller details, contact, then payment by UPI, credit or debit card, net banking, international card or the customer's wallet.
   - Guests book flights, hotels, buses and holidays **without an account**. A guest session only opens its own booking and never signs the guest in (same rule as the website). Cabs, cruises, activities, insurance and visas need an account.
   - Real payments use the gateway set in Admin settings: Razorpay Checkout opens inside the app; Stripe opens its hosted page and the app checks with the API when the customer comes back. With no keys set, the API's simulated payment is used, like the website.
   - Prices follow the fare rule: one **Base Fare** (our markup and our GST folded in) plus the airline's own tax lines (K3 GST, fuel surcharge, other taxes). Our fee never shows as its own line.
 - **Confirmation** with booking ID, PNR / ticket numbers, ticket or voucher PDF and invoice PDF (opens the phone's share / save sheet).
-- **My Trips**: upcoming and past bookings, pay for a held booking, download documents, cancel with the refund quote shown first (refund goes to the wallet).
+- **My Trips**: upcoming and past bookings (with days to go), pay for a held booking, download documents, cancel with the refund quote shown first (refund goes to the wallet).
+- **Offers** tab with every live coupon, **Wallet** tab with balance and statement, and **Notifications** (payment due, trips coming up, confirmations, refunds, new offers; built from your bookings and offers).
 - **Account**: sign in (with two-factor code if turned on), create account, forgot password, wallet balance, currency, help and legal pages, sign out, and **delete my account** (Apple and Google require this in-app).
 - **Currency**: prices show in the currency suggested for the phone's country (INR in India, USD/AED/GBP… elsewhere) and can be changed under Account. English only.
 
@@ -19,7 +22,7 @@ One app for customers (B2C) and partners (B2B), and one codebase for every white
 
 The sign-in screen asks **Customer** or **Partner / Agent**. Partners use their partner-portal login. Anyone with a partner role (agent, sub-agent, white-label partner admin, partner staff, API partner staff, FyndMyTrip staff) gets:
 
-- a **Partner** tab: wallet balance, credit available and due date, bookings / sales / commission / markup for today, this week, this month or the quarter, bookings on hold waiting for payment, quick "book for a customer" buttons, recent bookings, and a link to the partner portal for everything else (markups, sub-agents and staff, top-up, reports, website, shared services);
+- a **Dashboard** tab (no Offers tab): wallet balance, credit available and due date, bookings / sales / commission / markup for today, this week, this month or the quarter, bookings on hold waiting for payment, quick "book for a customer" buttons, recent bookings, and a link to the partner portal for everything else (markups, sub-agents and staff, top-up, reports, website, shared services);
 - **Bookings** (instead of My Trips) for their whole account, searchable by booking ID, customer email or phone;
 - booking **for a customer**: the contact fields start empty so the ticket goes to the customer, payment from wallet **and credit**, and **Ticket without fare** on the confirmation;
 - B2B fare lines (airline fare, airline taxes, convenience fee) where their login can see the supplier cost; otherwise the same Base Fare lines as customers.
@@ -92,17 +95,24 @@ End-to-end check against a local API (same database setup as `e2e/run.sh`):
 # from the repo root, after composer install in backend/
 export BACKEND_DIR=$PWD/backend E2E_DB=$PWD/mobile/e2e/results/e2e.sqlite
 mkdir -p mobile/e2e/results && e2e/reset_db.sh
-(cd backend && CORS_ALLOWED_ORIGINS=http://127.0.0.1:8040 DB_CONNECTION=sqlite DB_DATABASE=$E2E_DB php artisan serve --port=8010) &
+(cd backend && CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS=http://127.0.0.1:8040 DB_CONNECTION=sqlite DB_DATABASE=$E2E_DB php artisan serve --port=8010) &
 (cd mobile && EXPO_PUBLIC_API_BASE=http://127.0.0.1:8010/api npx expo export --platform web --output-dir dist-web)
 python3 e2e/spa_server.py mobile/dist-web 8040 &
-(cd mobile && node e2e/app_e2e.js)    # 9 journeys: guest flight, guest bus with seats, cab needs account, hotel by wallet + cancel, holiday pay-later, USD, account, agent books for a customer, customer has no Partner tab
+(cd mobile && node e2e/app_e2e.js)    # 11 journeys, screenshots in e2e/results (SHOT_SCALE=2 for sharper ones, ONLY=<name> runs one)
+```
+
+The 11 journeys: guest flight (airport sheet, calendar, travellers sheet, sort and filter sheets, date strip, promo code, UPI, recent search), guest bus with seats, cab needs an account, customer hotel by wallet then cancel (wallet statement and notifications), holiday pay later, offers tab, currency to USD, sign in / account / sign out, partner books for a customer from wallet, customer has no Dashboard tab, services follow the account.
+
+```
 ```
 
 ## Layout
 
-- `app/`: screens (expo-router). `(tabs)/` = Book, Partner (partners only), My Trips / Bookings, Account; then `results`, `details`, `travellers`, `payment`, `done`, `trip`, `login`.
+- `app/`: screens (expo-router). `(tabs)/` = Home, Dashboard (partners only), My Trips / Bookings, Offers (customers only), Wallet, Account; then `search`, `results`, `details`, `travellers`, `payment`, `done`, `trip`, `notifications`, `login`.
 - `src/services.ts`: every service's search fields, offer reading and hold request (a port of `storefront/js/services.js`; change both together).
 - `src/api.ts`, `src/store.tsx`, `src/money.ts`, `src/fare.ts`: API client, sign-in/currency state, money formatting, fare lines.
-- `src/components/`: form fields, airport picker, date picker, Razorpay sheet.
+- `src/theme.ts`: colours (the brand colour comes from the white-label build), type scale and shadows.
+- `src/components/`: `ui.tsx` (buttons, inputs, cards, tags, skeletons, sticky bar), `Sheet.tsx` (bottom sheet), `pickers.tsx` (calendar, travellers, place sheets), `SearchForm.tsx`, `Header.tsx`, Razorpay sheet.
+- `src/recent.ts`, `src/inbox.ts`, `src/nav.ts`: recent searches, notifications inbox, search navigation.
 
-Not in this version: push notifications, Google/Apple sign-in, managing sub-agents and markups inside the app (done in the partner portal). Each can be added on top.
+Not in this version: push notifications (the in-app inbox is there), changing the brand colour at runtime from the API, Google/Apple sign-in, managing sub-agents and markups inside the app (done in the partner portal). Each can be added on top.

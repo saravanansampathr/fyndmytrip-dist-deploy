@@ -1,23 +1,29 @@
-// Account: profile, wallet, currency, help and legal pages, sign out, delete account.
+// Account: profile header, grouped settings (currency, help, legal), sign
+// out and delete account (Apple and Google require in-app deletion).
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { api } from '../../src/api';
 import { useApp } from '../../src/store';
 import { money } from '../../src/money';
 import { WEBSITE_URL } from '../../src/config';
 import { ROLE_LABEL } from '../../src/roles';
-import { Button, Card, Choice, H2, Input, Muted, Row } from '../../src/components/ui';
-import { C } from '../../src/theme';
-import Constants from 'expo-constants';
+import { Button, Card, H2, Input, ListItem, Muted } from '../../src/components/ui';
+import { Sheet } from '../../src/components/Sheet';
+import { TabHeader } from '../../src/components/Header';
+import { C, elevate } from '../../src/theme';
 
-function Link({ icon, title, onPress, testID }: { icon: any; title: string; onPress: () => void; testID?: string }) {
+const CUR_NAME: Record<string, string> = { INR: 'Indian rupee', USD: 'US dollar', EUR: 'Euro', GBP: 'British pound', AED: 'UAE dirham', SGD: 'Singapore dollar', AUD: 'Australian dollar', SAR: 'Saudi riyal', CAD: 'Canadian dollar', JPY: 'Japanese yen' };
+
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <Pressable testID={testID} onPress={onPress} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-      <Ionicons name={icon} size={20} color={C.navy} /><Text style={{ flex: 1, color: C.ink, fontSize: 15 }}>{title}</Text><Ionicons name="chevron-forward" size={18} color="#94a3b8" />
-    </Pressable>
+    <View style={{ marginBottom: 18 }}>
+      {title ? <Text style={st.gt}>{title}</Text> : null}
+      <View style={[st.group, elevate(1)]}>{children}</View>
+    </View>
   );
 }
 
@@ -25,6 +31,7 @@ export default function Account() {
   const { user, partner, signOut, currency, currencies, setCurrency, toast, brand } = useApp();
   const [wallet, setWallet] = useState<any>(null);
   const [del, setDel] = useState(false);
+  const [curOpen, setCurOpen] = useState(false);
   const [pw, setPw] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,53 +47,96 @@ export default function Account() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      {user ? (
-        <Card>
-          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
-            <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 17, color: C.ink }} testID="acct-name">{user.name}</Text><Muted>{user.email}</Muted>{partner ? <Muted>{ROLE_LABEL[String(user.role)] || 'Partner'}</Muted> : null}</View>
+    <View style={{ flex: 1 }}>
+      <TabHeader title="Account" />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        {user ? (
+          <View style={[st.profile, elevate(1)]}>
+            <View style={[st.avatar, partner && { backgroundColor: C.navy }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 22 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }} testID="acct-name">{user.name}</Text>
+              <Muted>{user.email}</Muted>
+              {partner ? <View style={st.role}><Ionicons name="briefcase" size={11} color={C.navy} /><Text style={{ fontSize: 11, fontWeight: '700', color: C.navy }}>{ROLE_LABEL[String(user.role)] || 'Partner'}</Text></View> : null}
+            </View>
           </View>
-          {wallet ? <Row label="Wallet balance" value={money(wallet.balance ?? wallet.available_balance ?? 0)} testID="acct-wallet" /> : null}
-          {wallet && partner && Number(wallet.credit_limit) ? <Row label="Credit available" value={money(wallet.credit_available)} /> : null}
-        </Card>
-      ) : (
-        <Card>
-          <H2>Welcome to {brand.name}</H2>
-          <Muted style={{ marginBottom: 12 }}>Sign in to see your trips, use your wallet and book faster.</Muted>
-          <Button title="Sign in" onPress={() => router.push('/login')} testID="acct-login" />
-          <Button kind="ghost" title="Create account" onPress={() => router.push({ pathname: '/login', params: { mode: 'register' } })} style={{ marginTop: 8 }} />
-          <Button kind="link" title="Travel agent or partner? Partner sign in" onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} style={{ marginTop: 8 }} testID="acct-partner-login" />
-        </Card>
-      )}
-      <Card>
-        <Choice label="Show prices in" value={currency} options={currencies.map((c) => [c, c])} onChange={setCurrency} testID="cur" />
-        <Muted>Your card is charged in this currency at the day's rate.</Muted>
-      </Card>
-      <Card>
-        <H2>Help & information</H2>
-        <Link icon="call-outline" title="Contact us" onPress={() => open('/contact-us')} />
-        <Link icon="business-outline" title="Partner with us (travel agents)" onPress={() => open('/partners')} />
-        <Link icon="document-text-outline" title="Terms & conditions" onPress={() => open('/terms-and-conditions')} />
-        <Link icon="shield-checkmark-outline" title="Privacy policy" onPress={() => open('/privacy-policy')} />
-        <Link icon="return-down-back-outline" title="Cancellation policy" onPress={() => open('/cancellation-policy')} />
-      </Card>
-      {user ? (
-        <>
-          <Button kind="ghost" title="Sign out" icon="log-out-outline" onPress={signOut} testID="acct-logout" />
-          {!del ? <Button kind="link" title="Delete my account" onPress={() => setDel(true)} style={{ marginTop: 12 }} testID="acct-delete" /> : (
-            <Card style={{ marginTop: 12, borderColor: C.err }}>
-              <H2>Delete your account?</H2>
-              <Muted style={{ marginBottom: 10 }}>Your login and personal details are removed. Booking and invoice records are kept for 8 years as tax law requires.</Muted>
-              <Input label="Password" value={pw} onChangeText={setPw} secureTextEntry />
-              <Input label="Type DELETE to confirm" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
-              <Button kind="danger" title="Delete account" busy={busy} onPress={deleteAccount} />
-              <Button kind="link" title="Keep my account" onPress={() => setDel(false)} />
-            </Card>
-          )}
-        </>
-      ) : null}
-      <Muted style={{ textAlign: 'center', marginTop: 16 }}>Version {Constants.expoConfig?.version}</Muted>
-    </ScrollView>
+        ) : (
+          <Card>
+            <H2>Welcome to {brand.name}</H2>
+            <Muted style={{ marginBottom: 14 }}>Sign in to see your trips, use your wallet and book faster.</Muted>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button title="Sign in" onPress={() => router.push('/login')} testID="acct-login" style={{ flex: 1 }} />
+              <Button kind="ghost" title="Create account" onPress={() => router.push({ pathname: '/login', params: { mode: 'register' } })} style={{ flex: 1 }} />
+            </View>
+            <Pressable onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} style={st.partnerCta} testID="acct-partner-login" accessibilityRole="button">
+              <Ionicons name="briefcase-outline" size={20} color="#fff" />
+              <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Travel agent or partner?</Text><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>Partner sign in</Text></View>
+              <Ionicons name="chevron-forward" size={18} color="#fff" />
+            </Pressable>
+          </Card>
+        )}
+
+        {user ? (
+          <Group>
+            <ListItem icon="wallet-outline" title="Wallet" value={wallet ? money(wallet.balance ?? 0) : undefined} onPress={() => router.navigate('/wallet')} testID="acct-wallet" />
+            <ListItem icon="briefcase-outline" title={partner ? 'Bookings' : 'My Trips'} onPress={() => router.navigate('/trips')} />
+            <ListItem icon="notifications-outline" title="Notifications" onPress={() => router.push('/notifications')} last />
+          </Group>
+        ) : null}
+
+        <Group title="Preferences">
+          <ListItem icon="cash-outline" title="Currency" detail="Your card is charged in this currency at the day's rate." value={currency} onPress={() => setCurOpen(true)} testID="acct-currency" />
+          <ListItem icon="language-outline" title="Language" value="English" last />
+        </Group>
+
+        <Group title="Help & information">
+          <ListItem icon="headset-outline" title="Contact us" onPress={() => open('/contact-us')} />
+          <ListItem icon="business-outline" title="Partner with us" detail="For travel agents and businesses" onPress={() => open('/partners')} />
+          <ListItem icon="document-text-outline" title="Terms & conditions" onPress={() => open('/terms-and-conditions')} />
+          <ListItem icon="shield-checkmark-outline" title="Privacy policy" onPress={() => open('/privacy-policy')} />
+          <ListItem icon="return-down-back-outline" title="Cancellation policy" onPress={() => open('/cancellation-policy')} last />
+        </Group>
+
+        {user ? (
+          <Group>
+            <ListItem icon="log-out-outline" title="Sign out" onPress={signOut} testID="acct-logout" />
+            <ListItem icon="trash-outline" danger title="Delete my account" onPress={() => setDel(true)} testID="acct-delete" last />
+          </Group>
+        ) : null}
+        <Muted style={{ textAlign: 'center', marginTop: 4 }}>{brand.name} · Version {Constants.expoConfig?.version}</Muted>
+      </ScrollView>
+
+      <Sheet open={curOpen} onClose={() => setCurOpen(false)} title="Show prices in" testID="cur-sheet">
+        <ScrollView style={{ paddingHorizontal: 16 }}>
+          {currencies.map((c) => (
+            <Pressable key={c} testID={`cur-${c}`} accessibilityRole="radio" accessibilityState={{ checked: c === currency }} onPress={() => { setCurrency(c); setCurOpen(false); }} style={st.cur}>
+              <Text style={{ width: 48, fontWeight: '800', color: C.ink }}>{c}</Text>
+              <Text style={{ flex: 1, color: C.text }}>{CUR_NAME[c] || c}</Text>
+              <Ionicons name={c === currency ? 'radio-button-on' : 'radio-button-off'} size={20} color={c === currency ? C.primary : C.faint} />
+            </Pressable>
+          ))}
+          <View style={{ height: 8 }} />
+        </ScrollView>
+      </Sheet>
+
+      <Sheet open={del} onClose={() => setDel(false)} title="Delete your account?">
+        <ScrollView style={{ paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
+          <Muted style={{ marginBottom: 14 }}>Your login and personal details are removed. Booking and invoice records are kept for 8 years as tax law requires.</Muted>
+          <Input label="Password" value={pw} onChangeText={setPw} secureTextEntry icon="lock-closed-outline" />
+          <Input label="Type DELETE to confirm" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
+          <Button kind="danger" title="Delete account" busy={busy} onPress={deleteAccount} />
+          <Button kind="link" title="Keep my account" onPress={() => setDel(false)} style={{ marginTop: 6 }} />
+        </ScrollView>
+      </Sheet>
+    </View>
   );
 }
+
+const st = StyleSheet.create({
+  profile: { flexDirection: 'row', gap: 14, alignItems: 'center', backgroundColor: '#fff', borderRadius: 18, padding: 16, marginBottom: 18 },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  role: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: '#e6eaf3', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginTop: 4 },
+  gt: { fontSize: 12, fontWeight: '700', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
+  group: { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden' },
+  partnerCta: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.navy, borderRadius: 14, padding: 14, marginTop: 14 },
+  cur: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.hair },
+});

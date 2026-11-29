@@ -40,7 +40,7 @@ export default function Notifications() {
           <Text style={{ flex: 1, color: C.text }}>Sign in to get updates about your bookings here.</Text>
           <Button small kind="soft" title="Sign in" onPress={() => router.push('/login')} />
         </View>
-      ) : null}
+      ) : undefined}
       ListEmptyComponent={<Empty icon="notifications-off-outline" title="You're all caught up" text="Booking updates and new offers will show up here." />}
       renderItem={({ item: n }) => {
         const [bg, fg] = TONE[n.tone] || TONE.plain;

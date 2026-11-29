@@ -67,7 +67,7 @@ export default function Home() {
         <View style={[st.grid, elevate(2)]} accessibilityRole="menu">
           {order.map((k) => (
             <Pressable key={k} testID={`svc-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} onPress={() => openSearch(k)} style={({ pressed }) => [st.tile, pressed && { opacity: 0.7 }]}>
-              <View style={[st.tileIc, { backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={SERVICES[k].icon as any} size={24} color={SVC_COLOR[k]} /></View>
+              <View style={[st.tileIc, { backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={SERVICES[k].icon as any} size={22} color={SVC_COLOR[k]} /></View>
               <Text style={st.tileT} numberOfLines={1}>{SERVICES[k].label}</Text>
             </Pressable>
           ))}
@@ -150,9 +150,9 @@ const st = StyleSheet.create({
   greet: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 18 },
   headline: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 2, letterSpacing: -0.3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#fff', marginHorizontal: 16, marginTop: -44, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 4 },
-  tile: { width: '25%', alignItems: 'center', paddingVertical: 10 },
-  tileIc: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  tileT: { fontSize: 12, fontWeight: '600', color: C.ink, marginTop: 6 },
+  tile: { width: '20%', alignItems: 'center', paddingVertical: 9 },
+  tileIc: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tileT: { fontSize: 11.5, fontWeight: '600', color: C.ink, marginTop: 6 },
   recent: { width: 220, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, padding: 12 },
   recentIc: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   offer: { width: 260, height: 132, borderRadius: 20, padding: 16, overflow: 'hidden' },
