@@ -108,3 +108,12 @@ function FmtAppBar(){let br=fmtBrandInfo(),loc=ft(),[open,setOpen]=(0,x.useState
 // Broken images (a supplier photo that 404s) become a brand-coloured tile
 // instead of showing their alt text over an empty box.
 (function(){try{document.addEventListener(`error`,e=>{let t=e.target;t&&t.tagName===`IMG`&&!t.classList.contains(`ota-img-fallback`)&&(t.classList.add(`ota-img-fallback`),t.setAttribute(`data-alt`,t.alt||``),t.alt=``)},!0)}catch(_){}})();
+
+// Accessible names for the compiled pages' unlabelled controls (sort and
+// title selects, filter sliders): taken from the nearest visible text.
+(function(){try{let name=el=>{if(el.getAttribute(`aria-label`)||el.labels&&el.labels.length||el.getAttribute(`aria-labelledby`))return;
+ if(el.tagName===`SELECT`){let o=[...el.options].map(o=>o.text);if(o.includes(`Relevance`))return el.setAttribute(`aria-label`,`Sort by`);if(o.includes(`Mr`)||o.includes(`Mrs`))return el.setAttribute(`aria-label`,`Title`)}
+ let p=el.parentElement,t=``;for(let i=0;i<3&&p&&!t;i++,p=p.parentElement){let c=[...p.childNodes].find(n=>n!==el&&!n.contains?.(el)&&(n.textContent||``).trim());t=c?c.textContent.trim():``}
+ el.setAttribute(`aria-label`,(t||el.placeholder||el.name||el.type||`Field`).replace(/\s+/g,` `).slice(0,60))};
+ let run=()=>document.querySelectorAll(`#root select, #root input:not([type=hidden])`).forEach(name);
+ new MutationObserver(()=>{clearTimeout(run.t);run.t=setTimeout(run,150)}).observe(document.documentElement,{childList:!0,subtree:!0})}catch(_){}})();

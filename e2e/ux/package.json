@@ -1,0 +1,15 @@
+{
+  "name": "fyndmytrip-ux-checks",
+  "private": true,
+  "description": "UI/UX quality gate: booking journey, axe accessibility and Lighthouse budgets (see README.md)",
+  "scripts": {
+    "quality": "node quality.js",
+    "screens": "node screens.js",
+    "lighthouse": "lhci autorun --config=lighthouserc.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@lhci/cli": "0.14.0",
+    "playwright": "1.63.0"
+  }
+}

@@ -6,6 +6,7 @@
 #   5. admin settings, website pages and two-factor login in the browser
 #   6. storefront run: a full booking through every template in storefront/
 #   7. Phase 2/3 portal screens, and storefront banners/offers/FAQ/SEO/tags
+#   8. OTA journey + axe accessibility + phone layout (e2e/ux, run `npm ci` there once)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,3 +37,4 @@ echo "== admin settings, website pages and two-factor login"; CACHE_STORE=file "
 echo "== phase 2 and 3 screens"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_phase2_e2e.js"
 echo "== storefront templates end-to-end"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_e2e.js"
 echo "== storefront banners, offers, FAQ, SEO and analytics tags"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_extras_e2e.js"
+echo "== OTA journey, accessibility (axe) and phone layout"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; NODE_PATH="$ROOT/e2e/ux/node_modules" node "$ROOT/e2e/ux/quality.js"

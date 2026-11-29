@@ -115,12 +115,14 @@ const flows = {
   async bus(page) {
     await page.goto(FE + '/buses'); await page.waitForLoadState('networkidle');
     await click(page, /^Search buses$/); await click(page, /^View seats$/);
-    const seats = page.locator('button[title^="Seat "]:not([disabled]):not(.ring-rose-300)');
+    const seats = page.locator('button[title^="Seat "]:not([disabled])');
     let expected = 0;
     for (const i of [0, 1]) { const t = await seats.nth(i).getAttribute('title'); expected += money(t.split('—').pop()); await seats.nth(i).click(); await page.waitForTimeout(300); }
     await click(page, /Continue to passenger details/);
     await contact(page);
-    for (const i of [0, 1]) { await page.fill(`#passenger-name-${i}`, ['Asha Rao', 'Ravi Rao'][i]); await page.fill(`#passenger-age-${i}`, '35'); }
+    // Female travellers, so a randomly reserved ladies-only seat never blocks the run.
+    const titles = page.locator('select').filter({ has: page.locator('option', { hasText: /^Mrs$/ }) });
+    for (const i of [0, 1]) { await page.fill(`#passenger-name-${i}`, ['Asha Rao', 'Meera Rao'][i]); await page.fill(`#passenger-age-${i}`, '35'); if (await titles.nth(i).count()) await titles.nth(i).selectOption('Mrs'); }
     await click(page, /^Continue to review$/);
     return { ...(await payAndConfirm(page)), expected };
   },

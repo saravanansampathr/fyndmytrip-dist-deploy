@@ -118,3 +118,19 @@ body{font-family:var(--ota-font);font-feature-settings:"cv11","ss01";-webkit-fon
  .ota-summary-btn{border:1px solid var(--ota-primary);color:var(--ota-primary-strong);background:#fff;border-radius:var(--ota-r-pill);padding:6px 14px;font-weight:700;font-size:13px}
  .ota-sort+div select{display:none}
 }
+
+/* ---- accessibility: WCAG AA contrast (axe, e2e/ux/quality.js) ----
+   Muted grey text was 2.6:1; white on the bright brand colour was 3.7:1.
+   Buttons use the brand's darker shade and muted text a darker grey, so
+   every tenant's theme still drives the colours. */
+.text-slate-400{color:#64748b!important}
+.placeholder\:text-slate-400::placeholder,::placeholder{color:#6b7a90}
+.bg-brand-teal{background-color:var(--color-brand-teal-dark,#e01141)!important}
+.text-brand-teal{color:var(--color-brand-teal-dark,#e01141)!important}
+.text-brand-teal-dark{color:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 82%,#000)!important}
+.text-white\/50,.text-white\/60{color:rgba(255,255,255,.78)!important}
+.fmt-btn-p{background:var(--color-brand-teal-dark,#e01141)!important}
+.border-brand-teal .text-slate-400,[class*="bg-brand-teal/"] .text-slate-400{color:#475569!important}
+:root{--fmt-accent:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 86%,#000);--ota-primary-strong:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 86%,#000)}
+.text-brand-gold-dark{color:color-mix(in srgb,var(--color-brand-gold-dark,#b87e12) 62%,#000)!important}
+.ota-sort-tab.is-on small{color:#475569}
