@@ -73,6 +73,49 @@ class HolidayPackageSearchController extends Controller
     }
 
     /**
+     * GET /packages/{slug}/price-calendar — per-person price (adult,
+     * sharing) for each of the next 12 months and for upcoming date-range
+     * seasons, with this viewer's own margin applied, so the package page
+     * can show "cheapest month" and festival prices before choosing a date.
+     */
+    public function priceCalendar(Request $request, string $slug)
+    {
+        $user = $request->user('sanctum');
+        $package = HolidayPackage::query()
+            ->where('slug', $slug)
+            ->where('status', HolidayPackage::STATUS_ACTIVE)
+            ->where(fn ($q) => $this->scopeVisibleTo($q, $user))
+            ->with(['priceTiers', 'rates'])
+            ->firstOrFail();
+
+        $cal = $package->priceCalendar(min(max($request->integer('months', 12), 1), 24));
+        $tenant = $user?->tenant ?? $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
+        if ($tenant) {
+            $role = match ($user?->role) {
+                \App\Models\User::ROLE_AGENT, \App\Models\User::ROLE_PARTNER_ADMIN => 'agent',
+                \App\Models\User::ROLE_SUB_AGENT => 'sub_agent',
+                default => 'b2c',
+            };
+            $markup = app(\App\Domains\Suppliers\Services\MarkupService::class);
+            $ctx = ['passenger_count' => 1, 'destination' => $package->destination_city ?? $package->route_summary,
+                'is_international' => $package->booking_scope === HolidayPackage::SCOPE_INTERNATIONAL,
+                'supplier_code' => $package->supplier_code, 'user' => $user];
+            $sell = fn ($v) => $markup->applyMarkup($tenant, \App\Domains\Booking\Models\Booking::MODULE_HOLIDAY, $role, (string) $v, $ctx)['gross_amount'];
+            $cal['base'] = $sell($cal['base']);
+            foreach (['months', 'ranges'] as $k) {
+                foreach ($cal[$k] as &$row) {
+                    $row['sell_price'] = $sell($row['sell_price']);
+                }
+                unset($row);
+            }
+        }
+        $prices = array_map(fn ($m) => (float) $m['sell_price'], $cal['months']);
+        $cal['cheapest_month'] = $prices ? $cal['months'][array_search(min($prices), $prices, true)]['month'] : null;
+
+        return response()->json(['data' => $cal + ['pricing_mode' => $package->pricing_mode, 'currency' => $package->currency]]);
+    }
+
+    /**
      * Filter facets for the browse page's dropdowns — "destinations need
      * to list in dropdown like country and location based. If they choose
      * international then show filter on international then country to

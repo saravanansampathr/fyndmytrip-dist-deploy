@@ -97,7 +97,7 @@ class HolidayBookingController extends Controller
         $package = $this->findBookable($slug, $asGuest ? null : $user);
         $data = $request->validate(self::bookingRules());
 
-        $priced = $this->priceTravelers($package, $data['travelers'], $user->tenant, $user);
+        $priced = $this->priceTravelers($package, $data['travelers'], $user->tenant, $user, $data['travel_date']);
         ['catalog' => $catalogAmount, 'net' => $netAmount, 'travelers' => $travelers, 'reseller' => $resellerPricing] = $priced;
 
         $grossAmount = \Brick\Math\BigDecimal::of($resellerPricing['gross_amount']);
@@ -210,10 +210,11 @@ class HolidayBookingController extends Controller
         $data = $request->validate([
             'travelers' => ['required', 'array', 'min:1', 'max:20'],
             'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
+            'travel_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $package = $this->findBookable($slug, $user);
-        $priced = $this->priceTravelers($package, $data['travelers'], $tenant, $user);
+        $priced = $this->priceTravelers($package, $data['travelers'], $tenant, $user, $data['travel_date'] ?? null);
 
         $tcs = $this->tcsFor($package, (float) $priced['reseller']['gross_amount'], $request->input('pan'), $user?->email);
 
@@ -221,14 +222,15 @@ class HolidayBookingController extends Controller
             'total_amount' => number_format((float) $priced['reseller']['gross_amount'] + $tcs['amount'], 2, '.', ''),
             'tcs_amount' => number_format($tcs['amount'], 2, '.', ''),
             'currency' => $package->currency,
-            'travelers' => array_map(fn ($t) => ['occupancy_type' => $t['occupancy_type'], 'price' => $t['price']], $priced['travelers']),
+            'travelers' => array_map(fn ($t) => ['occupancy_type' => $t['occupancy_type'], 'price' => $t['price'], 'season' => $t['season'] ?? null], $priced['travelers']),
+            'season' => $priced['travelers'][0]['season'] ?? null,
         ]]);
     }
 
     /**
      * @return array{catalog: \Brick\Math\BigDecimal, net: \Brick\Math\BigDecimal, travelers: array, reseller: array{gross_amount: string, markup_amount: string}}
      */
-    protected function priceTravelers(HolidayPackage $package, array $travelersIn, $tenant, ?User $user): array
+    protected function priceTravelers(HolidayPackage $package, array $travelersIn, $tenant, ?User $user, ?string $travelDate = null): array
     {
         // "Gross" here is the tenant's own COST — the admin/DMC's catalog
         // price, already inclusive of the platform's own markup — not yet
@@ -239,7 +241,7 @@ class HolidayBookingController extends Controller
         $travelers = [];
 
         foreach ($travelersIn as $traveler) {
-            $price = $package->priceForOccupancy($traveler['occupancy_type']);
+            $price = $package->priceForOccupancy($traveler['occupancy_type'], $travelDate);
             $catalogAmount = $catalogAmount->plus($price['sell_price']);
             $netAmount = $netAmount->plus($price['net_price']);
 
@@ -247,6 +249,7 @@ class HolidayBookingController extends Controller
                 'name' => $traveler['name'] ?? null,
                 'occupancy_type' => $traveler['occupancy_type'],
                 'price' => $price['sell_price'],
+                'season' => $price['season']['label'] ?? null,
             ];
         }
 
