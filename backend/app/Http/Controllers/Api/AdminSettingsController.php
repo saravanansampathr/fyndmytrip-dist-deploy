@@ -38,6 +38,7 @@ class AdminSettingsController extends Controller
             'fraud' => $this->settings->get('fraud'),
             'loyalty' => $this->settings->get('loyalty'),
             'fare_alerts' => $this->settings->get('fare_alerts'),
+            'trip_tools' => $this->settings->get('trip_tools'),
             'platform' => $this->settings->get('platform'),
             'currency' => $this->settings->get('currency'),
             'options' => [
@@ -55,7 +56,7 @@ class AdminSettingsController extends Controller
     {
         $user = $request->user();
         $this->staffOnly($user);
-        abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts'], true), 404);
+        abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts', 'trip_tools'], true), 404);
 
         $rules = match ($group) {
             'tax' => [
@@ -77,6 +78,14 @@ class AdminSettingsController extends Controller
                 'tds.rate' => ['sometimes', 'numeric', 'min:0', 'max:30'],
                 'tds.rate_no_pan' => ['sometimes', 'numeric', 'min:0', 'max:30'],
                 'tds.threshold' => ['sometimes', 'numeric', 'min:0'],
+            ],
+            'trip_tools' => [
+                'change_requests_enabled' => ['sometimes', 'boolean'],
+                'airlines' => ['sometimes', 'array', 'max:200'],
+                'airlines.*.name' => ['sometimes', 'string', 'max:60'],
+                'airlines.*.checkin_url' => ['sometimes', 'nullable', 'url:https', 'max:300'],
+                'airlines.*.status_url' => ['sometimes', 'nullable', 'url:https', 'max:300'],
+                'airlines.*.checkin_opens_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
             ],
             'security' => [
                 'login_max_attempts' => ['sometimes', 'integer', 'min:3', 'max:20'],

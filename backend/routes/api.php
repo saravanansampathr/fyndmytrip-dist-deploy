@@ -418,6 +418,15 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings', [MyBookingsController::class, 'index']);
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
+        // Manage trip: web check-in / flight status links, refund tracker, change requests.
+        Route::get('/my-bookings/{booking}/manage', [\App\Http\Controllers\Api\ManageTripController::class, 'show'])->whereNumber('booking');
+        Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1');
+        // Saved travellers (co-travellers) for one-tap checkout.
+        Route::get('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'index']);
+        Route::post('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'store'])->middleware('throttle:60,1');
+        Route::put('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'update'])->whereNumber('id');
+        Route::post('/my/travellers/{id}/used', [\App\Http\Controllers\Api\SavedTravellerController::class, 'touch'])->whereNumber('id');
+        Route::delete('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'destroy'])->whereNumber('id');
 
         // Platform Roadmap Phase 7 — "Invoices, generated per booking, per
         // user... visible under that user's own login, not just to

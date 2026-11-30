@@ -129,6 +129,12 @@ class SettingsService
                     'min_booking_amount' => 2000,
                 ],
             ],
+            'trip_tools' => [
+                // My trips → Manage trip: change requests travellers may raise online.
+                'change_requests_enabled' => true,
+                // Per-airline overrides of config/airlines.php, keyed by IATA code.
+                'airlines' => [],
+            ],
             'fare_alerts' => [
                 'enabled' => true,
                 'max_per_user' => 10,
