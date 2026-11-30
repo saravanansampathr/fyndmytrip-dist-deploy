@@ -1,13 +1,17 @@
 // Thin client for the FyndMyTrip API. The base URL comes from config.js
 // (window.FMT_CONFIG.apiBase). X-Storefront-Host tells the API which
 // white-label storefront a guest is on (see backend ResolveTenant).
+import { PREVIEW, previewApi } from './preview.js';
+
 const cfg = window.FMT_CONFIG || {};
+// The theme preview keeps its sample journey apart from a real session.
+const NS = PREVIEW ? 'fmtpv:' : 'fmt:';
 export const API_BASE = (cfg.apiBase || 'https://api-demo.fyndmytrip.in/api').replace(/\/$/, '');
 
 const store = {
-  get: (k) => { try { return JSON.parse(sessionStorage.getItem('fmt:' + k)); } catch { return null; } },
-  set: (k, v) => { try { sessionStorage.setItem('fmt:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
-  del: (k) => { try { sessionStorage.removeItem('fmt:' + k); } catch { /* ignore */ } },
+  get: (k) => { try { return JSON.parse(sessionStorage.getItem(NS + k)); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(NS + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  del: (k) => { try { sessionStorage.removeItem(NS + k); } catch { /* ignore */ } },
 };
 export { store };
 
@@ -30,9 +34,10 @@ export class ApiError extends Error {
 }
 
 export async function api(method, path, body, { raw = false } = {}) {
+  if (PREVIEW) { const r = previewApi(method, path); if (r !== undefined) return r; }
   let url = API_BASE + path;
   const headers = { Accept: 'application/json', 'X-Storefront-Host': cfg.storefrontHost || location.host };
-  if (auth.token) headers.Authorization = 'Bearer ' + auth.token;
+  if (auth.token && !PREVIEW) headers.Authorization = 'Bearer ' + auth.token;
   const init = { method, headers };
   if (body && method === 'GET') {
     const qs = new URLSearchParams(Object.entries(body).filter(([, v]) => v !== '' && v != null)).toString();
