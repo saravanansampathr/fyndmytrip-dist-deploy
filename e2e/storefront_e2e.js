@@ -81,8 +81,19 @@ async function apiGet(p, token) {
       await page.locator('[data-select]').first().click();
       await page.waitForSelector('[data-continue]');
       if (svc === 'bus') {
-        await page.waitForSelector('[data-seat]:not([disabled])');
-        await page.locator('[data-seat]:not([disabled]):not(.fem)').first().click();
+        // The mock buses are seeded by travel date, so the first bus can be
+        // small and already sold out by earlier templates in this run: take
+        // the next bus that still has a seat anyone can book.
+        const free = '[data-seat]:not([disabled]):not(.fem)';
+        await page.waitForSelector('[data-seat]');
+        for (let i = 1; i < n && (await page.locator(free).count()) === 0; i++) {
+          await page.goBack();
+          await page.waitForSelector('[data-select]', { timeout: 20000 });
+          await page.locator('[data-select]').nth(i).click();
+          await page.waitForSelector('[data-continue]');
+          await page.waitForSelector('[data-seat]');
+        }
+        await page.locator(free).first().click();
       }
       await shot('details');
       await page.locator('[data-continue]').first().click();
