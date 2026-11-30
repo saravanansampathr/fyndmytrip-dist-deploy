@@ -14,19 +14,23 @@ import { ROLE_LABEL } from '../../src/roles';
 import { MODULE_TO_SVC, SERVICES } from '../../src/services';
 import { statusText, statusTone } from '../../src/status';
 import { WEBSITE_URL } from '../../src/config';
-import { Button, Card, Choice, Empty, H2, Muted, Tag } from '../../src/components/ui';
-import { C } from '../../src/theme';
+import { Button, Card, Empty, H2, Muted, SectionTitle, Segmented, Skeleton, Tag } from '../../src/components/ui';
+import { TabHeader } from '../../src/components/Header';
+import { openSearch } from '../../src/nav';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C, SVC_COLOR, elevate } from '../../src/theme';
 
-const RANGES: [string, string][] = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'Quarter']];
+const RANGES: [string, string][] = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter']];
 
 export default function Partner() {
   const { user, partner, brand, services } = useApp();
   const [range, setRange] = useState('month');
   const [wallet, setWallet] = useState<any>(null);
-  const [sum, setSum] = useState<any>(null);
+  const [sum, setSum] = useState<any>(undefined);
   const [recent, setRecent] = useState<any[] | null>(null);
   const [held, setHeld] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const ins = useSafeAreaInsets();
 
   const load = useCallback(async (rg = range) => {
     if (!partner) return;
@@ -39,77 +43,97 @@ export default function Partner() {
   }, [partner, range]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!partner || !user) return <Empty icon="briefcase-outline" title="Partner area" text="Sign in with your partner account to see your wallet, sales, commission and bookings."><Button title="Partner sign in" onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} /></Empty>;
+  if (!partner || !user) return <View style={{ flex: 1 }}><TabHeader title="Dashboard" /><Empty icon="briefcase-outline" title="Partner area" text="Sign in with your partner account to see your wallet, sales, commission and bookings."><Button title="Partner sign in" onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} /></Empty></View>;
   const t = sum?.totals;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-      <Card style={{ backgroundColor: C.navy, borderColor: C.navy }}>
-        <Text style={{ color: '#cbd5e1', fontSize: 12 }}>{ROLE_LABEL[String(user.role)] || 'Partner'} · {brand.name}</Text>
-        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2 }} testID="partner-name">{user.name}</Text>
-        <View style={{ flexDirection: 'row', marginTop: 14, gap: 12 }}>
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#fff" colors={[C.primary]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <View style={[st.hero, { paddingTop: ins.top + 12 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={st.av}><Text style={{ color: C.navy, fontWeight: '800', fontSize: 18 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>{ROLE_LABEL[String(user.role)] || 'Partner'} · {brand.name}</Text>
+            <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }} testID="partner-name" numberOfLines={1}>{user.name}</Text>
+          </View>
+        </View>
+        <View style={st.walletBox}>
           <View style={{ flex: 1 }}><Text style={st.kLbl}>Wallet</Text><Text style={st.kVal} testID="partner-wallet">{wallet ? money(wallet.balance) : '—'}</Text></View>
+          <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 12 }} />
           <View style={{ flex: 1 }}><Text style={st.kLbl}>Credit available</Text><Text style={st.kVal}>{wallet ? money(wallet.credit_available) : '—'}</Text></View>
         </View>
-        {wallet ? <Text style={{ color: '#cbd5e1', fontSize: 12, marginTop: 8 }}>Available to book: {money(wallet.available_to_spend ?? wallet.balance)}{Number(wallet.credit_limit) ? ` · credit limit ${money(wallet.credit_limit)}` : ''}{wallet.credit_next_due_at ? ` · due ${fmtDate(wallet.credit_next_due_at)}` : ''}</Text> : null}
-      </Card>
+        {wallet ? <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 10 }}>Available to book {money(wallet.available_to_spend ?? wallet.balance)}{Number(wallet.credit_limit) ? ` · limit ${money(wallet.credit_limit)}` : ''}{wallet.credit_next_due_at ? ` · due ${fmtDate(wallet.credit_next_due_at)}` : ''}</Text> : null}
+      </View>
 
-      {held ? (
-        <Pressable onPress={() => router.navigate('/trips')} style={st.alert} testID="partner-held">
-          <Ionicons name="time-outline" size={20} color={C.warn} />
-          <Text style={{ flex: 1, color: C.warn, fontWeight: '600' }}>{held} booking{held > 1 ? 's' : ''} on hold, waiting for payment</Text>
-          <Ionicons name="chevron-forward" size={18} color={C.warn} />
-        </Pressable>
-      ) : null}
-
-      <Card>
-        <Choice label="Sales" value={range} options={RANGES} onChange={(v) => { setRange(v); load(v); }} testID="partner-range" />
-        {t ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {[['Bookings', String(t.bookings_count), 'partner-count'], ['Sales', money(t.total_amount), 'partner-sales'], ['Commission earned', money(t.commission_amount), 'partner-comm'], ['Markup earned', money(t.markup_amount), 'partner-markup']].map(([l, v, id]) => (
-              <View key={l} style={st.kpi}><Muted>{l}</Muted><Text style={st.kpiV} testID={id}>{v}</Text></View>
+      <View style={{ paddingHorizontal: 16, marginTop: -28 }}>
+        <View style={[st.quickWrap, elevate(2)]}>
+          <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8, marginLeft: 4 }}>Book for a customer</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'].filter((k) => !services || services.includes(k)).map((k) => (
+              <Pressable key={k} style={st.quick} onPress={() => openSearch(k)} testID={`quick-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label} for a customer`}>
+                <View style={[st.quickIc, { backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={SERVICES[k].icon as any} size={22} color={SVC_COLOR[k]} /></View>
+                <Text style={{ fontSize: 12, color: C.ink, marginTop: 6, fontWeight: '600' }}>{SERVICES[k].label}</Text>
+              </Pressable>
             ))}
           </View>
-        ) : <Muted>Sales figures are not available for this login.</Muted>}
-      </Card>
+        </View>
 
-      <H2>Book for a customer</H2>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'].filter((k) => !services || services.includes(k)).map((k) => (
-          <Pressable key={k} style={st.quick} onPress={() => router.navigate({ pathname: '/', params: { s: k } })} testID={`quick-${k}`}>
-            <Ionicons name={SERVICES[k].icon as any} size={22} color={C.primary} /><Text style={{ fontSize: 12, color: C.ink, marginTop: 4 }}>{SERVICES[k].label}</Text>
+        {held ? (
+          <Pressable onPress={() => router.navigate('/trips')} style={st.alert} testID="partner-held">
+            <Ionicons name="time-outline" size={20} color={C.warn} />
+            <Text style={{ flex: 1, color: C.warn, fontWeight: '700' }}>{held} booking{held > 1 ? 's' : ''} on hold, waiting for payment</Text>
+            <Ionicons name="chevron-forward" size={18} color={C.warn} />
           </Pressable>
-        ))}
-      </View>
+        ) : null}
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <H2>Recent bookings</H2>
-        <Button kind="link" title="See all" onPress={() => router.navigate('/trips')} />
-      </View>
-      {recent === null ? <Muted>Loading…</Muted> : !recent.length ? <Muted>No bookings yet.</Muted> : recent.map((r) => (
-        <Pressable key={r.id} testID="partner-recent" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={st.row}>
-          <Ionicons name={(SERVICES[MODULE_TO_SVC[r.module] || 'flight']?.icon || 'briefcase') as any} size={18} color={C.primary} />
-          <View style={{ flex: 1 }}><Text style={{ fontWeight: '600', color: C.ink }} numberOfLines={1}>{r.summary}</Text><Muted>{r.booking_code} · {fmtDate(r.booking_date)}</Muted></View>
-          <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={{ fontWeight: '700' }}>{money(r.total_amount, r.currency)}</Text><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
-        </Pressable>
-      ))}
+        <SectionTitle title="Performance" />
+        <Segmented value={range} options={RANGES} onChange={(v) => { setRange(v); load(v); }} testID="partner-range" />
+        {t ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+            {[['Bookings', String(t.bookings_count), 'partner-count', 'receipt-outline'], ['Sales', money(t.total_amount), 'partner-sales', 'trending-up-outline'], ['Commission earned', money(t.commission_amount), 'partner-comm', 'cash-outline'], ['Markup earned', money(t.markup_amount), 'partner-markup', 'pricetag-outline']].map(([l, v, id, ic]) => (
+              <View key={l} style={[st.kpi, elevate(1)]}>
+                <Ionicons name={ic as any} size={18} color={C.primary} />
+                <Text style={st.kpiV} testID={id} numberOfLines={1}>{v}</Text>
+                <Muted>{l}</Muted>
+              </View>
+            ))}
+          </View>
+        ) : sum === undefined ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}><Skeleton h={86} w="48%" r={16} /><Skeleton h={86} w="48%" r={16} /></View> : <Muted style={{ marginTop: 10 }}>Sales figures are not available for this login.</Muted>}
+        {sum?.range ? <Muted style={{ marginTop: 8 }}>{fmtDate(sum.range.from)} – {fmtDate(sum.range.to)}</Muted> : null}
 
-      <Card style={{ marginTop: 12 }}>
-        <H2>Manage your account</H2>
-        <Muted style={{ marginBottom: 10 }}>Markups, sub-agents and staff, wallet top-up, reports, your website and the services shared with you are in the partner portal.</Muted>
-        <Button kind="ghost" title="Open partner portal" icon="open-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} />
-      </Card>
-      {sum?.range ? <Muted>Figures for {fmtDate(sum.range.from)} – {fmtDate(sum.range.to)}.</Muted> : null}
+        <SectionTitle title="Recent bookings" action="See all" onAction={() => router.navigate('/trips')} />
+        {recent === null ? <Skeleton h={64} r={14} /> : !recent.length ? <Muted>No bookings yet.</Muted> : (
+          <View style={[{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden' }, elevate(1)]}>
+            {recent.map((r, i) => { const k = MODULE_TO_SVC[r.module] || 'flight'; return (
+              <Pressable key={r.id} testID="partner-recent" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={({ pressed }) => [st.row, i > 0 && { borderTopWidth: 1, borderTopColor: C.hair }, pressed && { backgroundColor: C.hair }]}>
+                <View style={[st.quickIc, { width: 38, height: 38, backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={(SERVICES[k]?.icon || 'briefcase') as any} size={17} color={SVC_COLOR[k]} /></View>
+                <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{r.summary}</Text><Muted>{r.booking_code} · {fmtDate(r.booking_date)}</Muted></View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={{ fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
+              </Pressable>
+            ); })}
+          </View>
+        )}
+
+        <Card style={{ marginTop: 18 }}>
+          <H2>Manage your business</H2>
+          <Muted style={{ marginBottom: 12 }}>Markups, sub-agents and staff, wallet top-up, reports, your website and the services shared with you are in the partner portal.</Muted>
+          <Button kind="dark" title="Open partner portal" icon="open-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} />
+        </Card>
+      </View>
     </ScrollView>
   );
 }
 
 const st = StyleSheet.create({
-  kLbl: { color: '#cbd5e1', fontSize: 12 },
-  kVal: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg, borderRadius: 12, padding: 12, marginBottom: 12 },
-  kpi: { width: '47%', backgroundColor: '#f8fafc', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: C.line },
-  kpiV: { fontSize: 17, fontWeight: '800', color: C.ink, marginTop: 2 },
-  quick: { width: 96, height: 72, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.line },
+  hero: { backgroundColor: C.navy, paddingHorizontal: 16, paddingBottom: 44, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  av: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  walletBox: { flexDirection: 'row', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 14 },
+  kLbl: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  kVal: { color: '#fff', fontSize: 21, fontWeight: '800', marginTop: 2 },
+  quickWrap: { backgroundColor: '#fff', borderRadius: 20, padding: 12 },
+  quick: { width: '33.33%', alignItems: 'center', paddingVertical: 8 },
+  quickIc: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  alert: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg, borderRadius: 14, padding: 14, marginTop: 14 },
+  kpi: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 4 },
+  kpiV: { fontSize: 19, fontWeight: '800', color: C.ink, marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
 });

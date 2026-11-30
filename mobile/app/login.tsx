@@ -1,13 +1,17 @@
 // Sign in, create an account, or reset a forgotten password.
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../src/api';
 import * as WebBrowser from 'expo-web-browser';
 import { useApp } from '../src/store';
 import { isPartner, ROLE_LABEL } from '../src/roles';
-import { WEBSITE_URL } from '../src/config';
-import { Button, Card, Choice, H2, Input, Muted } from '../src/components/ui';
+import { WEBSITE_URL, WHITE_LABEL } from '../src/config';
+import { Button, Card, H2, Input, Muted, Segmented } from '../src/components/ui';
+import { C } from '../src/theme';
 
 export default function Login() {
   const { mode: m0, who: w0 } = useLocalSearchParams<{ mode?: string; who?: string }>();
@@ -21,6 +25,7 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [need2fa, setNeed2fa] = useState(false);
   const [busy, setBusy] = useState(false);
+  const ins = useSafeAreaInsets();
 
   const done = async (r: any) => {
     await signIn(r.token, r.user);
@@ -51,30 +56,53 @@ export default function Login() {
     setBusy(false);
   };
 
+  const P = who === 'partner';
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-        <Choice label="I am a" value={who} options={[['customer', 'Customer'], ['partner', 'Partner / Agent']]} onChange={(v) => { setWho(v as any); if (v === 'partner' && mode === 'register') setMode('login'); }} testID="auth-who" />
-        {who === 'customer' ? <Choice label="" value={mode === 'forgot' ? 'login' : mode} options={[['login', 'Sign in'], ['register', 'Create account']]} onChange={(v) => setMode(v as any)} testID="auth-mode" /> : null}
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <View style={{ backgroundColor: P ? C.navy : C.primary, paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 56, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              {brand.logo_url ? <View style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}><Image source={{ uri: brand.logo_url }} style={{ width: 110, height: 26 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>
+                : WHITE_LABEL ? <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{brand.name}</Text>
+                : <View style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}><Image source={require('../assets/logo.png')} style={{ width: 110, height: 26 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>}
+            </View>
+            <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} testID="login-close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color="#fff" /></Pressable>
+          </View>
+          <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 22, letterSpacing: -0.4 }} accessibilityRole="header">{mode === 'login' ? (P ? 'Partner sign in' : 'Welcome back') : mode === 'register' ? 'Create your account' : 'Reset your password'}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{P ? 'Agents, sub-agents, white-label and API partners and their staff. Same login as the partner portal.' : mode === 'register' ? 'Book faster, keep all your trips in one place and earn refunds to your wallet.' : `Sign in to ${brand.name} to see your trips and wallet.`}</Text>
+          <View style={{ marginTop: 18 }}>
+            <Segmented dark value={who} options={[['customer', 'Customer'], ['partner', 'Partner / Agent']]} onChange={(v) => { setWho(v as any); if (v === 'partner' && mode === 'register') setMode('login'); }} testID="auth-who" />
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: 16, marginTop: -34 }}>
         <Card>
-          <H2>{mode === 'login' ? (who === 'partner' ? 'Partner sign in' : `Sign in to ${brand.name}`) : mode === 'register' ? 'Create your account' : 'Reset your password'}</H2>
-          {who === 'partner' && mode === 'login' ? <Muted style={{ marginBottom: 10 }}>For travel agents, sub-agents, white-label partners, API partners and their staff. Use the same login as the partner portal.</Muted> : null}
-          {mode === 'register' ? <Input label="Full name" value={name} onChangeText={setName} autoComplete="name" testID="a-name" /> : null}
-          <Input label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="a-email" />
-          {mode === 'register' ? <Input label="Mobile (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" testID="a-phone" /> : null}
-          {mode !== 'forgot' ? <Input label={mode === 'register' ? 'Choose a password (8+ characters)' : 'Password'} value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} testID="a-password" /> : null}
-          {need2fa && mode === 'login' ? <Input label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} testID="a-2fa" /> : null}
-          <Button title={mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset link'} busy={busy} onPress={submit} testID="a-submit" />
-          {mode === 'login' ? <Button kind="link" title="Forgot password?" onPress={() => setMode('forgot')} style={{ marginTop: 8 }} /> : null}
-          {mode === 'forgot' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 8 }} /> : null}
+          {who === 'customer' && mode !== 'forgot' ? <View style={{ marginBottom: 14 }}><Segmented value={mode} options={[['login', 'Sign in'], ['register', 'Create account']]} onChange={(v) => setMode(v as any)} testID="auth-mode" /></View> : null}
+          {mode === 'forgot' ? <Muted style={{ marginBottom: 12 }}>Enter your email and we will send you a link to set a new password.</Muted> : null}
+          {mode === 'register' ? <Input label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" testID="a-name" /> : null}
+          <Input label="Email" icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="a-email" />
+          {mode === 'register' ? <Input label="Mobile (optional)" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" testID="a-phone" /> : null}
+          {mode !== 'forgot' ? <Input label={mode === 'register' ? 'Choose a password (8+ characters)' : 'Password'} icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} testID="a-password" /> : null}
+          {need2fa && mode === 'login' ? <Input label="6-digit code" icon="keypad-outline" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} testID="a-2fa" /> : null}
+          <Button kind={P ? 'dark' : 'primary'} title={mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset link'} busy={busy} onPress={submit} testID="a-submit" />
+          {mode === 'login' ? <Button kind="link" title="Forgot password?" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} /> : null}
+          {mode === 'forgot' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 8, alignSelf: 'center' }} /> : null}
         </Card>
-        {who === 'partner' ? (
+        {P ? (
           <Card>
             <H2>Not a partner yet?</H2>
-            <Muted style={{ marginBottom: 10 }}>Travel agents can apply with PAN, GSTIN and KYC documents. We review and set up your account, wallet and credit.</Muted>
+            <Muted style={{ marginBottom: 12 }}>Travel agents can apply with PAN, GSTIN and KYC documents. We review and set up your account, wallet and credit.</Muted>
             <Button kind="ghost" title="Become a partner" icon="briefcase-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/agent-signup`)} testID="become-partner" />
           </Card>
-        ) : <Muted>Booking flights, hotels, buses or holidays? You can also book as a guest without an account.</Muted>}
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 4 }}>
+            <Ionicons name="flash-outline" size={18} color={C.muted} />
+            <Muted style={{ flex: 1 }}>Booking flights, hotels, buses or holidays? You can also book as a guest without an account.</Muted>
+          </View>
+        )}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

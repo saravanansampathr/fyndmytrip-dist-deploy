@@ -1,117 +1,168 @@
-// Home: pick a service, search, popular searches, holiday packages, offers.
-import React, { useEffect, useState } from 'react';
+// Home: brand header with greeting and notifications, a grid of service
+// tiles, recent searches, offers, holiday packages and popular routes.
+import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { ORDER, POPULAR, SERVICES, defaults } from '../../src/services';
 import { flow, useApp } from '../../src/store';
-import { startSearch } from '../../src/nav';
+import { openSearch, startSearch } from '../../src/nav';
 import { money } from '../../src/money';
-import { SearchForm } from '../../src/components/SearchForm';
-import { Card, H2, Muted } from '../../src/components/ui';
-import { C } from '../../src/theme';
+import { Recent, describe, loadRecent } from '../../src/recent';
+import { loadInbox, offerTitle, seenIds } from '../../src/inbox';
+import { IconButton } from '../../src/components/Header';
+import { SectionTitle, Skeleton, Trust } from '../../src/components/ui';
+import { C, SVC_COLOR, elevate } from '../../src/theme';
 import { WHITE_LABEL } from '../../src/config';
 
-const HEAD: Record<string, string> = {
-  flight: 'Fly anywhere, for less', hotel: 'Stays you will love', bus: 'Your seat, your journey', cab: 'Outstation cabs, door to door',
-  holiday: 'Holidays, fully planned', cruise: 'Set sail', activity: 'Things to do', insurance: 'Travel protected', visa: 'Visas made simple',
-};
+const OFFER_BG = ['#1d4ed8', '#7c3aed', '#0f766e', '#be123c', '#b45309', '#0369a1'];
 
 export default function Home() {
-  const { brand, currency, services } = useApp();
+  const { brand, currency, services, user, partner } = useApp();
+  const ins = useSafeAreaInsets();
   const order = services ? ORDER.filter((k) => services.includes(k)) : ORDER;
   const { s: sParam } = useLocalSearchParams<{ s?: string }>();
-  const [svcKey, setSvc] = useState(sParam && SERVICES[sParam] ? sParam : 'flight');
-  useEffect(() => { if (sParam && SERVICES[sParam]) setSvc(sParam); }, [sParam]);
-  // If the chosen service is switched off for this account, fall back to the first one on.
-  useEffect(() => { if (order.length && !order.includes(svcKey)) setSvc(order[0]); }, [services]);
   const [pkgs, setPkgs] = useState<any[] | null>(null);
-  const [offers, setOffers] = useState<any[]>([]);
-  const svc = SERVICES[svcKey];
+  const [offers, setOffers] = useState<any[] | null>(null);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  const [unread, setUnread] = useState(0);
 
+  // "Book for a customer" on the partner dashboard opens that service's search.
+  useEffect(() => { if (sParam && SERVICES[sParam]) { router.setParams({ s: undefined } as any); openSearch(sParam); } }, [sParam]);
   useEffect(() => {
     api('GET', '/packages', { per_page: 6 }).then((r) => setPkgs(r.data || [])).catch(() => setPkgs([]));
     api('GET', '/coupons/active').then((r) => setOffers((r.data || []).slice(0, 6))).catch(() => setOffers([]));
   }, []);
+  useFocusEffect(useCallback(() => {
+    loadRecent().then((l) => setRecent(l.filter((r) => order.includes(r.svc))));
+    Promise.all([loadInbox(user), seenIds()]).then(([n, seen]) => setUnread(n.filter((x) => !seen.includes(x.id)).length)).catch(() => {});
+  }, [user?.id, services]));
 
-  const popular = (POPULAR[svcKey] || []).map((p) => {
-    const q = { ...defaults(svc) };
-    svc.fields.filter((f) => f.kind).forEach((f, i) => { if (p[i]) q[f.name] = p[i]; });
-    return { label: p.join(' → '), q };
-  });
+  const first = String(user?.name || '').split(' ')[0];
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const popular = (POPULAR.flight || []).map((p) => ({ label: p.join(' → '), q: { ...defaults(SERVICES.flight), origin: p[0], destination: p[1] } }));
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-        <View style={st.top}>
-          {brand.logo_url ? <Image source={{ uri: brand.logo_url }} style={{ width: 150, height: 38 }} resizeMode="contain" accessibilityLabel={brand.name} testID="brand-logo" />
-            : WHITE_LABEL ? <Text style={{ fontSize: 20, fontWeight: '800', color: C.primary }} testID="brand-name">{brand.name}</Text>
-            : <Image source={require('../../assets/logo.png')} style={{ width: 150, height: 38 }} resizeMode="contain" accessibilityLabel={brand.name} />}
-          <Text style={st.cur} accessibilityLabel={`Prices in ${currency}`}>{currency}</Text>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+        <View style={[st.hero, { paddingTop: ins.top + 10 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              {brand.logo_url ? <View style={st.logoPill}><Image source={{ uri: brand.logo_url }} style={{ width: 120, height: 28 }} resizeMode="contain" accessibilityLabel={brand.name} testID="brand-logo" /></View>
+                : WHITE_LABEL ? <Text style={st.brandName} testID="brand-name">{brand.name}</Text>
+                : <View style={st.logoPill}><Image source={require('../../assets/logo.png')} style={{ width: 120, height: 28 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>}
+            </View>
+            <Pressable onPress={() => router.navigate('/account')} style={st.cur} accessibilityRole="button" accessibilityLabel={`Prices in ${currency}. Change currency`} testID="home-currency"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{currency}</Text></Pressable>
+            <IconButton icon="notifications-outline" light label="Notifications" badge={unread} onPress={() => router.push('/notifications')} testID="home-bell" />
+          </View>
+          <Text style={st.greet} testID="home-greeting">{first ? `${greet}, ${first}` : greet}</Text>
+          <Text style={st.headline}>{partner ? 'Book for your customers' : 'Where would you like to go?'}</Text>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.svcRow}>
+
+        <View style={[st.grid, elevate(2)]} accessibilityRole="menu">
           {order.map((k) => (
-            <Pressable key={k} testID={`svc-${k}`} accessibilityRole="tab" accessibilityState={{ selected: k === svcKey }} onPress={() => setSvc(k)} style={[st.svc, k === svcKey && st.svcOn]}>
-              <Ionicons name={SERVICES[k].icon as any} size={22} color={k === svcKey ? '#fff' : C.primary} />
-              <Text style={[st.svcText, k === svcKey && { color: '#fff' }]}>{SERVICES[k].label}</Text>
+            <Pressable key={k} testID={`svc-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} onPress={() => openSearch(k)} style={({ pressed }) => [st.tile, pressed && { opacity: 0.7 }]}>
+              <View style={[st.tileIc, { backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={SERVICES[k].icon as any} size={22} color={SVC_COLOR[k]} /></View>
+              <Text style={st.tileT} numberOfLines={1}>{SERVICES[k].label}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
+
         <View style={{ paddingHorizontal: 16 }}>
-          <Text style={st.head}>{HEAD[svcKey]}</Text>
-          <Card>
-            <SearchForm key={svcKey} svc={svc} onSearch={(q) => startSearch(svcKey, q)} />
-          </Card>
-          <H2>Popular searches</H2>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-            {popular.map((p) => (
-              <Pressable key={p.label} onPress={() => startSearch(svcKey, p.q)} style={st.pop}><Text style={{ color: C.ink }}>{p.label}</Text></Pressable>
-            ))}
-          </View>
-          {!services || services.includes('holiday') ? (<>
-          <H2>Holiday packages</H2>
-          {pkgs === null ? <Muted>Loading packages…</Muted> : !pkgs.length ? <Muted>Packages are unavailable right now.</Muted> : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
-              {pkgs.map((p) => (
-                <Pressable key={p.slug} style={st.pkg} onPress={() => {
-                  flow.offers.holiday = pkgs; flow.query.holiday = { ...defaults(SERVICES.holiday) };
-                  router.push({ pathname: '/details', params: { svc: 'holiday', id: p.slug } });
-                }}>
-                  {p.cover_image_url ? <Image source={{ uri: p.cover_image_url }} style={st.pkgImg} /> : <View style={[st.pkgImg, { backgroundColor: '#fde2e8' }]} />}
-                  <View style={{ padding: 10 }}>
-                    <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{p.name}</Text>
-                    <Muted>{p.duration_nights}N/{p.duration_days}D · {p.destination_city || ''}</Muted>
-                    <Text style={{ fontWeight: '800', color: C.primary, marginTop: 4 }}>{money(p.sell_price, p.currency)}</Text>
-                  </View>
+          {recent.length ? (<>
+            <SectionTitle title="Recent searches" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+              {recent.map((r, i) => { const d = describe(r); return (
+                <Pressable key={i} testID="recent-card" accessibilityRole="button" accessibilityLabel={`Search again: ${d.title}, ${d.sub}`} onPress={() => startSearch(r.svc, r.q)} style={[st.recent, elevate(1)]}>
+                  <View style={[st.recentIc, { backgroundColor: SVC_COLOR[r.svc] + '18' }]}><Ionicons name={SERVICES[r.svc].icon as any} size={16} color={SVC_COLOR[r.svc]} /></View>
+                  <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{d.title}</Text><Text style={{ fontSize: 12, color: C.muted }} numberOfLines={1}>{d.sub}</Text></View>
                 </Pressable>
+              ); })}
+            </ScrollView>
+          </>) : null}
+
+          <SectionTitle title="Offers for you" action={!partner ? 'View all' : undefined} onAction={() => router.navigate('/offers')} testID="home-offers-all" />
+          {offers === null ? <Skeleton h={120} r={18} /> : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+              {(offers.length ? offers : [{ code: '', static: 'Book early', text: 'The best fares go first. Book 3+ weeks ahead.' }, { code: '', static: 'Pay your way', text: 'Cards, UPI, net banking or your wallet.' }]).map((o, i) => (
+                <View key={o.code || o.static} style={[st.offer, { backgroundColor: OFFER_BG[i % OFFER_BG.length] }]} testID="home-offer">
+                  <Ionicons name="pricetag" size={60} color="rgba(255,255,255,0.12)" style={{ position: 'absolute', right: -6, bottom: -8 }} />
+                  <Text style={st.offerBig}>{o.static || offerTitle(o)}</Text>
+                  <Text style={st.offerText} numberOfLines={2}>{o.text || (Number(o.min_booking_amount) ? `On bookings over ${money(o.min_booking_amount)}` : 'On your next booking')}</Text>
+                  {o.code ? <View style={st.code}><Text style={st.codeT}>{o.code}</Text></View> : null}
+                </View>
               ))}
             </ScrollView>
           )}
+
+          {!services || services.includes('holiday') ? (<>
+            <SectionTitle title="Holiday packages" action="See all" onAction={() => startSearch('holiday', defaults(SERVICES.holiday))} />
+            {pkgs === null ? <View style={{ flexDirection: 'row', gap: 12 }}><Skeleton h={190} w={210} r={18} /><Skeleton h={190} w={210} r={18} /></View> : !pkgs.length ? <Text style={{ color: C.muted }}>Packages are unavailable right now.</Text> : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 6 }}>
+                {pkgs.map((p) => (
+                  <Pressable key={p.slug} style={[st.pkg, elevate(1)]} testID="home-package" onPress={() => {
+                    flow.offers.holiday = pkgs; flow.query.holiday = { ...defaults(SERVICES.holiday) };
+                    router.push({ pathname: '/details', params: { svc: 'holiday', id: p.slug } });
+                  }}>
+                    {p.cover_image_url ? <Image source={{ uri: p.cover_image_url }} style={st.pkgImg} /> : <View style={[st.pkgImg, { backgroundColor: SVC_COLOR.holiday + '22', alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="umbrella" size={34} color={SVC_COLOR.holiday} /></View>}
+                    <View style={st.pkgBadge}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{p.duration_nights}N / {p.duration_days}D</Text></View>
+                    <View style={{ padding: 12 }}>
+                      <Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }} numberOfLines={1}>{p.name}</Text>
+                      <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={1}>{p.destination_city || p.route_summary || ''}</Text>
+                      <Text style={{ fontSize: 12, color: C.muted, marginTop: 6 }}>Starting from</Text>
+                      <Text style={{ fontWeight: '800', color: C.ink, fontSize: 17 }}>{money(p.sell_price, p.currency)}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
           </>) : null}
-          <H2 style={{ marginTop: 16 }}>Offers for you</H2>
-          {(offers.length ? offers.map((o) => [o.code, o.description || o.name || '']) : [['Book early', 'The best fares go first. Book 3+ weeks ahead.'], ['Pay your way', 'Cards, UPI, net banking or your wallet.']]).map(([a, b]) => (
-            <Card key={a} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <Ionicons name="pricetag" size={22} color={C.primary} />
-              <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', color: C.ink }}>{a}</Text><Muted>{b}</Muted></View>
-            </Card>
-          ))}
+
+          {order.includes('flight') ? (<>
+            <SectionTitle title="Popular flight routes" />
+            <View style={[st.list, elevate(1)]}>
+              {popular.map((p, i) => (
+                <Pressable key={p.label} onPress={() => startSearch('flight', p.q)} style={({ pressed }) => [st.route, i > 0 && { borderTopWidth: 1, borderTopColor: C.hair }, pressed && { backgroundColor: C.hair }]} testID="home-route">
+                  <Ionicons name="airplane-outline" size={18} color={SVC_COLOR.flight} />
+                  <Text style={{ flex: 1, fontWeight: '600', color: C.ink }}>{p.label}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={C.faint} />
+                </Pressable>
+              ))}
+            </View>
+          </>) : null}
+          <View style={{ marginTop: 18 }}><Trust /></View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
-  cur: { fontWeight: '700', color: C.navy, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
-  svcRow: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
-  svc: { alignItems: 'center', justifyContent: 'center', width: 82, height: 70, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, gap: 4 },
-  svcOn: { backgroundColor: C.primary, borderColor: C.primary },
-  svcText: { fontSize: 12, fontWeight: '600', color: C.ink },
-  head: { fontSize: 22, fontWeight: '800', color: C.ink, marginVertical: 10 },
-  pop: { backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8 },
-  pkg: { width: 200, backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.line },
-  pkgImg: { width: '100%', height: 110 },
+  hero: { backgroundColor: C.primary, paddingHorizontal: 16, paddingBottom: 64, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  logoPill: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  brandName: { fontSize: 22, fontWeight: '800', color: '#fff' },
+  cur: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(255,255,255,0.18)' },
+  greet: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 18 },
+  headline: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 2, letterSpacing: -0.3 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#fff', marginHorizontal: 16, marginTop: -44, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 4 },
+  tile: { width: '20%', alignItems: 'center', paddingVertical: 9 },
+  tileIc: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tileT: { fontSize: 11.5, fontWeight: '600', color: C.ink, marginTop: 6 },
+  recent: { width: 220, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, padding: 12 },
+  recentIc: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  offer: { width: 260, height: 132, borderRadius: 20, padding: 16, overflow: 'hidden' },
+  offerBig: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  offerText: { color: 'rgba(255,255,255,0.9)', fontSize: 13, marginTop: 4 },
+  code: { position: 'absolute', left: 16, bottom: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  codeT: { color: '#fff', fontWeight: '800', letterSpacing: 1 },
+  pkg: { width: 210, backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden' },
+  pkgImg: { width: '100%', height: 116 },
+  pkgBadge: { position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(15,23,42,0.7)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  list: { backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden' },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14 },
 });
