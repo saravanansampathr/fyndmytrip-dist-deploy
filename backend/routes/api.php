@@ -181,6 +181,10 @@ Route::middleware('tenant')->group(function () {
     // PlatformSettingsController::publicSettings()'s docblock for why this
     // is a separate no-auth route rather than relaxing /platform-settings.
     Route::get('/platform-settings/public', [PlatformSettingsController::class, 'publicSettings']);
+    // Quotation link a travel agent shares with a client (no sign-in).
+    Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1');
+    Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1');
+    Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:public-write');
 
     // The resolved tenant's own name/logo/theme for every pre-login or
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-
@@ -419,6 +423,15 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
+        // Quotations (agents, partners, staff): build, share, track.
+        Route::get('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'index']);
+        Route::post('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'store'])->middleware('throttle:60,1');
+        Route::get('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'show'])->whereNumber('id');
+        Route::put('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'update'])->whereNumber('id');
+        Route::delete('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'destroy'])->whereNumber('id');
+        Route::post('/quotes/{id}/duplicate', [\App\Http\Controllers\Api\QuoteController::class, 'duplicate'])->whereNumber('id');
+        Route::post('/quotes/{id}/send', [\App\Http\Controllers\Api\QuoteController::class, 'send'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::get('/quotes/{id}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'pdf'])->whereNumber('id');
         Route::get('/my-bookings/{booking}/manage', [\App\Http\Controllers\Api\ManageTripController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1');
         // Saved travellers (co-travellers) for one-tap checkout.

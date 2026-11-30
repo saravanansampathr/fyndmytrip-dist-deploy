@@ -132,5 +132,27 @@ return [
                 'body' => "Hello {{customer_name}},\n\nGood news. The lowest fare for {{trip}} on {{travel_date}} is now {{amount}} (it was {{old_amount}}).\n\nBook now: {{manage_url}}\n\nFares change quickly. To stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
             ],
         ],
+        'quote_shared' => [
+            'label' => 'Quotation shared with a client',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Your travel quote {{quote_code}}: {{trip}}',
+                'body' => "Hello {{customer_name}},\n\nThank you for planning your trip with us. Here is the quote you asked for.\n\nTrip: {{trip}}\nQuote: {{quote_code}}\nTotal: {{amount}}\nValid until: {{valid_until}}\n\nView and accept: {{quote_url}}\n\nPrices are confirmed at the time of booking. Reply to this email or call us with any questions.\n\n{{brand_name}}",
+            ],
+            'sms' => [
+                'body' => "{{brand_name}}: your quote {{quote_code}} for {{trip}} is {{amount}}. View and accept: {{quote_url}}",
+            ],
+            'whatsapp' => [
+                'body' => "Hello {{customer_name}}, your quote {{quote_code}} for {{trip}} is {{amount}} (valid until {{valid_until}}). View and accept: {{quote_url}}",
+            ],
+        ],
+        'quote_response' => [
+            'label' => 'Client accepted or declined a quote',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Quote {{quote_code}} {{decision}} by {{customer_name}}',
+                'body' => "Quote {{quote_code}} ({{trip}}) was {{decision}} by {{customer_name}}.\n\nChosen: {{chosen}}\nTotal: {{amount}}\nPhone: {{customer_phone}}\nMessage: {{customer_message}}\n\nOpen the quote: {{manage_url}}\n\n{{brand_name}}",
+            ],
+        ],
     ],
 ];
