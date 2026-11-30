@@ -18,6 +18,12 @@ return [
     // production unless explicitly switched on (e.g. on the demo server).
     'allow_simulated_payments' => env('PAYMENTS_ALLOW_SIMULATED', env('APP_ENV', 'production') !== 'production'),
 
+    // The instant "Top up (demo)" wallet button credits money without any
+    // payment. Kept separate from simulated payments so the demo server can
+    // take test bookings (PAYMENTS_ALLOW_SIMULATED=true) while wallets are
+    // still only funded through offline payment requests reviewed by staff.
+    'allow_free_wallet_topup' => (bool) env('WALLET_ALLOW_FREE_TOPUP', env('APP_ENV', 'production') !== 'production'),
+
     // How long a second payment/confirm request for the same booking waits
     // for the first to finish before getting "already being processed".
     'booking_lock_wait_seconds' => (int) env('SECURITY_BOOKING_LOCK_WAIT', 10),

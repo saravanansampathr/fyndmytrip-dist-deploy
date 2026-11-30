@@ -37,8 +37,12 @@ class SecurityAudit
 
         $sim = (bool) config('security.allow_simulated_payments');
         $add($sim && $prod ? 'fail' : ($sim ? 'warn' : 'ok'), 'simulated_payments', $sim
-            ? 'Simulated payments are ON: bookings without gateway keys are confirmed and wallets topped up with no money taken. Only for the demo site (PAYMENTS_ALLOW_SIMULATED=false on live).'
+            ? 'Simulated payments are ON: bookings without gateway keys are confirmed with no money taken. Only for the demo site (PAYMENTS_ALLOW_SIMULATED=false on live).'
             : 'Simulated payments are off.');
+        $topup = $sim && (bool) config('security.allow_free_wallet_topup');
+        $add($topup && $prod ? 'fail' : ($topup ? 'warn' : 'ok'), 'free_topup', $topup
+            ? 'Instant wallet top-up is ON: anyone can add wallet money without paying. Set WALLET_ALLOW_FREE_TOPUP=false.'
+            : 'Wallets are only funded through payments or approved offline requests.');
 
         $origins = (array) config('cors.allowed_origins');
         $add(in_array('*', $origins, true) ? 'fail' : 'ok', 'cors', in_array('*', $origins, true)

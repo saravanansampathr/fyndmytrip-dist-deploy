@@ -78,7 +78,7 @@ class WalletController extends Controller
         // This credits the wallet without taking any money (demo only). On a
         // live server wallets are funded through Offline payments (bank
         // transfer, reviewed by staff) until a gateway top-up is built.
-        if (! config('security.allow_simulated_payments')) {
+        if (! config('security.allow_simulated_payments') || ! config('security.allow_free_wallet_topup')) {
             \App\Support\Security\SecurityEvents::record('free_topup_blocked', ['amount' => $data['amount']], $request->user()->id, $request->user()->tenant_id);
 
             return response()->json([
