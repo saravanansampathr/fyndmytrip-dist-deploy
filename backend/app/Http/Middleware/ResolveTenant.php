@@ -59,6 +59,28 @@ class ResolveTenant
         return $next($request);
     }
 
+    /**
+     * The storefront's hostname. A browser cannot fake its Origin header,
+     * so when there is one the X-Storefront-Host header must name the same
+     * site (otherwise a page on one site could act as another account's
+     * storefront). Server-to-server and app calls send no Origin.
+     */
+    public static function storefrontHost(Request $request): string
+    {
+        $claimed = strtolower(trim((string) $request->header('X-Storefront-Host')));
+        $claimed = preg_replace('/:\d+$/', '', $claimed);
+        $origin = $request->headers->get('Origin');
+        $originHost = $origin ? strtolower((string) parse_url($origin, PHP_URL_HOST)) : '';
+
+        if ($claimed !== '' && preg_match('/^[a-z0-9.-]{1,253}$/', $claimed)) {
+            if ($originHost === '' || $originHost === $claimed) {
+                return $claimed;
+            }
+        }
+
+        return $originHost !== '' ? $originHost : $request->getHost();
+    }
+
     protected function resolveTenantFromHost(Request $request): ?Tenant
     {
         // The storefront (e.g. demo.fyndmytrip.in, or a White-Label Partner's
@@ -78,7 +100,7 @@ class ResolveTenant
         // grant access to any other tenant's authenticated/private data,
         // and a header naming an unknown domain just falls through to the
         // Master tenant below, same as today.
-        $host = $request->header('X-Storefront-Host') ?: $request->getHost();
+        $host = self::storefrontHost($request);
 
         $tenant = Tenant::query()->where('custom_domain', $host)->first();
 

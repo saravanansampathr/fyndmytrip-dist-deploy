@@ -51,6 +51,7 @@ class PartnerApiController extends Controller
 
         $credential = ApiPartnerCredential::withoutTenantScope()->where('client_id', $data['client_id'])->first();
         if (! $credential || ! $credential->is_active || ! Hash::check($data['client_secret'], $credential->client_secret_hash)) {
+            \App\Support\Security\SecurityEvents::record('partner_key_bad', ['client_id' => mb_substr((string) $data['client_id'], 0, 80)], null, $credential?->tenant_id);
             return response()->json(['message' => 'Invalid client_id or client_secret.'], 401);
         }
 
