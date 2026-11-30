@@ -195,7 +195,26 @@ class NotificationService
         $rows = NotificationGatewayConfig::query()->where('channel', $channel)->where('is_active', true)
             ->where(fn ($q) => $q->whereIn('tenant_id', $ids ?: [0])->orWhereNull('tenant_id'))->get();
 
+        // Each partner level chose "platform" (skip its own rows and look
+        // further up) or "own" (only its own tested keys are used).
+        $settings = app(\App\Domains\Payments\Services\PartnerGatewaySettings::class);
+        $levels = [];
+        for ($t = $tenant, $guard = 0; $t && $guard < 10; $t = $t->parent, $guard++) {
+            $levels[$t->id] = $t;
+        }
         foreach ([...$ids, null] as $tid) {
+            $level = $tid !== null ? ($levels[$tid] ?? null) : null;
+            if ($level && $settings->isPartner($level)) {
+                if (! $settings->usesOwn($level, $channel)) {
+                    continue;
+                }
+                if ($own = $rows->first(fn ($r) => $r->tenant_id === $tid && $r->verified_at !== null
+                    && in_array($r->provider, \App\Domains\Payments\Services\PartnerGatewaySettings::OWN_PROVIDERS[$channel] ?? [], true))) {
+                    return $own;
+                }
+
+                continue;
+            }
             if ($row = $rows->first(fn ($r) => $r->tenant_id === $tid)) {
                 return $row;
             }

@@ -117,6 +117,7 @@ class PaymentGatewayConfigController extends Controller
         }
 
         $paymentGatewayConfig->update($data);
+        app(\App\Domains\Payments\Services\PartnerGatewaySettings::class)->fallBackIfBroken(\App\Domains\Tenancy\Models\Tenant::find($paymentGatewayConfig->tenant_id), 'payment');
 
         return response()->json(['data' => $this->masked($paymentGatewayConfig->fresh())]);
     }
@@ -128,6 +129,7 @@ class PaymentGatewayConfigController extends Controller
         $this->authorizeAccess($user, $paymentGatewayConfig);
 
         $paymentGatewayConfig->delete();
+        app(\App\Domains\Payments\Services\PartnerGatewaySettings::class)->fallBackIfBroken(\App\Domains\Tenancy\Models\Tenant::find($paymentGatewayConfig->tenant_id), 'payment');
 
         return response()->json(null, 204);
     }

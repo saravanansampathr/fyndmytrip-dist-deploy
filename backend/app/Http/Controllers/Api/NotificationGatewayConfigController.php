@@ -112,6 +112,7 @@ class NotificationGatewayConfigController extends Controller
         }
 
         $notificationGatewayConfig->update($data);
+        app(\App\Domains\Payments\Services\PartnerGatewaySettings::class)->fallBackIfBroken(\App\Domains\Tenancy\Models\Tenant::find($notificationGatewayConfig->tenant_id), $notificationGatewayConfig->channel);
 
         return response()->json(['data' => $this->masked($notificationGatewayConfig->fresh())]);
     }
@@ -123,6 +124,7 @@ class NotificationGatewayConfigController extends Controller
         $this->authorizeAccess($user, $notificationGatewayConfig);
 
         $notificationGatewayConfig->delete();
+        app(\App\Domains\Payments\Services\PartnerGatewaySettings::class)->fallBackIfBroken(\App\Domains\Tenancy\Models\Tenant::find($notificationGatewayConfig->tenant_id), $notificationGatewayConfig->channel);
 
         return response()->json(null, 204);
     }

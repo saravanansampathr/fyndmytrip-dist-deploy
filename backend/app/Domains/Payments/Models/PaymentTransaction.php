@@ -39,6 +39,8 @@ class PaymentTransaction extends Model
         'gateway_order_id',
         'gateway_payment_id',
         'is_live',
+        'gateway_config_id',
+        'collected_by',
     ];
 
     protected $casts = [

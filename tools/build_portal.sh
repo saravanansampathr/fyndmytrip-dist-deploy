@@ -17,6 +17,8 @@ fi
 # B2B page), then the pre-rendered SEO pages, sitemap, robots.txt, .htaccess.
 # Partner finance page (must run before booking-ux, which renames the bundle).
 python3 "$ROOT/tools/partner-finance/patch_partner_finance.py" "$TMP/out"
+# Payment & SMS gateways: each partner uses ours or its own (before booking-ux too).
+python3 "$ROOT/tools/partner-gateways/patch_partner_gateways.py" "$TMP/out"
 python3 "$ROOT/tools/booking-ux/patch_booking_ux.py" "$TMP/out"
 # Accounts & inventory: share inventories with each account, monitor them.
 python3 "$ROOT/tools/accounts-hub/patch_accounts.py" "$TMP/out"

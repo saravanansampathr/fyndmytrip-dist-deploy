@@ -62,7 +62,7 @@ class PaymentCheckoutController extends Controller
     {
         $txn = PaymentTransaction::withoutTenantScope()->findOrFail($transaction);
         $this->bookingFor($request->user(), (int) $txn->booking_id);
-        $config = $txn->gateway ? $this->client->configFor($txn->gateway, Tenant::find($txn->tenant_id)) : null;
+        $config = $txn->gateway ? $this->client->configForTransaction($txn) : null;
 
         return response()->json(['data' => [
             'paid' => $txn->status === PaymentTransaction::STATUS_SUCCESS || ($config && $txn->gateway_order_id && $this->client->sessionPaid($config, $txn)),
@@ -94,7 +94,9 @@ class PaymentCheckoutController extends Controller
             return response()->json(['received' => true]); // not ours, or a test ping
         }
 
-        $config = $this->client->configFor($gateway, Tenant::find($txn->tenant_id));
+        // Checked with the webhook secret of the account that opened this
+        // order (ours or that partner's own), never another tenant's.
+        $config = $txn->gateway === $gateway ? $this->client->configForTransaction($txn) : null;
         $secret = (string) ($config?->credentials_encrypted['webhook_secret'] ?? '');
         if (! $this->client->verifyWebhook($gateway, $payload, $signature, $secret)) {
             Log::warning("Rejected {$gateway} webhook for order {$orderId}: bad or missing signature.");
