@@ -40,6 +40,11 @@ def brandify(s):
         lit = m.group(0)
         if lit == '`FyndMyTrip`' or any(k in lit for k in KEEP):
             return lit
+        # A match with a line break or a JSON key is not a template literal
+        # but the code between two literals (e.g. the FMT_SEO page titles);
+        # rewriting it would print a literal "${fmtBN()}" in those titles.
+        if '\n' in lit or '":"' in lit:
+            return lit
         count += lit.count('FyndMyTrip')
         return lit.replace('FyndMyTrip', '${fmtBN()}')
     s = re.sub(r'`[^`$\\]*FyndMyTrip[^`$\\]*`', rep, s)
@@ -59,7 +64,7 @@ def main():
 
     # White-label: visible "FyndMyTrip" text follows the tenant's name.
     s, n_brand = brandify(s)
-    assert n_brand > 60, n_brand
+    assert n_brand > 40, n_brand
 
     src = (HERE / 'ota_ui.src.js').read_text(encoding='utf-8').strip()
     s = sub_once(s, 'function Use(){', src + '\nfunction Use(){')

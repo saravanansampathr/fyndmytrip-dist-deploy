@@ -136,6 +136,8 @@
             <td style="width: 60%;">
                 @if($logo ?? null)
                     <img src="{{ $logo }}" class="logo-img">
+                @elseif(!empty($partnerIssued))
+                    <div class="brand-name" style="color:#0b2545;">{{ $brandName }}</div>
                 @else
                     <div class="brand-name"><span class="fynd">fynd</span><span class="my">my</span><span class="trip">trip</span></div>
                     <div class="brand-tag">A venture by Afynd</div>
@@ -146,10 +148,14 @@
                     <strong>{{ $brandName }}</strong><br>
                     @if($tenant?->business_address)
                         {{ $tenant->business_address }}<br>
-                    @else
+                    @elseif(empty($partnerIssued))
                         3rd Floor, No.17/A2, Daaru Complex, Gandhi Road, Alwarthirunagar, Chennai 600087<br>
                     @endif
+                    @if(empty($partnerIssued))
                     Tel: {{ $tenant?->support_phone ?? '9841811880' }} · {{ $tenant?->support_email ?? 'care@fyndmytrip.com' }}
+                    @elseif($tenant?->support_phone || $tenant?->support_email)
+                    Tel: {{ $tenant?->support_phone }} @if($tenant?->support_phone && $tenant?->support_email) · @endif {{ $tenant?->support_email }}
+                    @endif
                     @if(!empty($gst['seller_gstin']))
                         <br>GSTIN: {{ $gst['seller_gstin'] }}
                     @elseif($tenant?->business_registration_no)
@@ -163,7 +169,7 @@
     <table class="invoice-title-row">
         <tr>
             <td style="width: 50%;">
-                <div class="invoice-title">{{ !empty($creditNote) ? 'Credit Note' : 'Tax Invoice' }}</div>
+                <div class="invoice-title">{{ !empty($creditNote) ? 'Credit Note' : ($documentTitle ?? 'Tax Invoice') }}</div>
             </td>
             <td style="width: 50%;">
                 <div class="invoice-meta">
@@ -236,7 +242,7 @@
                 </tr>
             @endforeach
             <tr class="total">
-                <td>{{ !empty($creditNote) ? 'Total Amount Credited' : 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')' }}</td>
+                <td>{{ !empty($creditNote) ? 'Total Amount Credited' : ($totalLabel ?? 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')') }}</td>
                 <td class="amount">{{ $booking->currency }} {{ number_format($total, 2) }}</td>
             </tr>
             @if(!empty($foreignCharge))
@@ -247,6 +253,23 @@
             @endif
         </tbody>
     </table>
+
+    @if(!empty($summaryRows))
+    <table class="line-items" style="margin-top: 14px;">
+        <thead><tr><th>Commission and tax deducted</th><th class="amount">Amount</th></tr></thead>
+        <tbody>
+            @foreach($summaryRows as $row)
+                <tr @if(!empty($row['strong'])) class="total" @endif>
+                    <td>{{ $row['label'] }}</td>
+                    <td class="amount">{{ $row['amount'] < 0 ? '−' : '' }}{{ $booking->currency }} {{ number_format(abs($row['amount']), 2) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+    @endif
+    @if(!empty($footNote))
+        <p style="font-size: 10px; color: #475569; margin-top: 8px;">{{ $footNote }}</p>
+    @endif
 
     <ol class="notes">
         <li>This invoice is generated electronically and is valid without a signature.</li>

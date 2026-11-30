@@ -1,24 +1,63 @@
-// Brand colours and spacing. The main colour comes from the build settings
-// (app.json extra.primaryColor, or APP_PRIMARY_COLOR for a white-label app).
+// Design tokens for the app: brand colour, neutrals, radius, elevation and
+// type scale. The main colour comes from the build settings (app.json
+// extra.primaryColor, or APP_PRIMARY_COLOR for a white-label app), so a
+// partner's own app is painted in their colour everywhere.
 import Constants from 'expo-constants';
+import { Platform, ViewStyle } from 'react-native';
 
-const brand = String((Constants.expoConfig?.extra as any)?.primaryColor || '#ff234f');
+const raw = String((Constants.expoConfig?.extra as any)?.primaryColor || '#ff234f');
+const brand = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#ff234f';
+
+/** Mix a hex colour with white (t > 0) or black (t < 0). */
+export function shade(hex: string, t: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t)));
+  return '#' + ch.map((c) => c.toString(16).padStart(2, '0')).join('');
+}
 
 export const C = {
-  primary: /^#[0-9a-fA-F]{6}$/.test(brand) ? brand : '#ff234f',
-  primaryDark: '#d81b42',
+  primary: brand,
+  primaryDark: shade(brand, -0.18),
+  primarySoft: shade(brand, 0.9),
+  primaryTint: shade(brand, 0.95),
   ink: '#0f172a',
   text: '#1e293b',
   muted: '#64748b',
-  line: '#e2e8f0',
-  bg: '#f6f7fb',
+  faint: '#94a3b8',
+  line: '#e7eaf0',
+  hair: '#f1f3f7',
+  bg: '#f3f5f9',
   card: '#ffffff',
-  ok: '#16a34a',
+  ok: '#15803d',
   okBg: '#dcfce7',
   warn: '#b45309',
   warnBg: '#fef3c7',
   err: '#dc2626',
   errBg: '#fee2e2',
-  navy: '#1d2b53',
+  navy: '#14213d',
+  navySoft: '#22325a',
+  gold: '#f5b301',
 };
-export const R = 12;
+
+export const R = 16;
+
+/** Soft card shadow that looks the same on iOS, Android and web. */
+export const elevate = (level = 1): ViewStyle => Platform.select({
+  android: { elevation: level * 2 },
+  default: { shadowColor: '#0f172a', shadowOpacity: 0.06 + level * 0.02, shadowRadius: 6 + level * 4, shadowOffset: { width: 0, height: level * 2 } },
+}) as ViewStyle;
+
+export const T = {
+  display: { fontSize: 26, fontWeight: '800' as const, color: C.ink, letterSpacing: -0.4 },
+  title: { fontSize: 20, fontWeight: '800' as const, color: C.ink, letterSpacing: -0.2 },
+  h: { fontSize: 17, fontWeight: '700' as const, color: C.ink },
+  body: { fontSize: 15, color: C.text },
+  small: { fontSize: 13, color: C.muted },
+  tiny: { fontSize: 11, color: C.muted, fontWeight: '600' as const, letterSpacing: 0.3, textTransform: 'uppercase' as const },
+};
+
+/** One colour per service for tiles and trip cards. */
+export const SVC_COLOR: Record<string, string> = {
+  flight: '#2563eb', hotel: '#9333ea', bus: '#ea580c', cab: '#0d9488', holiday: '#db2777',
+  cruise: '#0284c7', activity: '#65a30d', insurance: '#4f46e5', visa: '#ca8a04',
+};

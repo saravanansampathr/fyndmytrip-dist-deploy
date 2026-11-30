@@ -166,6 +166,7 @@ class CommissionService
         }
 
         $isInternational = (bool) $booking->is_international;
+        $product = \App\Domains\Pricing\Services\ProductMatch::forBooking($booking);
 
         $rules = CommissionRule::withoutTenantScope()
             ->whereIn('tenant_id', $ancestorIds)
@@ -175,15 +176,26 @@ class CommissionService
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()))
             ->where(fn ($q) => $q->whereNull('module')->orWhere('module', $booking->module))
             ->get()
-            ->filter(function (CommissionRule $r) use ($isInternational) {
+            ->filter(function (CommissionRule $r) use ($isInternational, $booking, $tenant, $product) {
                 if ($r->booking_scope === CommissionRule::SCOPE_DOMESTIC && $isInternational) {
                     return false;
                 }
+                if ($r->booking_scope === CommissionRule::SCOPE_INTERNATIONAL && ! $isInternational) {
+                    return false;
+                }
+                // Targeted rules: one account, one supplier, one airline / operator / hotel.
+                if ($r->target_tenant_id !== null && (int) $r->target_tenant_id !== (int) $tenant->id) {
+                    return false;
+                }
+                if ($r->supplier_code !== null && strtoupper((string) $r->supplier_code) !== strtoupper((string) $booking->supplier_code)) {
+                    return false;
+                }
 
-                return ! ($r->booking_scope === CommissionRule::SCOPE_INTERNATIONAL && ! $isInternational);
+                return \App\Domains\Pricing\Services\ProductMatch::matches($r->product_codes, $product);
             })
-            // A module-specific rule wins over a null-module (every module) rule from the same tenant.
-            ->sortByDesc(fn (CommissionRule $r) => $r->module !== null ? 1 : 0);
+            // Within one tenant the most specific rule wins: account > airline/operator/hotel >
+            // service > supplier > domestic/international; ties go to the newest rule.
+            ->sortByDesc(fn (CommissionRule $r) => [self::specificity($r), $r->id]);
 
         $byTenant = $rules->groupBy('tenant_id')->map(fn ($group) => $group->first());
 
@@ -194,6 +206,15 @@ class CommissionService
         }
 
         return null;
+    }
+
+    public static function specificity(CommissionRule $r): int
+    {
+        return ($r->target_tenant_id !== null ? 16 : 0)
+            + (! empty($r->product_codes) ? 8 : 0)
+            + ($r->module !== null ? 4 : 0)
+            + ($r->supplier_code !== null ? 2 : 0)
+            + ($r->booking_scope !== CommissionRule::SCOPE_BOTH ? 1 : 0);
     }
 
     public function computeAmount(CommissionRule $rule, Booking $booking): string

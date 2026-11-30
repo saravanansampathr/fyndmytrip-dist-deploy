@@ -290,6 +290,7 @@ class HotelBookingController extends Controller
                 // Same domestic-only convention store() above already uses.
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? null,
             ]);
 
             return array_merge($item, $pricing);
@@ -448,6 +449,7 @@ class HotelBookingController extends Controller
             'destination' => $segment['origin'] ?? null,
             'is_international' => false,
             'supplier_code' => $data['supplier_code'],
+            'carrier' => $segment['carrier_or_provider'] ?? null,
         ]);
 
         $booking = Booking::create([

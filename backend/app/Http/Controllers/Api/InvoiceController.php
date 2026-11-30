@@ -130,15 +130,93 @@ class InvoiceController extends Controller
             }
         }
 
+        // Two invoices for partner bookings (agents, sub-agents, white-label,
+        // API partners): ?copy=customer is what THEIR customer pays (the
+        // partner's own markup and our fee folded into the fare, issued in
+        // the partner's name); ?copy=partner is the partner's own invoice
+        // from us with the fee, GST, commission earned and TDS.
+        $copy = $creditNote ? null : $request->query('copy');
+        $documentTitle = null;
+        $totalLabel = null;
+        $summaryRows = [];
+        $footNote = null;
+        $total = $creditNote ? (float) $creditNote->amount : (float) $bookingModel->total_amount;
+        $invoiceNumber = $creditNote ? $creditNote->number : $document->number;
+        $brandName = $issuingTenant?->legal_name ?? $issuingTenant?->name ?? 'FyndMyTrip';
+        $logo = PdfBranding::resolveLogo($issuingTenant);
+        $brandTenant = $issuingTenant;
+        if (in_array($copy, ['customer', 'partner'], true) && \App\Support\CustomerFare::isB2B($bookingModel)) {
+            abort_if($user->role === User::ROLE_CUSTOMER, 403, 'Only the partner can download this copy.');
+            $own = app(\App\Domains\Pricing\Services\OwnMarkupService::class)->forBooking($bookingModel);
+            $ownAmount = (float) $own['amount'];
+            $credit = \App\Domains\Commission\Models\CommissionCredit::query()->where('booking_id', $bookingModel->id)->first();
+            $commissionGross = (float) ($credit?->gross_amount ?? $credit?->amount ?? 0);
+            $tdsAmount = (float) ($credit?->tds_amount ?? 0);
+            $commissionNet = (float) ($credit?->amount ?? 0);
+
+            if ($copy === 'customer') {
+                // The traveller's invoice: B2C display rule — one Base Fare with
+                // every markup (ours and the partner's) and our GST inside it,
+                // plus the airline's own taxes. Issued by the partner.
+                $asDirect = $bookingModel->replicate();
+                $asDirect->channel = Booking::CHANNEL_DIRECT;
+                $lineItems = \App\Support\CustomerFare::rows($asDirect, 'Base Fare');
+                $lineItems[0]['amount'] = round($lineItems[0]['amount'] + $ownAmount, 2);
+                $total = round((float) $bookingModel->total_amount + $ownAmount, 2);
+                $lead = $bookingModel->passengers()->orderBy('id')->first();
+                $billTo = [
+                    'name' => $lead ? trim(($lead->name ?: trim(($lead->first_name ?? '').' '.($lead->last_name ?? '')))) : 'Traveller',
+                    'email' => $bookingModel->contact_email,
+                    'phone' => $bookingModel->contact_phone,
+                    'address' => null,
+                    'registration_no' => null,
+                ];
+                $billToLabel = 'Customer';
+                $partnerGstin = \App\Domains\Booking\Services\GstService::gstin($issuingTenant?->business_registration_no);
+                $gstDetails = ['seller_gstin' => $partnerGstin, 'buyer_gstin' => null, 'place_of_supply' => null, 'sac' => $gstDetails['sac'], 'inter_state' => false, 'lines' => []];
+                $documentTitle = 'Invoice';
+                // The partner's own logo only; never ours on their customer's invoice.
+                $logo = $issuingTenant?->logo_url ? PdfBranding::resolveLogo($issuingTenant) : null;
+                $invoiceNumber = 'CI-'.($bookingModel->booking_code ?? $bookingModel->booking_reference);
+                $footNote = 'Fare includes all service charges and applicable taxes.';
+            } else {
+                // The partner's invoice from us: fare, airline taxes, our fee
+                // with GST (input tax credit), then commission and TDS.
+                $master = Tenant::query()->where('type', Tenant::TYPE_MASTER)->first();
+                $brandTenant = $master ?? $issuingTenant;
+                $brandName = $master?->legal_name ?? $master?->name ?? 'FyndMyTrip';
+                $logo = PdfBranding::resolveLogo($brandTenant);
+                $documentTitle = 'Partner Invoice';
+                $totalLabel = 'Total Amount (amount payable)';
+                $tdsRate = $credit?->tds_rate;
+                $summaryRows = [
+                    ['label' => 'Commission earned', 'amount' => $commissionGross],
+                    ['label' => 'Less TDS u/s 194H'.($tdsRate ? ' @ '.rtrim(rtrim(number_format((float) $tdsRate, 2), '0'), '.').'%' : '').($credit?->pan ? ' (PAN '.$credit->pan.')' : ''), 'amount' => -$tdsAmount],
+                    ['label' => 'Net commission credited to your wallet', 'amount' => $commissionNet],
+                    ['label' => 'Your net cost for this booking', 'amount' => round((float) $bookingModel->total_amount - $commissionNet, 2), 'strong' => true],
+                    ['label' => 'Your markup to the customer', 'amount' => $ownAmount],
+                    ['label' => 'Customer invoice total', 'amount' => round((float) $bookingModel->total_amount + $ownAmount, 2)],
+                    ['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount + $commissionNet, 2), 'strong' => true],
+                ];
+                $footNote = $credit ? null : 'No commission has been credited for this booking yet (it is credited when the booking is ticketed and a commission rule applies).';
+            }
+        }
+
         $pdf = Pdf::loadView('pdf.invoice', [
             'booking' => $bookingModel,
-            'invoiceNumber' => $creditNote ? $creditNote->number : $document->number,
+            'invoiceNumber' => $invoiceNumber,
+            'documentTitle' => $documentTitle,
+            'totalLabel' => $totalLabel,
+            'summaryRows' => $summaryRows,
+            'footNote' => $footNote,
+            // The customer copy is the partner's document: no FyndMyTrip contact fallbacks.
+            'partnerIssued' => $documentTitle === 'Invoice',
             'invoiceDate' => ($creditNote ? $creditNote->issued_at : $document->issued_at)->format('d M Y'),
             'creditNote' => $creditNote,
             'originalInvoiceNumber' => $document->number,
-            'brandName' => $issuingTenant?->legal_name ?? $issuingTenant?->name ?? 'FyndMyTrip',
-            'logo' => PdfBranding::resolveLogo($issuingTenant),
-            'tenant' => $issuingTenant,
+            'brandName' => $brandName,
+            'logo' => $logo,
+            'tenant' => $brandTenant,
             'socialLinks' => PdfBranding::socialLinks($issuingTenant),
             'qrDataUri' => PdfBranding::qrDataUri($issuingTenant),
             'playStoreUrl' => PdfBranding::appLinks($issuingTenant)['play_store_url'],
@@ -148,7 +226,7 @@ class InvoiceController extends Controller
             'billToLabel' => $billToLabel,
             'gst' => $gstDetails,
             'lineItems' => $lineItems,
-            'total' => $creditNote ? (float) $creditNote->amount : (float) $bookingModel->total_amount,
+            'total' => $total,
             // Paid by card in the customer's own currency: show what was charged.
             'foreignCharge' => \App\Domains\Payments\Models\PaymentTransaction::query()
                 ->where('booking_id', $bookingModel->id)->where('status', 'success')
@@ -156,7 +234,7 @@ class InvoiceController extends Controller
                 ->latest('id')->first(),
         ])->setPaper('a4');
 
-        $filename = ($bookingModel->booking_code ?? $bookingModel->booking_reference).($creditNote ? '-credit-note.pdf' : '-invoice.pdf');
+        $filename = ($bookingModel->booking_code ?? $bookingModel->booking_reference).($creditNote ? '-credit-note.pdf' : ($documentTitle === 'Partner Invoice' ? '-partner-invoice.pdf' : ($documentTitle === 'Invoice' ? '-customer-invoice.pdf' : '-invoice.pdf')));
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }

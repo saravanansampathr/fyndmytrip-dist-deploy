@@ -15,6 +15,8 @@ if [ -f "$ROOT/tools/fare-display-patch/patch_fare_display.py" ]; then
 fi
 # Booking flow upgrade (confirmation, trust, mobile pay bar, landing pages,
 # B2B page), then the pre-rendered SEO pages, sitemap, robots.txt, .htaccess.
+# Partner finance page (must run before booking-ux, which renames the bundle).
+python3 "$ROOT/tools/partner-finance/patch_partner_finance.py" "$TMP/out"
 python3 "$ROOT/tools/booking-ux/patch_booking_ux.py" "$TMP/out"
 # Accounts & inventory: share inventories with each account, monitor them.
 python3 "$ROOT/tools/accounts-hub/patch_accounts.py" "$TMP/out"

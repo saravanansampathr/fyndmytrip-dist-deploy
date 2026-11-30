@@ -9,8 +9,8 @@ import { api } from '../src/api';
 import { SERVICES } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { money } from '../src/money';
-import { Button, Card, Choice, DateField, Empty, H2, Input, Muted, Steps, Trust } from '../src/components/ui';
-import { C } from '../src/theme';
+import { Button, Card, Choice, DateField, Empty, H2, Input, Muted, StickyBar, Steps, Trust } from '../src/components/ui';
+import { C, SVC_COLOR } from '../src/theme';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
@@ -59,12 +59,13 @@ export default function Travellers() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <Steps at={1} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Card style={{ backgroundColor: '#fff7f9' }}>
-          <Text style={{ fontWeight: '700', color: C.ink }}>{svc.title(pick.offer)}</Text>
-          <Muted>{svc.subtitle(pick.offer)}</Muted>
-          {pick.extra?.seats?.length ? <Text style={{ marginTop: 4 }}>Seats: <Text style={{ fontWeight: '700' }}>{pick.extra.seats.join(', ')}</Text></Text> : null}
-          <Text style={{ marginTop: 4, color: C.ink }}>Estimated <Text style={{ fontWeight: '800' }}>{money(pick.estimate)}</Text></Text>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
+        <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: SVC_COLOR[svc.key] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={svc.icon as any} size={20} color={SVC_COLOR[svc.key]} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{svc.title(pick.offer)}</Text>
+            <Muted numberOfLines={1}>{[svc.subtitle(pick.offer), pick.extra?.seats?.length ? `Seats ${pick.extra.seats.join(', ')}` : ''].filter(Boolean).join(' · ')}</Muted>
+          </View>
         </Card>
 
         {user ? (
@@ -79,7 +80,10 @@ export default function Travellers() {
 
         {people.map((p, i) => (
           <Card key={i}>
-            <H2>{svc.key === 'hotel' ? 'Guest' : svc.key === 'visa' ? 'Applicant' : 'Traveller'} {i + 1}{i === 0 ? ' (lead)' : ''}</H2>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={16} color={C.primaryDark} /></View>
+              <H2 style={{ marginBottom: 0 }}>{svc.key === 'hotel' ? 'Guest' : svc.key === 'visa' ? 'Applicant' : 'Traveller'} {i + 1}{i === 0 ? ' (lead)' : ''}</H2>
+            </View>
             {svc.traveller.map(([name, label, type, opts]) => type === 'select' && opts
               ? <Choice key={name} label={label} value={p[name]} options={opts.map((o) => [o, pretty(o)])} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
               : type === 'date'
@@ -91,12 +95,14 @@ export default function Travellers() {
         <Card>
           <H2>{partner ? "Customer's contact details" : 'Contact details'}</H2>
           <Muted style={{ marginBottom: 10 }}>{partner ? 'The ticket and updates are sent here. Use your own email to keep the ticket yourself.' : 'We send your ticket and updates here.'}</Muted>
-          <Input label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="c-email" />
-          <Input label="Mobile" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" autoComplete="tel" testID="c-phone" />
+          <Input label="Email" icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="c-email" />
+          <Input label="Mobile" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" autoComplete="tel" testID="c-phone" />
         </Card>
-        <Button title="Continue to payment" icon="arrow-forward" busy={busy} onPress={submit} testID="to-payment" />
         <Trust />
       </ScrollView>
+      <StickyBar label="Estimated" amount={money(pick.estimate)}>
+        <Button title="Continue to payment" icon="arrow-forward" busy={busy} onPress={submit} testID="to-payment" />
+      </StickyBar>
     </KeyboardAvoidingView>
   );
 }

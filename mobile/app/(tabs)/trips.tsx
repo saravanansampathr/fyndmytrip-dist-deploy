@@ -1,4 +1,5 @@
-// My Trips: every booking of the signed-in customer, newest first.
+// My Trips (customers) / Bookings (partners): upcoming and past bookings as
+// trip cards, pull to refresh, partners can search their whole account.
 import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -7,10 +8,10 @@ import { api } from '../../src/api';
 import { MODULE_TO_SVC, SERVICES } from '../../src/services';
 import { flow, useApp } from '../../src/store';
 import { fmtDate, money } from '../../src/money';
-import { Button, Empty, Muted, Tag } from '../../src/components/ui';
+import { Button, Empty, Segmented, SkeletonCards, Tag } from '../../src/components/ui';
+import { TabHeader } from '../../src/components/Header';
 import { statusText, statusTone } from '../../src/status';
-import { C } from '../../src/theme';
-
+import { C, SVC_COLOR, elevate } from '../../src/theme';
 
 export default function Trips() {
   const { user, partner, ready } = useApp();
@@ -27,60 +28,77 @@ export default function Trips() {
   }, [user, q]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const title = partner ? 'Bookings' : 'My Trips';
   if (!ready) return null;
-  if (!user) return <Empty icon="briefcase-outline" title="Your trips live here" text="Sign in to see your bookings, download tickets and invoices, pay for held bookings or cancel."><Button title="Sign in" onPress={() => router.push('/login')} testID="trips-login" /></Empty>;
-  if (err && !rows) return <Empty icon="cloud-offline" title="Couldn't load your trips" text={err}><Button title="Try again" onPress={load} /></Empty>;
-  if (!rows) return <Empty icon="hourglass" title="Loading your trips…" />;
+  if (!user) return (
+    <View style={{ flex: 1 }}>
+      <TabHeader title={title} />
+      <Empty icon="briefcase-outline" title="Your trips live here" text="Sign in to see your bookings, download tickets and invoices, pay for held bookings or cancel."><Button title="Sign in" onPress={() => router.push('/login')} testID="trips-login" /></Empty>
+    </View>
+  );
 
   const today = new Date().toISOString().slice(0, 10);
   const past = (r: any) => ['cancelled', 'refunded', 'failed'].includes(r.status) || (r.travel_date_start && r.travel_date_start < today);
-  const list = rows.filter((r) => (tab === 'past' ? past(r) : !past(r)));
+  const list = (rows || []).filter((r) => (tab === 'past' ? past(r) : !past(r)));
+  const upcoming = (rows || []).filter((r) => !past(r)).length;
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={st.tabs}>
-        {(['upcoming', 'past'] as const).map((t) => (
-          <Pressable key={t} onPress={() => setTab(t)} style={[st.tab, tab === t && st.tabOn]} testID={`trips-${t}`}><Text style={[{ fontWeight: '600', color: C.muted }, tab === t && { color: C.primary }]}>{t === 'upcoming' ? 'Upcoming' : 'Past & cancelled'}</Text></Pressable>
-        ))}
-      </View>
-      {partner ? (
-        <View style={{ padding: 12, paddingBottom: 0 }}>
-          <TextInput value={q} onChangeText={setQ} onSubmitEditing={load} returnKeyType="search" placeholder="Search booking ID, customer email or phone" placeholderTextColor="#94a3b8" style={st.search} testID="trips-search" />
+      <TabHeader title={title} sub={rows ? `${upcoming} upcoming` : undefined}>
+        <View style={{ marginTop: 12 }}>
+          <Segmented value={tab} onChange={(v) => setTab(v as any)} options={[['upcoming', 'Upcoming'], ['past', 'Completed & cancelled']]} testID="trips" />
         </View>
-      ) : null}
-      <FlatList
-        data={list}
-        keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={{ padding: 12, paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-        ListEmptyComponent={<Empty icon="airplane-outline" title={tab === 'upcoming' ? 'No upcoming trips' : 'Nothing here yet'} text={tab === 'upcoming' ? 'Your next adventure starts with a search.' : undefined}>{tab === 'upcoming' ? <Button title="Book a trip" onPress={() => router.navigate('/')} /> : null}</Empty>}
-        renderItem={({ item: r }) => {
-          const svc = SERVICES[MODULE_TO_SVC[r.module] || 'flight'];
-          return (
-            <Pressable testID="trip-row" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={st.row}>
-              <View style={st.ic}><Ionicons name={(svc?.icon || 'briefcase') as any} size={20} color={C.primary} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{r.summary}</Text>
-                <Muted>{r.booking_code || r.booking_reference} · {fmtDate(r.travel_date_start) || fmtDate(r.booking_date)}</Muted>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, alignItems: 'center' }}>
-                  <Tag text={statusText(r.status)} tone={statusTone(r.status)} />
-                  {r.pay_path ? <Text style={{ color: C.primary, fontWeight: '700', fontSize: 12 }}>Pay now</Text> : null}
-                </View>
-              </View>
-              <Text style={{ fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text>
-            </Pressable>
-          );
-        }}
-      />
+        {partner ? (
+          <View style={st.search}>
+            <Ionicons name="search" size={18} color={C.faint} />
+            <TextInput value={q} onChangeText={setQ} onSubmitEditing={load} returnKeyType="search" placeholder="Booking ID, customer email or phone" placeholderTextColor={C.faint} style={st.searchIn} testID="trips-search" />
+          </View>
+        ) : null}
+      </TabHeader>
+      {err && !rows ? <Empty icon="cloud-offline-outline" title="Couldn't load your trips" text={err}><Button title="Try again" onPress={load} /></Empty>
+        : !rows ? <SkeletonCards n={3} />
+        : (
+          <FlatList
+            data={list}
+            keyExtractor={(r) => String(r.id)}
+            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+            refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.primary} colors={[C.primary]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+            ListEmptyComponent={<Empty icon="airplane-outline" title={tab === 'upcoming' ? 'No upcoming trips' : 'Nothing here yet'} text={tab === 'upcoming' ? 'Your next adventure starts with a search.' : undefined}>{tab === 'upcoming' ? <Button title="Book a trip" onPress={() => router.navigate('/')} /> : null}</Empty>}
+            renderItem={({ item: r }) => {
+              const key = MODULE_TO_SVC[r.module] || 'flight';
+              const svc = SERVICES[key];
+              const days = r.travel_date_start ? Math.round((new Date(r.travel_date_start + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / 864e5) : null;
+              return (
+                <Pressable testID="trip-row" accessibilityRole="button" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={({ pressed }) => [st.card, elevate(1), pressed && { opacity: 0.9 }]}>
+                  <View style={[st.band, { backgroundColor: SVC_COLOR[key] + '12' }]}>
+                    <Ionicons name={(svc?.icon || 'briefcase') as any} size={15} color={SVC_COLOR[key]} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: SVC_COLOR[key], flex: 1 }}>{svc?.label}{days != null && days >= 0 && !past(r) ? ` · ${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`}` : ''}</Text>
+                    <Tag text={statusText(r.status)} tone={statusTone(r.status)} />
+                  </View>
+                  <View style={{ padding: 14 }}>
+                    <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }} numberOfLines={2}>{r.summary}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                      <Ionicons name="calendar-outline" size={14} color={C.muted} />
+                      <Text style={st.meta}> {fmtDate(r.travel_date_start) || fmtDate(r.booking_date)}</Text>
+                      <Text style={st.meta}>  ·  {r.booking_code || r.booking_reference}</Text>
+                      <Text style={{ marginLeft: 'auto', fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text>
+                    </View>
+                    {r.pay_path ? <View style={st.pay}><Ionicons name="time-outline" size={15} color={C.warn} /><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13, flex: 1 }}>Payment pending</Text><Text style={{ color: C.primary, fontWeight: '800', fontSize: 13 }}>Pay now ›</Text></View> : null}
+                  </View>
+                </Pressable>
+              );
+            }}
+          />
+        )}
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: C.primary },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: C.line },
-  search: { minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, backgroundColor: '#fff', fontSize: 15 },
-  ic: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#fff0f3', alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: '#fff', borderRadius: 18, marginBottom: 12, overflow: 'hidden' },
+  band: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8 },
+  meta: { fontSize: 13, color: C.muted },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: C.warnBg },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 12, minHeight: 44, borderRadius: 12, backgroundColor: C.bg },
+  searchIn: { flex: 1, fontSize: 15, color: C.ink, minHeight: 40 },
 });

@@ -7,8 +7,8 @@ import { api } from '../src/api';
 import { SERVICES, defaults } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
-import { Button, Card, Choice, Empty, H1, H2, Muted, Row, Steps, Trust } from '../src/components/ui';
-import { C } from '../src/theme';
+import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
+import { C, SVC_COLOR } from '../src/theme';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
@@ -36,7 +36,7 @@ export default function Details() {
     api('POST', '/bus/seatmap', svc.seatmapBody(o, q)).then((r) => setSeatmap(r.data.rows || [])).catch((e) => setSeatErr(e.message));
   }, [o]);
 
-  if (loading) return <Empty icon="hourglass" title="Loading…" />;
+  if (loading) return <SkeletonCards n={3} />;
   if (!o) return <Empty icon="alert-circle" title="This option is no longer available" text="Fares change often. Please search again."><Button title="Search again" onPress={() => router.dismissTo('/')} /></Empty>;
 
   const unit = svc.price(o);
@@ -55,19 +55,28 @@ export default function Details() {
       <Stack.Screen options={{ title: svc.label }} />
       <Steps at={0} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
-        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 180, borderRadius: 12, marginBottom: 12 }} /> : null}
-        <H1>{svc.title(o)}</H1>
-        {svc.subtitle(o) ? <Muted style={{ marginBottom: 12 }}>{svc.subtitle(o)}</Muted> : null}
+        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 190, borderRadius: 18, marginBottom: 12 }} /> : null}
         <Card>
-          <H2>Overview</H2>
-          {svc.facts(o).map((f) => <View key={f} style={st.li}><Ionicons name="checkmark-circle" size={16} color={C.ok} /><Text style={st.liT}>{f}</Text></View>)}
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            {!img ? <View style={[st.ic, { backgroundColor: SVC_COLOR[svc.key] + '18' }]}><Ionicons name={svc.icon as any} size={22} color={SVC_COLOR[svc.key]} /></View> : null}
+            <View style={{ flex: 1 }}>
+              <H1>{svc.title(o)}</H1>
+              {svc.subtitle(o) ? <Muted>{svc.subtitle(o)}</Muted> : null}
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+            {svc.facts(o).map((f) => <Tag key={f} text={f} tone="plain" />)}
+            {svc.refundable(o) ? <Tag text="Refundable" icon="shield-checkmark" /> : null}
+          </View>
           {(o.segments || []).length && svc.key !== 'hotel' ? (
-            <View style={{ marginTop: 10 }}>
-              <Text style={st.sub}>Journey</Text>
+            <View style={{ marginTop: 16 }}>
               {(o.segments || []).map((s: any, i: number) => (
-                <View key={i} style={{ marginBottom: 6 }}>
-                  <Text style={{ color: C.ink, fontWeight: '600' }}>{s.origin} → {s.destination}</Text>
-                  <Muted>{s.departure_at ? `${fmtDate(s.departure_at.slice(0, 10))} ${s.departure_at.slice(11, 16)}` : ''}{s.arrival_at ? ` – ${s.arrival_at.slice(11, 16)}` : ''}{s.flight_number ? ` · ${s.flight_number}` : ''}</Muted>
+                <View key={i} style={st.seg}>
+                  <View style={{ alignItems: 'center' }}><View style={st.segDot} /><View style={st.segLine} /><View style={[st.segDot, { backgroundColor: C.primary }]} /></View>
+                  <View style={{ flex: 1, gap: 18 }}>
+                    <View><Text style={st.segT}>{s.departure_at ? s.departure_at.slice(11, 16) : ''}  {s.origin}</Text><Muted>{s.departure_at ? fmtDate(s.departure_at.slice(0, 10)) : ''}{s.flight_number ? ` · ${s.flight_number}` : ''}</Muted></View>
+                    <View><Text style={st.segT}>{s.arrival_at ? s.arrival_at.slice(11, 16) : ''}  {s.destination}</Text><Muted>{s.arrival_at ? fmtDate(s.arrival_at.slice(0, 10)) : ''}</Muted></View>
+                  </View>
                 </View>
               ))}
             </View>
@@ -101,8 +110,9 @@ export default function Details() {
             <H2>Choose {pax} seat{pax > 1 ? 's' : ''}</H2>
             {seatErr ? <Text style={{ color: C.err }}>Seat map unavailable: {seatErr}</Text> : !seatmap ? <Muted>Loading seat map…</Muted> : (
               <View>
+                <View style={st.bus}><Ionicons name="disc-outline" size={22} color={C.muted} style={{ alignSelf: 'flex-end', marginBottom: 8 }} accessibilityLabel="Driver" />
                 {seatmap.map((row: any, i: number) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: 6, marginBottom: 6, justifyContent: 'center' }}>
+                  <View key={i} style={{ flexDirection: 'row', gap: 8, marginBottom: 8, justifyContent: 'center' }}>
                     {row.seats.map((s: any) => {
                       const free = s.state === 'available' || s.state === 'female_only';
                       const on = seats.includes(s.seat_number);
@@ -116,8 +126,13 @@ export default function Details() {
                     })}
                   </View>
                 ))}
-                <Muted>Grey = booked · Pink = ladies only</Muted>
-                <Text style={{ marginTop: 6, color: C.ink }} testID="seat-note">{seats.length ? 'Seats: ' + seats.join(', ') : 'No seats chosen yet.'}</Text>
+                <View style={{ flexDirection: 'row', gap: 14, justifyContent: 'center', marginTop: 6 }}>
+                  {[['#fff', '#94a3b8', 'Available'], ['#e2e8f0', '#e2e8f0', 'Booked'], ['#fdf2f8', '#ec4899', 'Ladies'], [C.primary, C.primary, 'Selected']].map(([bg, bc, l]) => (
+                    <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: bg, borderWidth: 1, borderColor: bc }} /><Text style={{ fontSize: 11, color: C.muted }}>{l}</Text></View>
+                  ))}
+                </View>
+                </View>
+                <Text style={{ marginTop: 10, color: C.ink, fontWeight: '600' }} testID="seat-note">{seats.length ? 'Seats: ' + seats.join(', ') : 'No seats chosen yet.'}</Text>
                 {(o.boarding_points || []).length ? <Choice label="Boarding point" value={boarding} options={o.boarding_points.map((p: any) => [p.point, p.point])} onChange={setBoarding} /> : null}
                 {(o.dropping_points || []).length ? <Choice label="Dropping point" value={dropping} options={o.dropping_points.map((p: any) => [p.point, p.point])} onChange={setDropping} /> : null}
               </View>
@@ -133,10 +148,9 @@ export default function Details() {
           <Trust />
         </Card>
       </ScrollView>
-      <View style={st.foot}>
-        <View><Muted>Total</Muted><Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }}>{money(total, o.currency)}</Text></View>
-        <Button title="Continue" icon="arrow-forward" onPress={cont} testID="continue-btn" style={{ flex: 1, marginLeft: 16 }} />
-      </View>
+      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers` : 'incl. taxes'}>
+        <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue'} icon="arrow-forward" onPress={cont} testID="continue-btn" />
+      </StickyBar>
     </View>
   );
 }
@@ -145,9 +159,14 @@ const st = StyleSheet.create({
   li: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginBottom: 6 },
   liT: { color: C.text, flex: 1, fontSize: 14 },
   sub: { fontWeight: '700', color: C.ink, marginTop: 10, marginBottom: 6 },
-  seat: { width: 40, height: 36, borderRadius: 6, borderWidth: 1, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  ic: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', gap: 12, marginBottom: 8 },
+  segDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.faint, marginTop: 5 },
+  segLine: { width: 2, flex: 1, backgroundColor: C.line, marginVertical: 2 },
+  segT: { fontSize: 16, fontWeight: '700', color: C.ink },
+  bus: { borderWidth: 1.5, borderColor: C.line, borderRadius: 18, padding: 12, alignSelf: 'center', backgroundColor: '#fafbfd' },
+  seat: { width: 42, height: 40, borderRadius: 8, borderWidth: 1, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderBottomWidth: 4 },
   seatTaken: { backgroundColor: '#e2e8f0', borderColor: '#e2e8f0' },
   seatFem: { borderColor: '#ec4899', backgroundColor: '#fdf2f8' },
   seatOn: { backgroundColor: C.primary, borderColor: C.primary },
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', padding: 12, paddingBottom: 24, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line },
 });

@@ -21,6 +21,7 @@ class AuditTrail
     public const WATCHED = [
         \App\Domains\Suppliers\Models\MarkupRule::class => 'Margin rule',
         \App\Domains\Commission\Models\CommissionRule::class => 'Commission rule',
+        \App\Domains\Pricing\Models\OwnMarkupRule::class => 'Own markup rule',
         \App\Domains\Cashback\Models\CashbackRule::class => 'Cashback rule',
         \App\Domains\Coupons\Models\Coupon::class => 'Coupon',
         \App\Domains\Booking\Models\CancellationPolicy::class => 'Cancellation policy',

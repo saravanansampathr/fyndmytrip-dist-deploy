@@ -458,6 +458,23 @@ Route::middleware('tenant')->group(function () {
         Route::post('/markup-rules/preview', [MarkupRuleController::class, 'preview']);
         Route::apiResource('markup-rules', MarkupRuleController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('commission-rules', CommissionRuleController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Partner pricing and finance (PartnerFinanceController / OwnMarkupController).
+        Route::get('/markup-rules/{markup_rule}/history', [MarkupRuleController::class, 'history'])->whereNumber('markup_rule');
+        Route::get('/commission-rules/{commission_rule}/history', [CommissionRuleController::class, 'history'])->whereNumber('commission_rule');
+        Route::get('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'index']);
+        Route::post('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'store']);
+        Route::put('/own-markup-rules/{ownMarkupRule}', [\App\Http\Controllers\Api\OwnMarkupController::class, 'update'])->whereNumber('ownMarkupRule');
+        Route::delete('/own-markup-rules/{ownMarkupRule}', [\App\Http\Controllers\Api\OwnMarkupController::class, 'destroy'])->whereNumber('ownMarkupRule');
+        Route::get('/own-markup-rules/{ownMarkupRule}/history', [\App\Http\Controllers\Api\OwnMarkupController::class, 'history'])->whereNumber('ownMarkupRule');
+        Route::get('/bookings/{booking}/customer-price', [\App\Http\Controllers\Api\OwnMarkupController::class, 'bookingPrice'])->whereNumber('booking');
+        Route::put('/bookings/{booking}/customer-markup', [\App\Http\Controllers\Api\OwnMarkupController::class, 'setBookingMarkup'])->whereNumber('booking');
+        Route::post('/admin/partners/onboard', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'onboard']);
+        Route::get('/admin/booking-queue', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'queue']);
+        Route::get('/admin/supplier-balances', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'supplierBalances']);
+        Route::get('/admin/wallet-balances', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'walletBalances']);
+        Route::get('/admin/reconciliation', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'reconciliation']);
+        Route::get('/admin/finance-settings', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'settings']);
+        Route::put('/admin/finance-settings', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'updateSettings']);
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('payment-method-routes', PaymentMethodRouteController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('supplier-connections', SupplierConnectionController::class)->only(['index', 'store', 'update', 'destroy'])
