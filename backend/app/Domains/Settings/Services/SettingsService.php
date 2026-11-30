@@ -129,6 +129,15 @@ class SettingsService
                     'min_booking_amount' => 2000,
                 ],
             ],
+            'reviews' => [
+                // Verified reviews after a trip; held for moderation unless auto_approve.
+                'enabled' => true,
+                'auto_approve' => false,
+                'request_emails' => true,
+                'request_after_days' => 1,
+                // Wishlist: email when a saved package gets at least this % cheaper.
+                'wishlist_drop_pct' => 3,
+            ],
             'trip_tools' => [
                 // My trips → Manage trip: change requests travellers may raise online.
                 'change_requests_enabled' => true,

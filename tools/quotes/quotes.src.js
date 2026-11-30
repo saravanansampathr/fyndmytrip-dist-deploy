@@ -29,7 +29,7 @@ let run=async e=>{e&&e.preventDefault();setBusy(!0);setErr(null);setRes(null);tr
 if(kind===`flight`)r=(await K.post(`/flights/search`,{origin:q.origin.toUpperCase(),destination:q.destination.toUpperCase(),departure_date:q.date,adults:Number(q.pax)})).data.data?.legs?.[0]?.offers;
 else if(kind===`hotel`)r=(await K.post(`/hotels/search`,{city:q.city,check_in_date:q.date,check_out_date:q.date2,rooms:Number(q.rooms),guests:Number(q.pax)})).data.data?.offers;
 else if(kind===`bus`)r=(await K.post(`/bus/search`,{origin:q.origin,destination:q.destination,departure_date:q.date,passengers:Number(q.pax)})).data.data?.offers;
-else{let d=(await K.get(`/packages`,{params:{search:q.text||void 0,per_page:12}})).data.data;r=Array.isArray(d)?d:d?.data}
+else{let d=(await K.get(`/packages`,{params:{q:q.text||void 0,per_page:12}})).data.data;r=Array.isArray(d)?d:d?.data}
 setRes((r||[]).slice().sort((a,b)=>fmtQtOfferPrice(kind,a,1)-fmtQtOfferPrice(kind,b,1)).slice(0,12))}catch(e2){setErr(q2(e2))}finally{setBusy(!1)}};
 function q2(e2){return e2?.response?.data?.message||e2?.message||`Search failed`}
 let tabs=[[`flight`,`✈ Flights`],[`hotel`,`🏨 Hotels`],[`bus`,`🚌 Buses`],[`holiday`,`🏝 Packages`],[`custom`,`✏️ Custom line`]];

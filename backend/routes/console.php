@@ -33,6 +33,8 @@ Schedule::command(\App\Console\Commands\KycExpiryReminders::class)->dailyAt('09:
 
 // Phase 3 jobs (same single cron entry).
 Schedule::command(\App\Console\Commands\CheckFareAlerts::class)->everySixHours()->withoutOverlapping();
+Schedule::command(\App\Console\Commands\CheckWishlistPrices::class)->dailyAt('07:30')->withoutOverlapping();
+Schedule::command(\App\Console\Commands\SendReviewRequests::class)->dailyAt('10:00')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Domains\Loyalty\Services\LoyaltyService::class)->expire())->dailyAt('03:00')->name('loyalty-expire')->withoutOverlapping();
 
 // Customer emails (templates in Admin settings → Messages; branded HTML layout

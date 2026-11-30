@@ -15,6 +15,7 @@
 #  13. Theme studio (every template's journey on desktop + phone), OTA kit, dashboard command center
 #  14. Saved travellers, checkout picker, Manage trip (web check-in, change requests, refund tracker)
 #  15. Agent quotations (build from live fares, markup, client link, accept)
+#  16. Reviews (rate finished trips, moderation, package page) and wishlist (save, price drop)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -54,3 +55,4 @@ echo "== margins & commissions (admin rule screens, every service paid = quoted,
 echo "== theme studio, OTA kit and dashboard command center"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/studio_e2e.js"
 echo "== saved travellers + manage trip (check-in links, change requests, refund tracker)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_trip_tools_e2e.js"
 echo "== agent quotations (live fares, markup, client link, accept)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_quotes_e2e.js"
+echo "== reviews and wishlist (rate trips, moderation, package page, price drop)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; PKG_SLUG=$(cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/reviews_seed.php")") BACKEND_DIR="$BACKEND_DIR" E2E_DB="$E2E_DB" node "$ROOT/e2e/ui_reviews_e2e.js"

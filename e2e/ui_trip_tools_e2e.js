@@ -30,9 +30,14 @@ async function api(token, method, path, body) {
   return { status: r.status, json: await r.json().catch(() => ({})) };
 }
 async function ticketedFlight(token, n) {
-  const offers = (await api(token, 'POST', '/flights/search', { origin: 'DEL', destination: 'BOM', departure_date: day(n) })).json.data?.legs?.[0]?.offers || [];
-  const o = offers.find(x => new Date(x.segments[0].departure_at) > new Date(Date.now() + 3 * 36e5)) || offers[offers.length - 1];
-  const hold = await api(token, 'POST', '/flights/bookings', { legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: day(n), passengers: [{ title: 'Mr', first_name: 'Ravi', last_name: 'Kumar', gender: 'male' }], contact_email: 'customer@fyndmytrip.com', contact_phone: '9876543210' });
+  // n === 1 means "check-in open now": the first departure 9 to 30 hours away (offer times are India time, read here as UTC) (today or tomorrow), whatever the time of day.
+  let offers = [];
+  for (const d of (n === 1 ? [day(0), day(1)] : [day(n)])) offers = offers.concat((await api(token, 'POST', '/flights/search', { origin: 'DEL', destination: 'BOM', departure_date: d })).json.data?.legs?.[0]?.offers || []);
+  const t = x => new Date(x.segments[0].departure_at).getTime();
+  const o = (n === 1 ? offers.filter(x => t(x) > Date.now() + 9 * 36e5 && t(x) < Date.now() + 30 * 36e5).sort((a, b) => t(a) - t(b))[0] : null)
+    || offers.find(x => t(x) > Date.now() + 3 * 36e5) || offers[offers.length - 1];
+  const travel = o.segments[0].departure_at.slice(0, 10);
+  const hold = await api(token, 'POST', '/flights/bookings', { legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: travel, passengers: [{ title: 'Mr', first_name: 'Ravi', last_name: 'Kumar', gender: 'male' }], contact_email: 'customer@fyndmytrip.com', contact_phone: '9876543210' });
   const id = hold.json.data?.id;
   const total = hold.json.data?.total_amount || hold.json.data?.gross_amount;
   const conf = await api(token, 'POST', `/flights/bookings/${id}/confirm`, { wallet_amount: total });

@@ -154,5 +154,21 @@ return [
                 'body' => "Quote {{quote_code}} ({{trip}}) was {{decision}} by {{customer_name}}.\n\nChosen: {{chosen}}\nTotal: {{amount}}\nPhone: {{customer_phone}}\nMessage: {{customer_message}}\n\nOpen the quote: {{manage_url}}\n\n{{brand_name}}",
             ],
         ],
+        'review_request' => [
+            'label' => 'Ask for a review after the trip',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'How was {{item}}?',
+                'body' => "Hello {{customer_name}},\n\nWelcome back! We hope you enjoyed {{item}} (booking {{booking_code}}).\n\nTake a minute to rate it. Your review helps other travellers choose well:\n{{review_url}}\n\nThank you,\n{{brand_name}}",
+            ],
+        ],
+        'wishlist_price_drop' => [
+            'label' => 'Price drop on a wishlist item',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Price drop: {{item}} is now {{new_price}}',
+                'body' => "Hello {{customer_name}},\n\nGood news: {{item}} from your wishlist is now {{new_price}} (was {{old_price}}). You save {{saving}} per person.\n\nPrices change often. See it here: {{item_url}}\n\n{{brand_name}}",
+            ],
+        ],
     ],
 ];

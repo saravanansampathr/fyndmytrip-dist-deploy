@@ -39,6 +39,7 @@ class AdminSettingsController extends Controller
             'loyalty' => $this->settings->get('loyalty'),
             'fare_alerts' => $this->settings->get('fare_alerts'),
             'trip_tools' => $this->settings->get('trip_tools'),
+            'reviews' => $this->settings->get('reviews'),
             'platform' => $this->settings->get('platform'),
             'currency' => $this->settings->get('currency'),
             'options' => [
@@ -56,7 +57,7 @@ class AdminSettingsController extends Controller
     {
         $user = $request->user();
         $this->staffOnly($user);
-        abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts', 'trip_tools'], true), 404);
+        abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts', 'trip_tools', 'reviews'], true), 404);
 
         $rules = match ($group) {
             'tax' => [
@@ -78,6 +79,13 @@ class AdminSettingsController extends Controller
                 'tds.rate' => ['sometimes', 'numeric', 'min:0', 'max:30'],
                 'tds.rate_no_pan' => ['sometimes', 'numeric', 'min:0', 'max:30'],
                 'tds.threshold' => ['sometimes', 'numeric', 'min:0'],
+            ],
+            'reviews' => [
+                'enabled' => ['sometimes', 'boolean'],
+                'auto_approve' => ['sometimes', 'boolean'],
+                'request_emails' => ['sometimes', 'boolean'],
+                'request_after_days' => ['sometimes', 'integer', 'min:0', 'max:30'],
+                'wishlist_drop_pct' => ['sometimes', 'numeric', 'min:1', 'max:50'],
             ],
             'trip_tools' => [
                 'change_requests_enabled' => ['sometimes', 'boolean'],

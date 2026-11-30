@@ -185,6 +185,9 @@ Route::middleware('tenant')->group(function () {
     Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1');
     Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1');
     Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:public-write');
+    // Verified traveller reviews (approved only) for a package, hotel, airline or bus operator.
+    Route::get('/public/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'publicIndex'])->middleware('throttle:60,1');
+    Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware('throttle:10,1');
 
     // The resolved tenant's own name/logo/theme for every pre-login or
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-
@@ -440,6 +443,16 @@ Route::middleware('tenant')->group(function () {
         Route::put('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'update'])->whereNumber('id');
         Route::post('/my/travellers/{id}/used', [\App\Http\Controllers\Api\SavedTravellerController::class, 'touch'])->whereNumber('id');
         Route::delete('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'destroy'])->whereNumber('id');
+        // Reviews of finished trips and the wishlist (with package price-drop emails).
+        Route::get('/my/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'my']);
+        Route::post('/my/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'store'])->middleware('throttle:20,1');
+        Route::put('/my/reviews/{id}', [\App\Http\Controllers\Api\ReviewController::class, 'update'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('/my/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'index']);
+        Route::post('/my/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'store'])->middleware('throttle:60,1');
+        Route::patch('/my/wishlist/{id}', [\App\Http\Controllers\Api\WishlistController::class, 'update'])->whereNumber('id');
+        Route::delete('/my/wishlist/{id}', [\App\Http\Controllers\Api\WishlistController::class, 'destroy'])->whereNumber('id');
+        Route::get('/admin/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'adminIndex']);
+        Route::put('/admin/reviews/{id}', [\App\Http\Controllers\Api\ReviewController::class, 'moderate'])->whereNumber('id');
 
         // Platform Roadmap Phase 7 — "Invoices, generated per booking, per
         // user... visible under that user's own login, not just to
