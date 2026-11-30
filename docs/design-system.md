@@ -1,0 +1,99 @@
+# FyndMyTrip design system (portal, storefront, emails)
+
+One set of rules for every screen a traveller, agent or partner sees, built so
+each white-label partner keeps its own colours, logo and name.
+
+## Where it lives
+
+| Surface | Source | How it is applied |
+|---|---|---|
+| Portal (demo.fyndmytrip.in, B2B, admin) | `tools/ota-ui/ota_ui.css`, `ota_ui.src.js`, `patch_ota_ui.py` | Spliced into the compiled bundle by `bash tools/build_portal.sh` (never edit `frontend/assets` by hand) |
+| White-label storefront (54 templates) | `storefront/css/storefront.css`, `storefront/js/recent.js`, `storefront/js/ui.js` (`applyTheme`) | Plain ES modules, no build step |
+| Emails | `backend/resources/views/emails/layout.blade.php`, `EmailRenderer.php` | Applied on send to the admin-edited plain text |
+
+## Tokens
+
+All colours derive from the tenant's brand variables, so a partner theme
+(Admin → White-label → Theme) changes everything at once.
+
+| Token | Portal value | Use |
+|---|---|---|
+| `--ota-primary` | `--color-brand-teal` | Active tabs, highlights |
+| `--ota-primary-strong` | brand teal-dark, darkened for contrast | Text links and buttons on white (≥ 4.5:1) |
+| `--ota-ink` | `--color-brand-navy` | Headings, prices, sort tab underline |
+| `--ota-accent` | `--color-brand-gold` | Best-price ribbons, badges |
+| `--ota-text` / `-2` / `-3` | `#0f172a` / `#475569` / `#64748b` | Body, secondary, muted (all ≥ 4.5:1 on white) |
+| `--ota-line`, `--ota-soft`, `--ota-canvas` | `#e2e8f0`, `#f8fafc`, `#f5f7fb` | Borders, chips, page background |
+| `--ota-ok` / `--ota-warn` / `--ota-err` (+ `-bg`) | green / amber / red | Status chips: confirmed, pending, cancelled |
+| `--ota-r-sm` / `--ota-r` / `--ota-r-lg` / `--ota-r-pill` | 8 / 12 / 16 / 999 px | Inputs, cards, hero cards, chips |
+| `--ota-sh-1..3` | soft → strong | Resting card, hover card, drawers and dialogs |
+| `--ota-s1..s7` | 4, 8, 12, 16, 24, 32, 48 px | Spacing scale |
+| `--ota-font` | Inter (self-hosted variable font, latin) → system UI | All text; prices use tabular numbers |
+
+The storefront uses the same roles under its template variables
+(`--primary`, `--accent`, `--ink`, `--muted`, `--line`, `--surface`,
+`--radius`), set per template by `applyTheme()`. Text on a coloured
+background picks white or near-black by real WCAG contrast.
+
+## Components
+
+- **Service tabs** (`FmtServiceTabs`): icon row on top of every search card,
+  9 services; a 5-column grid on phones.
+- **Search card**: trip type pills, From/To with swap, date, travellers & class,
+  one primary button. On phones, once results show, it folds into a summary
+  bar with **Modify** (`FmtSearchSummary`).
+- **Recent searches** (`FmtRecent`, storefront `recent.js`): last 6 per
+  service, kept only in the visitor's browser; past dates move forward on re-run.
+- **Date strip** (`FmtDateStrip`): ±3 days around the searched date with the
+  cheapest fare on the selected day.
+- **Sort tabs** (`FmtSortTabs`): Best, Cheapest (fare), Fastest (duration),
+  Earliest (time).
+- **Result card**: airline/operator, times with duration line, stops, fare
+  per adult, fare-family chips, seats-left urgency, View + Book.
+- **Booking stepper**: Passenger details → Seats & extras → Review & pay →
+  Payment → Confirmation; phones show the current step's name.
+- **Trust strip** (`FmtWhyBook`), **summary trust**, **consent line**.
+- **Confirmation hero**: booking ID with copy, PNR, status, calendar,
+  WhatsApp share, print, next steps, help.
+- **App shell**: sidebar on desktop; below 1024 px a top bar with a menu
+  button opens it as a drawer (Esc or tap outside closes it).
+
+## Rules
+
+1. **Colour**: never hard-code a brand hex in a component; use the tokens.
+   Text must reach 4.5:1 (3:1 for 18 px+ bold). `e2e/ux/quality.js` fails a
+   PR that adds a critical axe issue or more serious issues than
+   `e2e/ux/axe-baseline.json` allows (currently zero).
+2. **Brand name**: never type "FyndMyTrip" into visible text. The portal
+   rewrites the compiled bundle's strings to `fmtBN()` (the tenant's name).
+3. **Touch**: buttons ≥ 40 px and inputs ≥ 44 px tall on phones; inputs use
+   16 px text so iOS does not zoom.
+4. **Focus**: every interactive element shows a 2 px brand outline on keyboard focus.
+5. **Motion**: respects `prefers-reduced-motion`.
+6. **Money**: always through the currency formatter (`Zf().format` in the
+   portal, `money()` in the storefront) so multi-currency keeps working.
+   GST display follows the B2C/B2B rule (B2C: one Base Fare; B2B: fee + 18% GST breakup).
+7. **Phones first**: no page may scroll sideways at 390 px (checked in CI).
+8. **English only**, sentence case, plain words, no jargon in customer text.
+
+## Emails
+
+Every message in Admin settings → Messages is sent as branded HTML plus the
+plain text. Admins keep writing plain text:
+
+- `Label: value` lines become the details table.
+- The first link becomes the button (`Book now: https://…` → **Book now**).
+- The closing brand-name line moves into the header.
+- Offers, abandoned-search and fare-alert emails get a signed one-click
+  unsubscribe link (also turns off `users.marketing_consent`, logged in `consent_logs`).
+
+Automations (scheduler, `php artisan schedule:run` every minute):
+
+| Message | When | Who |
+|---|---|---|
+| Booking confirmed / cancelled / refund / failed | on the event | traveller (email, SMS, WhatsApp) |
+| Trip reminder | 09:00 the day before travel | traveller |
+| Payment pending | half-way through a held fare's hold time | signed-in customer or agent |
+| Abandoned search | 2–26 h after a search with no booking, max one per 3 days | signed-in customers who agreed to offers |
+| Promotion | `php artisan promotions:send --title= --text= --code= [--tenant=] [--dry-run]` | newsletter subscribers + customers who agreed to offers |
+| Fare drop | every 6 h | customers with a fare alert |

@@ -157,6 +157,15 @@ class NotificationService
         preg_match_all('/\{\{\s*([a-z_]+)\s*\}\}/', (string) $template['body'], $m);
         $vars['__ordered'] = array_map(fn ($k) => (string) ($vars[$k] ?? ''), $m[1]);
 
+        $brand = EmailRenderer::brand($tenant, TenantMailBranding::resolve($tenant));
+        if ($channel === 'email') {
+            try {
+                $vars['__html'] = app(EmailRenderer::class)->render($event, self::render($template['subject'], $vars), self::render($template['body'], $vars), $vars, $brand);
+            } catch (Throwable $e) {
+                Log::warning("Email layout for {$event} failed, sending plain text: ".$e->getMessage());
+            }
+        }
+
         try {
             $messageId = $this->sender->send(
                 $channel,
@@ -166,7 +175,7 @@ class NotificationService
                 self::render($template['body'], $vars),
                 $template['provider_template_id'] ?? ($gateway?->dlt_template_ids[$event] ?? null),
                 $vars,
-                TenantMailBranding::resolve($tenant),
+                $brand,
             );
             $log->forceFill(['status' => 'sent', 'provider_message_id' => $messageId ? substr($messageId, 0, 100) : null, 'sent_at' => now()])->save();
         } catch (Throwable $e) {

@@ -108,7 +108,7 @@ Route::middleware('tenant')->group(function () {
     // other module's search still require an account (see
     // FlightBookingController::search()'s docblock for how it prices a
     // guest the same as a signed-in B2C customer).
-    Route::post('/flights/search', [FlightBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/flights/search', [FlightBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':flight']);
     // Guest checkout — "from home page to till booking, only during the
     // payment page you may ask book as guest or login and book" — see
     // FlightBookingController::guestHold()'s docblock. Mirrors
@@ -118,7 +118,7 @@ Route::middleware('tenant')->group(function () {
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
     // above (see HotelBookingController::search()'s docblock).
-    Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
     // Guest checkout — see HotelBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
     Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
@@ -127,7 +127,7 @@ Route::middleware('tenant')->group(function () {
     // /flights/* and /hotels/* above (see BusBookingController::search()'s
     // docblock). /bus/seatmap is public too: the seat picker is shown
     // inline on the search-results card, before any login.
-    Route::post('/bus/search', [BusBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/bus/search', [BusBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':bus']);
     Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap'])->middleware('throttle:search');
     // Guest checkout — see BusBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
@@ -166,6 +166,8 @@ Route::middleware('tenant')->group(function () {
     // Storefront footer's "Subscribe for deals" box — see
     // NewsletterController::subscribe()'s docblock.
     Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware(['throttle:public-write', 'captcha']);
+    // One-click unsubscribe from offer / reminder emails (signed link in the email footer).
+    Route::get('/email/unsubscribe', [\App\Http\Controllers\Api\EmailPreferencesController::class, 'unsubscribe'])->name('email.unsubscribe')->middleware(['signed', 'throttle:30,1']);
 
     // Storefront floating chat widget's optional "smart reply" upgrade —
     // see AssistantController's docblock. Throttled separately from the
