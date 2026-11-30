@@ -93,7 +93,10 @@ class InvoiceController extends Controller
         // Convenience fee and the GST on it, to claim input tax credit.
         $issuingTenant = $bookingModel->tenant;
         [$billTo, $billToLabel] = $this->resolveBillTo($bookingModel);
-        $sellerReg = $issuingTenant?->business_registration_no;
+        // On a partner booking the partner is the buyer (bill-to), so we
+        // (the master account) are the seller: never use the partner's own
+        // GSTIN as the seller's, or CGST/SGST vs IGST comes out wrong.
+        $sellerReg = \App\Support\CustomerFare::isB2B($bookingModel) ? null : $issuingTenant?->business_registration_no;
         if (! \App\Domains\Booking\Services\GstService::gstin($sellerReg)) {
             $sellerReg = Tenant::query()->where('type', Tenant::TYPE_MASTER)->value('business_registration_no');
         }

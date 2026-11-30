@@ -192,6 +192,26 @@ class PartnerPricingFinanceTest extends TestCase
         $this->assertStringContainsString('Convenience fee', $html);
     }
 
+    public function test_partner_invoice_is_issued_under_our_gstin_not_the_partners(): void
+    {
+        // We are in Tamil Nadu (33); the agent is in Delhi (07): IGST, and our GSTIN as seller.
+        $this->master->update(['business_registration_no' => '33AAACF1234A1Z5']);
+        $agency = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['business_registration_no' => '07AAACD5678B1Z5']);
+        $agent = $this->createUserForTenant($agency, User::ROLE_AGENT);
+        $booking = $this->booking($agency, $agent, Booking::CHANNEL_AGENT);
+        Sanctum::actingAs($agent, ['*']);
+
+        foreach (['/invoice.pdf?copy=partner', '/invoice.pdf'] as $path) {
+            [$data, $html] = $this->capture(fn () => $this->get("/api/bookings/{$booking->id}{$path}")->assertOk());
+            $this->assertSame('33AAACF1234A1Z5', $data['gst']['seller_gstin'], $path);
+            $this->assertSame('07AAACD5678B1Z5', $data['gst']['buyer_gstin'], $path);
+            $this->assertTrue($data['gst']['inter_state'], $path);
+            $labels = collect($data['lineItems'])->pluck('label')->implode('|');
+            $this->assertStringContainsString('IGST', $labels, $path);
+            $this->assertStringNotContainsString('CGST', $labels, $path);
+        }
+    }
+
     public function test_a_direct_customer_cannot_ask_for_the_partner_copy(): void
     {
         $agency = $this->createChildTenant($this->master, Tenant::TYPE_AGENT);
