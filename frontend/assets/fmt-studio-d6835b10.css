@@ -5,6 +5,9 @@
 .fmt-btn{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;text-decoration:none;cursor:pointer;white-space:nowrap;border:1px solid transparent}
 .fmt-btn-ghost{background:#fff;border-color:var(--ota-line,#e2e8f0);color:var(--ota-ink,#1e1c66)}
 .fmt-btn-ghost:hover{border-color:#cbd5e1}
+.fmt-btn-primary{background:var(--ota-ink,#1e1c66);color:#fff}
+.fmt-btn-primary:hover{filter:brightness(1.12)}
+.fmt-unsaved{display:inline-block;margin-left:8px;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#fef3c7;color:#92400e;vertical-align:1px}
 
 /* ---- Theme studio ---- */
 .fmt-studio-pick{display:flex;flex-direction:column;gap:12px}

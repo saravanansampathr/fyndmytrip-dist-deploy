@@ -13,6 +13,8 @@
 #      Supplier routing page runs after accounts (step 8).
 #  12. Margins & commissions: rule screens, paid = quoted with rules live, commission reversal
 #  13. Theme studio (every template's journey on desktop + phone), OTA kit, dashboard command center
+#  14. Storefront layout audit: every template x journey page on desktop + phone (no sideways
+#      scroll, nothing cut off, no broken images, checkout bar never covers a field)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -50,3 +52,4 @@ echo "== partner finance (onboarding, balances, reconciliation, own markup, two 
 echo "== partner gateways (ours or own payment/SMS/WhatsApp/email, terms, collections)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_gateways_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_gateways_e2e.js"
 echo "== margins & commissions (admin rule screens, every service paid = quoted, commission earned and taken back)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_margin_commission_e2e.js"
 echo "== theme studio, OTA kit and dashboard command center"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/studio_e2e.js"
+echo "== storefront layout audit (every template x journey page, desktop + phone)"; SF_URL="$SF_URL" node "$ROOT/e2e/layout_audit_e2e.js"

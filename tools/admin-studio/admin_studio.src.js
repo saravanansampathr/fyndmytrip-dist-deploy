@@ -20,19 +20,27 @@ function FmtStudioPicker({templates:e,selectedId:t,onSelect:n,fmtBrand:b}){
  let origin=(0,x.useMemo)(()=>{try{return new URL(fmtStoreBase()).origin}catch(_){return location.origin}},[]);
  (0,x.useEffect)(()=>{function on(m){if(m.origin!==origin||!m.data||ref.current&&m.source!==ref.current.contentWindow)return;
   if(m.data.type===`fmt-studio-view`)setViewing(m.data.templateId);
-  if(m.data.type===`fmt-studio-use`){let tpl=e.find(x=>x.id===m.data.templateId);tpl&&n(tpl)}}
+  if(m.data.type===`fmt-studio-use`){let tpl=e.find(x=>x.id===m.data.templateId);tpl&&n(tpl)}
+  if(m.data.type===`fmt-studio-focus`)setFull(!!m.data.on)}
   window.addEventListener(`message`,on);return()=>window.removeEventListener(`message`,on)},[e,n,origin]);
- (0,x.useEffect)(()=>{if(!full)return;let k=ev=>{ev.key===`Escape`&&setFull(!1)};window.addEventListener(`keydown`,k);return()=>window.removeEventListener(`keydown`,k)},[full]);
- let cur=e.find(x=>x.id===t),src=(0,x.useMemo)(()=>fmtStudioUrl({embed:1,selected:t||``,template:t||1,brand:b&&b.name?String(b.name).replace(/\s*\((master|default)\)\s*$/i,``):``,logo:b&&b.logo_url||``}),[t,b&&b.name,b&&b.logo_url]);
+ (0,x.useEffect)(()=>{if(!full)return;let k=ev=>{ev.key===`Escape`&&setFull(!1)};window.addEventListener(`keydown`,k);document.body.style.overflow=`hidden`;return()=>{window.removeEventListener(`keydown`,k);document.body.style.overflow=``}},[full]);
+ // Full screen = the overlay here + the studio's own full-screen layout (no list, frames as large as the window).
+ (0,x.useEffect)(()=>{try{ref.current&&ref.current.contentWindow&&ref.current.contentWindow.postMessage({type:`fmt-studio-set-focus`,on:full},origin)}catch(_){}},[full,origin]);
+ let first=(0,x.useRef)(t);
+ let cur=e.find(x=>x.id===t),src=(0,x.useMemo)(()=>fmtStudioUrl({embed:1,selected:first.current||``,template:first.current||1,brand:b&&b.name?String(b.name).replace(/\s*\((master|default)\)\s*$/i,``):``,logo:b&&b.logo_url||``}),[b&&b.name,b&&b.logo_url]);
+ // The live template is the one saved when the page opened; picking another
+ // does not reload the preview (the studio keeps its page, device and full-screen state).
  return fmtH(`div`,{className:`fmt-studio-pick`,"data-testid":`fmt-studio-picker`},
   fmtH(`div`,{className:`fmt-studio-bar`},
-   fmtH(`div`,null,fmtH(`b`,null,cur?`Current: ${cur.name}`:`No template chosen yet`),fmtH(`span`,null,`Pick a template on the left, then step through Home, Results, Fare details, Travellers, Payment and Confirmation on a laptop and a phone.`)),
+   fmtH(`div`,null,fmtH(`b`,null,cur?`Current: ${cur.name}`:`Current: Classic Navy (default)`,cur&&first.current!==t&&fmtH(`em`,{className:`fmt-unsaved`},`Chosen, not saved yet`)),fmtH(`span`,null,`Preview any template before it goes live: step through Home, Results, Fare details, Travellers, Payment and Confirmation on a laptop and a phone. Full screen shows it as large as your screen allows; use ← and → to move between templates. Nothing changes on the live site until you press Save.`)),
    fmtH(`div`,{className:`fmt-studio-acts`},
     fmtH(`a`,{href:`/theme-preview?template=${viewing}`,target:`_blank`,rel:`noreferrer`,className:`fmt-btn fmt-btn-ghost`},`Main-site homepage`),
-    fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>setFull(!0)},`Full screen`))),
+    fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-primary`,onClick:()=>setFull(!0),"data-testid":`fmt-studio-full`},`Preview full screen`))),
   fmtH(`div`,{className:full?`fmt-studio-frame full`:`fmt-studio-frame`},
-   full&&fmtH(`button`,{type:`button`,className:`fmt-studio-close`,onClick:()=>setFull(!1),"aria-label":`Close full screen`},`Close`),
-   fmtH(`iframe`,{ref,src,title:`Theme studio`,className:`fmt-studio-iframe`,"data-testid":`fmt-studio-frame`})))}
+   // Same children in both states (Close is only hidden), so opening full
+   // screen never remounts, and so reloads, the iframe.
+   fmtH(`iframe`,{ref,src,title:`Theme studio`,className:`fmt-studio-iframe`,"data-testid":`fmt-studio-frame`}),
+   fmtH(`button`,{type:`button`,className:`fmt-studio-close`,hidden:!full,onClick:()=>setFull(!1),"aria-label":`Close full screen`},`Close`)))}
 
 // ---- standalone page: /theme-studio ------------------------------------------
 function FmtThemeStudioPage(){

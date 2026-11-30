@@ -74,7 +74,7 @@ export async function home(root, ctx) {
   bindRecent(root);
   api('GET', '/packages', { per_page: 4 }).then((r) => {
     const el = root.querySelector('#pkgs'); if (!el) return;
-    el.innerHTML = (r.data || []).slice(0, 4).map((p) => `<a class="pkg" href="#/details/holiday/${encodeURIComponent(p.slug)}?${qs({ q: '', travel_date: defaults(SERVICES.holiday).travel_date, travellers: 2 })}" data-pkg="${esc(p.slug)}"><div class="pkg-img" style="background-image:url('${esc(p.cover_image_url)}')"></div><div class="pkg-body"><b>${esc(p.name)}</b><span>${p.duration_nights}N/${p.duration_days}D · ${esc(p.destination_city || '')}</span><strong>${money(p.sell_price, p.currency)}</strong></div></a>`).join('') || '<p class="muted">No packages yet.</p>';
+    el.innerHTML = (r.data || []).slice(0, 4).map((p) => `<a class="pkg" href="#/details/holiday/${encodeURIComponent(p.slug)}?${qs({ q: '', travel_date: defaults(SERVICES.holiday).travel_date, travellers: 2 })}" data-pkg="${esc(p.slug)}"><div class="pkg-img"${p.cover_image_url ? ` style="--img:url('${esc(p.cover_image_url)}')"` : ''}><span class="pkg-dur">${p.duration_nights}N / ${p.duration_days}D</span></div><div class="pkg-body"><b>${esc(p.name)}</b><span>${p.duration_nights}N/${p.duration_days}D · ${esc(p.destination_city || '')}</span><strong>${money(p.sell_price, p.currency)}</strong></div></a>`).join('') || '<p class="muted">No packages yet.</p>';
     store.set('offers:holiday', r.data || []);
   }).catch(() => { const el = root.querySelector('#pkgs'); if (el) el.innerHTML = '<p class="muted">Packages are unavailable right now.</p>'; });
   api('GET', '/coupons/active').then((r) => {
@@ -97,8 +97,9 @@ export async function results(root, ctx) {
   const svc = SERVICES[ctx.svc];
   const q = { ...defaults(svc), ...ctx.query };
   ctx.query = q;
-  root.innerHTML = `<section class="res-head"><div class="wrap">${kit.searchSummary(svc, q)}${searchForm(ctx, { compact: true })}</div></section><section class="wrap res-body"><div class="loading">${'<div class="skel"></div>'.repeat(4)}</div></section>`;
+  root.innerHTML = `<section class="res-head"><div class="wrap">${kit.searchSummary(svc, q).replace(/<\/div>$/, `<button type="button" class="k-edit" data-edit-search aria-expanded="false">${icon('search', 14)} Edit</button></div>`)}${searchForm(ctx, { compact: true })}</div></section><section class="wrap res-body"><div class="loading">${'<div class="skel"></div>'.repeat(4)}</div></section>`;
   bindSearch(root, ctx);
+  root.querySelector('[data-edit-search]')?.addEventListener('click', (e) => { const open = root.querySelector('.res-head').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(open)); });
   let offers;
   try {
     const r = await api(svc.method || 'POST', svc.search, svc.body(q));
@@ -251,11 +252,12 @@ async function loadSeats(root, svc, o, q, pax, extra) {
 }
 
 // ---------------------------------------------------------------- travellers
+const nice = (v) => { const t = String(v).replace(/_/g, ' '); return t.length <= 4 && t === t.toLowerCase() && /^(mr|mrs|ms|mstr|miss|dr)$/.test(t) ? t[0].toUpperCase() + t.slice(1) : t[0] ? t[0].toUpperCase() + t.slice(1) : t; };
 function travellerFields(svc, i, prefill = {}) {
   return svc.traveller.map(([name, label, type, opts]) => {
     const id = `p${i}-${name}`;
     const val = prefill[name] ?? '';
-    if (type === 'select') return `<label class="fld" for="${id}"><span>${label}</span><select id="${id}" name="${name}">${opts.map((o) => `<option value="${o}" ${o === val ? 'selected' : ''}>${o.replace(/_/g, ' ')}</option>`).join('')}</select></label>`;
+    if (type === 'select') return `<label class="fld" for="${id}"><span>${label}</span><select id="${id}" name="${name}">${opts.map((o) => `<option value="${o}" ${o === val ? 'selected' : ''}>${nice(o)}</option>`).join('')}</select></label>`;
     return `<label class="fld" for="${id}"><span>${label}</span><input id="${id}" name="${name}" type="${type || 'text'}" value="${esc(val)}" required ${type === 'number' ? 'min="0" max="120"' : ''}></label>`;
   }).join('');
 }
@@ -407,6 +409,7 @@ export async function payment(root, ctx) {
 }
 
 // ---------------------------------------------------------------- confirmation
+const STATUS = { ticketed: 'Ticketed', confirmed: 'Confirmed', held: 'On hold', pending: 'Pending', cancelled: 'Cancelled', failed: 'Failed' };
 const DOCS = { flight: 'ticket.pdf', hotel: 'voucher.pdf', bus: 'ticket.pdf', cab: 'voucher.pdf', cruise: 'ticket.pdf', activity: 'voucher.pdf', insurance: 'policy.pdf' };
 export async function done(root, ctx) {
   const svc = SERVICES[ctx.svc];
@@ -416,7 +419,7 @@ export async function done(root, ctx) {
   const ok = ['ticketed', 'confirmed'].includes(b.status);
   const ref = b.booking_code || b.booking_reference || b.id;
   const mask = (e) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
-  root.innerHTML = `${progress(ok ? 4 : 3)}<section class="wrap narrow done"><div class="card done-card ota-done ${ok ? 'ok' : ''}"><div class="ota-done-head"><div class="done-ic">${icon(ok ? 'check' : 'lock', 40)}</div><div><h1>${ok ? 'Booking confirmed' : 'Booking ' + esc(b.status)}</h1><p class="muted">${b.contact_email ? `We've sent the details to <b>${esc(mask(b.contact_email))}</b>.` : 'Your booking details are below.'} Thank you for booking with ${esc(String(ctx.brand.name || 'us').replace(/\s*\((master|default)\)\s*$/i, ''))}.</p></div></div><dl><dt>Booking reference</dt><dd data-ref>${esc(ref)}</dd><dt>Status</dt><dd data-status>${esc(b.status)}</dd>${b.supplier_booking_ref ? `<dt>${ctx.svc === 'flight' ? 'Airline PNR' : 'Confirmation no.'}</dt><dd>${esc(b.supplier_booking_ref)}</dd>` : ''}${(b.ticket_numbers || []).length ? `<dt>Ticket / voucher no.</dt><dd>${esc(b.ticket_numbers.join(', '))}</dd>` : ''}<dt>Amount paid</dt><dd>${money(b.total_amount, b.currency)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(b.travel_date_start || ''))}</dd></dl><div class="done-actions">${ok && DOCS[ctx.svc] ? `<button class="btn btn-primary" data-doc="${svc.base}/${b.id}/${DOCS[ctx.svc]}">Download ${DOCS[ctx.svc].replace('.pdf', '')}</button>` : ''}${ok && ctx.svc === 'flight' && b.can_hide_fare ? `<button class="btn btn-ghost" data-doc="${svc.base}/${b.id}/ticket.pdf?fare=0" data-name="ticket-no-fare.pdf">Ticket without fare</button>` : ''}${ok ? `<button class="btn btn-ghost" data-doc="/bookings/${b.id}/invoice.pdf">Download invoice</button>` : ''}<a class="btn btn-ghost" href="#/?s=${ctx.svc}">Book another</a></div>${ok ? confirmExtras(b, ctx.svc, svc.label, ctx.brand) : ''}</div></section>`;
+  root.innerHTML = `${progress(ok ? 4 : 3)}<section class="wrap narrow done"><div class="card done-card ota-done ${ok ? 'ok' : ''}"><div class="ota-done-head"><div class="done-ic">${icon(ok ? 'check' : 'lock', 40)}</div><div><h1>${ok ? 'Booking confirmed' : 'Booking ' + esc(b.status)}</h1><p class="muted">${b.contact_email ? `We've sent the details to <b>${esc(mask(b.contact_email))}</b>.` : 'Your booking details are below.'} Thank you for booking with ${esc(String(ctx.brand.name || 'us').replace(/\s*\((master|default)\)\s*$/i, ''))}.</p></div></div><dl><dt>Booking reference</dt><dd data-ref>${esc(ref)}</dd><dt>Status</dt><dd data-status data-raw="${esc(b.status)}"><span class="st-pill st-${esc(b.status)}">${esc(STATUS[b.status] || nice(b.status))}</span></dd>${b.supplier_booking_ref ? `<dt>${ctx.svc === 'flight' ? 'Airline PNR' : 'Confirmation no.'}</dt><dd>${esc(b.supplier_booking_ref)}</dd>` : ''}${(b.ticket_numbers || []).length ? `<dt>Ticket / voucher no.</dt><dd>${esc(b.ticket_numbers.join(', '))}</dd>` : ''}<dt>Amount paid</dt><dd>${money(b.total_amount, b.currency)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(b.travel_date_start || ''))}</dd></dl><div class="done-actions">${ok && DOCS[ctx.svc] ? `<button class="btn btn-primary" data-doc="${svc.base}/${b.id}/${DOCS[ctx.svc]}">Download ${DOCS[ctx.svc].replace('.pdf', '')}</button>` : ''}${ok && ctx.svc === 'flight' && b.can_hide_fare ? `<button class="btn btn-ghost" data-doc="${svc.base}/${b.id}/ticket.pdf?fare=0" data-name="ticket-no-fare.pdf">Ticket without fare</button>` : ''}${ok ? `<button class="btn btn-ghost" data-doc="/bookings/${b.id}/invoice.pdf">Download invoice</button>` : ''}<a class="btn btn-ghost" href="#/?s=${ctx.svc}">Book another</a></div>${ok ? confirmExtras(b, ctx.svc, svc.label, ctx.brand) : ''}</div></section>`;
   bindConfirm(root);
   root.querySelectorAll('[data-doc]').forEach((btn) => btn.addEventListener('click', async () => {
     try { const res = await api('GET', btn.dataset.doc, null, { raw: true }); const blob = await res.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = btn.dataset.name || btn.dataset.doc.split('/').pop(); a.click(); }

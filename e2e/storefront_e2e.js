@@ -139,7 +139,7 @@ async function apiGet(p, token) {
       await page.waitForSelector('.done-card', { timeout: 30000 });
       await page.waitForTimeout(300);
       await shot('confirmation');
-      const status = (await page.textContent('[data-status]')).trim();
+      const status = ((await page.getAttribute('[data-status]', 'data-raw')) || (await page.textContent('[data-status]'))).trim();
       const ref = (await page.textContent('[data-ref]')).trim();
       check(`${tag}: booking ${ref} paid -> ${status}`, ['holiday', 'visa'].includes(svc) ? ['confirmed', 'ticketed'].includes(status) : status === 'ticketed', status);
       // the API agrees
