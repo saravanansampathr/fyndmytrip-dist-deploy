@@ -138,7 +138,9 @@ class ReportsController extends Controller
         [$from, $to] = $this->resolveDateRangePreset($request);
         $tenantIds = $this->resolveTenantIds($request, $user);
 
-        $baseQuery = $this->scopedBookings($tenantIds)->whereBetween('created_at', [$from, $to]);
+        // date_field=travel filters by travel date instead of booking date.
+        $dateCol = $request->string('date_field')->toString() === 'travel' ? 'travel_date_start' : 'created_at';
+        $baseQuery = $this->scopedBookings($tenantIds)->whereBetween($dateCol, [$dateCol === 'created_at' ? $from : $from->toDateString(), $dateCol === 'created_at' ? $to : $to->toDateString()]);
 
         // Distinct supplier codes actually present in this scope/date range
         // (before the source filter itself narrows further) — populates the
@@ -169,8 +171,12 @@ class ReportsController extends Controller
                 $q->where(function ($sub) use ($term) {
                     $sub->where('booking_code', 'like', $term)
                         ->orWhere('booking_reference', 'like', $term)
+                        ->orWhere('supplier_booking_ref', 'like', $term)
                         ->orWhere('contact_email', 'like', $term)
-                        ->orWhere('contact_phone', 'like', $term);
+                        ->orWhere('contact_phone', 'like', $term)
+                        ->orWhereIn('id', \App\Domains\Booking\Models\BookingPassenger::query()
+                            ->where(fn ($p) => $p->where('name', 'like', $term)->orWhere('first_name', 'like', $term)->orWhere('last_name', 'like', $term))
+                            ->limit(200)->pluck('booking_id'));
                 });
             })
             // Booking-ops roadmap's "manual review queue" — "sometimes
@@ -184,7 +190,18 @@ class ReportsController extends Controller
             // 15 minutes is generous next to how fast a real confirm() call
             // normally returns.
             ->when($request->boolean('stuck'), fn ($q) => $q->where('status', Booking::STATUS_CONFIRMED)->where('updated_at', '<', now()->subMinutes(15)))
-            ->orderByDesc('created_at');
+            ->when($request->filled('market'), fn ($q) => $q->where('is_international', $request->string('market')->toString() === 'international'))
+            ->when($request->filled('min_amount'), fn ($q) => $q->where('total_amount', '>=', (float) $request->input('min_amount')))
+            ->when($request->filled('max_amount'), fn ($q) => $q->where('total_amount', '<=', (float) $request->input('max_amount')));
+
+        // Count per status before the status filter, for the status chips.
+        $statusCounts = $this->scopedBookings($tenantIds)->whereBetween($dateCol, [$dateCol === 'created_at' ? $from : $from->toDateString(), $dateCol === 'created_at' ? $to : $to->toDateString()])
+            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
+            ->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        $sortable = ['created_at', 'travel_date_start', 'total_amount', 'booking_code', 'status', 'module', 'passenger_count'];
+        $sort = in_array($request->string('sort')->toString(), $sortable, true) ? $request->string('sort')->toString() : 'created_at';
+        $query->orderBy($sort, $request->string('dir')->toString() === 'asc' ? 'asc' : 'desc')->orderByDesc('id');
 
         $format = $request->string('format')->toString();
 
@@ -204,7 +221,8 @@ class ReportsController extends Controller
         $bookings = $query->with(['tenant:id,name', 'createdBy:id,name,email'])->paginate($perPage);
 
         return BookingResource::collection($bookings)->additional([
-            'meta' => ['available_sources' => $availableSources->values()],
+            'meta' => ['available_sources' => $availableSources->values(), 'status_counts' => $statusCounts,
+                'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()]],
         ]);
     }
 
