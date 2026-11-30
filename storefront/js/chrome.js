@@ -12,7 +12,7 @@ export function header(ctx) {
   const u = auth.member;
   const account = u
     ? `<span class="acct"><span class="acct-av" aria-hidden="true">${esc((u.name || '?')[0].toUpperCase())}</span><span class="acct-name">${esc(u.name.split(' ')[0])}</span><button class="link acct-out" data-act="logout">Sign out</button></span>`
-    : `<a class="acct" href="#/login">${icon('user', 18)}<span class="acct-name">Sign in</span></a>`;
+    : `<a class="acct" href="#/login" aria-label="Sign in">${icon('user', 18)}<span class="acct-name">Sign in</span></a>`;
   const help = `<span class="help">${esc(b.support_phone || '+91 80 4000 0000')} · ${esc(b.support_email || 'support@' + (b.domain || 'fyndmytrip.com'))}</span>`;
   const curs = Object.keys(fx.rates);
   // Customers never see the template gallery link; partners use the Theme studio.
