@@ -477,6 +477,12 @@ Route::middleware('tenant')->group(function () {
         Route::put('/admin/finance-settings', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'updateSettings']);
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('payment-method-routes', PaymentMethodRouteController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Supplier routing: which supplier serves which service, priority,
+        // airline rules, lowest-price merging, live price comparison.
+        Route::get('/admin/supplier-routing', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'index']);
+        Route::post('/admin/supplier-routing/compare', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'compare']);
+        Route::put('/admin/supplier-routing/{module}', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'update'])->where('module', '[a-z]+');
+        Route::delete('/admin/supplier-routing/{module}', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'destroy'])->where('module', '[a-z]+');
         Route::apiResource('supplier-connections', SupplierConnectionController::class)->only(['index', 'store', 'update', 'destroy'])
             // The controller takes $tenantSupplierConfig, so bind {tenantSupplierConfig}; with the default {supplier_connection} edit and disconnect always got 403.
             ->parameters(['supplier-connections' => 'tenantSupplierConfig']);

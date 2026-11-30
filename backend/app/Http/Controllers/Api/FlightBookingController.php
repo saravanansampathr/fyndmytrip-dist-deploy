@@ -253,6 +253,9 @@ class FlightBookingController extends Controller
                 return array_merge($item, $pricing);
             }, $offers);
 
+            // Supplier routing: the same product from several suppliers is
+            // listed once, at the best price (Admin → Supplier routing).
+            $offers = $this->orchestrator->mergeOffers($tenant, Booking::MODULE_FLIGHT, $offers, $canViewMargin);
             usort($offers, fn ($a, $b) => $a['gross_amount'] <=> $b['gross_amount']);
 
             // "Margin need to show to all even i am keeping markup to super
@@ -449,12 +452,17 @@ class FlightBookingController extends Controller
         $fareUnits = BigDecimal::of($passengerCount - $infantCount)
             ->plus(BigDecimal::of(self::INFANT_FARE_FACTOR)->multipliedBy($infantCount));
 
-        foreach ($data['legs'] as $leg) {
+        foreach ($data['legs'] as $legIndex => $leg) {
             if ($leg['supplier_code'] === FlightInventoryItem::SUPPLIER_CODE) {
                 $fareRule = $this->ownInventoryPriceCheck($leg['external_id']);
             } else {
                 try {
-                    $fareRule = $this->orchestrator->priceCheck($tenant, $leg['supplier_code'], $leg['external_id']);
+                    // Falls back to the same flight from the next supplier
+                    // when this one no longer sells it (Supplier routing).
+                    $routed = $this->orchestrator->priceCheckWithFallback($tenant, $leg['supplier_code'], $leg['external_id']);
+                    $fareRule = $routed->fare;
+                    $leg['supplier_code'] = $data['legs'][$legIndex]['supplier_code'] = $routed->supplierCode;
+                    $leg['external_id'] = $data['legs'][$legIndex]['external_id'] = $routed->externalId;
                 } catch (SupplierException $e) {
                     return response()->json(['message' => $e->getMessage()], 502);
                 }
@@ -600,6 +608,7 @@ class FlightBookingController extends Controller
         }
 
         $legSupplierRefs = [];
+        $legRouting = [];
         $earliestHoldExpiry = null;
 
         foreach ($data['legs'] as $leg) {
@@ -621,7 +630,12 @@ class FlightBookingController extends Controller
                 }
             }
 
-            $legSupplierRefs[] = ['supplier_code' => $leg['supplier_code'], 'supplier_booking_ref' => $hold->supplierBookingRef];
+            // A hold that fell back to another supplier is booked there.
+            $legCode = $hold->supplierCode ?? $leg['supplier_code'];
+            $legSupplierRefs[] = ['supplier_code' => $legCode, 'supplier_booking_ref' => $hold->supplierBookingRef];
+            if ($legCode !== FlightInventoryItem::SUPPLIER_CODE) {
+                $legRouting[] = $this->orchestrator->routingNote($legCode, $hold->externalId ?? $leg['external_id']);
+            }
 
             if ($earliestHoldExpiry === null || $hold->holdExpiresAt < $earliestHoldExpiry) {
                 $earliestHoldExpiry = $hold->holdExpiresAt;
@@ -629,10 +643,16 @@ class FlightBookingController extends Controller
         }
 
         $booking->load('segments');
+        $legRouting = array_values(array_filter($legRouting));
         $booking->update([
+            'supplier_code' => $legSupplierRefs[0]['supplier_code'],
             'supplier_booking_ref' => $legSupplierRefs[0]['supplier_booking_ref'],
             'is_international' => $this->routeClassificationService->isInternational($booking),
-            'metadata' => array_merge($booking->metadata ?? [], ['leg_supplier_refs' => $legSupplierRefs]),
+            'metadata' => array_merge($booking->metadata ?? [], array_filter([
+                'leg_supplier_refs' => $legSupplierRefs,
+                'supplier_routing' => $legRouting[0] ?? null,
+                'leg_supplier_routing' => count($legRouting) > 1 ? $legRouting : null,
+            ])),
         ]);
         $this->statusService->transition($booking, Booking::STATUS_HELD, $user, 'Supplier hold confirmed.');
 

@@ -162,6 +162,9 @@ class InsuranceBookingController extends Controller
             return array_merge($item, $pricing);
         }, $offers);
 
+        // Supplier routing: the same product from several suppliers is
+        // listed once, at the best price (Admin → Supplier routing).
+        $offers = $this->orchestrator->mergeOffers($tenant, Booking::MODULE_INSURANCE, $offers, $canViewMargin);
         usort($offers, fn ($a, $b) => $a['gross_amount'] <=> $b['gross_amount']);
 
         // Same margin-withholding rule as FlightBookingController::search().
@@ -253,7 +256,12 @@ class InsuranceBookingController extends Controller
             $fareRule = $this->ownInventoryPriceCheck($data['external_id']);
         } else {
             try {
-                $fareRule = $this->orchestrator->priceCheck($tenant, $data['supplier_code'], $data['external_id']);
+                // Falls back to the next supplier for the same product when
+                // this one no longer sells it (Admin → Supplier routing).
+                $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id']);
+                $fareRule = $routed->fare;
+                $data['supplier_code'] = $routed->supplierCode;
+                $data['external_id'] = $routed->externalId;
             } catch (SupplierException $e) {
                 return response()->json(['message' => $e->getMessage()], 502);
             }
@@ -328,6 +336,7 @@ class InsuranceBookingController extends Controller
         } else {
             try {
                 $hold = $this->orchestrator->hold($tenant, $data['supplier_code'], $data['external_id'], $data['passengers']);
+                $this->orchestrator->stampRouting($booking, $hold, $data['supplier_code'], $data['external_id']);
             } catch (SupplierException $e) {
                 $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
 

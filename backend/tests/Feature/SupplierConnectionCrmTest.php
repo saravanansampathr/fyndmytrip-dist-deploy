@@ -20,7 +20,7 @@ class SupplierConnectionCrmTest extends TestCase
     public function test_admin_saves_akbar_credentials_without_them_ever_being_sent_back(): void
     {
         $master = $this->createMasterTenant();
-        $akbar = Supplier::create(['code' => 'AKBAR', 'name' => 'Akbar Travels', 'supported_modules' => ['flight'], 'adapter_class' => AkbarTravelsFlightSupplierAdapter::class]);
+        $akbar = Supplier::query()->updateOrCreate(['code' => 'AKBAR'], ['name' => 'Akbar Travels', 'supported_modules' => ['flight'], 'adapter_class' => AkbarTravelsFlightSupplierAdapter::class]);
         $admin = $this->createUserForTenant($master, User::ROLE_SUPER_ADMIN);
         Sanctum::actingAs($admin);
 
@@ -58,7 +58,7 @@ class SupplierConnectionCrmTest extends TestCase
     public function test_an_agent_cannot_change_supplier_connections(): void
     {
         $master = $this->createMasterTenant();
-        $akbar = Supplier::create(['code' => 'AKBAR', 'name' => 'Akbar Travels', 'supported_modules' => ['flight'], 'adapter_class' => AkbarTravelsFlightSupplierAdapter::class]);
+        $akbar = Supplier::query()->updateOrCreate(['code' => 'AKBAR'], ['name' => 'Akbar Travels', 'supported_modules' => ['flight'], 'adapter_class' => AkbarTravelsFlightSupplierAdapter::class]);
         $agentTenant = $this->createChildTenant($master, Tenant::TYPE_AGENT);
         Sanctum::actingAs($this->createUserForTenant($agentTenant, User::ROLE_AGENT));
 
