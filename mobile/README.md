@@ -97,7 +97,7 @@ End-to-end check against a local API (same database setup as `e2e/run.sh`):
 
 ```bash
 # from the repo root, after composer install in backend/
-export BACKEND_DIR=$PWD/backend E2E_DB=$PWD/mobile/e2e/results/e2e.sqlite
+export BACKEND_DIR=$PWD/backend E2E_DB=$PWD/mobile/e2e/results/e2e.sqlite FX_FIXED_RATES="USD=0.012,EUR=0.011,GBP=0.0094,AED=0.044"   # currency journey needs rates
 mkdir -p mobile/e2e/results && e2e/reset_db.sh
 (cd backend && CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS=http://127.0.0.1:8040 DB_CONNECTION=sqlite DB_DATABASE=$E2E_DB php artisan serve --port=8010) &
 (cd mobile && EXPO_PUBLIC_API_BASE=http://127.0.0.1:8010/api npx expo export --platform web --output-dir dist-web)
