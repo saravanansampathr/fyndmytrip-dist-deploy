@@ -98,6 +98,7 @@ class PaymentCheckoutController extends Controller
         $secret = (string) ($config?->credentials_encrypted['webhook_secret'] ?? '');
         if (! $this->client->verifyWebhook($gateway, $payload, $signature, $secret)) {
             Log::warning("Rejected {$gateway} webhook for order {$orderId}: bad or missing signature.");
+            \App\Support\Security\SecurityEvents::record('webhook_bad_sig', ['gateway' => $gateway, 'order_id' => $orderId], null, $txn->tenant_id);
 
             return response()->json(['message' => 'Invalid signature.'], 400);
         }

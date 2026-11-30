@@ -372,7 +372,7 @@ class Phase1LaunchTest extends TestCase
         $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $id)->firstOrFail();
         Http::fake(['api.stripe.com/v1/checkout/sessions/cs_1' => Http::sequence()
             ->push(['payment_status' => 'unpaid', 'amount_total' => 0])
-            ->push(['payment_status' => 'paid', 'amount_total' => GatewayClientAlias::minorUnits((float) $txn->charge_amount, 'USD'), 'payment_intent' => 'pi_1'])]);
+            ->push(['payment_status' => 'paid', 'currency' => 'usd', 'amount_total' => GatewayClientAlias::minorUnits((float) $txn->charge_amount, 'USD'), 'payment_intent' => 'pi_1'])]);
         $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'international_card', 'currency' => 'USD'])->assertStatus(402);
         $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'international_card', 'currency' => 'USD'])->assertOk();
         $this->assertSame('pi_1', $txn->fresh()->gateway_payment_id);

@@ -1,0 +1,82 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Security settings
+|--------------------------------------------------------------------------
+|
+| One place for the server-side protections added in the security
+| hardening pass (docs/security/SECURITY_REVIEW.md). Every value has a safe
+| default; .env can override them per server.
+|
+*/
+
+return [
+
+    // Simulated ("demo") payments confirm a booking without any money
+    // being taken when no Razorpay/Stripe keys are entered. Never allowed in
+    // production unless explicitly switched on (e.g. on the demo server).
+    'allow_simulated_payments' => env('PAYMENTS_ALLOW_SIMULATED', env('APP_ENV', 'production') !== 'production'),
+
+    // The instant "Top up (demo)" wallet button credits money without any
+    // payment. Kept separate from simulated payments so the demo server can
+    // take test bookings (PAYMENTS_ALLOW_SIMULATED=true) while wallets are
+    // still only funded through offline payment requests reviewed by staff.
+    'allow_free_wallet_topup' => (bool) env('WALLET_ALLOW_FREE_TOPUP', env('APP_ENV', 'production') !== 'production'),
+
+    // How long a second payment/confirm request for the same booking waits
+    // for the first to finish before getting "already being processed".
+    'booking_lock_wait_seconds' => (int) env('SECURITY_BOOKING_LOCK_WAIT', 10),
+
+    // Per-minute request limits. Set RATE_LIMITS_ENABLED=false only for
+    // local load tests or the e2e suite.
+    'rate_limits' => [
+        'enabled' => (bool) env('RATE_LIMITS_ENABLED', true),
+        // Every API call, per signed-in user (or per IP for visitors).
+        'api_per_minute' => (int) env('RATE_LIMIT_API', 300),
+        // Sign-in attempts per IP across all email addresses.
+        'login_per_minute' => (int) env('RATE_LIMIT_LOGIN', 20),
+        // Public searches (each one costs a supplier API call).
+        'search_per_minute' => (int) env('RATE_LIMIT_SEARCH', 60),
+        // Public forms that create something: guest holds, enquiries,
+        // newsletter, quotes. Stops seat-blocking and spam bots.
+        'public_write_per_minute' => (int) env('RATE_LIMIT_PUBLIC_WRITE', 15),
+        // Payment attempts per booking-holder.
+        'payment_per_minute' => (int) env('RATE_LIMIT_PAYMENT', 20),
+    ],
+
+    // Wrong passwords for one email from ALL addresses together before that
+    // account is locked for login_lockout_minutes x 3 (on top of the
+    // per-email+IP lock set in Admin settings → Security).
+    'account_lock_multiplier' => (int) env('SECURITY_ACCOUNT_LOCK_MULTIPLIER', 3),
+
+    // Wrong reset codes before the code is thrown away.
+    'password_reset_max_attempts' => (int) env('SECURITY_RESET_MAX_ATTEMPTS', 5),
+    'password_reset_minutes' => (int) env('SECURITY_RESET_MINUTES', 30),
+
+    // Bot check on public forms (sign-up, guest checkout, enquiries,
+    // newsletter, agent sign-up, forgot password). Off until a provider
+    // and secret are set AND the website sends the token in the
+    // "captcha_token" field or the X-Captcha-Token header.
+    'captcha' => [
+        'provider' => env('CAPTCHA_PROVIDER'), // turnstile | recaptcha | hcaptcha
+        'secret' => env('CAPTCHA_SECRET'),
+        'min_score' => (float) env('CAPTCHA_MIN_SCORE', 0.5), // reCAPTCHA v3 only
+    ],
+
+    // Browser origins allowed to call the API in addition to
+    // CORS_ALLOWED_ORIGINS: every active account's own custom_domain and
+    // every subdomain of tenancy.default_hosting_suffix (white-label sites).
+    'cors_allow_tenant_domains' => (bool) env('CORS_ALLOW_TENANT_DOMAINS', true),
+
+    // Response headers. HSTS is only sent over HTTPS.
+    'headers' => [
+        'hsts_max_age' => (int) env('SECURITY_HSTS_MAX_AGE', 31536000),
+    ],
+
+    // Outbound HTTP to addresses given by users (partner webhooks, logo
+    // and package image URLs) may only go to public internet addresses.
+    'ssrf' => [
+        'allow_private' => (bool) env('SSRF_ALLOW_PRIVATE', false),
+    ],
+];

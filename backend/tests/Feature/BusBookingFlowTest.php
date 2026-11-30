@@ -50,6 +50,18 @@ class BusBookingFlowTest extends TestCase
     }
 
     /**
+     * The mock buses are seeded by travel date, so the first result can be a
+     * small, nearly full bus. Take the one with the most free seats.
+     */
+    protected function roomiestBus(?array $offers): ?array
+    {
+        $offers = $offers ?? [];
+        usort($offers, fn ($a, $b) => ($b['seats_available'] ?? 0) <=> ($a['seats_available'] ?? 0));
+
+        return $offers[0] ?? null;
+    }
+
+    /**
      * Fetches the real seat layout for an offer (exactly like
      * BusSeatLayoutGrid does before hold()) and returns the seat numbers of
      * the first N seats that are actually open to book — mirrors a
@@ -183,11 +195,11 @@ class BusBookingFlowTest extends TestCase
 
         $departureDate = now()->addDays(5)->toDateString();
 
-        $offer = $this->postJson('/api/bus/search', [
+        $offer = $this->roomiestBus($this->postJson('/api/bus/search', [
             'origin' => 'Chennai',
             'destination' => 'Bengaluru',
             'departure_date' => $departureDate,
-        ])->json('data.offers.0');
+        ])->json('data.offers'));
 
         // Field-level validation ('max:6') rejects this before any seat is
         // actually looked up, so the seat numbers below don't need to be
@@ -212,11 +224,11 @@ class BusBookingFlowTest extends TestCase
 
         $departureDate = now()->addDays(5)->toDateString();
 
-        $offer = $this->postJson('/api/bus/search', [
+        $offer = $this->roomiestBus($this->postJson('/api/bus/search', [
             'origin' => 'Chennai',
             'destination' => 'Bengaluru',
             'departure_date' => $departureDate,
-        ])->json('data.offers.0');
+        ])->json('data.offers'));
 
         $map = $this->postJson('/api/bus/seatmap', [
             'supplier_code' => $offer['supplier_code'],
@@ -257,11 +269,11 @@ class BusBookingFlowTest extends TestCase
 
         $departureDate = now()->addDays(5)->toDateString();
 
-        $offer = $this->postJson('/api/bus/search', [
+        $offer = $this->roomiestBus($this->postJson('/api/bus/search', [
             'origin' => 'Chennai',
             'destination' => 'Bengaluru',
             'departure_date' => $departureDate,
-        ])->json('data.offers.0');
+        ])->json('data.offers'));
 
         [$seatNumber] = $this->pickOpenSeats($offer, $departureDate, 1);
 

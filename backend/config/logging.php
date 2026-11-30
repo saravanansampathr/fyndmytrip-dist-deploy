@@ -17,6 +17,16 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // Security events (App\Support\Security\SecurityEvents): sign-ins,
+        // lock-outs, refused keys and webhooks. Kept 90 days.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'days' => (int) env('SECURITY_LOG_DAYS', 90),
+            'replace_placeholders' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),

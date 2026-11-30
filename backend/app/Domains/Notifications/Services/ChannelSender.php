@@ -24,14 +24,14 @@ class ChannelSender
         $params = $this->orderedParams($body, $vars, $providerTemplateId);
 
         return match ($channel) {
-            'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand),
+            'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand, $vars['__html'] ?? null),
             'sms' => $this->sms($gateway, $creds, $to, $body, $providerTemplateId, $vars),
             'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params),
             default => throw new RuntimeException("Unknown channel {$channel}"),
         };
     }
 
-    protected function email(?NotificationGatewayConfig $gateway, array $c, string $to, string $subject, string $body, array $brand): ?string
+    protected function email(?NotificationGatewayConfig $gateway, array $c, string $to, string $subject, string $body, array $brand, ?string $html = null): ?string
     {
         $from = $c['from_email'] ?? config('mail.from.address');
         $fromName = $brand['from_name'] ?? config('mail.from.name');
@@ -44,7 +44,7 @@ class ChannelSender
                     'from' => ['email' => $from, 'name' => $fromName],
                     'reply_to' => $replyTo ? ['email' => $replyTo] : null,
                     'subject' => $subject,
-                    'content' => [['type' => 'text/plain', 'value' => $body]],
+                    'content' => array_values(array_filter([['type' => 'text/plain', 'value' => $body], $html ? ['type' => 'text/html', 'value' => $html] : null])),
                 ]);
                 $this->ensureOk($res, 'SendGrid');
 
@@ -56,7 +56,7 @@ class ChannelSender
                     'FromEmailAddress' => $fromName ? "\"{$fromName}\" <{$from}>" : $from,
                     'Destination' => ['ToAddresses' => [$to]],
                     'ReplyToAddresses' => $replyTo ? [$replyTo] : [],
-                    'Content' => ['Simple' => ['Subject' => ['Data' => $subject], 'Body' => ['Text' => ['Data' => $body]]]],
+                    'Content' => ['Simple' => ['Subject' => ['Data' => $subject], 'Body' => array_filter(['Text' => ['Data' => $body], 'Html' => $html ? ['Data' => $html] : null])]],
                 ]);
                 $url = "https://email.{$region}.amazonaws.com/v2/email/outbound-emails";
                 $headers = AwsSigV4::sign('POST', $url, $payload, $region, 'ses', $c['access_key_id'] ?? '', $c['secret_access_key'] ?? '');
@@ -75,16 +75,27 @@ class ChannelSender
                     'password' => $c['password'] ?? null,
                     'timeout' => 20,
                 ]);
-                $mailer->raw($body, fn ($m) => $m->to($to)->from($from, $fromName)->subject($subject)->replyTo($replyTo ?: $from));
+                $mailer->send([], [], fn ($m) => $this->fill($m, $body, $html)->to($to)->from($from, $fromName)->subject($subject)->replyTo($replyTo ?: $from));
 
                 return null;
 
             default:
                 // No provider connected: the server's own mail settings (.env).
-                Mail::raw($body, fn ($m) => $m->to($to)->from(config('mail.from.address'), $fromName)->subject($subject)->replyTo($replyTo ?: config('mail.from.address')));
+                Mail::send([], [], fn ($m) => $this->fill($m, $body, $html)->to($to)->from(config('mail.from.address'), $fromName)->subject($subject)->replyTo($replyTo ?: config('mail.from.address')));
 
                 return null;
         }
+    }
+
+    /** Plain text always; the branded HTML version too when there is one. */
+    protected function fill(\Illuminate\Mail\Message $m, string $text, ?string $html): \Illuminate\Mail\Message
+    {
+        $m->text($text);
+        if ($html) {
+            $m->html($html);
+        }
+
+        return $m;
     }
 
     protected function sms(NotificationGatewayConfig $gateway, array $c, string $to, string $body, ?string $templateId, array $vars): ?string

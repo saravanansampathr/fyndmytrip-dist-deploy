@@ -56,7 +56,9 @@ class OfflinePaymentService
         // access path, gated by ownership/review permission.
         $path = $file->storeAs(
             "offline-payments/{$request->id}",
-            Str::uuid().'.'.$file->getClientOriginalExtension(),
+            // Extension from the file's real content, never the name the
+            // uploader chose (a "receipt.php" stays harmless).
+            Str::uuid().'.'.($file->guessExtension() ?: 'bin'),
             'local',
         );
 

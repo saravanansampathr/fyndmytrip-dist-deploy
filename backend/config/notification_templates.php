@@ -24,7 +24,13 @@ return [
         'support_phone' => 'Support phone',
         'manage_url' => 'Link to My Trips',
         'old_amount' => 'Fare alerts: the earlier price',
-        'unsubscribe_url' => 'Fare alerts: link to stop the alert',
+        'unsubscribe_url' => 'Offers, fare alerts, reminders: link to stop these emails',
+        'search_url' => 'Abandoned search: link that re-runs the search',
+        'offer_title' => 'Promotions: headline of the offer',
+        'offer_text' => 'Promotions: offer details',
+        'offer_code' => 'Promotions: coupon code',
+        'pay_url' => 'Payment pending: link to finish paying',
+        'hold_expires' => 'Payment pending: when the held fare is released',
     ],
 
     'events' => [
@@ -82,6 +88,40 @@ return [
             'email' => [
                 'subject' => 'Action needed: {{booking_code}}',
                 'body' => "{{reason}}\n\nBooking / item: {{booking_code}}\nService: {{service}}\nAmount: {{amount}}",
+            ],
+        ],
+        'trip_reminder' => [
+            'label' => 'Trip reminder (day before travel)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Your {{service}} is tomorrow: {{trip}}',
+                'body' => "Dear {{customer_name}},\n\nA quick reminder that your trip is coming up. Here are your booking details.\n\nBooking ID: {{booking_code}}\nTrip: {{trip}}\nTravel date: {{travel_date}}\nTicket / reference: {{ticket_numbers}}\n\nView my trip: {{manage_url}}\n\nCarry a government photo ID. For flights, web check-in is usually open now and you should reach the airport 2 hours early (3 hours for international).\n\nHave a great trip!\n\n{{brand_name}}",
+            ],
+            'sms' => ['body' => '{{brand_name}}: reminder, your {{service}} {{booking_code}} ({{trip}}) is on {{travel_date}}. Ref {{ticket_numbers}}. Have a great trip!'],
+            'whatsapp' => ['body' => "Hi {{customer_name}}, a reminder that your {{service}} *{{booking_code}}* ({{trip}}) is on {{travel_date}}. Reference: {{ticket_numbers}}. Have a great trip! – {{brand_name}}"],
+        ],
+        'payment_pending' => [
+            'label' => 'Payment pending on a held booking',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Complete your booking {{booking_code}} before the fare is released',
+                'body' => "Dear {{customer_name}},\n\nYour {{service}} booking for {{trip}} is held but not paid yet. Pay before {{hold_expires}} to keep this fare.\n\nBooking ID: {{booking_code}}\nTravel date: {{travel_date}}\nAmount due: {{amount}}\n\nPay now: {{pay_url}}\n\nIf you have changed your plans, you can ignore this email and the hold will be released automatically.\n\n{{brand_name}}",
+            ],
+        ],
+        'abandoned_search' => [
+            'label' => 'Abandoned search (signed-in customers who agreed to offers)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Still thinking about {{trip}}?',
+                'body' => "Hello {{customer_name}},\n\nYou were looking at {{service}} options for {{trip}} on {{travel_date}}. Fares and seats change quickly, so here is a one-click way back to your search.\n\nSee fares: {{search_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'promotion' => [
+            'label' => 'Promotion / offer (subscribers and customers who agreed to offers)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => '{{offer_title}}',
+                'body' => "Hello {{customer_name}},\n\n{{offer_text}}\n\nCoupon code: {{offer_code}}\n\nBook now: {{manage_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
             ],
         ],
         'fare_drop' => [

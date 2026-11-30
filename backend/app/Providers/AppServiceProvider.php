@@ -16,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Caches each account's inventory switches for one request.
+        $this->app->scoped(\App\Domains\Tenancy\Services\InventoryAccessService::class);
     }
 
     /**
@@ -51,8 +52,45 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        $this->configureRateLimits();
+
+        // White-label domains allowed by CORS are cached; refresh on change.
+        Tenant::saved(fn () => \Illuminate\Support\Facades\Cache::forget('security:tenant-domains'));
+        Tenant::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('security:tenant-domains'));
+
         // Server settings that admins now change in Admin settings → Platform
         // (they used to be .env values) override the config defaults.
         app(\App\Domains\Settings\Services\SettingsService::class)->applyPlatformConfig();
+    }
+
+    /**
+     * Named request limits (see config/security.php). Keyed by signed-in
+     * user where there is one, otherwise by IP address.
+     */
+    protected function configureRateLimits(): void
+    {
+        $limit = function (string $name, string $key, string $message, ?callable $skip = null) {
+            \Illuminate\Support\Facades\RateLimiter::for($name, function (\Illuminate\Http\Request $r) use ($name, $key, $message, $skip) {
+                // Read at request time so .env / tests can change the limits.
+                $cfg = config('security.rate_limits');
+                if (! ($cfg['enabled'] ?? true) || ($skip && $skip($r))) {
+                    return \Illuminate\Cache\RateLimiting\Limit::none();
+                }
+                $who = $key === 'ip' || ! $r->user()?->id ? 'ip:'.$r->ip() : 'u:'.$r->user()->id;
+
+                return \Illuminate\Cache\RateLimiting\Limit::perMinute(max(1, (int) $cfg[$name === 'public-write' ? 'public_write_per_minute' : $name.'_per_minute']))
+                    ->by($name.'|'.$who)
+                    ->response(fn (\Illuminate\Http\Request $r, array $headers) => response()->json(['message' => $message], 429, $headers));
+            });
+        };
+
+        // Partner API keys have their own per-key limit (AuthenticatePartnerApi);
+        // payment gateways' webhooks must never be refused.
+        $limit('api', 'user', 'Too many requests. Please slow down and try again in a minute.',
+            fn ($r) => $r->is('api/partner/v1/*') || $r->is('api/payments/webhooks/*'));
+        $limit('login', 'ip', 'Too many sign-in attempts from your network. Please wait a minute.');
+        $limit('search', 'user', 'Too many searches. Please wait a minute and search again.');
+        $limit('public-write', 'user', 'Too many requests. Please wait a minute and try again.');
+        $limit('payment', 'user', 'Too many payment attempts. Please wait a minute.');
     }
 }
