@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Theme studio</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="css/studio.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="st" id="studio">
+    <header class="st-top">
+      <div class="st-title">
+        <h1>Theme studio</h1>
+        <p id="st-sub">Walk through any template's whole booking journey on a laptop and a phone before you choose it.</p>
+      </div>
+      <div class="st-tools">
+        <div class="st-seg" role="radiogroup" aria-label="Device" id="st-device">
+          <button type="button" role="radio" data-device="both">Both</button>
+          <button type="button" role="radio" data-device="desktop">Desktop</button>
+          <button type="button" role="radio" data-device="phone">Phone</button>
+        </div>
+        <a class="st-btn st-ghost" id="st-open" target="_blank" rel="noopener">Open full page</a>
+        <button type="button" class="st-btn st-primary" id="st-use" hidden>Use this template</button>
+      </div>
+    </header>
+    <div class="st-body">
+      <aside class="st-side" aria-label="Templates">
+        <div class="st-filter">
+          <label class="st-search"><span class="st-sr">Search templates</span><input id="st-q" type="search" placeholder="Search by name or audience" autocomplete="off"></label>
+          <div class="st-seg st-seg-sm" role="radiogroup" aria-label="Colour scheme" id="st-scheme">
+            <button type="button" role="radio" data-scheme="">All</button>
+            <button type="button" role="radio" data-scheme="light">Light</button>
+            <button type="button" role="radio" data-scheme="dark">Dark</button>
+          </div>
+        </div>
+        <p class="st-count" id="st-count" aria-live="polite"></p>
+        <ol class="st-list" id="st-list"></ol>
+      </aside>
+      <main class="st-main">
+        <div class="st-meta" id="st-meta"></div>
+        <nav class="st-pages" aria-label="Page of the journey" id="st-pages"></nav>
+        <div class="st-stage" id="st-stage">
+          <figure class="st-desk"><div class="st-browser"><span></span><span></span><span></span><b id="st-url"></b></div><div class="st-viewport" id="st-desk-vp"><iframe id="st-desk" title="Desktop preview" loading="eager"></iframe></div><figcaption>Desktop, 1366 px wide</figcaption></figure>
+          <figure class="st-phone"><div class="st-bezel"><div class="st-notch"></div><div class="st-viewport" id="st-phone-vp"><iframe id="st-ph" title="Phone preview" loading="eager"></iframe></div></div><figcaption>Phone, 390 px wide</figcaption></figure>
+        </div>
+        <p class="st-note">Preview uses sample flights between Delhi and Mumbai. Nothing is booked or charged.</p>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="js/studio.js"></script>
+</body>
+</html>

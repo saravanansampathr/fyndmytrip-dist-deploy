@@ -22,6 +22,8 @@ python3 "$ROOT/tools/booking-ux/patch_booking_ux.py" "$TMP/out"
 python3 "$ROOT/tools/accounts-hub/patch_accounts.py" "$TMP/out"
 # OTA design system + home/search/results upgrades + mobile app shell.
 python3 "$ROOT/tools/ota-ui/patch_ota_ui.py" "$TMP/out"
+# Theme studio (template preview across the whole journey) + dashboard command center.
+python3 "$ROOT/tools/admin-studio/patch_admin_studio.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 node --check "$TMP/out/assets/"index-*.js
 rm -rf "$ROOT/frontend"

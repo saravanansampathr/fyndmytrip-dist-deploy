@@ -9,6 +9,7 @@ import { gatewayCheckout } from './checkout.js';
 import { progress, trust, consent, confirmExtras, bindConfirm } from './ota.js';
 import { TEMPLATES, AXES } from './templates.js';
 import { remember, recentHtml, bindRecent, dateStrip } from './recent.js';
+import * as kit from './kit.js';
 
 export const go = (hash) => { location.hash = hash; };
 const qs = (o) => new URLSearchParams(o).toString();
@@ -56,17 +57,19 @@ export async function home(root, ctx) {
     case 'fullbleed': hero = `<section class="hero hero-fullbleed"><div class="wrap"><h1>${h1}</h1><p>${sub}</p><div class="hero-card">${form}</div></div></section>`; break;
     default: hero = `<section class="hero hero-tabs"><div class="wrap"><h1>${h1}</h1><p>${sub}</p><div class="hero-card">${form}</div></div></section>`;
   }
-  const popular = POPULAR[ctx.svc].map((p) => {
+  const routeHref = (p) => {
     const q = { ...defaults(svc) };
     const placeFields = svc.fields.filter((f) => f.kind === 'place');
     p.forEach((val, i) => { if (placeFields[i]) q[placeFields[i].name] = val; });
-    return `<a class="chip" href="#/results/${ctx.svc}?${qs(q)}">${icon(svc.icon, 16)}${p.join(' → ')}</a>`;
-  }).join('');
-  root.innerHTML = `${hero}${recentHtml(ctx.svc)}
-    <section class="sec"><div class="wrap"><h2>Popular ${svc.label.toLowerCase()} searches</h2><div class="chips">${popular}</div></div></section>
-    <section class="sec sec-alt"><div class="wrap"><h2>Holiday packages</h2><div class="pkg-row" id="pkgs"><p class="muted">Loading packages…</p></div></div></section>
-    <section class="sec"><div class="wrap"><h2>Offers for you</h2><div class="offer-row" id="offers"><p class="muted">Loading offers…</p></div></div></section>
-    <section class="sec trust"><div class="wrap trust-row">${['Instant confirmation|check', 'Secure payments|lock', 'All services, one account|globe', 'Real people, 24×7|user'].map((s) => { const [l, i] = s.split('|'); return `<div>${icon(i, 24)}<b>${l}</b></div>`; }).join('')}</div></section>`;
+    return `#/results/${ctx.svc}?${qs(q)}`;
+  };
+  const cityHref = (city) => `#/results/hotel?${qs({ ...defaults(SERVICES.hotel), city })}`;
+  hero = hero.replace(/^<section class="hero ([^"]*)">/, (m, c) => `<section class="hero ${c} k-hero">${kit.heroScene(ctx.svc)}`);
+  root.innerHTML = `${hero}${kit.promises()}${recentHtml(ctx.svc)}
+    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Offers you can use today</h2><p class="muted">Copy a code and apply it at payment.</p></div><div class="k-coupons" id="offers"><p class="muted">Loading offers…</p></div></div></section>
+    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Popular ${svc.label.toLowerCase()} searches</h2><p class="muted">One tap runs the search with today's dates.</p></div>${kit.routesBoard(svc, POPULAR[ctx.svc], routeHref)}</div></section>
+    <section class="sec sec-alt k-sec"><div class="wrap"><div class="k-head"><h2>Where people are going</h2><p class="muted">Stays and packages for this season's favourite places.</p></div>${kit.postcards(cityHref)}</div></section>
+    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Holiday packages</h2><p class="muted">Stays, transfers and sightseeing in one booking.</p></div><div class="pkg-row" id="pkgs"><p class="muted">Loading packages…</p></div></div></section>`;
   bindSearch(root, ctx);
   bindRecent(root);
   api('GET', '/packages', { per_page: 4 }).then((r) => {
@@ -76,12 +79,12 @@ export async function home(root, ctx) {
   }).catch(() => { const el = root.querySelector('#pkgs'); if (el) el.innerHTML = '<p class="muted">Packages are unavailable right now.</p>'; });
   api('GET', '/coupons/active').then((r) => {
     const el = root.querySelector('#offers'); if (!el) return;
-    const list = (r.data || []).slice(0, 4);
-    el.innerHTML = list.length ? list.map((c) => `<div class="offer"><b>${esc(c.code)}</b><span>${esc(c.description || c.name || '')}</span></div>`).join('') : '<div class="offer"><b>Book early</b><span>The best fares go first. Book 3+ weeks ahead.</span></div><div class="offer"><b>Pay your way</b><span>Cards, UPI, net banking or your wallet.</span></div>';
-  }).catch(() => { const el = root.querySelector('#offers'); if (el) el.innerHTML = ''; });
+    el.innerHTML = kit.couponTickets(r.data || []); kit.bindCoupons(el);
+  }).catch(() => { const el = root.querySelector('#offers'); if (el) { el.innerHTML = kit.couponTickets([]); kit.bindCoupons(el); } });
 }
 
 function bindSearch(root, ctx) {
+  kit.bindSwap(root);
   root.querySelectorAll('.svc-switch [data-svc]').forEach((b) => b.addEventListener('click', () => go('#/?s=' + b.dataset.svc)));
   root.querySelectorAll('form[data-search]').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -94,7 +97,7 @@ export async function results(root, ctx) {
   const svc = SERVICES[ctx.svc];
   const q = { ...defaults(svc), ...ctx.query };
   ctx.query = q;
-  root.innerHTML = `<section class="res-head"><div class="wrap">${searchForm(ctx, { compact: true })}</div></section><section class="wrap res-body"><div class="loading">${'<div class="skel"></div>'.repeat(4)}</div></section>`;
+  root.innerHTML = `<section class="res-head"><div class="wrap">${kit.searchSummary(svc, q)}${searchForm(ctx, { compact: true })}</div></section><section class="wrap res-body"><div class="loading">${'<div class="skel"></div>'.repeat(4)}</div></section>`;
   bindSearch(root, ctx);
   let offers;
   try {
@@ -108,23 +111,31 @@ export async function results(root, ctx) {
     return;
   }
   const state = { sort: 'price', refundable: false, max: Math.max(0, ...offers.map(svc.price)) };
+  const flt = kit.filterState();
   const body = root.querySelector('.res-body');
-  const draw = () => {
-    let list = offers.filter((o) => (!state.refundable || svc.refundable(o)) && svc.price(o) <= state.max);
-    list = list.sort((a, b) => (state.sort === 'price' ? svc.price(a) - svc.price(b) : state.sort === 'price-desc' ? svc.price(b) - svc.price(a) : String(svc.title(a)).localeCompare(svc.title(b))));
+  const sortSel = (extra = '') => `<select data-sort ${extra}><option value="price" ${state.sort === 'price' ? 'selected' : ''}>Cheapest first</option><option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Most expensive first</option>${offers.some((o) => o.duration_minutes) ? `<option value="fast" ${state.sort === 'fast' ? 'selected' : ''}>Fastest first</option>` : ''}${svc.times ? `<option value="early" ${state.sort === 'early' ? 'selected' : ''}>Earliest departure</option>` : ''}<option value="name" ${state.sort === 'name' ? 'selected' : ''}>Name</option></select>`;
+  const draw = (change) => {
+    if (change && change.sort) state.sort = change.sort;
+    let list = kit.applyFilters(svc, offers.filter((o) => (!state.refundable || svc.refundable(o)) && svc.price(o) <= state.max), flt);
+    const special = kit.sorter(svc, state.sort);
+    list = list.sort(special || ((a, b) => (state.sort === 'price' ? svc.price(a) - svc.price(b) : state.sort === 'price-desc' ? svc.price(b) - svc.price(a) : String(svc.title(a)).localeCompare(svc.title(b)))));
+    BADGES = kit.badges(svc, list);
     const link = (o) => `#/details/${ctx.svc}/${encodeURIComponent(svc.id(o))}?${qs(q)}`;
-    const toolbar = `<div class="res-toolbar"><b>${list.length} ${svc.label.toLowerCase()} found</b><label>Sort <select data-sort><option value="price" ${state.sort === 'price' ? 'selected' : ''}>Cheapest first</option><option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Most expensive first</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Name</option></select></label><label class="chk"><input type="checkbox" data-refund ${state.refundable ? 'checked' : ''}> Refundable only</label></div>`;
+    const count = `<b>${list.length} of ${offers.length} ${svc.label.toLowerCase()}</b>`;
+    const toolbar = `<div class="res-toolbar">${count}<label>Sort ${sortSel()}</label><label class="chk"><input type="checkbox" data-refund ${state.refundable ? 'checked' : ''}> Refundable only</label></div>`;
     const v = ctx.t.layout.results;
-    const items = list.length ? renderResults(v, list, svc, link) : `<div class="empty"><h3>No ${svc.label.toLowerCase()} match</h3><p>Try clearing the filters or changing your search.</p></div>`;
+    const items = list.length ? renderResults(v, list, svc, link) : `<div class="empty"><h3>No ${svc.label.toLowerCase()} match these filters</h3><p>Clear a filter or two to see more options.</p><button type="button" class="btn btn-ghost" data-freset>Clear filters</button></div>`;
+    const quick = kit.quickSort(svc, list, state.sort);
     if (v === 'sidebar') {
       const hi = Math.max(0, ...offers.map(svc.price));
-      body.innerHTML = `<div class="res-sidebar"><aside class="filters"><h3>Filters</h3><label>Max price <b>${money(state.max)}</b><input type="range" min="0" max="${Math.ceil(hi)}" value="${Math.ceil(state.max)}" data-max></label><label class="chk"><input type="checkbox" data-refund ${state.refundable ? 'checked' : ''}> Refundable only</label><label>Sort<select data-sort><option value="price">Cheapest first</option><option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Most expensive first</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Name</option></select></label></aside><div><div class="res-toolbar"><b>${list.length} ${svc.label.toLowerCase()} found</b></div>${items}</div></div>`;
-    } else body.innerHTML = toolbar + items;
+      body.innerHTML = `<div class="res-sidebar"><aside class="filters"><h3>Filters</h3><label>Max price <b>${money(state.max)}</b><input type="range" min="0" max="${Math.ceil(hi)}" value="${Math.ceil(state.max)}" data-max></label><label class="chk"><input type="checkbox" data-refund ${state.refundable ? 'checked' : ''}> Refundable only</label>${kit.filterControls(svc, offers, flt, 'panel')}<label>Sort${sortSel()}</label></aside><div>${quick}<div class="res-toolbar">${count}</div>${items}</div></div>`;
+    } else body.innerHTML = kit.filterControls(svc, offers, flt, 'chips') + quick + toolbar + items;
     const cheapest = offers.length ? money(Math.min(...offers.map(svc.price))) : '';
     body.insertAdjacentHTML('afterbegin', dateStrip(ctx.svc, q, cheapest));
     body.querySelectorAll('[data-sort]').forEach((s) => s.addEventListener('change', () => { state.sort = s.value; draw(); }));
     body.querySelectorAll('[data-refund]').forEach((c) => c.addEventListener('change', () => { state.refundable = c.checked; draw(); }));
     body.querySelectorAll('[data-max]').forEach((r) => r.addEventListener('change', () => { state.max = +r.value; draw(); }));
+    kit.bindFilters(body, flt, draw);
   };
   draw();
 }
@@ -134,27 +145,29 @@ function timesBlock(svc, o) {
   const t = svc.times(o);
   return `<div class="times"><div><b>${t.dep}</b><small>${esc(t.from)}</small></div><div class="track"><small>${t.dur}</small><i></i></div><div><b>${t.arr}</b><small>${esc(t.to)}</small></div></div>`;
 }
-const thumb = (svc, o) => (svc.image ? `<div class="thumb" style="background-image:url('${esc(svc.image(o))}')"></div>` : `<div class="thumb thumb-ic">${icon(svc.icon, 28)}</div>`);
+const thumb = (svc, o) => (['flight', 'bus'].includes(svc.key) ? kit.monogram(svc.title(o)) : svc.image ? `<div class="thumb" style="background-image:url('${esc(svc.image(o))}')"></div>` : `<div class="thumb thumb-ic">${icon(svc.icon, 28)}</div>`);
 const facts = (svc, o, n = 4) => `<ul class="facts">${svc.facts(o).slice(0, n).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
 const priceTag = (svc, o) => `<div class="price"><small>from</small><strong>${money(svc.price(o), o.currency)}</strong>${svc.refundable(o) ? '<em class="tag ok">Refundable</em>' : ''}</div>`;
+let BADGES = {};
+const badge = (svc, o) => (BADGES[String(svc.id(o))] || []).map((b) => `<em class="k-badge k-badge-${b.toLowerCase()}">${b}</em>`).join('');
 const cta = (href) => `<a class="btn btn-primary" href="${href}" data-select>Select</a>`;
 
 function renderResults(v, list, svc, link) {
   switch (v) {
     case 'grid':
-      return `<div class="res-grid">${list.map((o) => `<article class="card r-card">${thumb(svc, o)}<h3>${esc(svc.title(o))}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${timesBlock(svc, o)}${facts(svc, o, 3)}<div class="r-foot">${priceTag(svc, o)}${cta(link(o))}</div></article>`).join('')}</div>`;
+      return `<div class="res-grid">${list.map((o) => `<article class="card r-card">${thumb(svc, o)}<h3>${esc(svc.title(o))}${badge(svc, o)}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${timesBlock(svc, o)}${facts(svc, o, 3)}<div class="r-foot">${priceTag(svc, o)}${cta(link(o))}</div></article>`).join('')}</div>`;
     case 'table':
-      return `<div class="table-wrap"><table class="res-table"><thead><tr><th>${svc.label.slice(0, -1) || svc.label}</th><th>Details</th><th>Price</th><th></th></tr></thead><tbody>${list.map((o) => `<tr><td><b>${esc(svc.title(o))}</b><br><small class="muted">${esc(svc.subtitle(o))}</small></td><td>${svc.times ? (() => { const t = svc.times(o); return `${t.dep} → ${t.arr} · ${t.dur}<br>`; })() : ''}<small>${esc(svc.facts(o).slice(0, 3).join(' · '))}</small></td><td><strong>${money(svc.price(o), o.currency)}</strong></td><td>${cta(link(o))}</td></tr>`).join('')}</tbody></table></div>`;
+      return `<div class="table-wrap"><table class="res-table"><thead><tr><th>${svc.label.slice(0, -1) || svc.label}</th><th>Details</th><th>Price</th><th></th></tr></thead><tbody>${list.map((o) => `<tr><td><b>${esc(svc.title(o))}</b>${badge(svc, o)}<br><small class="muted">${esc(svc.subtitle(o))}</small></td><td>${svc.times ? (() => { const t = svc.times(o); return `${t.dep} → ${t.arr} · ${t.dur}<br>`; })() : ''}<small>${esc(svc.facts(o).slice(0, 3).join(' · '))}</small></td><td><strong>${money(svc.price(o), o.currency)}</strong></td><td>${cta(link(o))}</td></tr>`).join('')}</tbody></table></div>`;
     case 'timeline':
-      return `<ol class="res-timeline">${list.map((o) => `<li class="card"><span class="dot"></span><div class="tl-main"><h3>${esc(svc.title(o))}</h3>${timesBlock(svc, o) || `<p class="muted">${esc(svc.subtitle(o))}</p>`}${facts(svc, o)}</div>${priceTag(svc, o)}${cta(link(o))}</li>`).join('')}</ol>`;
+      return `<ol class="res-timeline">${list.map((o) => `<li class="card"><span class="dot"></span><div class="tl-main"><h3>${esc(svc.title(o))}${badge(svc, o)}</h3>${timesBlock(svc, o) || `<p class="muted">${esc(svc.subtitle(o))}</p>`}${facts(svc, o)}</div>${priceTag(svc, o)}${cta(link(o))}</li>`).join('')}</ol>`;
     case 'compact':
-      return `<div class="res-compact">${list.map((o) => `<a class="row" href="${link(o)}" data-select><b>${esc(svc.title(o))}</b><span class="muted">${esc(svc.facts(o).slice(0, 2).join(' · '))}</span>${svc.times ? `<span>${svc.times(o).dep}–${svc.times(o).arr}</span>` : '<span></span>'}<strong>${money(svc.price(o), o.currency)}</strong>${icon('arrow', 18)}</a>`).join('')}</div>`;
+      return `<div class="res-compact">${list.map((o) => `<a class="row" href="${link(o)}" data-select><b>${esc(svc.title(o))}${badge(svc, o)}</b><span class="muted">${esc(svc.facts(o).slice(0, 2).join(' · '))}</span>${svc.times ? `<span>${svc.times(o).dep}–${svc.times(o).arr}</span>` : '<span></span>'}<strong>${money(svc.price(o), o.currency)}</strong>${icon('arrow', 18)}</a>`).join('')}</div>`;
     case 'ticket':
-      return `<div class="res-tickets">${list.map((o) => `<article class="ticket"><div class="t-main"><span class="t-brand">${icon(svc.icon, 18)} ${esc(svc.title(o))}</span>${timesBlock(svc, o) || `<h3>${esc(svc.subtitle(o))}</h3>`}${facts(svc, o, 3)}</div><div class="t-stub"><strong>${money(svc.price(o), o.currency)}</strong><small>${svc.refundable(o) ? 'Refundable' : 'Non-refundable'}</small>${cta(link(o))}</div></article>`).join('')}</div>`;
+      return `<div class="res-tickets">${list.map((o) => `<article class="ticket"><div class="t-main"><span class="t-brand">${icon(svc.icon, 18)} ${esc(svc.title(o))}${badge(svc, o)}</span>${timesBlock(svc, o) || `<h3>${esc(svc.subtitle(o))}</h3>`}${facts(svc, o, 3)}</div><div class="t-stub"><strong>${money(svc.price(o), o.currency)}</strong><small>${svc.refundable(o) ? 'Refundable' : 'Non-refundable'}</small>${cta(link(o))}</div></article>`).join('')}</div>`;
     case 'masonry':
-      return `<div class="res-masonry">${list.map((o, i) => `<article class="card m-card ${i % 3 === 0 ? 'tall' : ''}">${thumb(svc, o)}<div class="m-body"><h3>${esc(svc.title(o))}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${facts(svc, o, i % 3 === 0 ? 4 : 2)}<div class="r-foot">${priceTag(svc, o)}${cta(link(o))}</div></div></article>`).join('')}</div>`;
+      return `<div class="res-masonry">${list.map((o, i) => `<article class="card m-card ${i % 3 === 0 ? 'tall' : ''}">${thumb(svc, o)}<div class="m-body"><h3>${esc(svc.title(o))}${badge(svc, o)}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${facts(svc, o, i % 3 === 0 ? 4 : 2)}<div class="r-foot">${priceTag(svc, o)}${cta(link(o))}</div></div></article>`).join('')}</div>`;
     default: // list + sidebar
-      return `<div class="res-list">${list.map((o) => `<article class="card r-row">${thumb(svc, o)}<div class="r-main"><h3>${esc(svc.title(o))}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${timesBlock(svc, o)}${facts(svc, o)}</div><div class="r-side">${priceTag(svc, o)}${cta(link(o))}</div></article>`).join('')}</div>`;
+      return `<div class="res-list">${list.map((o) => `<article class="card r-row">${thumb(svc, o)}<div class="r-main"><h3>${esc(svc.title(o))}${badge(svc, o)}</h3><p class="muted">${esc(svc.subtitle(o))}</p>${timesBlock(svc, o)}${facts(svc, o)}</div><div class="r-side">${priceTag(svc, o)}${cta(link(o))}</div></article>`).join('')}</div>`;
   }
 }
 
@@ -423,7 +436,7 @@ export async function login(root, ctx) {
 
 // ---------------------------------------------------------------- template gallery
 export async function gallery(root, ctx) {
-  root.innerHTML = `<section class="wrap"><div class="gal-head"><h1>${TEMPLATES.length} storefront templates</h1><p class="muted">Each template is a complete design for the whole booking journey: header, home and search, results, details, traveller form, payment and footer. White-label partners choose one in their storefront settings. Click a template to preview it here.</p></div><div class="gallery">${TEMPLATES.map((t) => `<a class="gal ${t.id === ctx.t.id ? 'on' : ''}" href="?template=${t.id}#/" data-tpl="${t.id}"><div class="gal-swatch" style="background:${t.colors.bg}"><i style="background:${t.colors.primary}"></i><i style="background:${t.colors.accent}"></i><span style="color:${t.dark ? '#fff' : '#111'};font-family:'${t.fonts.head}'">Aa</span></div><div class="gal-body"><b>${t.id}. ${esc(t.name)}</b><small>${esc(t.audience)}</small><ul>${Object.keys(AXES).map((a) => `<li><span>${a}</span>${t.layout[a]}</li>`).join('')}</ul></div></a>`).join('')}</div></section>`;
+  root.innerHTML = `<section class="wrap"><div class="gal-head"><h1>${TEMPLATES.length} storefront templates</h1><p class="muted">Each template is a complete design for the whole booking journey: header, home and search, results, details, traveller form, payment and footer. White-label partners choose one in their storefront settings. Click a template to preview it here, or <a href="studio.html">open the Theme studio</a> to see every page of a template on a laptop and a phone side by side.</p></div><div class="gallery">${TEMPLATES.map((t) => `<a class="gal ${t.id === ctx.t.id ? 'on' : ''}" href="?template=${t.id}#/" data-tpl="${t.id}"><div class="gal-swatch" style="background:${t.colors.bg}"><i style="background:${t.colors.primary}"></i><i style="background:${t.colors.accent}"></i><span style="color:${t.dark ? '#fff' : '#111'};font-family:'${t.fonts.head}'">Aa</span></div><div class="gal-body"><b>${t.id}. ${esc(t.name)}</b><small>${esc(t.audience)}</small><ul>${Object.keys(AXES).map((a) => `<li><span>${a}</span>${t.layout[a]}</li>`).join('')}</ul></div></a>`).join('')}</div></section>`;
 }
 
 export { ORDER };
