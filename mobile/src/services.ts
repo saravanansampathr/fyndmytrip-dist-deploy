@@ -136,7 +136,7 @@ export const SERVICES: Record<string, Service> = {
     image: (o) => o.cover_image_url,
     title: (o) => o.name,
     subtitle: (o) => o.route_summary || o.destination_city || '',
-    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.category, o.hotel_category, o.package_type, o.rate_label, o.date_available === false ? 'Not available on this date' : '', (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : ''].filter(Boolean),
+    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.date_available === false ? 'Not available on this date' : o.rate_label, (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : '', o.category, o.hotel_category, o.package_type].filter(Boolean),
     traveller: [['name', 'Full name'], ['occupancy_type', 'Room sharing', 'select', ['adult_sharing', 'adult_single', 'child_with_bed', 'child_without_bed', 'infant']]],
     bookPath: (o, guest) => `/packages/${o.slug}/${guest ? 'guest-bookings' : 'bookings'}`,
     payBase: '/holiday-bookings',

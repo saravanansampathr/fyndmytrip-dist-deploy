@@ -122,6 +122,12 @@ class HolidayGroupPricingTest extends TestCase
         $this->assertCount(12, $show->json('data.price_calendar'));
         $this->assertSame($departure, $show->json('data.departures.0.date'));
         $this->assertSame(20, $show->json('data.departures.0.seats_left'));
+        // The calendar does not change with the chosen date (it once used the
+        // date price as the base for every month).
+        $plain = $this->getJson("/api/packages/{$this->package->slug}")->assertOk();
+        $this->assertSame($plain->json('data.price_calendar'), $show->json('data.price_calendar'));
+        $this->assertSame($plain->json('data.from_price'), $show->json('data.from_price'));
+        $this->assertEqualsWithDelta($base, (float) $show->json('data.price_calendar.8.from_price'), 0.01);
 
         // Search with a date shows that date's price (results == checkout).
         $list = collect($this->getJson("/api/packages?travel_date={$seasonDay->toDateString()}&per_page=50")->json('data'))->firstWhere('slug', $this->package->slug);

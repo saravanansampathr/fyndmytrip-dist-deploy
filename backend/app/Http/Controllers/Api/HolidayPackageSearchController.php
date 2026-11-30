@@ -280,6 +280,7 @@ class HolidayPackageSearchController extends Controller
         $pricing = app(\App\Domains\Holiday\Services\HolidayPricing::class);
         $hasRates = $package->relationLoaded('rates') ? $package->rates->isNotEmpty() : $package->rates()->exists();
 
+        $shownTiers = null;
         if ($withTiers) {
             $tiers = collect(\App\Domains\Holiday\Services\HolidayPricing::OCCUPANCIES)->map(function (string $occ) use ($package, $sell, $pricing, $date) {
                 $price = $pricing->priceFor($package, $occ, $date);
@@ -296,14 +297,16 @@ class HolidayPackageSearchController extends Controller
 
                 return $tier;
             });
-            $package->setRelation('priceTiers', $tiers->values());
+            $shownTiers = $tiers->values();
         }
 
         $adult = $pricing->priceFor($package, \App\Domains\Holiday\Models\HolidayPackagePriceTier::OCC_ADULT_SHARING, $date);
-        $package->setAttribute('sell_price', $date ? $sell($adult['sell_price']) : $sell((string) $package->sell_price));
+        // Set last (with the tiers): the calendar, departures and from-price
+        // read the base price and tiers, which must not hold date prices yet.
+        $shownSell = $date ? $sell($adult['sell_price']) : $sell((string) $package->sell_price);
         $package->setAttribute('price_date', $date);
         $package->setAttribute('rate_label', $adult['rate_label']);
-        $package->setAttribute('from_price', $hasRates ? $sell($pricing->fromPrice($package)) : $package->sell_price);
+        $package->setAttribute('from_price', $hasRates ? $sell($pricing->fromPrice($package)) : $sell((string) $package->sell_price));
         if ($date) {
             $package->setAttribute('date_available', $pricing->unavailableReason($package, $date, 1) === null);
         }
@@ -317,6 +320,10 @@ class HolidayPackageSearchController extends Controller
         if ($detail) {
             $package->setAttribute('price_calendar', $hasRates ? $pricing->calendar($package, $sell) : []);
             $package->setAttribute('departures', $pricing->departures($package, $sell));
+        }
+        $package->setAttribute('sell_price', $shownSell);
+        if ($shownTiers !== null) {
+            $package->setRelation('priceTiers', $shownTiers);
         }
         // Rates are internal (net prices): the public sees the calendar above.
         $package->unsetRelation('rates');

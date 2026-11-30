@@ -55,6 +55,21 @@ def main():
                  "children:`Request a group booking`}),(0,U.jsxs)(`form`,{onSubmit:A,className:`space-y-4`,children:[(0,U.jsx)(FmtGroupModulePicker,{module:fmtGm,setModule:fmtGmS,product:fmtGp,setProduct:fmtGpS}),")
     s = sub_once(s, "(0,U.jsx)(Y,{id:`origin`,label:`Origin (IATA code)`,value:i,onChange:e=>a(e.target.value),maxLength:3,required:!0}),(0,U.jsx)(Y,{id:`destination`,label:`Destination (IATA code)`,value:o,onChange:e=>s(e.target.value),maxLength:3,required:!0})",
                  "(0,U.jsx)(Y,{id:`origin`,label:fmtGm===`flight`?`Origin (IATA code)`:`From (city / place)`,value:i,onChange:e=>a(e.target.value),maxLength:fmtGm===`flight`?3:100,required:fmtGm===`flight`}),(0,U.jsx)(Y,{id:`destination`,label:fmtGm===`flight`?`Destination (IATA code)`:fmtGm===`visa`?`Country`:`Destination`,value:o,onChange:e=>s(e.target.value),maxLength:fmtGm===`flight`?3:100,required:!0})")
+    # Trip type and return date only matter for flights and buses; cabin
+    # class only for flights. Other services: an optional end date.
+    T = "(fmtGm===`flight`||fmtGm===`bus`)"
+    s = sub_once(s, "trip_type:n,origin:fmtGm", "trip_type:" + T + "?n:`one_way`,origin:fmtGm")
+    s = sub_once(s, "return_date:n===`round_trip`?u:void 0,passenger_count:Number(f)",
+                 "return_date:(n===`round_trip`||!" + T + ")&&u?u:void 0,passenger_count:Number(f)")
+    s = sub_once(s, "if(n===`round_trip`&&!u){O(`Return date is required for a round trip.`);return}",
+                 "if(" + T + "&&n===`round_trip`&&!u){O(`Return date is required for a round trip.`);return}")
+    s = sub_once(s, "(0,U.jsx)(`div`,{className:`flex gap-2`,children:[`one_way`,`round_trip`].map(e=>(0,U.jsx)(`button`,{type:`button`,onClick:()=>r(e),",
+                 T + "&&(0,U.jsx)(`div`,{className:`flex gap-2`,children:[`one_way`,`round_trip`].map(e=>(0,U.jsx)(`button`,{type:`button`,onClick:()=>r(e),")
+    s = sub_once(s, "n===`round_trip`&&(0,U.jsx)(Y,{id:`return_date`,label:`Return date`,type:`date`,value:u,onChange:e=>d(e.target.value),required:!0})",
+                 "(n===`round_trip`||!" + T + ")&&(0,U.jsx)(Y,{id:`return_date`,label:" + T + "?`Return date`:`End date (optional)`,type:`date`,value:u,onChange:e=>d(e.target.value),required:" + T + "})")
+    s = sub_once(s, "label:`Passengers (10 minimum)`", "label:fmtGm===`flight`?`Passengers (10 minimum)`:`Travellers (10 minimum)`")
+    s = sub_once(s, "onChange:e=>p(e.target.value),required:!0}),(0,U.jsxs)(`div`,{className:`space-y-1`,children:[(0,U.jsx)(`label`,{className:`block text-sm font-medium text-slate-700`,children:`Cabin class`})",
+                 "onChange:e=>p(e.target.value),required:!0}),fmtGm===`flight`&&(0,U.jsxs)(`div`,{className:`space-y-1`,children:[(0,U.jsx)(`label`,{className:`block text-sm font-medium text-slate-700`,children:`Cabin class`})")
     s = sub_once(s, "O(`Group bookings are for 10 or more passengers — for fewer, book directly through flight search.`)",
                  "O(`Group bookings are for 10 or more travellers — for fewer, book directly.`)")
     s = sub_once(s, "(0,U.jsxs)(`td`,{className:`py-2 pr-3 font-medium text-slate-800`,children:[e.origin,` → `,e.destination]})",
