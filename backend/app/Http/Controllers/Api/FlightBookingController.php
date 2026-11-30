@@ -159,6 +159,7 @@ class FlightBookingController extends Controller
         }
 
         $passengerCount = $adults + $children + $infants;
+        $infantCount = $infants;
 
         if ($passengerCount > $maxPassengers) {
             return response()->json([
@@ -236,17 +237,20 @@ class FlightBookingController extends Controller
 
             $legIsInternational = $this->routeClassificationService->isInternationalCode($leg['origin'], $leg['destination']);
 
-            $offers = array_map(function (array $item) use ($tenant, $role, $leg, $passengerCount, $legIsInternational) {
+            $offers = array_map(function (array $item) use ($tenant, $role, $leg, $passengerCount, $infantCount, $legIsInternational) {
                 // Results show the fare per adult, so price one passenger;
-                // hold() prices the whole party.
+                // hold() prices the whole party. A once-per-booking margin
+                // is shared across the seats, so 2 adults see half of it
+                // each, which adds up to what checkout charges.
                 $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_FLIGHT, $role, $item['net_amount'], [
                     'passenger_count' => 1,
+                    'share_booking_fee_over' => max(1, $passengerCount - $infantCount),
                     'origin' => $leg['origin'],
                     'destination' => $leg['destination'],
                     'is_international' => $legIsInternational,
                     'supplier_code' => $item['supplier_code'] ?? null,
                     // Airline-specific margin rules (product_codes).
-                    'carrier' => $item['carrier_or_provider'] ?? null,
+                    'carrier' => $item['carrier_or_provider'] ?? ($item['segments'][0]['carrier_or_provider'] ?? null),
                     'flight_number' => $item['flight_number'] ?? ($item['segments'][0]['flight_number'] ?? null),
                 ]);
 

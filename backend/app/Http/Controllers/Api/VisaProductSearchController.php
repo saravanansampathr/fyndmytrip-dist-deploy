@@ -33,6 +33,8 @@ class VisaProductSearchController extends Controller
             ->orderBy('destination_country_name')
             ->paginate($request->integer('per_page', 25));
 
+        $products->getCollection()->each(fn (VisaProduct $p) => $this->priceForViewer($request, $p));
+
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
             $products->getCollection()->each->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
         }
@@ -50,10 +52,41 @@ class VisaProductSearchController extends Controller
             404
         );
 
+        $this->priceForViewer($request, $visaProduct);
+
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
             $visaProduct->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
         }
 
         return response()->json(['data' => $visaProduct]);
+    }
+
+    /**
+     * The price per applicant this viewer will actually pay: the catalogue
+     * price plus the margin rules that apply to them, worked out exactly as
+     * VisaApplicationController::store() does when they apply. Without this
+     * the list showed the bare catalogue price and checkout came out higher.
+     */
+    protected function priceForViewer(Request $request, VisaProduct $product): void
+    {
+        $user = $request->user();
+        $tenant = $user?->tenant ?? $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
+        if (! $tenant) {
+            return;
+        }
+
+        $role = match ($user?->role) {
+            \App\Models\User::ROLE_AGENT, \App\Models\User::ROLE_PARTNER_ADMIN => 'agent',
+            \App\Models\User::ROLE_SUB_AGENT => 'sub_agent',
+            default => 'b2c',
+        };
+        $priced = app(\App\Domains\Suppliers\Services\MarkupService::class)->applyMarkup($tenant, \App\Domains\Booking\Models\Booking::MODULE_VISA, $role, number_format((float) $product->sell_price, 2, '.', ''), [
+            'passenger_count' => 1,
+            'destination' => $product->destination_country,
+            'is_international' => true,
+            'supplier_code' => $product->supplier_code,
+            'user' => $user,
+        ]);
+        $product->setAttribute('sell_price', $priced['gross_amount']);
     }
 }

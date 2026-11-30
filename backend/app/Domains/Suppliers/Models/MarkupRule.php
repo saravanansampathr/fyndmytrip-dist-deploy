@@ -118,8 +118,8 @@ class MarkupRule extends Model
     protected $casts = [
         'config' => 'array',
         'is_active' => 'boolean',
-        'valid_from' => 'datetime',
-        'valid_until' => 'datetime',
+        'valid_from' => 'datetime:Y-m-d H:i:s', // local (IST) time: a rule from 1 Dec must not read as 30 Nov
+        'valid_until' => 'datetime:Y-m-d H:i:s',
     ];
 
     protected static function booted(): void

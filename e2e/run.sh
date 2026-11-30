@@ -11,6 +11,7 @@
 #  10. Partner finance page (onboarding, balances, reconciliation, own markup, invoices)
 #  11. Payment & SMS gateways page (partner uses ours or its own; collections)
 #      Supplier routing page runs after accounts (step 8).
+#  12. Margins & commissions: rule screens, paid = quoted with rules live, commission reversal
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,3 +47,4 @@ echo "== storefront banners, offers, FAQ, SEO and analytics tags"; CACHE_STORE=f
 echo "== OTA journey, accessibility (axe) and phone layout"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; NODE_PATH="$ROOT/e2e/ux/node_modules" node "$ROOT/e2e/ux/quality.js"
 echo "== partner finance (onboarding, balances, reconciliation, own markup, two invoices)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_finance_e2e.js"
 echo "== partner gateways (ours or own payment/SMS/WhatsApp/email, terms, collections)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_gateways_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_gateways_e2e.js"
+echo "== margins & commissions (admin rule screens, every service paid = quoted, commission earned and taken back)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_margin_commission_e2e.js"

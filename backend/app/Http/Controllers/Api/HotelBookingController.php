@@ -133,6 +133,10 @@ class HotelBookingController extends Controller
                 // booking_scope=international markup rule simply never
                 // matches a hotel booking today) until inventory tracks that.
                 'is_international' => false,
+                // Same context the search results priced this hotel with, so
+                // supplier and hotel-specific rules agree on both pages.
+                'supplier_code' => 'OWN_INVENTORY',
+                'carrier' => $item->hotel_name ?: $item->title,
             ],
         );
 

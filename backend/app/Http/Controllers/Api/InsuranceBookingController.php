@@ -157,6 +157,8 @@ class InsuranceBookingController extends Controller
                 // Insurance plans on this platform are domestic-issued only.
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
+                // Operator / provider specific margin rules (product_codes).
+                'carrier' => $item['carrier_or_provider'] ?? ($item['segments'][0]['carrier_or_provider'] ?? null),
             ]);
 
             return array_merge($item, $pricing);
@@ -276,6 +278,7 @@ class InsuranceBookingController extends Controller
             'destination' => $data['destination'],
             'is_international' => false,
             'supplier_code' => $data['supplier_code'],
+            'carrier' => $segment['carrier_or_provider'] ?? null,
         ]);
 
         $booking = Booking::create([

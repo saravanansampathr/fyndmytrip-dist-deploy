@@ -116,6 +116,50 @@ class CommissionService
     }
 
     /**
+     * Takes back the commission credited for a booking that has been
+     * cancelled or refunded. Safe to call from every cancellation and refund
+     * path: a credit is reversed at most once. Debits what was actually
+     * credited (commission less TDS). If the partner's wallet can't cover it
+     * the booking gets a note for finance and the credit stays open, so a
+     * later call (or staff) can still recover it.
+     */
+    public function reverseCommission(Booking $booking, ?\App\Models\User $by = null, ?string $reason = null): ?WalletLedgerEntry
+    {
+        return DB::transaction(function () use ($booking, $by, $reason) {
+            $credit = CommissionCredit::query()->where('booking_id', $booking->id)->lockForUpdate()->first();
+            if (! $credit || $credit->isReversed() || BigDecimal::of((string) $credit->amount)->isLessThanOrEqualTo(0)) {
+                return null;
+            }
+
+            $walletId = WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id');
+            $wallet = $walletId ? Wallet::withoutTenantScope()->find($walletId) : null;
+
+            try {
+                if (! $wallet) {
+                    throw new \RuntimeException('partner wallet not found');
+                }
+                $entry = $this->walletService->debit(
+                    $wallet,
+                    (string) $credit->amount,
+                    WalletLedgerEntry::REF_ADJUSTMENT,
+                    $booking->id,
+                    "Commission reversed: booking {$booking->booking_reference} was ".($reason ?? 'cancelled'),
+                    $by?->id,
+                );
+            } catch (\Throwable $e) {
+                \App\Domains\Booking\Models\BookingEvent::log($booking->id, \App\Domains\Booking\Models\BookingEvent::TYPE_MANUAL_NOTE, "Commission of {$credit->amount} could not be reversed automatically ({$e->getMessage()}). Please adjust the partner wallet.", $by);
+
+                return null;
+            }
+
+            $credit->update(['reversed_at' => now(), 'reversed_amount' => $credit->amount, 'reversal_ledger_entry_id' => $entry->id]);
+            $booking->update(['commission_amount' => 0]);
+
+            return $entry;
+        });
+    }
+
+    /**
      * The nearest ancestor (parent, then grandparent, ... up to Master) that
      * has an active rule matching this booking's tenant type + module +
      * domestic/international scope. Self is excluded — a tenant doesn't
@@ -137,7 +181,9 @@ class CommissionService
         }
         $fy = \App\Domains\Settings\Services\TaxService::financialYear(now());
         $earlier = CommissionCredit::query()->join('bookings', 'bookings.id', '=', 'commission_credits.booking_id')
-            ->where('bookings.tenant_id', $tenant->id)->where('commission_credits.financial_year', $fy);
+            ->where('bookings.tenant_id', $tenant->id)->where('commission_credits.financial_year', $fy)
+            // Commission taken back on a cancelled booking was never earned.
+            ->whereNull('commission_credits.reversed_at');
         $yearSoFar = BigDecimal::of((string) ((clone $earlier)->sum(DB::raw('COALESCE(commission_credits.gross_amount, commission_credits.amount)')) ?: 0));
         $untaxed = BigDecimal::of((string) ((clone $earlier)->where('commission_credits.tds_amount', 0)->sum(DB::raw('COALESCE(commission_credits.gross_amount, commission_credits.amount)')) ?: 0));
         $threshold = BigDecimal::of((string) ($cfg['threshold'] ?? 0));
