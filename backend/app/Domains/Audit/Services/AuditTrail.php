@@ -30,6 +30,8 @@ class AuditTrail
         \App\Domains\Notifications\Models\NotificationGatewayConfig::class => 'Notification gateway',
         \App\Domains\Notifications\Models\NotificationTemplate::class => 'Message template',
         \App\Domains\Suppliers\Models\TenantSupplierConfig::class => 'Supplier connection',
+        \App\Domains\Suppliers\Models\SupplierRoutingPolicy::class => 'Supplier routing',
+        \App\Domains\Suppliers\Models\SupplierRoute::class => 'Supplier route',
         \App\Domains\Tenancy\Models\Tenant::class => 'Account',
         \App\Domains\Tenancy\Models\TenantInventoryAccess::class => 'Inventory access',
         \App\Models\User::class => 'User',

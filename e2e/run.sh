@@ -10,6 +10,7 @@
 #   9. OTA journey + axe accessibility + phone layout (e2e/ux, run `npm ci` there once)
 #  10. Partner finance page (onboarding, balances, reconciliation, own markup, invoices)
 #  11. Payment & SMS gateways page (partner uses ours or its own; collections)
+#      Supplier routing page runs after accounts (step 8).
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -39,6 +40,7 @@ echo "== website bookings (every service and role, search to payment)"; CACHE_ST
 echo "== admin settings, website pages and two-factor login"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_admin_e2e.js"
 echo "== phase 2 and 3 screens"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_phase2_e2e.js"
 echo "== accounts & inventory sharing"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_accounts_e2e.js"
+echo "== supplier routing (lowest price across suppliers, per-service switches, airline rules, comparison)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_supplier_routing_e2e.js"
 echo "== storefront templates end-to-end"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_e2e.js"
 echo "== storefront banners, offers, FAQ, SEO and analytics tags"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_extras_e2e.js"
 echo "== OTA journey, accessibility (axe) and phone layout"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; NODE_PATH="$ROOT/e2e/ux/node_modules" node "$ROOT/e2e/ux/quality.js"

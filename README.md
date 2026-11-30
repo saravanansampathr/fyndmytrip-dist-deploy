@@ -66,6 +66,18 @@ Margin and commission rules can have **valid from / until** dates for seasonal p
 
 The portal bundle is rebuilt from the original build plus every patch script with `bash tools/build_portal.sh`.
 
+## Supplier routing (several suppliers, lowest price)
+
+**Admin → Supplier routing** (super admin, platform staff, white-label admins) decides, per service (flights, hotels, buses, cabs, insurance, cruises, activities):
+
+- **Which suppliers are used** (a switch per supplier) and their **priority**. For flights, each supplier can also be limited to some airlines (*Only these airlines*, e.g. `6E, AI`) or kept away from some (*Never these airlines*).
+- **How offers are combined:** *Lowest price* (default: ask every supplier; when two sell the same flight/hotel/bus it is listed once, at the lowest customer price after margin, and booked with that supplier), *Priority* (same, but the higher-priority supplier wins a duplicate even if dearer), or *First supplier only* (the next one is asked only if the first fails or has nothing).
+- **Duplicates:** the same flight = same flight numbers and departure times, cabin, refundability and baggage, however each supplier spells the flight number. The same hotel = the supplier's shared property id when sent (`raw.match_key`), otherwise city + hotel name + stars, room type, meal plan and nights.
+- **Fallback:** if the chosen supplier can no longer sell it at price check, the booking moves to the next supplier for the same product, as long as it costs at most *N %* more (default 5 %, 0 = never more; the customer sees the new amount before paying). If the hold itself fails, it moves only to a supplier that is not dearer. Every booking keeps which supplier it went to, the other suppliers' prices and any fallback (`metadata.supplier_routing`).
+- **Statistics and recommendations** (how often each supplier was cheapest, per airline for flights, average reply time, errors) and a **live price comparison** for any search. Customers never see supplier names or prices.
+
+A white-label partner follows FyndMyTrip's routing until it saves its own. Akbar Travels, Riya, OYO and FabHotels are in the supplier list (credentials can be saved), shown as *Waiting for API docs* until their adapters are built; `config/suppliers.php` → `integrated_modules` says which services each adapter really serves. `DemoSecondSupplierSeeder` adds a second demo flight and hotel supplier (demo site only) so the comparison can be seen. Deploy: `php artisan migrate` (migration 000080 adds the tables and the supplier list).
+
 ## Card, UPI and net-banking payments
 
 Add the Razorpay and/or Stripe keys in **Payment & notification gateways** and route methods to them in **Payment gateway routing**. Test keys (`rzp_test_…`, `sk_test_…`) take test payments only. With keys in place, every *Pay* button opens the real Razorpay checkout or a Stripe Checkout window, and the booking is confirmed only after the server has checked the payment with the gateway; without keys the old simulated payment is used. Refunds of gateway payments go back to the card automatically.

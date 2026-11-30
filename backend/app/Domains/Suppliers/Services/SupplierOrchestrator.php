@@ -6,12 +6,16 @@ use App\Domains\Suppliers\Contracts\SupplierAdapterInterface;
 use App\Domains\Suppliers\DTOs\BookingConfirmResult;
 use App\Domains\Suppliers\DTOs\BookingHoldResult;
 use App\Domains\Suppliers\DTOs\FareRuleResult;
+use App\Domains\Suppliers\DTOs\RoutedFare;
 use App\Domains\Suppliers\DTOs\SearchRequest;
 use App\Domains\Suppliers\DTOs\SupplierBalance;
 use App\Domains\Suppliers\Exceptions\SupplierException;
 use App\Domains\Suppliers\Models\Supplier;
+use App\Domains\Suppliers\Models\SupplierRoutingPolicy;
 use App\Domains\Suppliers\Models\TenantSupplierConfig;
 use App\Domains\Tenancy\Models\Tenant;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -30,7 +34,39 @@ use Illuminate\Support\Facades\Log;
  */
 class SupplierOrchestrator
 {
-    public function __construct(protected CircuitBreaker $circuitBreaker) {}
+    /**
+     * Per request: the supplier fare confirmed by priceCheck(), so a hold
+     * that has to move to another supplier never costs more than that.
+     *
+     * @var array<string, string>
+     */
+    protected array $confirmedNets = [];
+
+    /** @var array<string, array> routing notes by "SUPPLIER|external id" */
+    protected array $routingNotes = [];
+
+    public function __construct(
+        protected CircuitBreaker $circuitBreaker,
+        protected ?SupplierRoutingService $routing = null,
+    ) {
+        $this->routing ??= app(SupplierRoutingService::class);
+    }
+
+    /** Whether this supplier's adapter can search and book this service today. */
+    public static function isIntegrated(Supplier $supplier, string $module): bool
+    {
+        $integrated = config('suppliers.integrated_modules.'.$supplier->code);
+        if ($integrated === null) {
+            return in_array($module, (array) $supplier->supported_modules, true);
+        }
+
+        return in_array($module, (array) $integrated, true);
+    }
+
+    public function routing(): SupplierRoutingService
+    {
+        return $this->routing;
+    }
 
     /**
      * @return array<int, array<string, mixed>> search results as arrays,
@@ -43,11 +79,21 @@ class SupplierOrchestrator
         $cacheKey = $this->searchCacheKey($tenant, $request);
 
         return Cache::remember($cacheKey, now()->addSeconds((int) config('suppliers.search_cache_ttl_seconds')), function () use ($tenant, $request) {
-            $configs = $this->resolveActiveConfigs($tenant, $request->module);
+            $chain = $this->tenantChain($tenant);
+            $policy = $this->routing->policyFor($chain, $request->module);
+            // Supplier routing: only the suppliers switched on for this
+            // service, in routing order (Admin → Supplier routing).
+            $configs = $this->routing->orderConfigs($policy, $this->resolveActiveConfigs($tenant, $request->module));
             $merged = [];
 
             foreach ($configs as $config) {
                 $supplierCode = $config->supplier->code;
+
+                // A service whose API integration is not built yet for this
+                // supplier (waiting for its docs) is never asked.
+                if (! self::isIntegrated($config->supplier, $request->module)) {
+                    continue;
+                }
 
                 if ($this->circuitBreaker->isOpen($supplierCode)) {
                     Log::info("Supplier orchestrator: skipping {$supplierCode}, circuit open.");
@@ -55,6 +101,8 @@ class SupplierOrchestrator
                     continue;
                 }
 
+                $started = microtime(true);
+                $kept = 0;
                 try {
                     $adapter = $this->resolveAdapter($supplierCode);
                     $items = $adapter->searchAvailability($request, $config->credentials_encrypted ?? []);
@@ -62,12 +110,25 @@ class SupplierOrchestrator
 
                     foreach ($items as $item) {
                         $row = $item->toArray();
+                        // Airline rules of this supplier (only / never these airlines).
+                        if (! $this->routing->allowsOffer($policy, $supplierCode, $row)) {
+                            continue;
+                        }
                         $this->rememberMockOffer($supplierCode, $row);
                         $merged[] = $row;
+                        $kept++;
                     }
+                    $this->routing->recordSearch($policy['owner_tenant_id'], $request->module, $supplierCode, (int) ((microtime(true) - $started) * 1000), $kept, false);
                 } catch (SupplierException $e) {
                     $this->circuitBreaker->recordFailure($supplierCode);
+                    $this->routing->recordSearch($policy['owner_tenant_id'], $request->module, $supplierCode, (int) ((microtime(true) - $started) * 1000), 0, true);
                     Log::warning("Supplier orchestrator: {$supplierCode} search failed: {$e->getMessage()}");
+                }
+
+                // Failover: the next supplier is asked only when this one
+                // failed or had nothing.
+                if ($policy['mode'] === SupplierRoutingPolicy::MODE_FAILOVER && $kept > 0) {
+                    break;
                 }
             }
 
@@ -85,8 +146,11 @@ class SupplierOrchestrator
         $offer = $this->rememberedMockOffer($supplierCode, $externalId);
 
         if ($offer === null) {
+            $this->confirmedNets[strtoupper($supplierCode).'|'.$externalId] = $result->confirmedNetAmount;
+
             return $result;
         }
+        $this->confirmedNets[strtoupper($supplierCode).'|'.$externalId] = (string) $offer['net_amount'];
 
         return new FareRuleResult(
             isStillAvailable: $result->isStillAvailable,
@@ -101,6 +165,49 @@ class SupplierOrchestrator
 
     public function hold(Tenant $tenant, string $supplierCode, string $externalId, array $passengers): BookingHoldResult
     {
+        try {
+            return $this->holdWith($tenant, $supplierCode, $externalId, $passengers);
+        } catch (SupplierException $e) {
+            // Fallback: the same product from the next supplier, but only
+            // for no more than the fare this booking was priced at (the
+            // customer's price is already fixed at this point).
+            $entry = $this->routing->alternativesFor($supplierCode, $externalId);
+            if (! $entry || ! $entry['fallback_enabled']) {
+                throw $e;
+            }
+            $ceiling = $this->confirmedNets[strtoupper($supplierCode).'|'.$externalId] ?? $entry['net_amount'];
+
+            foreach ($entry['alternatives'] as $alt) {
+                if ($this->circuitBreaker->isOpen($alt['supplier_code'])) {
+                    continue;
+                }
+                try {
+                    $fare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id']);
+                    if (! $fare->isStillAvailable || ($ceiling !== null && BigDecimal::of($fare->confirmedNetAmount)->isGreaterThan($ceiling))) {
+                        continue;
+                    }
+                    $hold = $this->holdWith($tenant, $alt['supplier_code'], $alt['external_id'], $passengers);
+                } catch (SupplierException) {
+                    continue;
+                }
+
+                $this->noteFallback($tenant, $entry, $supplierCode, $alt['supplier_code'], $alt['external_id'], 'Hold failed at '.$supplierCode.': '.$e->getMessage());
+
+                return new BookingHoldResult(
+                    supplierBookingRef: $hold->supplierBookingRef,
+                    holdExpiresAt: $hold->holdExpiresAt,
+                    netAmount: $hold->netAmount,
+                    supplierCode: $alt['supplier_code'],
+                    externalId: $alt['external_id'],
+                );
+            }
+
+            throw $e;
+        }
+    }
+
+    protected function holdWith(Tenant $tenant, string $supplierCode, string $externalId, array $passengers): BookingHoldResult
+    {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
         $result = $adapter->holdBooking($externalId, $passengers, $credentials);
@@ -111,6 +218,132 @@ class SupplierOrchestrator
             holdExpiresAt: $result->holdExpiresAt,
             netAmount: $offer['net_amount'],
         );
+    }
+
+    /**
+     * priceCheck() with supplier fallback: when the supplier the customer's
+     * offer came from no longer sells it (error or sold out), the same
+     * product from the next supplier is used instead — the cheapest one
+     * first, and only while its sell price is at most
+     * max_fallback_increase_pct above what the customer saw. The caller
+     * books whatever supplier/offer comes back.
+     */
+    public function priceCheckWithFallback(Tenant $tenant, string $supplierCode, string $externalId): RoutedFare
+    {
+        $error = null;
+        $fare = null;
+        try {
+            $fare = $this->priceCheck($tenant, $supplierCode, $externalId);
+            if ($fare->isStillAvailable) {
+                return new RoutedFare($supplierCode, $externalId, $fare);
+            }
+        } catch (SupplierException $e) {
+            $error = $e;
+        }
+
+        $entry = $this->routing->alternativesFor($supplierCode, $externalId);
+        if ($entry && $entry['fallback_enabled']) {
+            $limit = BigDecimal::of($entry['gross_amount'])
+                ->multipliedBy(BigDecimal::of('100')->plus($entry['max_fallback_increase_pct'] ?? '0'))
+                ->dividedBy('100', 2, RoundingMode::HALF_UP);
+
+            foreach ($entry['alternatives'] as $alt) {
+                if (BigDecimal::of($alt['gross_amount'])->isGreaterThan($limit) || $this->circuitBreaker->isOpen($alt['supplier_code'])) {
+                    continue;
+                }
+                try {
+                    $altFare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id']);
+                } catch (SupplierException) {
+                    continue;
+                }
+                if (! $altFare->isStillAvailable) {
+                    continue;
+                }
+                $reason = $error ? 'Price check failed at '.$supplierCode.': '.$error->getMessage() : $supplierCode.' no longer had this fare.';
+                $this->noteFallback($tenant, $entry, $supplierCode, $alt['supplier_code'], $alt['external_id'], $reason);
+
+                return new RoutedFare($alt['supplier_code'], $alt['external_id'], $altFare, $supplierCode, $reason);
+            }
+        }
+
+        if ($error) {
+            throw $error;
+        }
+
+        return new RoutedFare($supplierCode, $externalId, $fare);
+    }
+
+    protected function noteFallback(Tenant $tenant, array $entry, string $from, string $to, string $externalId, string $reason): void
+    {
+        Log::warning("Supplier routing: fell back from {$from} to {$to}. {$reason}");
+        $this->routingNotes[strtoupper($to).'|'.$externalId] = [
+            'fell_back_from' => $from,
+            'reason' => mb_substr($reason, 0, 300),
+            'comparison' => $entry['comparison'] ?? [],
+        ];
+        $policy = $this->routing->policyFor($this->tenantChain($tenant), $entry['module']);
+        $this->routing->recordFallback($policy['owner_tenant_id'], $entry['module'], $from);
+    }
+
+    /**
+     * What to keep on the booking about how its supplier was chosen: the
+     * supplier, the other suppliers' prices for the same product at search
+     * time, and whether it fell back from another supplier.
+     */
+    public function routingNote(string $supplierCode, string $externalId): ?array
+    {
+        $note = $this->routingNotes[strtoupper($supplierCode).'|'.$externalId] ?? null;
+        $entry = $this->routing->alternativesFor($supplierCode, $externalId);
+        if (! $note && ! $entry) {
+            return null;
+        }
+
+        return array_filter([
+            'supplier_code' => $supplierCode,
+            'fell_back_from' => $note['fell_back_from'] ?? null,
+            'reason' => $note['reason'] ?? null,
+            'comparison' => $note['comparison'] ?? ($entry['comparison'] ?? []),
+            'at' => now()->toIso8601String(),
+        ], fn ($v) => $v !== null && $v !== []);
+    }
+
+    /**
+     * After a hold: when it was made with another supplier (fallback), move
+     * the booking to that supplier, and keep the routing note on it.
+     */
+    public function stampRouting(\App\Domains\Booking\Models\Booking $booking, BookingHoldResult $hold, string $supplierCode, string $externalId): void
+    {
+        $code = $hold->supplierCode ?? $supplierCode;
+        $ext = $hold->externalId ?? $externalId;
+        $note = $this->routingNote($code, $ext);
+        $changes = [];
+        if ($code !== $booking->supplier_code) {
+            $changes['supplier_code'] = $code;
+        }
+        if ($note) {
+            $changes['metadata'] = array_merge($booking->metadata ?? [], ['supplier_routing' => $note]);
+        }
+        if ($changes) {
+            $booking->forceFill($changes)->save();
+        }
+    }
+
+    /**
+     * List each product once across suppliers (see SupplierRoutingService::merge()).
+     *
+     * @param  array<int, array<string, mixed>>  $offers  priced offers
+     * @return array<int, array<string, mixed>>
+     */
+    public function mergeOffers(Tenant $tenant, string $module, array $offers, bool $showSuppliers = false): array
+    {
+        try {
+            return $this->routing->merge($this->tenantChain($tenant), $module, $offers, $showSuppliers);
+        } catch (\Throwable $e) {
+            // Never lose search results over the comparison.
+            report($e);
+
+            return $offers;
+        }
     }
 
     /**
@@ -218,6 +451,12 @@ class SupplierOrchestrator
         return $picked->values();
     }
 
+    /** The supplier connections this account can use for a service (own and shared). */
+    public function availableConfigs(Tenant $tenant, string $module): \Illuminate\Support\Collection
+    {
+        return $this->resolveActiveConfigs($tenant, $module);
+    }
+
     protected function resolveConfigForSupplier(Tenant $tenant, string $supplierCode): ?TenantSupplierConfig
     {
         $supplier = Supplier::query()->where('code', $supplierCode)->first();
@@ -252,7 +491,7 @@ class SupplierOrchestrator
      *
      * @return array<int, Tenant>
      */
-    protected function tenantChain(Tenant $tenant): array
+    public function tenantChain(Tenant $tenant): array
     {
         $chain = [];
         $ids = [];
@@ -289,6 +528,8 @@ class SupplierOrchestrator
             'supplier_search',
             $tenant->id,
             'v'.app(\App\Domains\Tenancy\Services\InventoryAccessService::class)->version(),
+            'r'.$this->routing->version(),
+            md5(json_encode($request->extra)),
             $request->module,
             $request->origin,
             $request->destination,
