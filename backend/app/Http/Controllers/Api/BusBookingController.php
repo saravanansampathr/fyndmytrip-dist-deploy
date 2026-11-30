@@ -100,6 +100,9 @@ class BusBookingController extends Controller
                 'destination' => $item->destination,
                 // Bus routes on this platform are domestic only.
                 'is_international' => false,
+                'supplier_code' => 'OWN_INVENTORY',
+                'carrier' => $item->operator_name,
+                'origin' => $item->origin,
             ],
         );
 
@@ -227,6 +230,11 @@ class BusBookingController extends Controller
         return response()->json(['data' => $map]);
     }
 
+    public static function offerContextKey(string $supplierCode, string $externalId): string
+    {
+        return 'bus-offer-context:'.strtoupper($supplierCode).':'.$externalId;
+    }
+
     /**
      * Attaches each seat's own real gross price (base net fare from
      * priceCheck() x that seat's fare_multiplier, markup applied for one
@@ -261,6 +269,7 @@ class BusBookingController extends Controller
 
         $role = $this->markupRoleFor($user);
         $baseNetPerSeat = BigDecimal::of($fareRule->confirmedNetAmount);
+        $offerContext = (array) \Illuminate\Support\Facades\Cache::get(self::offerContextKey($supplierCode, $externalId), []);
         $priceBySeat = [];
 
         foreach ($rows as $row) {
@@ -271,8 +280,11 @@ class BusBookingController extends Controller
                     $netForSeat = (string) $baseNetPerSeat->multipliedBy($multiplier)->toScale(2, RoundingMode::HALF_UP);
                     $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_BUS, $role, $netForSeat, [
                         'passenger_count' => 1,
+                        'origin' => $offerContext['origin'] ?? $request->input('origin'),
+                        'destination' => $offerContext['destination'] ?? $request->input('destination'),
+                        'is_international' => false,
                         'supplier_code' => $supplierCode,
-                        'carrier' => $request->input('carrier_or_provider'),
+                        'carrier' => $offerContext['carrier'] ?? $request->input('carrier_or_provider'),
                     ]);
                     $priceBySeat[$multiplier] = $pricing['gross_amount'];
                 }
@@ -372,10 +384,22 @@ class BusBookingController extends Controller
                 // convention the original test-booking store() used.
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
-                'carrier' => $item['carrier_or_provider'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? ($item['segments'][0]['carrier_or_provider'] ?? null),
             ]);
 
             $merged = array_merge($item, $pricing);
+
+            // The seat map is fetched with just the offer id, so remember the
+            // route and operator this offer was priced with: seat prices then
+            // use the same operator / route margin rules as this card and the
+            // booking itself.
+            if (! empty($item['external_id']) && ! empty($item['supplier_code'])) {
+                \Illuminate\Support\Facades\Cache::put(self::offerContextKey($item['supplier_code'], $item['external_id']), [
+                    'origin' => $data['origin'],
+                    'destination' => $data['destination'],
+                    'carrier' => $item['carrier_or_provider'] ?? ($item['segments'][0]['carrier_or_provider'] ?? null),
+                ], now()->addHours(6));
+            }
 
             // "we will show least and mention like fares start with" — the
             // seat chart's cheapest tier (Last row on a berth layout; flat
@@ -391,7 +415,7 @@ class BusBookingController extends Controller
                 'destination' => $data['destination'],
                 'is_international' => false,
                 'supplier_code' => $item['supplier_code'] ?? null,
-                'carrier' => $item['carrier_or_provider'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? ($item['segments'][0]['carrier_or_provider'] ?? null),
             ]);
             $merged['fare_starts_at'] = $minPricing['gross_amount'];
 

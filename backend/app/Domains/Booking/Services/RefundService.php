@@ -57,6 +57,13 @@ class RefundService
             throw new InvalidArgumentException('Refund amount cannot exceed the booking total.');
         }
 
+        // Holidays and visas finish at 'confirmed' (there is no ticket), so a
+        // paid one is cancelled first, exactly as the traveller's own
+        // cancellation does, and then refunded.
+        if ($booking->status === Booking::STATUS_CONFIRMED && in_array($booking->module, BookingLifecycle::CONFIRM_ONLY_MODULES, true)) {
+            $booking = $this->statusService->transition($booking, Booking::STATUS_CANCELLED, $actingUser, $details['notes'] ?? 'Cancelled by staff for a refund.');
+        }
+
         $previousStatus = $booking->status;
         $policy = $this->cancellationPolicyService->bestPolicyFor($booking);
 

@@ -42,6 +42,13 @@ nav_anchor = "{to:`/admin-settings`,label:`Admin settings`,icon:`🛠`,roles:[`s
 assert s.count(nav_anchor) == 1, 'nav anchor'
 s = s.replace(nav_anchor, nav_anchor + ",{to:`/partner-finance`,label:`Partner finance`,icon:`₹`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`,`api_user`]}", 1)
 
+# Admin menu > Commission rules: the original page could only pick a type,
+# service and rate. Use the full editor (account, airline/operator/hotel,
+# supplier, dates, cap, delete, history) instead.
+comm_route = "path:`/commission-rules`,element:(0,U.jsx)(Aae,{})"
+assert s.count(comm_route) == 1, 'commission route'
+s = s.replace(comm_route, "path:`/commission-rules`,element:(0,U.jsx)(FmtPfCommissionPage,{})", 1)
+
 # Same file name: patch_booking_ux.py renames the bundle (and fixes the
 # lazy chunks that import it) right after this.
 p.write_text(s, encoding='utf-8')

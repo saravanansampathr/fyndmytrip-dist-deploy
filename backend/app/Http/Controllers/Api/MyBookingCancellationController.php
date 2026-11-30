@@ -9,12 +9,9 @@ use App\Domains\Booking\Services\BookingStatusService;
 use App\Domains\Booking\Services\CancellationPolicyService;
 use App\Domains\Booking\Services\RefundService;
 use App\Domains\Cashback\Models\CashbackCredit;
-use App\Domains\Commission\Models\CommissionCredit;
 use App\Domains\Suppliers\Services\SupplierOrchestrator;
 use App\Domains\Suppliers\Services\BusSeatMapService;
 use App\Domains\Suppliers\Services\FlightSeatMapService;
-use App\Domains\Wallet\Models\Wallet;
-use App\Domains\Wallet\Models\WalletLedgerEntry;
 use App\Domains\Wallet\Services\WalletService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
@@ -212,21 +209,9 @@ class MyBookingCancellationController extends Controller
 
     protected function reverseCommission(Booking $booking, User $user): void
     {
-        $credit = CommissionCredit::query()->where('booking_id', $booking->id)->first();
-        if (! $credit || BigDecimal::of((string) $credit->amount)->isLessThanOrEqualTo(0)) {
-            return;
-        }
-
-        $wallet = Wallet::withoutTenantScope()->find(WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id'));
-        try {
-            if (! $wallet) {
-                throw new \RuntimeException('wallet not found');
-            }
-            $this->walletService->debit($wallet, (string) $credit->amount, WalletLedgerEntry::REF_ADJUSTMENT, $booking->id, "Commission reversed: booking {$booking->booking_reference} was cancelled", $user->id);
-            $booking->update(['commission_amount' => 0]);
-        } catch (Throwable $e) {
-            BookingEvent::log($booking->id, BookingEvent::TYPE_MANUAL_NOTE, "Commission of {$credit->amount} could not be reversed automatically ({$e->getMessage()}). Please adjust the partner wallet.", $user);
-        }
+        // Also done for every other cancellation route by BookingLifecycle;
+        // reversing is idempotent, so this only makes the actor explicit.
+        app(\App\Domains\Commission\Services\CommissionService::class)->reverseCommission($booking, $user, 'cancelled');
     }
 
     protected function respond(Booking $booking, array $extra)

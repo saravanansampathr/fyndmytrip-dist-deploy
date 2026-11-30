@@ -42,6 +42,16 @@ class BookingLifecycle
             Log::warning("Loyalty points for booking {$booking->id} failed: ".$e->getMessage());
         }
 
+        // Commission is earned only on a trip that goes ahead: take it back
+        // whenever a booking is cancelled or refunded, whoever does it.
+        if (in_array($to, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUNDED], true)) {
+            try {
+                app(\App\Domains\Commission\Services\CommissionService::class)->reverseCommission($booking, null, $to === Booking::STATUS_REFUNDED ? 'refunded' : 'cancelled');
+            } catch (Throwable $e) {
+                Log::warning("Commission reversal for booking {$booking->id} failed: ".$e->getMessage());
+            }
+        }
+
         if (in_array($to, [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED], true)) {
             try {
                 app(\App\Domains\Reporting\Services\FraudService::class)->assess($booking);
