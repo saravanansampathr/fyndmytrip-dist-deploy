@@ -68,8 +68,8 @@ class CommissionRule extends Model
 
     protected $casts = [
         'config' => 'array',
-        'valid_from' => 'datetime',
-        'valid_until' => 'datetime',
+        'valid_from' => 'datetime:Y-m-d H:i:s', // local (IST) time: a rule from 1 Dec must not read as 30 Nov
+        'valid_until' => 'datetime:Y-m-d H:i:s',
         'max_commission_amount' => 'decimal:2',
         'is_active' => 'boolean',
     ];

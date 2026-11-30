@@ -23,10 +23,28 @@ class GatewayClient
     protected const ZERO_DECIMAL = ['JPY', 'KRW', 'VND'];
 
     /** The active config with usable keys for this gateway, tenant's own first. */
-    public function configFor(string $gateway, ?Tenant $tenant): ?PaymentGatewayConfig
+    /**
+     * @param  bool|null  $own  for a partner: true = its own keys, false = ours
+     *                          (e.g. own mode but the wallet can't cover this
+     *                          booking), null = whatever the partner chose.
+     */
+    public function configFor(string $gateway, ?Tenant $tenant, ?bool $own = null): ?PaymentGatewayConfig
     {
         if (! in_array($gateway, self::SUPPORTED, true)) {
             return null;
+        }
+
+        // A partner (white-label / API partner / agent) uses EITHER its own
+        // tested keys OR ours, as chosen in Partner gateways — never a mix,
+        // so it is always clear who collected the money.
+        $settings = app(PartnerGatewaySettings::class);
+        if ($settings->isPartner($tenant)) {
+            if ($own ?? $settings->usesOwn($tenant, 'payment')) {
+                return $settings->ownPaymentConfigs($tenant)->firstWhere('gateway', $gateway);
+            }
+
+            return PaymentGatewayConfig::query()->whereNull('tenant_id')->where('gateway', $gateway)->where('is_active', true)
+                ->orderBy('priority')->get()->first(fn ($c) => $this->hasKeys($c));
         }
 
         $rows = PaymentGatewayConfig::query()->where('gateway', $gateway)->where('is_active', true)
@@ -34,6 +52,27 @@ class GatewayClient
             ->orderByDesc('tenant_id')->orderBy('priority')->get();
 
         return $rows->first(fn ($c) => $this->hasKeys($c));
+    }
+
+    /**
+     * The exact keys that opened this payment (pinned at checkout), so the
+     * webhook check, status poll and refund use the same account even if
+     * the partner has switched gateways since. Older payments fall back
+     * to the current choice.
+     */
+    public function configForTransaction(PaymentTransaction $txn): ?PaymentGatewayConfig
+    {
+        if ($txn->gateway_config_id) {
+            $config = PaymentGatewayConfig::query()->find($txn->gateway_config_id);
+            // The pinned row must belong to the payment's own tenant (or be ours).
+            if ($config && ($config->tenant_id === null || (int) $config->tenant_id === (int) $txn->tenant_id) && $this->hasKeys($config)) {
+                return $config;
+            }
+
+            return null;
+        }
+
+        return $txn->gateway ? $this->configFor($txn->gateway, Tenant::find($txn->tenant_id)) : null;
     }
 
     public function hasKeys(PaymentGatewayConfig $config): bool

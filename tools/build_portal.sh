@@ -17,13 +17,19 @@ fi
 # B2B page), then the pre-rendered SEO pages, sitemap, robots.txt, .htaccess.
 # Partner finance page (must run before booking-ux, which renames the bundle).
 python3 "$ROOT/tools/partner-finance/patch_partner_finance.py" "$TMP/out"
+# Payment & SMS gateways: each partner uses ours or its own (before booking-ux too).
+python3 "$ROOT/tools/partner-gateways/patch_partner_gateways.py" "$TMP/out"
 python3 "$ROOT/tools/booking-ux/patch_booking_ux.py" "$TMP/out"
 # Accounts & inventory: share inventories with each account, monitor them.
 python3 "$ROOT/tools/accounts-hub/patch_accounts.py" "$TMP/out"
+# Supplier routing: suppliers per service, priority, airline rules, lowest price.
+python3 "$ROOT/tools/supplier-routing/patch_supplier_routing.py" "$TMP/out"
 # OTA design system + home/search/results upgrades + mobile app shell.
 python3 "$ROOT/tools/ota-ui/patch_ota_ui.py" "$TMP/out"
+# Theme studio (template preview across the whole journey) + dashboard command center.
+python3 "$ROOT/tools/admin-studio/patch_admin_studio.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
-node --check "$TMP/out/assets/"index-*.js
+for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
 cp -a "$TMP/out" "$ROOT/frontend"
 echo "frontend/ rebuilt: $(ls "$ROOT/frontend/assets" | grep '^index-.*\.js$')"

@@ -36,6 +36,31 @@ return [
         'MOCKCRUISE' => \App\Domains\Suppliers\Adapters\MockCruiseSupplierAdapter::class,
         // Phase 3's sixth and final item — Activities.
         'MOCKACTIVITY' => \App\Domains\Suppliers\Adapters\MockActivitySupplierAdapter::class,
+        // Contracted suppliers waiting for their API documentation (see
+        // PendingSupplierAdapter): credentials can be saved and they can be
+        // switched on per service in Supplier routing already.
+        'OYO' => \App\Domains\Suppliers\Adapters\OyoHotelSupplierAdapter::class,
+        'FAB' => \App\Domains\Suppliers\Adapters\FabHotelsSupplierAdapter::class,
+        'RIYA' => \App\Domains\Suppliers\Adapters\RiyaSupplierAdapter::class,
+        // Demo only: a second supplier selling the same flights / hotels
+        // at different prices, to show supplier routing on the demo site.
+        'MOCKAIR2' => \App\Domains\Suppliers\Adapters\MockFlightSupplierBAdapter::class,
+        'MOCKHOTEL2' => \App\Domains\Suppliers\Adapters\MockHotelSupplierBAdapter::class,
+    ],
+
+    // Which services each supplier's adapter can actually search and book
+    // today. A supplier may SELL more (suppliers.supported_modules, shown
+    // in Supplier routing); a service not listed here is never asked for
+    // prices, and the admin page shows it as "waiting for API docs". A
+    // supplier not listed at all (a partner's custom supplier) is assumed
+    // integrated for everything it sells.
+    'integrated_modules' => [
+        'AKBAR' => [],
+        'TBO' => ['flight'],
+        'TRIPJACK' => ['flight'],
+        'OYO' => [],
+        'FAB' => [],
+        'RIYA' => [],
     ],
 
     // Per-supplier credential field templates for the CRM's Supplier
@@ -65,6 +90,24 @@ return [
         'MOCKINSURANCE' => [],
         'MOCKCRUISE' => [],
         'MOCKACTIVITY' => [],
+        'OYO' => [
+            ['key' => 'api_key', 'label' => 'API key / access token', 'secret' => true],
+            ['key' => 'partner_id', 'label' => 'Partner / account ID', 'secret' => false],
+            ['key' => 'base_url', 'label' => 'API base URL', 'secret' => false],
+        ],
+        'FAB' => [
+            ['key' => 'api_key', 'label' => 'API key', 'secret' => true],
+            ['key' => 'partner_id', 'label' => 'Partner / account ID', 'secret' => false],
+            ['key' => 'base_url', 'label' => 'API base URL', 'secret' => false],
+        ],
+        'RIYA' => [
+            ['key' => 'username', 'label' => 'Username / agency code', 'secret' => false],
+            ['key' => 'password', 'label' => 'Password', 'secret' => true],
+            ['key' => 'api_key', 'label' => 'API key (if given)', 'secret' => true],
+            ['key' => 'base_url', 'label' => 'API base URL', 'secret' => false],
+        ],
+        'MOCKAIR2' => [],
+        'MOCKHOTEL2' => [],
     ],
 
     // TBO / Tek Travels Flight API — see backend/docs/supplier-integration-notes.md

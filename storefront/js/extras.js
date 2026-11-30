@@ -133,7 +133,8 @@
       (function wait() { var p = document.getElementById('page'); if (p && p.querySelector('.hero')) home(svc); else if (tries++ < 40) setTimeout(wait, 100); })();
     }
   }
-  get('/whitelabel/current').then(function (r) { loadTags(r.data && r.data.tracking); }).catch(function () {});
+  // No analytics tags in the theme preview: it is not a real visit.
+  if (!/[?&]preview=1(&|$)/.test(location.search)) get('/whitelabel/current').then(function (r) { loadTags(r.data && r.data.tracking); }).catch(function () {});
   window.addEventListener('hashchange', function () { setTimeout(onRoute, 50); });
   window.addEventListener('load', function () { setTimeout(onRoute, 300); });
 })();

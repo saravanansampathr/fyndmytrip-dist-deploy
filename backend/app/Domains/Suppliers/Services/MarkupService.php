@@ -114,9 +114,11 @@ class MarkupService
 
         $markup = match ($rule->rule_type) {
             MarkupRule::TYPE_PERCENTAGE => $net->multipliedBy($value)->dividedBy(100, 4, RoundingMode::HALF_UP),
-            MarkupRule::TYPE_FLAT_PER_PNR => $value,
+            // 'share_booking_fee_over' => N: a per-person display price
+            // (flight results "per adult") carries 1/N of a once-per-booking
+            // amount, so N people add up to what the booking is charged.
+            MarkupRule::TYPE_FLAT_PER_PNR, MarkupRule::TYPE_FLAT_PER_DESTINATION => $value->dividedBy(max(1, (int) ($context['share_booking_fee_over'] ?? 1)), 4, RoundingMode::HALF_UP),
             MarkupRule::TYPE_FLAT_PER_PAX => $value->multipliedBy($passengerCount),
-            MarkupRule::TYPE_FLAT_PER_DESTINATION => $value,
             default => BigDecimal::of('0.00'),
         };
 

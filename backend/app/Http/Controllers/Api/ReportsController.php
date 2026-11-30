@@ -916,14 +916,16 @@ class ReportsController extends Controller
         }
 
         $totalsRow = (clone $baseQuery)
-            ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount), 0) as total_amount')
+            // Commission taken back on cancelled / refunded bookings is
+            // netted off, and shown on its own.
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount - COALESCE(commission_credits.reversed_amount, 0)), 0) as total_amount, COALESCE(SUM(commission_credits.reversed_amount), 0) as total_reversed')
             ->first();
 
         $byModule = (clone $baseQuery)
             ->select('bookings.module')
-            ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount), 0) as total_amount')
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount - COALESCE(commission_credits.reversed_amount, 0)), 0) as total_amount')
             ->groupBy('bookings.module')
-            ->orderByDesc(DB::raw('COALESCE(SUM(commission_credits.amount), 0)'))
+            ->orderByDesc(DB::raw('COALESCE(SUM(commission_credits.amount - COALESCE(commission_credits.reversed_amount, 0)), 0)'))
             ->get();
 
         // Only meaningful once more than one tenant is in scope — a lone
@@ -935,9 +937,9 @@ class ReportsController extends Controller
         if ($tenantIds === null || count($tenantIds) > 1) {
             $byTenantRows = (clone $baseQuery)
                 ->select('bookings.tenant_id')
-                ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount), 0) as total_amount')
+                ->selectRaw('COUNT(*) as count, COALESCE(SUM(commission_credits.amount - COALESCE(commission_credits.reversed_amount, 0)), 0) as total_amount')
                 ->groupBy('bookings.tenant_id')
-                ->orderByDesc(DB::raw('COALESCE(SUM(commission_credits.amount), 0)'))
+                ->orderByDesc(DB::raw('COALESCE(SUM(commission_credits.amount - COALESCE(commission_credits.reversed_amount, 0)), 0)'))
                 ->get();
 
             $tenantNames = Tenant::query()->whereIn('id', $byTenantRows->pluck('tenant_id'))->pluck('name', 'id');
@@ -967,6 +969,7 @@ class ReportsController extends Controller
             'totals' => [
                 'count' => (int) $totalsRow->count,
                 'total_amount' => (string) $totalsRow->total_amount,
+                'total_reversed' => (string) $totalsRow->total_reversed,
             ],
             'by_module' => $byModule->map(fn ($r) => [
                 'module' => $r->module, 'count' => (int) $r->count, 'total_amount' => (string) $r->total_amount,
@@ -998,6 +1001,8 @@ class ReportsController extends Controller
             'commission_credits.id',
             'commission_credits.booking_id',
             'commission_credits.amount',
+            'commission_credits.reversed_amount',
+            'commission_credits.reversed_at',
             'commission_credits.created_at',
             'bookings.tenant_id',
             'bookings.booking_code',
@@ -1025,6 +1030,9 @@ class ReportsController extends Controller
             'rule_name' => $r->rule_name,
             'rule_type' => $r->rule_type,
             'amount' => (string) $r->amount,
+            // Taken back when the booking was cancelled or refunded.
+            'reversed_amount' => $r->reversed_amount !== null ? (string) $r->reversed_amount : null,
+            'reversed_at' => $r->reversed_at,
             'created_at' => $r->created_at,
         ]);
     }
@@ -1044,7 +1052,7 @@ class ReportsController extends Controller
 
     protected function streamCommissionCsv($rows): StreamedResponse
     {
-        $columns = ['Date', 'Booking code', 'Module', 'Channel', 'Tenant', 'Gross amount', 'Commission rule', 'Rule type', 'Commission amount'];
+        $columns = ['Date', 'Booking code', 'Module', 'Channel', 'Tenant', 'Gross amount', 'Commission rule', 'Rule type', 'Commission amount', 'Reversed (cancelled/refunded)'];
 
         return response()->streamDownload(function () use ($rows, $columns) {
             $handle = fopen('php://output', 'w');
@@ -1053,7 +1061,7 @@ class ReportsController extends Controller
             foreach ($rows as $r) {
                 fputcsv($handle, [
                     $r['created_at'], $r['booking_code'], $r['module'], $r['channel'], $r['tenant_name'],
-                    $r['gross_amount'], $r['rule_name'], $r['rule_type'], $r['amount'],
+                    $r['gross_amount'], $r['rule_name'], $r['rule_type'], $r['amount'], $r['reversed_amount'] ?? '',
                 ]);
             }
 
@@ -1064,12 +1072,12 @@ class ReportsController extends Controller
     protected function streamCommissionXlsx($rows)
     {
         $data = (function () use ($rows) {
-            yield ['Date', 'Booking code', 'Module', 'Channel', 'Tenant', 'Gross amount', 'Commission rule', 'Rule type', 'Commission amount'];
+            yield ['Date', 'Booking code', 'Module', 'Channel', 'Tenant', 'Gross amount', 'Commission rule', 'Rule type', 'Commission amount', 'Reversed (cancelled/refunded)'];
 
             foreach ($rows as $r) {
                 yield [
                     (string) $r['created_at'], $r['booking_code'], $r['module'], $r['channel'], $r['tenant_name'],
-                    (float) $r['gross_amount'], $r['rule_name'], $r['rule_type'], (float) $r['amount'],
+                    (float) $r['gross_amount'], $r['rule_name'], $r['rule_type'], (float) $r['amount'], (float) ($r['reversed_amount'] ?? 0),
                 ];
             }
         })();
@@ -1079,7 +1087,7 @@ class ReportsController extends Controller
 
     protected function streamCommissionPdf($rows, $from, $to)
     {
-        $total = collect($rows)->sum(fn ($r) => (float) $r['amount']);
+        $total = collect($rows)->sum(fn ($r) => (float) $r['amount'] - (float) ($r['reversed_amount'] ?? 0));
 
         $pdf = Pdf::loadView('pdf.reports-commission-statement', [
             'rows' => $rows,

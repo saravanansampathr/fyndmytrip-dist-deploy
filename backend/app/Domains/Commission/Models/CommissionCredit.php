@@ -25,6 +25,9 @@ class CommissionCredit extends Model
         'tds_rate',
         'pan',
         'financial_year',
+        'reversed_at',
+        'reversed_amount',
+        'reversal_ledger_entry_id',
     ];
 
     protected $casts = [
@@ -32,7 +35,14 @@ class CommissionCredit extends Model
         'gross_amount' => 'decimal:2',
         'tds_amount' => 'decimal:2',
         'tds_rate' => 'decimal:2',
+        'reversed_amount' => 'decimal:2',
+        'reversed_at' => 'datetime',
     ];
+
+    public function isReversed(): bool
+    {
+        return $this->reversed_at !== null;
+    }
 
     protected static function booted(): void
     {

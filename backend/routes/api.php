@@ -475,8 +475,33 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/reconciliation', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'reconciliation']);
         Route::get('/admin/finance-settings', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'settings']);
         Route::put('/admin/finance-settings', [\App\Http\Controllers\Api\PartnerFinanceController::class, 'updateSettings']);
+
+        // Partner gateways: each partner uses our payment / SMS / WhatsApp /
+        // email accounts or its own (PartnerGatewayController).
+        Route::get('/my/gateways', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myShow']);
+        Route::put('/my/gateways/settings', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myUpdateSettings']);
+        Route::post('/my/gateways/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySavePayment'])->middleware('throttle:20,1');
+        Route::post('/my/gateways/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySaveMessaging'])->middleware('throttle:20,1');
+        Route::post('/my/gateways/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myTest'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::delete('/my/gateways/{kind}/{id}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myRemove'])->whereNumber('id');
+        Route::get('/my/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySettlements']);
+        Route::get('/admin/partner-gateways', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminIndex']);
+        Route::get('/admin/partner-gateways/{tenant}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminShow'])->whereNumber('tenant');
+        Route::put('/admin/partner-gateways/{tenant}/settings', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminUpdateSettings'])->whereNumber('tenant');
+        Route::post('/admin/partner-gateways/{tenant}/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSavePayment'])->whereNumber('tenant')->middleware('throttle:30,1');
+        Route::post('/admin/partner-gateways/{tenant}/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSaveMessaging'])->whereNumber('tenant')->middleware('throttle:30,1');
+        Route::post('/admin/partner-gateways/{tenant}/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminTest'])->whereNumber('tenant')->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/admin/partner-gateways/{tenant}/{kind}/{id}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminRemove'])->whereNumber('tenant')->whereNumber('id');
+        Route::get('/admin/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSettlements']);
+        Route::post('/admin/gateway-settlements/{settlement}/mark-paid', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminMarkSettled'])->whereNumber('settlement');
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('payment-method-routes', PaymentMethodRouteController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Supplier routing: which supplier serves which service, priority,
+        // airline rules, lowest-price merging, live price comparison.
+        Route::get('/admin/supplier-routing', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'index']);
+        Route::post('/admin/supplier-routing/compare', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'compare']);
+        Route::put('/admin/supplier-routing/{module}', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'update'])->where('module', '[a-z]+');
+        Route::delete('/admin/supplier-routing/{module}', [\App\Http\Controllers\Api\SupplierRoutingController::class, 'destroy'])->where('module', '[a-z]+');
         Route::apiResource('supplier-connections', SupplierConnectionController::class)->only(['index', 'store', 'update', 'destroy'])
             // The controller takes $tenantSupplierConfig, so bind {tenantSupplierConfig}; with the default {supplier_connection} edit and disconnect always got 403.
             ->parameters(['supplier-connections' => 'tenantSupplierConfig']);

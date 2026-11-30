@@ -66,9 +66,23 @@ Margin and commission rules can have **valid from / until** dates for seasonal p
 
 The portal bundle is rebuilt from the original build plus every patch script with `bash tools/build_portal.sh`.
 
+## Supplier routing (several suppliers, lowest price)
+
+**Admin → Supplier routing** (super admin, platform staff, white-label admins) decides, per service (flights, hotels, buses, cabs, insurance, cruises, activities):
+
+- **Which suppliers are used** (a switch per supplier) and their **priority**. For flights, each supplier can also be limited to some airlines (*Only these airlines*, e.g. `6E, AI`) or kept away from some (*Never these airlines*).
+- **How offers are combined:** *Lowest price* (default: ask every supplier; when two sell the same flight/hotel/bus it is listed once, at the lowest customer price after margin, and booked with that supplier), *Priority* (same, but the higher-priority supplier wins a duplicate even if dearer), or *First supplier only* (the next one is asked only if the first fails or has nothing).
+- **Duplicates:** the same flight = same flight numbers and departure times, cabin, refundability and baggage, however each supplier spells the flight number. The same hotel = the supplier's shared property id when sent (`raw.match_key`), otherwise city + hotel name + stars, room type, meal plan and nights.
+- **Fallback:** if the chosen supplier can no longer sell it at price check, the booking moves to the next supplier for the same product, as long as it costs at most *N %* more (default 5 %, 0 = never more; the customer sees the new amount before paying). If the hold itself fails, it moves only to a supplier that is not dearer. Every booking keeps which supplier it went to, the other suppliers' prices and any fallback (`metadata.supplier_routing`).
+- **Statistics and recommendations** (how often each supplier was cheapest, per airline for flights, average reply time, errors) and a **live price comparison** for any search. Customers never see supplier names or prices.
+
+A white-label partner follows FyndMyTrip's routing until it saves its own. Akbar Travels, Riya, OYO and FabHotels are in the supplier list (credentials can be saved), shown as *Waiting for API docs* until their adapters are built; `config/suppliers.php` → `integrated_modules` says which services each adapter really serves. `DemoSecondSupplierSeeder` adds a second demo flight and hotel supplier (demo site only) so the comparison can be seen. Deploy: `php artisan migrate` (migration 000080 adds the tables and the supplier list).
+
 ## Card, UPI and net-banking payments
 
 Add the Razorpay and/or Stripe keys in **Payment & notification gateways** and route methods to them in **Payment gateway routing**. Test keys (`rzp_test_…`, `sk_test_…`) take test payments only. With keys in place, every *Pay* button opens the real Razorpay checkout or a Stripe Checkout window, and the booking is confirmed only after the server has checked the payment with the gateway; without keys the old simulated payment is used. Refunds of gateway payments go back to the card automatically.
+
+**Partners' own payment gateway (Partner gateways page):** a partner can take payments on its own tested Razorpay/Stripe keys. With wallet settlement, each booking paid on the partner's gateway takes our price out of the partner's wallet. When the wallet can't cover a booking, the customer is not blocked: that payment goes through FyndMyTrip's gateway instead, the booking money stays with us, and the partner only gets its commission in its wallet (and pays our collection fee, if staff set one). With invoice settlement there is no wallet check; the amount is recorded as due.
 
 Set these webhook URLs in the gateway dashboards, with the webhook secret saved in the same settings:
 
@@ -80,6 +94,10 @@ Set these webhook URLs in the gateway dashboards, with the webhook secret saved 
 `storefront/` is a plain HTML/CSS/JS app (ES modules, no build step) for customers. It covers the whole journey for every service: search, results (sort and filters), details (seat map for buses), traveller details with guest checkout or sign-in, payment (UPI, cards, net banking, international card, or the customer's wallet) and the confirmation with ticket/voucher and invoice download.
 
 Each template is a full design: its own colours, fonts, corner and shadow style, and its own layout for every page: header (7 layouts), home/search (10), results (8), details (5), traveller form (5), payment (6) and footer (4). Any two templates differ on at least 4 of those 7 page layouts. See them all at `/#/templates` on the storefront.
+
+- **Theme studio** (`storefront/studio.html`, and in the portal at **Theme studio** and inside **White-label settings › Homepage template**): pick any template and step through Home, Results, Fare details, Travellers, Payment and Confirmation in a desktop frame and a phone frame side by side, with the partner's own name and logo. It runs the storefront in preview mode (`index.html?preview=1&template=N`) with sample Delhi–Mumbai flights: nothing is booked or charged, no analytics tags load, and the sample data stays apart from a real session. "Use this template" fills the setting; Save publishes it. The portal finds the storefront at `/store/` (set `window.FMT_STOREFRONT_URL` if it lives elsewhere).
+- **OTA kit** (`storefront/js/kit.js`, `css/kit.css`), shared by all 54 templates and coloured from each template's theme: hero illustration per service, a promise strip, coupon tickets with copyable codes, a popular-routes board, destination cards, From/To swap, results filters (stops, departure time, airline/operator with lowest price), Cheapest/Fastest/Earliest tabs, best-value badges, airline monograms and payment marks.
+- **Admin dashboard command center** (`tools/admin-studio/`): period switch, bookings, gross sales, net profit and margin, wallet, sales by service, items needing attention, top partners and shortcuts (margins, commissions, partners, Theme studio).
 
 - **Which template shows:** the white-label partner's choice in the portal (Storefront settings → template, `template_id`), returned by `GET /api/whitelabel/current`. `?template=N` in the URL previews another one for that browser session.
 - **Deploy:** upload `storefront/` to the partner's web root (or any static host) and set `apiBase` in `storefront/config.js`. Add the storefront's origin to the API's `CORS_ALLOWED_ORIGINS`.

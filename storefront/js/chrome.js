@@ -2,6 +2,7 @@
 import { SERVICES, ORDER, defaults } from './services.js';
 import { esc, icon, fx } from './ui.js';
 import { auth } from './api.js';
+import { payMarks } from './kit.js';
 
 export function header(ctx) {
   const v = ctx.t.layout.header;
@@ -34,6 +35,11 @@ export function header(ctx) {
 }
 
 export function footer(ctx) {
+  const strip = `<div class="k-ftr-pay"><div class="wrap"><small>${icon('lock', 14)} Secure payments with</small>${payMarks()}</div></div>`;
+  return footerInner(ctx).replace(/<\/footer>$/, strip + '</footer>');
+}
+
+function footerInner(ctx) {
   const v = ctx.t.layout.footer;
   const b = ctx.brand;
   const year = new Date().getFullYear();

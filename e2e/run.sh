@@ -9,6 +9,10 @@
 #   8. Accounts & inventory: sharing inventories with accounts
 #   9. OTA journey + axe accessibility + phone layout (e2e/ux, run `npm ci` there once)
 #  10. Partner finance page (onboarding, balances, reconciliation, own markup, invoices)
+#  11. Payment & SMS gateways page (partner uses ours or its own; collections)
+#      Supplier routing page runs after accounts (step 8).
+#  12. Margins & commissions: rule screens, paid = quoted with rules live, commission reversal
+#  13. Theme studio (every template's journey on desktop + phone), OTA kit, dashboard command center
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -38,7 +42,11 @@ echo "== website bookings (every service and role, search to payment)"; CACHE_ST
 echo "== admin settings, website pages and two-factor login"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_admin_e2e.js"
 echo "== phase 2 and 3 screens"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_phase2_e2e.js"
 echo "== accounts & inventory sharing"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_accounts_e2e.js"
+echo "== supplier routing (lowest price across suppliers, per-service switches, airline rules, comparison)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_supplier_routing_e2e.js"
 echo "== storefront templates end-to-end"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_e2e.js"
 echo "== storefront banners, offers, FAQ, SEO and analytics tags"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/storefront_extras_e2e.js"
 echo "== OTA journey, accessibility (axe) and phone layout"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; NODE_PATH="$ROOT/e2e/ux/node_modules" node "$ROOT/e2e/ux/quality.js"
 echo "== partner finance (onboarding, balances, reconciliation, own markup, two invoices)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_finance_e2e.js"
+echo "== partner gateways (ours or own payment/SMS/WhatsApp/email, terms, collections)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_gateways_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_gateways_e2e.js"
+echo "== margins & commissions (admin rule screens, every service paid = quoted, commission earned and taken back)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_margin_commission_e2e.js"
+echo "== theme studio, OTA kit and dashboard command center"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/studio_e2e.js"

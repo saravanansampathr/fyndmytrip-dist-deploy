@@ -9,6 +9,7 @@ import { SERVICES } from './services.js';
 import { header, footer } from './chrome.js';
 import * as pages from './pages.js';
 import { pageSeo } from './ota.js';
+import { PREVIEW, seedPreview, previewBrand } from './preview.js';
 
 const ctx = { t: null, brand: { name: 'FyndMyTrip' }, svc: 'flight', query: {}, id: null };
 
@@ -51,7 +52,9 @@ async function boot() {
   const url = new URL(location.href);
   const fromUrl = url.searchParams.get('template');
   if (fromUrl) store.set('template', +fromUrl);
+  if (PREVIEW) { seedPreview(store); document.documentElement.dataset.preview = '1'; }
   try { const r = await api('GET', '/whitelabel/current'); ctx.brand = r.data || ctx.brand; } catch { /* API down: still render */ }
+  if (PREVIEW) ctx.brand = previewBrand(ctx.brand);
   try {
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* old browser */ }
     const r = (await api('GET', '/currency-rates', { tz })).data;

@@ -31,6 +31,9 @@ class WalletLedgerEntry extends Model
     public const REF_CASHBACK = 'cashback';
     public const REF_COMMISSION_PAYOUT = 'commission_payout';
     public const REF_ADJUSTMENT = 'adjustment';
+
+    // Our fee for collecting a partner's customer payment on our gateway (GatewaySettlementService).
+    public const REF_GATEWAY_FEE = 'gateway_fee';
     /** Verified offline bank transfer/cash deposit — see OfflinePaymentService::approve(). */
     public const REF_OFFLINE_PAYMENT = 'offline_payment';
     /** Group booking deposit/balance debits — see GroupBookingService::acceptQuote()/finalize(). Kept under the 20-char reference_type column width (2024_02_01_000040). */
