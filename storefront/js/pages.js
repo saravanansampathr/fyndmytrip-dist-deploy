@@ -191,14 +191,29 @@ export async function details(root, ctx) {
   const isHotel = ctx.svc === 'hotel';
   // flights, packages and visas are priced per traveller; other services'
   // results already show the price for the whole party
-  const total = ['flight', 'holiday', 'visa'].includes(ctx.svc) ? unit * pax : unit;
-  const fare = `<div class="fare"><h3>Fare summary</h3><dl><dt>${esc(svc.title(o))}</dt><dd>${money(unit, o.currency)}${total !== unit ? ` × ${pax}` : ''}</dd>${isHotel ? `<dt>Rooms × nights</dt><dd>${q.rooms} × ${o.nights}</dd>` : ''}<dt class="tot">Estimated total</dt><dd class="tot">${money(total, o.currency)}</dd></dl><p class="muted small">Taxes included. The final price is confirmed when you continue.</p></div>`;
+  let total = ['flight', 'holiday', 'visa'].includes(ctx.svc) ? unit * pax : unit;
+  // Holidays: the exact price for the travel date and party size (dated
+  // rate + group price), from the same quote the booking uses.
+  let extraLines = '';
+  if (ctx.svc === 'holiday' && q.travel_date) {
+    try {
+      const qt = (await api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, () => ({ occupancy_type: 'adult_sharing' })) })).data;
+      total = Number(qt.total_amount);
+      if (qt.rate) extraLines += `<dt>Price for ${fmtDate(q.travel_date)}</dt><dd>${esc(qt.rate.label)}</dd>`;
+      if (qt.group_pricing) extraLines += `<dt>Group price (${esc(qt.group_pricing.size_label)})</dt><dd class="ok">− ${money(qt.group_pricing.saving, o.currency)}</dd>`;
+      if (qt.available === false) extraLines += `<dt class="err" style="grid-column:1/-1">${esc(qt.unavailable_reason)}</dt>`;
+    } catch { /* estimate stays */ }
+  }
+  const offers = (o.group_offers || []).length ? `<div class="group-offers"><h3>Group offers</h3><ul class="plain">${o.group_offers.map((g) => `<li><b>${esc(g.size_label)}</b>: ${esc(g.offer)}</li>`).join('')}</ul></div>` : '';
+  const deps = (o.departures || []).filter((d) => d.available).slice(0, 8);
+  const depList = deps.length ? `<h3>Departure dates</h3><ul class="plain">${deps.map((d) => `<li>${fmtDate(d.date)} · ${money(d.price, o.currency)}${d.seats_left != null ? ` · ${d.seats_left} seats left` : ''}</li>`).join('')}</ul>` : '';
+  const fare = `<div class="fare"><h3>Fare summary</h3><dl><dt>${esc(svc.title(o))}</dt><dd>${money(unit, o.currency)}${['flight', 'holiday', 'visa'].includes(ctx.svc) && pax > 1 ? ` × ${pax}` : ''}</dd>${isHotel ? `<dt>Rooms × nights</dt><dd>${q.rooms} × ${o.nights}</dd>` : ''}${extraLines}<dt class="tot">Estimated total</dt><dd class="tot">${money(total, o.currency)}</dd></dl><p class="muted small">Taxes included. The final price is confirmed when you continue.</p></div>`;
   const segs = (o.segments || []).map((s) => `<li><b>${esc(s.origin)}</b> → <b>${esc(s.destination)}</b><span>${s.departure_at ? fmtDate(s.departure_at.slice(0, 10)) + ' ' + s.departure_at.slice(11, 16) : ''}${s.arrival_at ? ' – ' + s.arrival_at.slice(11, 16) : ''}</span>${s.flight_number ? `<small>${esc(s.flight_number)} · ${esc(s.aircraft_type || '')}</small>` : ''}</li>`).join('');
   const policy = o.cancellation_policy ? `<ul class="policy">${o.cancellation_policy.bands.map((b) => `<li>${esc(b.label)}: <b>${Number(b.refund_percentage)}% refund</b></li>`).join('')}</ul>` : `<p>${svc.refundable(o) ? 'This booking is refundable. Cancellation charges may apply.' : 'This booking is non-refundable.'}</p>`;
   const visaInfo = ctx.svc === 'visa' ? `<h3>Documents required</h3><ul class="ticks">${(o.documents_required || []).map((x) => `<li>${icon('check', 16)} ${esc(x)}</li>`).join('')}</ul><h3>Included</h3><ul class="plain">${(o.included_services || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const pkg = ctx.svc === 'holiday' ? `<h3>Inclusions</h3><ul class="ticks">${(o.inclusions || []).map((x) => `<li>${icon('check', 16)} ${esc(x)}</li>`).join('')}</ul><h3>Exclusions</h3><ul class="plain">${(o.exclusions || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${o.itinerary ? `<h3>Itinerary</h3><ol class="itin">${(o.itinerary || []).map((d) => `<li><b>${esc(d.title || 'Day ' + d.day)}</b><p>${esc(d.description || '')}</p></li>`).join('')}</ol>` : ''}` : '';
   const seatUI = svc.seats ? `<div class="seat-pick" id="seat-pick"><h3>Choose ${pax} seat${pax > 1 ? 's' : ''}</h3><p class="muted">Loading seat map…</p></div>` : '';
-  const overview = `${facts(svc, o, 8)}${segs ? `<h3>Journey</h3><ul class="segs">${segs}</ul>` : ''}${pkg}${visaInfo}`;
+  const overview = `${facts(svc, o, 8)}${segs ? `<h3>Journey</h3><ul class="segs">${segs}</ul>` : ''}${depList}${offers}${pkg}${visaInfo}`;
   const btn = `<button class="btn btn-primary btn-lg ota-cta" data-continue>Continue ${icon('arrow', 18)}</button>`;
   const head = `<div class="d-head">${thumb(svc, o)}<div><span class="eyebrow">${svc.label}</span><h1>${esc(svc.title(o))}</h1><p class="muted">${esc(svc.subtitle(o))}</p></div></div>`;
   const crumbs = `<nav class="crumbs wrap"><a href="#/?s=${ctx.svc}">Home</a> / <a href="#/results/${ctx.svc}?${qs(q)}">Results</a> / <span>Details</span></nav>${progress(0)}`;

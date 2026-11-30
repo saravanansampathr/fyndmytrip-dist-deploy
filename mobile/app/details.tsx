@@ -22,7 +22,15 @@ export default function Details() {
   const [seats, setSeats] = useState<string[]>([]);
   const [boarding, setBoarding] = useState('');
   const [dropping, setDropping] = useState('');
+  const [quote, setQuote] = useState<any>(null);
   const pax = svc.pax(q);
+
+  // Holidays: exact price for the date and party size (dated rate + group price).
+  useEffect(() => {
+    if (!o || svc.key !== 'holiday' || !q.travel_date) return;
+    api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, () => ({ occupancy_type: 'adult_sharing' })) })
+      .then((r) => setQuote(r.data)).catch(() => {});
+  }, [o]);
 
   useEffect(() => {
     if (!o && svc.key === 'holiday' && id) {
@@ -40,7 +48,8 @@ export default function Details() {
   if (!o) return <Empty icon="alert-circle" title="This option is no longer available" text="Fares change often. Please search again."><Button title="Search again" onPress={() => router.dismissTo('/')} /></Empty>;
 
   const unit = svc.price(o);
-  const total = svc.perTraveller ? unit * pax : unit;
+  const total = quote ? Number(quote.total_amount) : svc.perTraveller ? unit * pax : unit;
+  const groupOffers: any[] = o.group_offers || [];
   const img = svc.image ? svc.image(o) : null;
   const toggleSeat = (n: string) => setSeats((cur) => cur.includes(n) ? cur.filter((x) => x !== n) : [...(cur.length >= pax ? cur.slice(1) : cur), n]);
 
@@ -143,6 +152,10 @@ export default function Details() {
           <H2>Fare summary</H2>
           <Row label={svc.title(o)} value={money(unit, o.currency) + (svc.perTraveller && pax > 1 ? ` × ${pax}` : '')} />
           {svc.key === 'hotel' ? <Row label="Rooms × nights" value={`${q.rooms} × ${o.nights}`} /> : null}
+          {quote?.rate ? <Row label={`Price for ${fmtDate(q.travel_date)}`} value={quote.rate.label} /> : null}
+          {quote?.group_pricing ? <Row label={`Group price (${quote.group_pricing.size_label})`} value={'− ' + money(quote.group_pricing.saving, o.currency)} testID="group-saving" /> : null}
+          {quote && quote.available === false ? <Text style={{ color: '#b91c1c', marginTop: 4 }}>{quote.unavailable_reason}</Text> : null}
+          {groupOffers.length ? <Muted style={{ marginTop: 6 }}>{'Group offers: ' + groupOffers.map((g) => `${g.size_label} ${g.offer}`).join(' · ')}</Muted> : null}
           <Row label="Estimated total" value={money(total, o.currency)} bold testID="estimate" />
           <Muted style={{ marginTop: 6 }}>Taxes included. The final price is confirmed on the next step.</Muted>
           <Trust />

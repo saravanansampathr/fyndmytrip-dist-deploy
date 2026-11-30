@@ -28,6 +28,8 @@ python3 "$ROOT/tools/supplier-routing/patch_supplier_routing.py" "$TMP/out"
 python3 "$ROOT/tools/ota-ui/patch_ota_ui.py" "$TMP/out"
 # Theme studio (template preview across the whole journey) + dashboard command center.
 python3 "$ROOT/tools/admin-studio/patch_admin_studio.py" "$TMP/out"
+# Holiday & group pricing: dated holiday prices, group slabs, group requests for every service.
+python3 "$ROOT/tools/holiday-pricing/patch_holiday_pricing.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"

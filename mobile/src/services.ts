@@ -124,9 +124,10 @@ export const SERVICES: Record<string, Service> = {
     fields: [
       { name: 'q', label: 'Destination or package', placeholder: 'Kashmir, Kerala, Bali…', value: '', kind: 'place' },
       { name: 'travel_date', label: 'Travel date', type: 'date', value: () => day(30) },
-      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 20 },
+      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 60 },
     ],
-    body: (q) => ({ q: q.q, per_page: 24 }),
+    // Priced for the travel date (month / season / departure rates).
+    body: (q) => ({ q: q.q, per_page: 24, travel_date: q.travel_date || undefined }),
     offers: (r) => r.data || [],
     pax: (q) => +q.travellers || 1,
     id: (o) => String(o.slug),
@@ -135,7 +136,7 @@ export const SERVICES: Record<string, Service> = {
     image: (o) => o.cover_image_url,
     title: (o) => o.name,
     subtitle: (o) => o.route_summary || o.destination_city || '',
-    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.category, o.hotel_category, o.package_type].filter(Boolean),
+    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.category, o.hotel_category, o.package_type, o.rate_label, o.date_available === false ? 'Not available on this date' : '', (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : ''].filter(Boolean),
     traveller: [['name', 'Full name'], ['occupancy_type', 'Room sharing', 'select', ['adult_sharing', 'adult_single', 'child_with_bed', 'child_without_bed', 'infant']]],
     bookPath: (o, guest) => `/packages/${o.slug}/${guest ? 'guest-bookings' : 'bookings'}`,
     payBase: '/holiday-bookings',
