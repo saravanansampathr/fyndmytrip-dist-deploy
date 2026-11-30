@@ -28,6 +28,8 @@ python3 "$ROOT/tools/supplier-routing/patch_supplier_routing.py" "$TMP/out"
 python3 "$ROOT/tools/ota-ui/patch_ota_ui.py" "$TMP/out"
 # Theme studio (template preview across the whole journey) + dashboard command center.
 python3 "$ROOT/tools/admin-studio/patch_admin_studio.py" "$TMP/out"
+# AI & automation: briefing, forecast, auto-ticketing robot, workflow rules, Ask your data.
+python3 "$ROOT/tools/ai-automation/patch_ai_automation.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"

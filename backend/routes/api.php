@@ -233,6 +233,19 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/pages', [\App\Http\Controllers\Api\CmsPageController::class, 'index']);
         Route::put('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'upsert']);
         Route::delete('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'destroy']);
+        // AI & automation: insights, auto-ticketing, workflow rules, Ask your data, own AI key.
+        Route::get('/admin/ai/overview', [\App\Http\Controllers\Api\AiAutomationController::class, 'overview']);
+        Route::put('/admin/ai/settings', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateSettings']);
+        Route::put('/admin/ai/provider', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateProvider']);
+        Route::post('/admin/ai/provider/test', [\App\Http\Controllers\Api\AiAutomationController::class, 'testProvider'])->middleware('throttle:10,1');
+        Route::post('/admin/ai/ask', [\App\Http\Controllers\Api\AiAutomationController::class, 'ask'])->middleware('throttle:30,1');
+        Route::get('/admin/ai/briefing', [\App\Http\Controllers\Api\AiAutomationController::class, 'briefing']);
+        Route::post('/admin/ai/run-now', [\App\Http\Controllers\Api\AiAutomationController::class, 'runNow'])->middleware('throttle:10,1');
+        Route::get('/admin/ai/rules', [\App\Http\Controllers\Api\AiAutomationController::class, 'rules']);
+        Route::post('/admin/ai/rules', [\App\Http\Controllers\Api\AiAutomationController::class, 'storeRule']);
+        Route::put('/admin/ai/rules/{rule}', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateRule'])->whereNumber('rule');
+        Route::delete('/admin/ai/rules/{rule}', [\App\Http\Controllers\Api\AiAutomationController::class, 'destroyRule'])->whereNumber('rule');
+        Route::post('/admin/ai/rules/{rule}/preview', [\App\Http\Controllers\Api\AiAutomationController::class, 'previewRule'])->whereNumber('rule');
         Route::get('/admin/failed-bookings', [\App\Http\Controllers\Api\FailedBookingController::class, 'index']);
         Route::post('/admin/failed-bookings/{booking}/issue', [\App\Http\Controllers\Api\FailedBookingController::class, 'issue'])->middleware('booking.lock');
         Route::post('/admin/failed-bookings/{booking}/refund', [\App\Http\Controllers\Api\FailedBookingController::class, 'refund'])->middleware('booking.lock');

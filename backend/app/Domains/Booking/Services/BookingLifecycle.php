@@ -75,6 +75,12 @@ class BookingLifecycle
             } catch (Throwable $e) {
                 Log::warning("Booking {$booking->id} webhooks failed: ".$e->getMessage());
             }
+            // AI & automation workflow rules ("when a booking is paid / fails / ...").
+            try {
+                app(\App\Domains\Automation\Services\AutomationEngine::class)->onStatusChange($fresh, $to);
+            } catch (Throwable $e) {
+                Log::warning("Booking {$booking->id} automation rules failed: ".$e->getMessage());
+            }
         };
 
         // On the website, send after the page has answered so a slow mail
