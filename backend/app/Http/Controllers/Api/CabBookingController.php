@@ -290,6 +290,7 @@ class CabBookingController extends Controller
             'contact_email' => $data['contact_email'] ?? $user->email,
             'contact_phone' => $data['contact_phone'] ?? $user->phone,
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'origin' => $segment['origin'] ?? null,
                 'destination' => $segment['destination'] ?? null,
                 'provider_name' => $segment['carrier_or_provider'] ?? null,

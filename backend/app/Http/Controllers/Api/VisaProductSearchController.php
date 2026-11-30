@@ -88,5 +88,11 @@ class VisaProductSearchController extends Controller
             'user' => $user,
         ]);
         $product->setAttribute('sell_price', $priced['gross_amount']);
+
+        // Group offers for this visa ("10+ applicants: 5% off").
+        $groups = app(\App\Domains\Pricing\Services\GroupPricingService::class);
+        $product->setAttribute('group_offers', $groups->present($groups->offers($tenant, \App\Domains\Booking\Models\Booking::MODULE_VISA, [
+            'user' => $user, 'role' => $role, 'product_id' => $product->id, 'is_international' => true,
+        ]), $product->currency ?: 'INR'));
     }
 }

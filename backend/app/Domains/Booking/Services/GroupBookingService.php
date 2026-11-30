@@ -29,12 +29,20 @@ class GroupBookingService
 
     public function submit(User $user, array $data): GroupBookingRequest
     {
+        $module = $data['module'] ?? 'flight';
+        $isFlight = $module === 'flight';
+        [$productName, $suggested] = $this->suggest($user, $module, $data);
+
         return GroupBookingRequest::query()->create([
             'tenant_id' => $user->tenant_id,
+            'module' => $module,
             'requested_by_user_id' => $user->id,
             'trip_type' => $data['trip_type'],
-            'origin' => strtoupper($data['origin']),
-            'destination' => strtoupper($data['destination']),
+            'product_ref' => $data['product_ref'] ?? null,
+            'product_name' => $productName,
+            'suggested_quote' => $suggested,
+            'origin' => $isFlight ? strtoupper($data['origin']) : ($data['origin'] ?? null),
+            'destination' => $isFlight ? strtoupper($data['destination']) : $data['destination'],
             'depart_date' => $data['depart_date'],
             'return_date' => $data['return_date'] ?? null,
             'passenger_count' => $data['passenger_count'],
@@ -61,6 +69,8 @@ class GroupBookingService
         $request->update([
             'quoted_fare_per_pax' => $data['quoted_fare_per_pax'],
             'quoted_total_fare' => $data['quoted_total_fare'],
+            'pricing_basis' => $data['pricing_basis'] ?? (! empty($data['quote_lines']) ? GroupBookingRequest::PRICING_TOTAL : GroupBookingRequest::PRICING_PER_PERSON),
+            'quote_lines' => $data['quote_lines'] ?? null,
             'deposit_amount' => $data['deposit_amount'],
             'quote_remarks' => $data['quote_remarks'] ?? null,
             'quoted_by_user_id' => $staff->id,
@@ -73,7 +83,8 @@ class GroupBookingService
         $this->notify(
             $request,
             'Your group booking quote is ready',
-            "We've quoted your group booking request ({$request->origin} \xe2\x86\x92 {$request->destination}, {$request->passenger_count} passengers):\n\n"
+            "We've quoted your group booking request ({$request->summary()}, {$request->passenger_count} travellers):\n\n"
+                .$this->linesText($request)
                 ."Fare per passenger: \xe2\x82\xb9{$request->quoted_fare_per_pax}\n"
                 ."Total fare: \xe2\x82\xb9{$request->quoted_total_fare}\n"
                 ."Deposit required to hold this fare: \xe2\x82\xb9{$request->deposit_amount}\n"
@@ -117,7 +128,7 @@ class GroupBookingService
             (string) $request->deposit_amount,
             WalletLedgerEntry::REF_GROUP_DEPOSIT,
             $request->id,
-            "Group booking deposit — {$request->origin} to {$request->destination}, {$request->passenger_count} pax",
+            "Group booking deposit — {$request->summary()}, {$request->passenger_count} pax",
             $user->id,
         );
 
@@ -160,7 +171,7 @@ class GroupBookingService
         $this->notify(
             $request,
             'Your group booking request could not be quoted',
-            "We're unable to quote a group fare for your request ({$request->origin} \xe2\x86\x92 {$request->destination}, {$request->passenger_count} passengers).\n\nReason: {$reason}",
+            "We're unable to quote a group fare for your request ({$request->summary()}, {$request->passenger_count} travellers).\n\nReason: {$reason}",
         );
 
         return $request->fresh();
@@ -235,7 +246,7 @@ class GroupBookingService
                 (string) $balance->toScale(2, RoundingMode::HALF_UP),
                 WalletLedgerEntry::REF_GROUP_BALANCE,
                 $request->id,
-                "Group booking balance — {$request->origin} to {$request->destination}, ref {$finalBookingReference}",
+                "Group booking balance — {$request->summary()}, ref {$finalBookingReference}",
                 $staff->id,
             );
             $entryId = $entry->id;
@@ -252,12 +263,81 @@ class GroupBookingService
         $this->notify(
             $request,
             'Your group booking is confirmed',
-            "Your group booking ({$request->origin} \xe2\x86\x92 {$request->destination}, {$request->passenger_count} passengers) is finalized.\n\n"
+            "Your group booking ({$request->summary()}, {$request->passenger_count} travellers) is finalized.\n\n"
                 ."Booking reference: {$finalBookingReference}"
                 .($balance->isGreaterThan(BigDecimal::zero()) ? "\nRemaining balance charged: \xe2\x82\xb9{$balance}" : ''),
         );
 
         return $request->fresh();
+    }
+
+    protected function linesText(GroupBookingRequest $request): string
+    {
+        $out = '';
+        foreach ($request->quote_lines ?? [] as $l) {
+            $out .= "{$l['label']}: {$l['quantity']} \u{00D7} \u{20B9}".number_format((float) $l['unit_price'], 2)."\n";
+        }
+
+        return $out;
+    }
+
+    /**
+     * For a holiday package or visa product the price list already knows the
+     * group price: work it out (dated rate + group slab + the requester's
+     * margin) so the team sees a suggested quote next to the request.
+     *
+     * @return array{0: ?string, 1: ?array}
+     */
+    protected function suggest(User $user, string $module, array $data): array
+    {
+        $ref = $data['product_ref'] ?? null;
+        if (! $ref || ! in_array($module, ['holiday', 'visa'], true)) {
+            return [null, null];
+        }
+        try {
+            if ($module === 'holiday') {
+                $package = \App\Domains\Holiday\Models\HolidayPackage::query()->where('slug', $ref)->orWhere('id', is_numeric($ref) ? (int) $ref : 0)->visibleTo($user)->first();
+                if (! $package) {
+                    return [null, null];
+                }
+                $n = (int) $data['passenger_count'];
+                $req = \Illuminate\Http\Request::create('/', 'POST', [
+                    'travel_date' => \Carbon\Carbon::parse($data['depart_date'])->toDateString(),
+                    'travelers' => array_fill(0, min($n, \App\Http\Controllers\Api\HolidayBookingController::MAX_TRAVELLERS), ['occupancy_type' => 'adult_sharing']),
+                ]);
+                $req->setUserResolver(fn () => $user);
+                $quote = app(\App\Http\Controllers\Api\HolidayBookingController::class)->quote($req, $package->slug)->getData(true)['data'];
+                $per = (float) $quote['total_amount'] / max(1, min($n, \App\Http\Controllers\Api\HolidayBookingController::MAX_TRAVELLERS));
+
+                return [$package->name, [
+                    'per_person' => number_format($per, 2, '.', ''),
+                    'total' => number_format($per * $n, 2, '.', ''),
+                    'rate' => $quote['rate']['label'] ?? null,
+                    'group' => $quote['group_pricing']['offer'] ?? null,
+                    'note' => 'Twin-sharing adults on the price list for '.$data['depart_date'],
+                ]];
+            }
+            $product = \App\Domains\Visa\Models\VisaProduct::query()->find((int) $ref);
+            if (! $product) {
+                return [null, null];
+            }
+            $n = (int) $data['passenger_count'];
+            $catalog = (float) $product->sell_price * $n;
+            $grouping = app(\App\Domains\Pricing\Services\GroupPricingService::class);
+            $slab = $user->tenant ? $grouping->resolve($user->tenant, 'visa', $n, ['user' => $user, 'product_id' => $product->id, 'is_international' => true]) : null;
+            $saving = $slab ? (float) $grouping->discount($slab, number_format($catalog, 2, '.', ''), number_format((float) ($product->net_price ?? $product->sell_price) * $n, 2, '.', ''), $n, $n) : 0;
+
+            return ["{$product->destination_country_name} {$product->visa_type}", [
+                'per_person' => number_format(($catalog - $saving) / $n, 2, '.', ''),
+                'total' => number_format($catalog - $saving, 2, '.', ''),
+                'group' => $slab?->offerLabel(),
+                'note' => 'Visa price list before your margin',
+            ]];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [null, null];
+        }
     }
 
     protected function notify(GroupBookingRequest $request, string $subject, string $body): void

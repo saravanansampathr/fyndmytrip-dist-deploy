@@ -45,6 +45,7 @@ class GroupBookingController extends Controller
             ->when($tenantIds !== null, fn ($q) => $q->whereIn('tenant_id', $tenantIds))
             ->when(! $canManage, fn ($q) => $q->where('requested_by_user_id', $user->id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
             ->with(['requestedBy:id,name,email', 'quotedBy:id,name', 'finalizedBy:id,name'])
             ->orderByDesc('created_at');
 
@@ -65,13 +66,18 @@ class GroupBookingController extends Controller
         $user = $request->user();
         abort_unless($user->hasPermission('group_booking.request'), 403, 'Missing required permission: group_booking.request');
 
+        $module = $request->input('module', 'flight');
+        $isFlight = $module === 'flight';
         $data = $request->validate([
+            'module' => ['nullable', Rule::in(GroupBookingRequest::MODULES)],
             'trip_type' => ['required', Rule::in(GroupBookingRequest::TRIP_TYPES)],
-            'origin' => ['required', 'string', 'size:3'],
-            'destination' => ['required', 'string', 'size:3'],
+            // Flights: airport codes. Other services: a place or a name.
+            'origin' => $isFlight ? ['required', 'string', 'size:3'] : ['nullable', 'string', 'max:100'],
+            'destination' => $isFlight ? ['required', 'string', 'size:3'] : ['required', 'string', 'max:100'],
+            'product_ref' => ['nullable', 'string', 'max:191'],
             'depart_date' => ['required', 'date', 'after_or_equal:today'],
             'return_date' => ['nullable', 'date', 'after:depart_date', 'required_if:trip_type,round_trip'],
-            'passenger_count' => ['required', 'integer', 'min:'.GroupBookingRequest::MINIMUM_PASSENGER_COUNT],
+            'passenger_count' => ['required', 'integer', 'min:'.GroupBookingRequest::MINIMUM_PASSENGER_COUNT, 'max:999'],
             'cabin_class' => ['nullable', Rule::in(GroupBookingRequest::CABIN_CLASSES)],
             'flexible_dates' => ['nullable', 'boolean'],
             'contact_name' => ['required', 'string', 'max:150'],
@@ -79,6 +85,7 @@ class GroupBookingController extends Controller
             'contact_phone' => ['required', 'string', 'max:30'],
             'remarks' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['module'] = $module;
 
         $groupBooking = $this->groupBookingService->submit($user, $data);
 
@@ -89,9 +96,27 @@ class GroupBookingController extends Controller
     {
         $groupBookingModel = $this->resolveForManage($request, $request->user(), $groupBooking);
 
+        // Either one fare per person and a total, or price lines (adults,
+        // children, single rooms, extras…) that add up to the total.
+        if (is_array($request->input('quote_lines')) && count($request->input('quote_lines')) > 0) {
+            $lines = $request->validate([
+                'quote_lines' => ['array', 'max:20'],
+                'quote_lines.*.label' => ['required', 'string', 'max:100'],
+                'quote_lines.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
+                'quote_lines.*.unit_price' => ['required', 'numeric', 'min:0'],
+            ])['quote_lines'];
+            $total = array_sum(array_map(fn ($l) => $l['quantity'] * $l['unit_price'], $lines));
+            $request->merge([
+                'quoted_total_fare' => round($total, 2),
+                'quoted_fare_per_pax' => round($total / max(1, $groupBookingModel->passenger_count), 2),
+            ]);
+        }
+
         $data = $request->validate([
             'quoted_fare_per_pax' => ['required', 'numeric', 'gt:0'],
             'quoted_total_fare' => ['required', 'numeric', 'gt:0'],
+            'pricing_basis' => ['nullable', Rule::in([GroupBookingRequest::PRICING_PER_PERSON, GroupBookingRequest::PRICING_TOTAL])],
+            'quote_lines' => ['nullable', 'array'],
             'deposit_amount' => ['required', 'numeric', 'gt:0', 'lte:quoted_total_fare'],
             'fare_hold_expires_at' => ['required', 'date', 'after_or_equal:today'],
             'name_list_deadline' => ['required', 'date', 'after_or_equal:fare_hold_expires_at'],

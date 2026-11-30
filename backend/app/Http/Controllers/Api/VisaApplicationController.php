@@ -39,7 +39,7 @@ class VisaApplicationController extends Controller
             'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'contact_email' => ['nullable', 'email', 'max:191'],
             'contact_phone' => ['nullable', 'string', 'max:30'],
-            'applicants' => ['required', 'array', 'min:1', 'max:10'],
+            'applicants' => ['required', 'array', 'min:1', 'max:60'],
             'applicants.*.name' => ['required', 'string', 'max:191'],
             'applicants.*.passport_number' => ['required', 'string', 'max:20'],
             'applicants.*.date_of_birth' => ['nullable', 'date', 'before:today'],
@@ -49,6 +49,22 @@ class VisaApplicationController extends Controller
         $count = count($data['applicants']);
         $catalog = BigDecimal::of((string) $visaProduct->sell_price)->multipliedBy($count);
         $net = BigDecimal::of((string) ($visaProduct->net_price ?? $visaProduct->sell_price))->multipliedBy($count);
+
+        // Group price for the number of applicants (Admin → Group pricing),
+        // on the catalogue price and never below the visa cost.
+        $group = null;
+        $grouping = app(\App\Domains\Pricing\Services\GroupPricingService::class);
+        $slab = $grouping->resolve($user->tenant, Booking::MODULE_VISA, $count, [
+            'user' => $user, 'role' => $this->markupRoleFor($user), 'product_id' => $visaProduct->id,
+            'is_international' => true, 'travel_date' => $data['travel_date'],
+        ]);
+        if ($slab) {
+            $saving = $grouping->discount($slab, (string) $catalog, (string) $net, $count, $count);
+            if ((float) $saving > 0) {
+                $catalog = $catalog->minus($saving);
+                $group = $grouping->describe($slab, $saving, $count, $visaProduct->currency ?: 'INR');
+            }
+        }
 
         $pricing = $this->markupService->applyMarkup($user->tenant, Booking::MODULE_VISA, $this->markupRoleFor($user), (string) $catalog->toScale(2, RoundingMode::HALF_UP), [
             'passenger_count' => $count,
@@ -85,6 +101,7 @@ class VisaApplicationController extends Controller
                 'applicants' => $data['applicants'],
                 'catalog_amount' => (string) $catalog->toScale(2, RoundingMode::HALF_UP),
                 'reseller_markup_amount' => $pricing['markup_amount'],
+                'group_pricing' => $group,
             ],
         ]);
 

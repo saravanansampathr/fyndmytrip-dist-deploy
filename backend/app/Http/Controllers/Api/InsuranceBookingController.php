@@ -297,6 +297,7 @@ class InsuranceBookingController extends Controller
             'contact_email' => $data['contact_email'] ?? $user->email,
             'contact_phone' => $data['contact_phone'] ?? $user->phone,
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'destination' => $data['destination'],
                 'provider_name' => $segment['carrier_or_provider'] ?? null,
                 'plan_name' => $segment['fare_basis'] ?? null,

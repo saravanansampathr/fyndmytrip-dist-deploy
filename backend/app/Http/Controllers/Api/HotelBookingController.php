@@ -166,6 +166,7 @@ class HotelBookingController extends Controller
                 'currency' => $item->currency,
                 'status' => Booking::STATUS_CONFIRMED,
                 'metadata' => [
+                    'group_pricing' => $pricing['group_pricing'] ?? null,
                     'inventory_item_id' => $item->id,
                     'hotel_name' => $item->hotel_name ?: $item->title,
                     'city' => $item->city,
@@ -485,6 +486,7 @@ class HotelBookingController extends Controller
             // hand-off — same fix as BusBookingController::hold(), so a
             // voucher PDF for a real-flow booking doesn't show blanks.
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'rooms' => $data['rooms'] ?? 1,
                 'special_requests' => $data['special_requests'] ?? null,
                 'hotel_name' => $segment['carrier_or_provider'] ?? $segment['destination'] ?? null,
