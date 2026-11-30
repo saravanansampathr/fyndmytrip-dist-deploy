@@ -94,13 +94,16 @@ class PaymentGatewayService
         }
 
         $client = app(GatewayClient::class);
+        $own = null;
         if ($transaction->gateway_order_id && $transaction->gateway) {
             // Opened on the gateway's page already: check with those same keys.
             $gateway = $transaction->gateway;
             $config = $client->configForTransaction($transaction);
         } else {
-            $gateway = $this->resolveGatewayForMethod($tenant, $method);
-            $config = $client->configFor($gateway, $tenant);
+            // Partner in own mode whose wallet can't cover this booking: ours.
+            $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+            $gateway = $this->resolveGatewayForMethod($tenant, $method, $own);
+            $config = $client->configFor($gateway, $tenant, $own);
         }
 
         if ($config) {
@@ -135,11 +138,10 @@ class PaymentGatewayService
         }
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $chargeCurrency ?? request()->input('currency'));
         // Demo: pretend the partner's own gateway took it when the partner
-        // chose its own, so settlement can be tried without real keys.
-        $collectedBy = app(PartnerGatewaySettings::class)->usesOwn($tenant, 'payment') ? GatewaySettlementService::BY_PARTNER : GatewaySettlementService::BY_PLATFORM;
-        if ($collectedBy === GatewaySettlementService::BY_PARTNER) {
-            app(GatewaySettlementService::class)->assertPartnerCanCollect($tenant, (string) $transaction->amount);
-        }
+        // chose its own and its wallet covers the booking (otherwise ours
+        // took it), so settlement can be tried without real keys.
+        $own ??= app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+        $collectedBy = $own ? GatewaySettlementService::BY_PARTNER : GatewaySettlementService::BY_PLATFORM;
 
         $transaction->update([
             'status' => PaymentTransaction::STATUS_SUCCESS,
@@ -163,9 +165,12 @@ class PaymentGatewayService
     public function checkout(Booking $booking, PaymentTransaction $transaction, string $method, ?string $currency, array $context): array
     {
         $tenant = $booking->tenant;
-        $gateway = $this->resolveGatewayForMethod($tenant, $method);
+        // A partner's own gateway is used only while its wallet can pay us
+        // the booking price; otherwise this payment goes through ours.
+        $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+        $gateway = $this->resolveGatewayForMethod($tenant, $method, $own);
         $client = app(GatewayClient::class);
-        $config = $client->configFor($gateway, $tenant);
+        $config = $client->configFor($gateway, $tenant, $own);
         if (! $config) {
             if (! config('security.allow_simulated_payments')) {
                 \App\Support\Security\SecurityEvents::record('simulated_pay_block', ['booking_id' => $booking->id, 'method' => $method], request()?->user()?->id, $booking->tenant_id);
@@ -174,12 +179,6 @@ class PaymentGatewayService
             }
 
             return ['mode' => 'simulated', 'gateway' => $gateway];
-        }
-
-        if ($config->tenant_id !== null && (int) $config->tenant_id === (int) $tenant->id && app(PartnerGatewaySettings::class)->isPartner($tenant)) {
-            // The partner's own account takes this money: make sure it can
-            // pay us for the booking before the customer is charged.
-            app(GatewaySettlementService::class)->assertPartnerCanCollect($tenant, (string) $transaction->amount);
         }
 
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
@@ -247,17 +246,18 @@ class PaymentGatewayService
         );
     }
 
-    public function resolveGatewayForMethod(Tenant $tenant, string $method): string
+    /** @param  bool|null  $own  see GatewayClient::configFor() */
+    public function resolveGatewayForMethod(Tenant $tenant, string $method, ?bool $own = null): string
     {
         $settings = app(PartnerGatewaySettings::class);
         if ($settings->isPartner($tenant)) {
-            if ($settings->usesOwn($tenant, 'payment')) {
+            if ($own ?? $settings->usesOwn($tenant, 'payment')) {
                 // Own mode: only gateways the partner has tested keys for.
-                $own = $settings->ownPaymentConfigs($tenant)->pluck('gateway')->unique()->values()->all();
+                $ownGateways = $settings->ownPaymentConfigs($tenant)->pluck('gateway')->unique()->values()->all();
                 $routed = PaymentMethodRoute::query()->where('tenant_id', $tenant->id)->where('payment_method', $method)
-                    ->where('is_active', true)->whereIn('gateway', $own ?: ['-'])->orderBy('priority')->value('gateway');
+                    ->where('is_active', true)->whereIn('gateway', $ownGateways ?: ['-'])->orderBy('priority')->value('gateway');
 
-                return $routed ?? ($own[0] ?? config('services.payment_default.gateway', 'razorpay'));
+                return $routed ?? ($ownGateways[0] ?? config('services.payment_default.gateway', 'razorpay'));
             }
 
             // Platform mode: our routing and our gateways only.

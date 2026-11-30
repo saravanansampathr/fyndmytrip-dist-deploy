@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domains\Booking\Models\Booking;
+use App\Domains\Commission\Models\CommissionRule;
 use App\Domains\Notifications\Models\NotificationGatewayConfig;
 use App\Domains\Notifications\Services\NotificationService;
 use App\Domains\Payments\Models\GatewaySettlement;
@@ -267,15 +268,110 @@ class PartnerGatewayChoiceTest extends TestCase
         $this->assertSame('reversed', $row->fresh()->status);
     }
 
-    public function test_own_gateway_is_not_opened_when_the_partner_cannot_pay_us(): void
+    /* ------------------------------------- money rule (Saravanan, 2026-11-30)
+     * 1. Own gateway + wallet covers the price: partner's gateway takes it,
+     *    our price comes out of the partner's wallet, commission credited.
+     * 2. Own gateway + wallet too low: NOT blocked; our gateway takes it,
+     *    wallet untouched except the commission credit.
+     * 3. Our gateway: booking money is ours; partner gets only commission
+     *    (and pays our fee if staff set one).
+     */
+
+    /** Master pays white-label partners 5% on holidays. */
+    protected function partnerCommission(): void
+    {
+        CommissionRule::withoutTenantScope()->create(['tenant_id' => $this->master->id, 'name' => 'WL holidays 5%',
+            'module' => Booking::MODULE_HOLIDAY, 'applies_to_type' => Tenant::TYPE_WHITE_LABEL,
+            'rule_type' => CommissionRule::TYPE_PERCENTAGE, 'config' => ['percentage' => 5], 'is_active' => true]);
+    }
+
+    protected function commissionCredited(Wallet $wallet, int $bookingId): float
+    {
+        return (float) WalletLedgerEntry::query()->where('wallet_id', $wallet->id)->where('reference_id', $bookingId)
+            ->where('reference_type', WalletLedgerEntry::REF_COMMISSION_PAYOUT)->sum('amount');
+    }
+
+    public function test_rule_1_wallet_covers_price_so_partner_gateway_takes_it_and_wallet_pays_us(): void
     {
         $this->fakeRazorpay();
         $this->partnerOwnRazorpay();
-        $this->partnerWallet('10.00');
+        $this->partnerCommission();
+        $wallet = $this->partnerWallet('100000.00');
         [$id] = $this->heldPartnerBooking();
 
-        $this->postJson('/api/payments/checkout', ['booking_id' => $id, 'method' => 'upi'])->assertStatus(402);
-        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), '/v1/orders'));
+        $checkout = $this->postJson('/api/payments/checkout', ['booking_id' => $id, 'method' => 'upi'])->assertOk()->json('data');
+        $this->assertSame('rzp_test_PARTNER1234', $checkout['key_id']);
+        $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'upi', 'razorpay_payment_id' => 'pay_P1', 'razorpay_signature' => hash_hmac('sha256', 'order_P1|pay_P1', 'partner-secret')])->assertOk();
+
+        $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $id)->firstOrFail();
+        $this->assertSame('partner', $txn->collected_by);
+        $this->assertSame(Booking::STATUS_CONFIRMED, Booking::withoutTenantScope()->find($id)->status);
+        $commission = $this->commissionCredited($wallet, $id);
+        $this->assertGreaterThan(0, $commission);
+        $this->assertEqualsWithDelta(100000 - (float) $txn->amount + $commission, (float) $wallet->fresh()->balance, 0.01);
+    }
+
+    public function test_rule_2_wallet_too_low_falls_back_to_our_gateway_instead_of_blocking(): void
+    {
+        $this->fakeRazorpay();
+        $this->partnerOwnRazorpay();
+        $this->partnerCommission();
+        $wallet = $this->partnerWallet('10.00');
+        [$id] = $this->heldPartnerBooking();
+
+        // Not refused: our gateway opens with OUR keys.
+        $checkout = $this->postJson('/api/payments/checkout', ['booking_id' => $id, 'method' => 'upi'])->assertOk()->json('data');
+        $this->assertSame('rzp_test_PLATFORM', $checkout['key_id']);
+        Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://api.razorpay.com/v1/orders'
+            && $r->hasHeader('Authorization', 'Basic '.base64_encode('rzp_test_PLATFORM:platform-secret')));
+        $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'upi', 'razorpay_payment_id' => 'pay_P1', 'razorpay_signature' => hash_hmac('sha256', 'order_P1|pay_P1', 'platform-secret')])->assertOk();
+
+        $this->assertSame(Booking::STATUS_CONFIRMED, Booking::withoutTenantScope()->find($id)->status);
+        $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $id)->firstOrFail();
+        $this->assertSame('platform', $txn->collected_by);
+        $this->assertNull(PaymentGatewayConfig::query()->find($txn->gateway_config_id)->tenant_id);
+        $row = GatewaySettlement::query()->where('booking_id', $id)->firstOrFail();
+        $this->assertSame('platform', $row->collected_by);
+        $this->assertEquals(0.0, (float) $row->partner_owes);
+        // Wallet: nothing taken for the booking, only the commission added.
+        $commission = $this->commissionCredited($wallet, $id);
+        $this->assertGreaterThan(0, $commission);
+        $this->assertEqualsWithDelta(10 + $commission, (float) $wallet->fresh()->balance, 0.01);
+        $this->assertFalse(WalletLedgerEntry::query()->where('wallet_id', $wallet->id)->where('reference_type', WalletLedgerEntry::REF_BOOKING_PAYMENT)->exists());
+    }
+
+    public function test_rule_2_demo_simulated_payment_with_low_wallet_is_also_taken_on_our_side(): void
+    {
+        // Demo: no live keys on our side either, so payments are simulated.
+        PaymentGatewayConfig::query()->whereNull('tenant_id')->update(['is_active' => false]);
+        $this->partner->forceFill(['config' => ['gateways' => ['payment' => ['mode' => 'own']]]])->save();
+        $wallet = $this->partnerWallet('10.00');
+        [$id] = $this->heldPartnerBooking();
+        $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'upi'])->assertOk();
+
+        $this->assertSame(Booking::STATUS_CONFIRMED, Booking::withoutTenantScope()->find($id)->status);
+        $this->assertSame('platform', GatewaySettlement::query()->where('booking_id', $id)->firstOrFail()->collected_by);
+        $this->assertEqualsWithDelta(10, (float) $wallet->fresh()->balance, 0.001);
+    }
+
+    public function test_rule_3_our_gateway_keeps_the_booking_money_and_only_credits_commission(): void
+    {
+        $this->fakeRazorpay();
+        $this->partnerCommission();
+        $wallet = $this->partnerWallet('0');
+        [$id] = $this->heldPartnerBooking();
+
+        $checkout = $this->postJson('/api/payments/checkout', ['booking_id' => $id, 'method' => 'upi'])->assertOk()->json('data');
+        $this->assertSame('rzp_test_PLATFORM', $checkout['key_id']);
+        $this->postJson("/api/holiday-bookings/{$id}/pay", ['method' => 'upi', 'razorpay_payment_id' => 'pay_P1', 'razorpay_signature' => hash_hmac('sha256', 'order_P1|pay_P1', 'platform-secret')])->assertOk();
+
+        $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $id)->firstOrFail();
+        $this->assertSame('platform', $txn->collected_by);
+        $commission = $this->commissionCredited($wallet, $id);
+        $this->assertGreaterThan(0, $commission);
+        $this->assertLessThan((float) $txn->amount, $commission);
+        // Wallet holds exactly the commission (no fee set): nothing else in or out.
+        $this->assertEqualsWithDelta($commission, (float) $wallet->fresh()->balance, 0.01);
     }
 
     public function test_platform_mode_uses_our_keys_even_when_the_partner_has_its_own_and_charges_the_fee(): void

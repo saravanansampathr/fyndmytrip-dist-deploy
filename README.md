@@ -82,6 +82,8 @@ A white-label partner follows FyndMyTrip's routing until it saves its own. Akbar
 
 Add the Razorpay and/or Stripe keys in **Payment & notification gateways** and route methods to them in **Payment gateway routing**. Test keys (`rzp_test_…`, `sk_test_…`) take test payments only. With keys in place, every *Pay* button opens the real Razorpay checkout or a Stripe Checkout window, and the booking is confirmed only after the server has checked the payment with the gateway; without keys the old simulated payment is used. Refunds of gateway payments go back to the card automatically.
 
+**Partners' own payment gateway (Partner gateways page):** a partner can take payments on its own tested Razorpay/Stripe keys. With wallet settlement, each booking paid on the partner's gateway takes our price out of the partner's wallet. When the wallet can't cover a booking, the customer is not blocked: that payment goes through FyndMyTrip's gateway instead, the booking money stays with us, and the partner only gets its commission in its wallet (and pays our collection fee, if staff set one). With invoice settlement there is no wallet check; the amount is recorded as due.
+
 Set these webhook URLs in the gateway dashboards, with the webhook secret saved in the same settings:
 
 - Razorpay: `https://api-demo.fyndmytrip.in/api/payments/webhooks/razorpay` (event `payment.captured`)

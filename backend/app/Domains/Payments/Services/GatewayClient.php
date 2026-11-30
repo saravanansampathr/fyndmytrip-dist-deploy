@@ -23,7 +23,12 @@ class GatewayClient
     protected const ZERO_DECIMAL = ['JPY', 'KRW', 'VND'];
 
     /** The active config with usable keys for this gateway, tenant's own first. */
-    public function configFor(string $gateway, ?Tenant $tenant): ?PaymentGatewayConfig
+    /**
+     * @param  bool|null  $own  for a partner: true = its own keys, false = ours
+     *                          (e.g. own mode but the wallet can't cover this
+     *                          booking), null = whatever the partner chose.
+     */
+    public function configFor(string $gateway, ?Tenant $tenant, ?bool $own = null): ?PaymentGatewayConfig
     {
         if (! in_array($gateway, self::SUPPORTED, true)) {
             return null;
@@ -34,7 +39,7 @@ class GatewayClient
         // so it is always clear who collected the money.
         $settings = app(PartnerGatewaySettings::class);
         if ($settings->isPartner($tenant)) {
-            if ($settings->usesOwn($tenant, 'payment')) {
+            if ($own ?? $settings->usesOwn($tenant, 'payment')) {
                 return $settings->ownPaymentConfigs($tenant)->firstWhere('gateway', $gateway);
             }
 

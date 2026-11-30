@@ -3,7 +3,6 @@
 namespace App\Domains\Payments\Services;
 
 use App\Domains\Booking\Models\Booking;
-use App\Domains\Payments\Exceptions\PaymentNotVerifiedException;
 use App\Domains\Payments\Models\GatewaySettlement;
 use App\Domains\Payments\Models\PaymentTransaction;
 use App\Domains\Tenancy\Models\Tenant;
@@ -30,6 +29,9 @@ use Throwable;
  *  - The partner's own gateway collected it (mode "own"): the money is in
  *    the partner's account, so the partner owes us the price of the card/
  *    UPI part (any customer-wallet part was already ours).
+ *  - Mode "own" but the partner's wallet can't cover the price: the
+ *    payment falls back to OUR gateway (see useOwnGatewayFor), so it is
+ *    settled as in the first case. The partner is never blocked.
  *
  * "wallet" settlement takes it from the partner's wallet at once (the
  * same as an agent paying for a booking); "invoice" records it as due.
@@ -45,23 +47,45 @@ class GatewaySettlementService
     public function __construct(protected PartnerGatewaySettings $settings, protected WalletService $wallets) {}
 
     /**
-     * Called before a partner's own gateway is opened: with wallet
-     * settlement, the partner must be able to pay us for the booking,
-     * otherwise the customer would be charged for a booking we then can't
-     * release. Refuses with a message the customer can act on.
+     * Whether this partner's OWN gateway may take a payment of $amount.
+     *
+     * Rule (confirmed by Saravanan, 2026-11-30): with wallet settlement the
+     * booking price comes out of the partner's wallet, so the partner's own
+     * gateway is used only while the wallet can cover it. When it can't,
+     * the partner is NOT blocked: the payment falls back to our gateway
+     * (no wallet limit there), the booking money is ours, and the partner
+     * only gets its commission credited (plus our fee, if staff set one,
+     * is charged). With invoice settlement there is no wallet check.
      */
-    public function assertPartnerCanCollect(Tenant $tenant, string $amount): void
+    public function partnerCanCollect(Tenant $tenant, string $amount): bool
     {
         if ($this->settings->for($tenant)['payment']['settlement'] !== PartnerGatewaySettings::SETTLE_WALLET) {
-            return;
+            return true;
         }
         $wallet = $this->walletOf($tenant);
-        if ($wallet && BigDecimal::of($wallet->availableToSpend())->isGreaterThanOrEqualTo(BigDecimal::of($amount))) {
-            return;
-        }
-        \App\Support\Security\SecurityEvents::record('partner_wallet_low', ['amount' => $amount], request()?->user()?->id, $tenant->id);
 
-        throw new PaymentNotVerifiedException('Online payment is not available on this site right now. Please try again later or contact the site\'s support team.');
+        return $wallet !== null
+            && BigDecimal::of($wallet->availableToSpend())->isGreaterThanOrEqualTo(BigDecimal::of($amount));
+    }
+
+    /**
+     * True when this payment should go through the partner's own gateway:
+     * the partner chose its own, and (wallet settlement) its wallet covers
+     * the booking price. Otherwise our gateway takes it. A fallback is
+     * logged so staff and the partner can see why.
+     */
+    public function useOwnGatewayFor(?Tenant $tenant, string $amount): bool
+    {
+        if (! $tenant || ! $this->settings->usesOwn($tenant, 'payment')) {
+            return false;
+        }
+        if ($this->partnerCanCollect($tenant, $amount)) {
+            return true;
+        }
+        \App\Support\Security\SecurityEvents::record('partner_wallet_low_fallback', ['amount' => $amount], request()?->user()?->id, $tenant->id);
+        Log::info("Partner {$tenant->id} wallet below {$amount}: payment goes through FyndMyTrip's gateway instead of the partner's own.");
+
+        return false;
     }
 
     /**
