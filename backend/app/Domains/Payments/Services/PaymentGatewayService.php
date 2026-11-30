@@ -87,6 +87,12 @@ class PaymentGatewayService
      */
     public function settle(PaymentTransaction $transaction, Tenant $tenant, string $method, ?string $chargeCurrency = null): PaymentTransaction
     {
+        // Never settle the same payment twice (double click, replayed request).
+        $current = PaymentTransaction::withoutTenantScope()->whereKey($transaction->id)->value('status');
+        if ($current !== null && $current !== PaymentTransaction::STATUS_INITIATED) {
+            throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('This payment has already been processed.');
+        }
+
         $gateway = $transaction->gateway_order_id && $transaction->gateway
             ? $transaction->gateway
             : $this->resolveGatewayForMethod($tenant, $method);
@@ -112,7 +118,14 @@ class PaymentGatewayService
             return $transaction;
         }
 
-        // No gateway keys entered yet (demo): simulated success.
+        // No gateway keys entered yet (demo): simulated success. On a live
+        // server this would confirm bookings without taking any money, so
+        // it is refused unless PAYMENTS_ALLOW_SIMULATED=true (demo only).
+        if (! config('security.allow_simulated_payments')) {
+            \App\Support\Security\SecurityEvents::record('simulated_pay_block', ['booking_id' => $transaction->booking_id, 'method' => $method], request()?->user()?->id, $transaction->tenant_id);
+
+            throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Online payment is not set up for this method yet. Please choose another payment method or contact support.');
+        }
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $chargeCurrency ?? request()->input('currency'));
 
         $transaction->update([
@@ -139,6 +152,12 @@ class PaymentGatewayService
         $client = app(GatewayClient::class);
         $config = $client->configFor($gateway, $tenant);
         if (! $config) {
+            if (! config('security.allow_simulated_payments')) {
+                \App\Support\Security\SecurityEvents::record('simulated_pay_block', ['booking_id' => $booking->id, 'method' => $method], request()?->user()?->id, $booking->tenant_id);
+
+                throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Online payment is not set up for this method yet. Please choose another payment method or contact support.');
+            }
+
             return ['mode' => 'simulated', 'gateway' => $gateway];
         }
 

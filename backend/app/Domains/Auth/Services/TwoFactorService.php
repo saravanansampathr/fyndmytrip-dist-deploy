@@ -101,7 +101,11 @@ class TwoFactorService
     {
         $secret = $this->secretFor($user);
         if ($secret && $this->verify($secret, $input)) {
-            return true;
+            // A code works once: a code seen over someone's shoulder or
+            // captured by a phishing page cannot be replayed (valid ~90s).
+            $code = preg_replace('/\D/', '', $input);
+
+            return \Illuminate\Support\Facades\Cache::add('2fa-used:'.$user->id.':'.$code, 1, 120);
         }
 
         $hashes = $user->two_factor_recovery_codes ? json_decode(Crypt::decryptString($user->two_factor_recovery_codes), true) : [];

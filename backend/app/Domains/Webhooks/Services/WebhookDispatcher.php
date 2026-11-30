@@ -84,7 +84,12 @@ class WebhookDispatcher
         $code = null;
         $error = null;
         try {
-            $res = Http::timeout(10)->withHeaders([
+            // Checked again at send time: the partner's DNS may have been
+            // pointed at our own network since the URL was saved.
+            if ($problem = \App\Support\Security\UrlGuard::problem((string) $endpoint->url)) {
+                throw new \RuntimeException('Blocked: '.$problem);
+            }
+            $res = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders([
                 'X-FyndMyTrip-Event' => $delivery->event,
                 'X-FyndMyTrip-Delivery' => (string) $delivery->id,
                 'X-FyndMyTrip-Timestamp' => $ts,

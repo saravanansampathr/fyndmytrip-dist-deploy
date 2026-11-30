@@ -67,6 +67,11 @@ class SystemStatus
             if (config('app.debug') && app()->environment('production')) {
                 $report['warnings'][] = 'APP_DEBUG is on in production: error pages can show secrets. Set APP_DEBUG=false in .env.';
             }
+            // php artisan security:check, shown on Admin settings → Security & health.
+            foreach (app(\App\Support\Security\SecurityAudit::class)->problems() as $problem) {
+                $report['warnings'][] = $problem;
+            }
+            $report['warnings'] = array_values(array_unique($report['warnings'] ?? []));
         }
 
         return $report;

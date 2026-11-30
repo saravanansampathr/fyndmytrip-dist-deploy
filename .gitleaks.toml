@@ -1,0 +1,18 @@
+# gitleaks settings for the Security workflow. Uses the default rules and
+# only allows the obvious placeholders/test values listed below.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholders in config and test fixtures"
+paths = [
+  '''backend/tests/''',
+  '''backend/config/payment_gateways\.php''',
+  '''frontend/assets/''',
+  '''index-.*\.js''',
+  '''mobile/package-lock\.json''',
+]
+regexes = [
+  '''rzp_(test|live)_\.\.\.''',
+  '''sk_(test|live)_\.\.\.''',
+]

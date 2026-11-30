@@ -29,8 +29,10 @@ if MARK in s:
     sys.exit(0)
 
 src = (HERE / 'partner_finance.src.js').read_text(encoding='utf-8').strip()
-assert s.count('function Use(){') == 1
-s = s.replace('function Use(){', src + '\nfunction Use(){', 1)
+# Appended at the end of the module (function declarations are hoisted), so
+# the later patches' whole-bundle regex passes (e.g. ota-ui brandify) see the
+# rest of the bundle exactly as they would without this page.
+s = s.rstrip() + '\n' + src + '\n'
 
 route_anchor = "(0,U.jsx)(H,{path:`/admin-settings`,element:(0,U.jsx)(FmtAdminSettings,{})})"
 assert s.count(route_anchor) == 1, 'route anchor'

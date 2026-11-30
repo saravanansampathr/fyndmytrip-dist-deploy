@@ -13,9 +13,25 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Behind Cloudflare / a load balancer, list its addresses in
+        // TRUSTED_PROXIES so rate limits and audit logs see the visitor's real
+        // IP (not the proxy's). Leave empty when visitors connect directly.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
+
+        // White-label custom domains pass CORS (must run before HandleCors),
+        // and every response carries the browser-security headers.
+        $middleware->prepend(\App\Http\Middleware\AllowTenantOrigins::class);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         $middleware->api(prepend: [
             \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
         ], append: [
+            // Overall per-user / per-IP request limit (config/security.php).
+            'throttle:api',
+            // Every 403 for a signed-in user goes to the security audit trail.
+            \App\Http\Middleware\AuditForbiddenResponses::class,
             // Guest checkout tokens only work on their own booking's pages.
             \App\Http\Middleware\RestrictGuestCheckoutSessions::class,
             // Customers only ever see and pay for their own bookings.
@@ -26,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenant::class,
             'permission' => EnsureUserHasPermission::class,
             'partner.api' => \App\Http\Middleware\AuthenticatePartnerApi::class,
+            'captcha' => \App\Http\Middleware\VerifyCaptcha::class,
+            'booking.lock' => \App\Http\Middleware\SerializeBookingPayments::class,
         ]);
 
         $middleware->statefulApi();

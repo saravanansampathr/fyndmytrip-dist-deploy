@@ -148,6 +148,7 @@ class GatewayClient
             $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->get("https://api.razorpay.com/v1/payments/{$paymentId}");
             $this->ensureOk($res, 'Razorpay');
             if ($res->json('order_id') !== $txn->gateway_order_id || (int) $res->json('amount') < $expected
+                || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))
                 || ! in_array($res->json('status'), ['captured', 'authorized'], true)) {
                 throw new PaymentNotVerifiedException('Razorpay has not confirmed this payment.');
             }
@@ -164,7 +165,8 @@ class GatewayClient
 
         $res = Http::withToken($c['secret_key'])->acceptJson()->get("https://api.stripe.com/v1/checkout/sessions/{$txn->gateway_order_id}");
         $this->ensureOk($res, 'Stripe');
-        if ($res->json('payment_status') !== 'paid' || (int) $res->json('amount_total') < $expected) {
+        if ($res->json('payment_status') !== 'paid' || (int) $res->json('amount_total') < $expected
+            || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))) {
             throw new PaymentNotVerifiedException('Stripe has not confirmed this payment yet.');
         }
 

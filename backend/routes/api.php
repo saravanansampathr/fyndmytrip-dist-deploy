@@ -77,11 +77,11 @@ Route::get('/health', function () {
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 
 Route::middleware('tenant')->group(function () {
-    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('auth.register');
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('auth.register')->middleware('captcha');
     // Website pages edited in Admin settings → Pages (privacy, terms...).
     Route::get('/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'show']);
-    Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login');
-    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password');
+    Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware('throttle:login');
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password')->middleware('captcha');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1')->name('auth.reset-password');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
@@ -95,11 +95,11 @@ Route::middleware('tenant')->group(function () {
     Route::get('/packages/{slug}/itinerary.pdf', [HolidayPackagePdfController::class, 'download']);
     // "Once customers enquired email need to go with details" — a public
     // "email me this itinerary" action, separate from booking.
-    Route::post('/packages/{slug}/enquire', [HolidayPackageSearchController::class, 'enquire']);
+    Route::post('/packages/{slug}/enquire', [HolidayPackageSearchController::class, 'enquire'])->middleware(['throttle:public-write', 'captcha']);
     // Guest checkout — "direct customers can book by login/signup or as a
     // guest" — see HolidayBookingController::guestStore()'s docblock.
-    Route::post('/packages/{slug}/guest-bookings', [HolidayBookingController::class, 'guestStore']);
-    Route::post('/packages/{slug}/quote', [HolidayBookingController::class, 'quote']);
+    Route::post('/packages/{slug}/guest-bookings', [HolidayBookingController::class, 'guestStore'])->middleware(['throttle:public-write', 'captcha']);
+    Route::post('/packages/{slug}/quote', [HolidayBookingController::class, 'quote'])->middleware('throttle:search');
 
     // Public storefront's flight search — "guest-accessible browsing,
     // login required only to complete a booking" (Platform Roadmap's B2C
@@ -108,30 +108,30 @@ Route::middleware('tenant')->group(function () {
     // other module's search still require an account (see
     // FlightBookingController::search()'s docblock for how it prices a
     // guest the same as a signed-in B2C customer).
-    Route::post('/flights/search', [FlightBookingController::class, 'search']);
+    Route::post('/flights/search', [FlightBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':flight']);
     // Guest checkout — "from home page to till booking, only during the
     // payment page you may ask book as guest or login and book" — see
     // FlightBookingController::guestHold()'s docblock. Mirrors
     // /packages/{slug}/guest-bookings above.
-    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold']);
+    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
 
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
     // above (see HotelBookingController::search()'s docblock).
-    Route::post('/hotels/search', [HotelBookingController::class, 'search']);
+    Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
     // Guest checkout — see HotelBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
-    Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold']);
+    Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
 
     // Public storefront's bus search + inline seat map — same convention as
     // /flights/* and /hotels/* above (see BusBookingController::search()'s
     // docblock). /bus/seatmap is public too: the seat picker is shown
     // inline on the search-results card, before any login.
-    Route::post('/bus/search', [BusBookingController::class, 'search']);
-    Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap']);
+    Route::post('/bus/search', [BusBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':bus']);
+    Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap'])->middleware('throttle:search');
     // Guest checkout — see BusBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
-    Route::post('/bus/guest-bookings', [BusBookingController::class, 'guestHold']);
+    Route::post('/bus/guest-bookings', [BusBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
 
     // Cabs/Insurance/Cruises/Activities search — made guest-accessible for
     // the same reason Flights/Hotels/Buses already are: the storefront
@@ -143,10 +143,10 @@ Route::middleware('tenant')->group(function () {
     // built yet, same gap Flights/Hotels/Buses had until their own
     // guest-bookings routes above were added). See each controller's
     // search()/markupRoleFor() for the null-$user handling this needed.
-    Route::post('/cabs/search', [CabBookingController::class, 'search']);
-    Route::post('/insurance/search', [InsuranceBookingController::class, 'search']);
-    Route::post('/cruises/search', [CruiseBookingController::class, 'search']);
-    Route::post('/activities/search', [ActivityBookingController::class, 'search']);
+    Route::post('/cabs/search', [CabBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/insurance/search', [InsuranceBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/cruises/search', [CruiseBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/activities/search', [ActivityBookingController::class, 'search'])->middleware('throttle:search');
 
     // Visa product browsing — same "guest-accessible catalog browsing"
     // convention as /packages above (see HolidayPackageSearchController's
@@ -165,7 +165,9 @@ Route::middleware('tenant')->group(function () {
     Route::get('/coupons/active', [CouponController::class, 'active']);
     // Storefront footer's "Subscribe for deals" box — see
     // NewsletterController::subscribe()'s docblock.
-    Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe']);
+    Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware(['throttle:public-write', 'captcha']);
+    // One-click unsubscribe from offer / reminder emails (signed link in the email footer).
+    Route::get('/email/unsubscribe', [\App\Http\Controllers\Api\EmailPreferencesController::class, 'unsubscribe'])->name('email.unsubscribe')->middleware(['signed', 'throttle:30,1']);
 
     // Storefront floating chat widget's optional "smart reply" upgrade —
     // see AssistantController's docblock. Throttled separately from the
@@ -184,12 +186,16 @@ Route::middleware('tenant')->group(function () {
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-
     // Password screens — see WhiteLabelController::current()'s docblock.
     Route::get('/whitelabel/current', [WhiteLabelController::class, 'current']);
+    // Which services and inventories this account (signed-in user's
+    // account, else the site being visited) can sell. Used by the partner
+    // portal, storefronts and the mobile app to hide what is switched off.
+    Route::get('/account/services', [\App\Http\Controllers\Api\AccountInventoryController::class, 'mine']);
 
     // Phase 2: banners, offers, FAQ and SEO text; public images; agent sign-up.
     Route::get('/content', [\App\Http\Controllers\Api\ContentController::class, 'index']);
     Route::get('/fare-alerts/stop/{token}', [\App\Http\Controllers\Api\FareAlertController::class, 'stop'])->where('token', '[A-Za-z0-9]{40}');
     Route::get('/media/{id}/{name?}', [\App\Http\Controllers\Api\ContentController::class, 'media'])->whereNumber('id');
-    Route::post('/agent-signup', [\App\Http\Controllers\Api\AgentApplicationController::class, 'store'])->middleware('throttle:5,1');
+    Route::post('/agent-signup', [\App\Http\Controllers\Api\AgentApplicationController::class, 'store'])->middleware('throttle:5,1')->middleware('captcha');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
@@ -210,7 +216,7 @@ Route::middleware('tenant')->group(function () {
         Route::post('/auth/two-factor/disable', [\App\Http\Controllers\Api\TwoFactorController::class, 'disable']);
 
         // Real card/UPI payments (Razorpay / Stripe).
-        Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'create']);
+        Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'create'])->middleware('throttle:payment');
         Route::get('/payments/checkout/{transaction}/status', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'status']);
 
         // Admin settings (Phase 1): tax, security, monitoring, messages,
@@ -228,14 +234,21 @@ Route::middleware('tenant')->group(function () {
         Route::put('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'upsert']);
         Route::delete('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'destroy']);
         Route::get('/admin/failed-bookings', [\App\Http\Controllers\Api\FailedBookingController::class, 'index']);
-        Route::post('/admin/failed-bookings/{booking}/issue', [\App\Http\Controllers\Api\FailedBookingController::class, 'issue']);
-        Route::post('/admin/failed-bookings/{booking}/refund', [\App\Http\Controllers\Api\FailedBookingController::class, 'refund']);
+        Route::post('/admin/failed-bookings/{booking}/issue', [\App\Http\Controllers\Api\FailedBookingController::class, 'issue'])->middleware('booking.lock');
+        Route::post('/admin/failed-bookings/{booking}/refund', [\App\Http\Controllers\Api\FailedBookingController::class, 'refund'])->middleware('booking.lock');
 
         // Phase 2: change history, roles and per-user rights.
         Route::get('/admin/audit-logs', [\App\Http\Controllers\Api\AdminSettingsController::class, 'auditLogs']);
         Route::get('/admin/roles', [\App\Http\Controllers\Api\RolesController::class, 'index']);
         Route::put('/admin/roles/{role}', [\App\Http\Controllers\Api\RolesController::class, 'update']);
         Route::post('/admin/roles/{role}/reset', [\App\Http\Controllers\Api\RolesController::class, 'reset']);
+        // Accounts & inventory: share the master's inventories and services
+        // with each account below it, and monitor every account.
+        Route::get('/admin/accounts', [\App\Http\Controllers\Api\AccountInventoryController::class, 'index']);
+        Route::post('/admin/accounts/bulk', [\App\Http\Controllers\Api\AccountInventoryController::class, 'bulk']);
+        Route::put('/admin/accounts/default-access', [\App\Http\Controllers\Api\AccountInventoryController::class, 'setDefault']);
+        Route::get('/admin/accounts/{tenant}', [\App\Http\Controllers\Api\AccountInventoryController::class, 'show'])->whereNumber('tenant');
+        Route::put('/admin/accounts/{tenant}', [\App\Http\Controllers\Api\AccountInventoryController::class, 'update'])->whereNumber('tenant');
         Route::put('/tenants/{tenant}/users/{user}/rights', [TenantUserController::class, 'rights']);
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
@@ -319,8 +332,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('/reports/bookings/{booking}/status', [ReportsController::class, 'updateBookingStatus']);
         Route::post('/reports/bookings/{booking}/notes', [ReportsController::class, 'addBookingNote']);
         Route::get('/reports/bookings/{booking}/cancellation-quote', [ReportsController::class, 'cancellationQuote']);
-        Route::post('/reports/bookings/{booking}/refunds', [ReportsController::class, 'initiateRefund']);
-        Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund']);
+        Route::post('/reports/bookings/{booking}/refunds', [ReportsController::class, 'initiateRefund'])->middleware('booking.lock');
+        Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund'])->middleware('booking.lock');
         Route::post('/reports/bookings/{booking}/refunds/{refund}/fail', [ReportsController::class, 'failRefund']);
         Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);
         Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);
@@ -404,7 +417,7 @@ Route::middleware('tenant')->group(function () {
         // for the logged-in user, in one list (see MyBookingsController).
         Route::get('/my-bookings', [MyBookingsController::class, 'index']);
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
-        Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel']);
+        Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
 
         // Platform Roadmap Phase 7 — "Invoices, generated per booking, per
         // user... visible under that user's own login, not just to
@@ -435,8 +448,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('/flights/bookings/{booking}/extras', [FlightBookingController::class, 'extras']);
         Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon']);
         Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon']);
-        Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm']);
-        Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway']);
+        Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
 
         Route::apiResource('cashback-rules', CashbackRuleController::class)->only(['index', 'store', 'update', 'destroy']);
         // Registered before the apiResource so 'options'/'preview' aren't
@@ -496,8 +509,8 @@ Route::middleware('tenant')->group(function () {
         // /flights/search.
         Route::post('/bus/bookings', [BusBookingController::class, 'hold']);
         Route::get('/bus/bookings/{booking}', [BusBookingController::class, 'show']);
-        Route::post('/bus/bookings/{booking}/confirm', [BusBookingController::class, 'confirm']);
-        Route::post('/bus/bookings/{booking}/pay', [BusBookingController::class, 'payGateway']);
+        Route::post('/bus/bookings/{booking}/confirm', [BusBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/bus/bookings/{booking}/pay', [BusBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
 
         // Phase 3's real Hotel booking flow — hold -> confirm/pay, mirroring
         // the /bus/* endpoints above (see HotelBookingController). search()
@@ -505,8 +518,8 @@ Route::middleware('tenant')->group(function () {
         // above, alongside /flights/search.
         Route::post('/hotels/bookings', [HotelBookingController::class, 'hold']);
         Route::get('/hotels/bookings/{booking}', [HotelBookingController::class, 'show']);
-        Route::post('/hotels/bookings/{booking}/confirm', [HotelBookingController::class, 'confirm']);
-        Route::post('/hotels/bookings/{booking}/pay', [HotelBookingController::class, 'payGateway']);
+        Route::post('/hotels/bookings/{booking}/confirm', [HotelBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/hotels/bookings/{booking}/pay', [HotelBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
 
         // Phase 3's real Cab booking flow — hold -> confirm/pay, mirroring
         // the /bus/* and /hotels/* endpoints above (see
@@ -516,8 +529,8 @@ Route::middleware('tenant')->group(function () {
         // /flights/search.
         Route::post('/cabs/bookings', [CabBookingController::class, 'hold']);
         Route::get('/cabs/bookings/{booking}', [CabBookingController::class, 'show']);
-        Route::post('/cabs/bookings/{booking}/confirm', [CabBookingController::class, 'confirm']);
-        Route::post('/cabs/bookings/{booking}/pay', [CabBookingController::class, 'payGateway']);
+        Route::post('/cabs/bookings/{booking}/confirm', [CabBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/cabs/bookings/{booking}/pay', [CabBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
         Route::get('/cabs/bookings/{booking}/voucher.pdf', [CabBookingController::class, 'voucherPdf']);
 
         // Phase 3's real Insurance booking flow — hold -> confirm/pay,
@@ -528,8 +541,8 @@ Route::middleware('tenant')->group(function () {
         // above, alongside /flights/search.
         Route::post('/insurance/bookings', [InsuranceBookingController::class, 'hold']);
         Route::get('/insurance/bookings/{booking}', [InsuranceBookingController::class, 'show']);
-        Route::post('/insurance/bookings/{booking}/confirm', [InsuranceBookingController::class, 'confirm']);
-        Route::post('/insurance/bookings/{booking}/pay', [InsuranceBookingController::class, 'payGateway']);
+        Route::post('/insurance/bookings/{booking}/confirm', [InsuranceBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/insurance/bookings/{booking}/pay', [InsuranceBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
         Route::get('/insurance/bookings/{booking}/policy.pdf', [InsuranceBookingController::class, 'policyPdf']);
 
         // Phase 3's fifth and final real-booking-flow vertical — Cruise —
@@ -541,8 +554,8 @@ Route::middleware('tenant')->group(function () {
         // /flights/search.
         Route::post('/cruises/bookings', [CruiseBookingController::class, 'hold']);
         Route::get('/cruises/bookings/{booking}', [CruiseBookingController::class, 'show']);
-        Route::post('/cruises/bookings/{booking}/confirm', [CruiseBookingController::class, 'confirm']);
-        Route::post('/cruises/bookings/{booking}/pay', [CruiseBookingController::class, 'payGateway']);
+        Route::post('/cruises/bookings/{booking}/confirm', [CruiseBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/cruises/bookings/{booking}/pay', [CruiseBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
         Route::get('/cruises/bookings/{booking}/ticket.pdf', [CruiseBookingController::class, 'ticketPdf']);
 
         // Phase 3's sixth and final item — Activities — hold -> confirm/pay,
@@ -555,8 +568,8 @@ Route::middleware('tenant')->group(function () {
         // /flights/search.
         Route::post('/activities/bookings', [ActivityBookingController::class, 'hold']);
         Route::get('/activities/bookings/{booking}', [ActivityBookingController::class, 'show']);
-        Route::post('/activities/bookings/{booking}/confirm', [ActivityBookingController::class, 'confirm']);
-        Route::post('/activities/bookings/{booking}/pay', [ActivityBookingController::class, 'payGateway']);
+        Route::post('/activities/bookings/{booking}/confirm', [ActivityBookingController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/activities/bookings/{booking}/pay', [ActivityBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
         Route::get('/activities/bookings/{booking}/voucher.pdf', [ActivityBookingController::class, 'voucherPdf']);
 
         // Holiday Management (DMC) — admin CRM catalog management.
@@ -569,11 +582,11 @@ Route::middleware('tenant')->group(function () {
         // browsing (/visa, /visa/{visaProduct}) is now public too — see
         // that guest-accessible route above, alongside /packages.
         Route::post('/packages/{slug}/bookings', [HolidayBookingController::class, 'store']);
-        Route::post('/holiday-bookings/{booking}/confirm', [CatalogBookingPaymentController::class, 'confirm']);
-        Route::post('/holiday-bookings/{booking}/pay', [CatalogBookingPaymentController::class, 'payGateway']);
+        Route::post('/holiday-bookings/{booking}/confirm', [CatalogBookingPaymentController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/holiday-bookings/{booking}/pay', [CatalogBookingPaymentController::class, 'payGateway'])->middleware('booking.lock');
         Route::post('/visa/{visaProduct}/applications', [VisaApplicationController::class, 'store']);
-        Route::post('/visa-bookings/{booking}/confirm', [CatalogBookingPaymentController::class, 'confirm']);
-        Route::post('/visa-bookings/{booking}/pay', [CatalogBookingPaymentController::class, 'payGateway']);
+        Route::post('/visa-bookings/{booking}/confirm', [CatalogBookingPaymentController::class, 'confirm'])->middleware('booking.lock');
+        Route::post('/visa-bookings/{booking}/pay', [CatalogBookingPaymentController::class, 'payGateway'])->middleware('booking.lock');
     });
 });
 
@@ -593,14 +606,14 @@ Route::prefix('partner/v1')->group(function () {
             Route::get('/bookings', [\App\Http\Controllers\Api\PartnerApiController::class, 'index']);
             Route::get('/bookings/{booking}', [\App\Http\Controllers\Api\PartnerApiController::class, 'show'])->whereNumber('booking');
             Route::get('/bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancellationQuote'])->whereNumber('booking');
-            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking');
+            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
         });
 
         foreach (\App\Http\Controllers\Api\PartnerApiController::MODULES as $service => [$module]) {
             Route::middleware("partner.api:{$module}")->group(function () use ($service) {
                 Route::post("/{$service}/search", [\App\Http\Controllers\Api\PartnerApiController::class, 'search'])->defaults('service', $service);
                 Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service);
-                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking');
+                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware('booking.lock');
             });
         }
     });

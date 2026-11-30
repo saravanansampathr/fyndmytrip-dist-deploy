@@ -1,0 +1,106 @@
+# UI/UX quality gate for every pull request that touches the website, the
+# white-label storefront, the API or the tests:
+#   1. backend tests (php artisan test)
+#   2. website bookings, every service and user type (e2e/ui_booking_e2e.js)
+#   3. storefront bookings on 4 representative templates (e2e/storefront_e2e.js)
+#   4. OTA journey + axe WCAG 2.1 AA + phone layout checks (e2e/ux/quality.js)
+#   5. Lighthouse budgets: accessibility and SEO >= 0.9 fail the run;
+#      performance and best practices are reported as warnings
+# Screenshots, axe findings and Lighthouse reports are attached to the run
+# as the "ui-quality-results" artifact.
+name: UI quality
+
+on:
+  pull_request:
+    paths: ['frontend/**', 'storefront/**', 'tools/**', 'backend/**', 'e2e/**', '.github/workflows/ui-quality.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ui-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      API_URL: http://127.0.0.1:8010
+      FE_URL: http://127.0.0.1:8020
+      SF_URL: http://127.0.0.1:8030
+      RESULTS_DIR: ${{ github.workspace }}/e2e/results
+      E2E_DB: ${{ github.workspace }}/e2e/results/e2e.sqlite
+      BACKEND_DIR: ${{ github.workspace }}/backend
+      CACHE_STORE: file
+      FX_FIXED_RATES: USD=0.012,EUR=0.011,GBP=0.0094,AED=0.044,SAR=0.045,SGD=0.016,AUD=0.018,CAD=0.016
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/ux/package-lock.json
+
+      - name: Install API dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+
+      - name: Install browser test tools
+        working-directory: e2e/ux
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Backend tests
+        working-directory: backend
+        run: CACHE_STORE=array php artisan test
+
+      - name: Start API, portal and storefront
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          e2e/reset_db.sh
+          (cd backend && CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL,http://127.0.0.1:8040,http://127.0.0.1:8050" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          nohup python3 e2e/spa_server.py frontend 8020 > /dev/null 2>&1 &
+          nohup python3 e2e/spa_server.py storefront 8030 > /dev/null 2>&1 &
+          sleep 4 && curl -sf "$API_URL/api/health" > /dev/null
+
+      - name: Website bookings (every service and user type)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/ui_booking_e2e.js
+
+      - name: Storefront bookings (4 templates)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules', TEMPLATES: '1,7,23,54' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/storefront_e2e.js
+
+      - name: OTA journey, accessibility (axe) and phone layout
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/ux/quality.js
+
+      - name: Lighthouse budgets
+        run: |
+          LH_DIR="$RUNNER_TEMP/lh" bash e2e/ux/serve_local.sh
+          cd e2e/ux && CHROME_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")" npx lhci autorun --config=lighthouserc.json
+
+      - name: UX screenshots (desktop + phone)
+        if: always()
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules', OUT: '${{ github.workspace }}/e2e/results/screens' }
+        run: node e2e/ux/screens.js || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-quality-results
+          path: |
+            e2e/results/**/*.json
+            e2e/results/**/*.png
+            e2e/results/serve.log
+            e2e/ux/results/lighthouse
+          retention-days: 14
