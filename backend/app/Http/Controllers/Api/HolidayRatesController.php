@@ -33,7 +33,7 @@ class HolidayRatesController extends Controller
             'rates' => ['present', 'array', 'max:60'],
             'rates.*.label' => ['required', 'string', 'max:120'],
             'rates.*.rate_type' => ['required', 'in:month,dates'],
-            'rates.*.months' => ['required_if:rates.*.rate_type,month', 'array'],
+            'rates.*.months' => ['required_if:rates.*.rate_type,month', 'nullable', 'array'],
             'rates.*.months.*' => ['integer', 'between:1,12'],
             'rates.*.date_from' => ['required_if:rates.*.rate_type,dates', 'nullable', 'date_format:Y-m-d'],
             'rates.*.date_to' => ['required_if:rates.*.rate_type,dates', 'nullable', 'date_format:Y-m-d'],

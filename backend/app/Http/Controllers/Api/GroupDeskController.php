@@ -35,7 +35,7 @@ class GroupDeskController extends Controller
     protected function canRequest(User $user): bool
     {
         return $this->canManage($user) || $user->hasPermission('group_booking.request')
-            || $user->role === User::ROLE_CUSTOMER;
+            || in_array($user->role, [User::ROLE_CUSTOMER, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER], true);
     }
 
     /** GET /group-desk — every group request (flights, hotels, everything else). */
