@@ -17,11 +17,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('holiday_packages', function (Blueprint $table) {
-            $table->string('pricing_mode', 20)->default('fixed')->after('sell_price');
-        });
+        // Guarded so a re-run after a partial MySQL failure (DDL is not
+        // transactional there) picks up where it stopped.
+        if (! Schema::hasColumn('holiday_packages', 'pricing_mode')) {
+            Schema::table('holiday_packages', function (Blueprint $table) {
+                $table->string('pricing_mode', 20)->default('fixed')->after('sell_price');
+            });
+        }
 
-        Schema::create('holiday_package_rates', function (Blueprint $table) {
+        if (! Schema::hasTable('holiday_package_rates')) Schema::create('holiday_package_rates', function (Blueprint $table) {
             $table->id();
             $table->foreignId('holiday_package_id')->constrained('holiday_packages')->cascadeOnDelete();
             $table->string('rate_type', 20); // month, season, departure
@@ -43,6 +47,7 @@ return new class extends Migration
             $table->index(['holiday_package_id', 'rate_type']);
         });
 
+        Schema::dropIfExists('holiday_package_price_changes'); // never filled before this migration finished
         Schema::create('holiday_package_price_changes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('holiday_package_id')->constrained('holiday_packages')->cascadeOnDelete();
@@ -52,10 +57,11 @@ return new class extends Migration
             $table->json('old_values')->nullable();
             $table->json('new_values')->nullable();
             $table->timestamp('created_at')->nullable();
-            $table->index(['holiday_package_id', 'created_at']);
+            // MySQL index names stop at 64 characters; the default name is 65.
+            $table->index(['holiday_package_id', 'created_at'], 'hp_price_changes_package_created_index');
         });
 
-        Schema::create('group_price_slabs', function (Blueprint $table) {
+        if (! Schema::hasTable('group_price_slabs')) Schema::create('group_price_slabs', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('name', 120);
@@ -76,7 +82,7 @@ return new class extends Migration
             $table->index(['tenant_id', 'module', 'is_active']);
         });
 
-        Schema::table('group_booking_requests', function (Blueprint $table) {
+        if (! Schema::hasColumn('group_booking_requests', 'module')) Schema::table('group_booking_requests', function (Blueprint $table) {
             $table->string('module', 20)->default('flight')->after('tenant_id');
             $table->string('product_ref', 191)->nullable()->after('trip_type');
             $table->string('product_name', 191)->nullable()->after('product_ref');
