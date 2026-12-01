@@ -4,7 +4,7 @@ namespace App\Domains\Automation\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class AutomationRun extends Model
+class WorkflowRun extends Model
 {
     public const UPDATED_AT = null;
 

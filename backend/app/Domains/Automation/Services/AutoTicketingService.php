@@ -2,7 +2,7 @@
 
 namespace App\Domains\Automation\Services;
 
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingEvent;
 use App\Domains\Booking\Models\RefundTransaction;
@@ -118,7 +118,7 @@ class AutoTicketingService
             $state['state'] = 'retrying';
             $state['next_at'] = $now->copy()->addMinutes($waits[min($attempts, count($waits) - 1)])->toIso8601String();
             $this->saveState($booking, $state);
-            AutomationRun::record('auto_ticketing', 'failed', "Attempt {$attempts} of {$max}: {$state['last_error']}", $booking->id);
+            WorkflowRun::record('auto_ticketing', 'failed', "Attempt {$attempts} of {$max}: {$state['last_error']}", $booking->id);
 
             return 'retrying';
         }
@@ -144,7 +144,7 @@ class AutoTicketingService
         } catch (Throwable $e) {
             Log::warning("Auto-ticketing: cashback/commission for booking {$booking->id} failed: ".$e->getMessage());
         }
-        AutomationRun::record('auto_ticketing', 'done', $note, $booking->id);
+        WorkflowRun::record('auto_ticketing', 'done', $note, $booking->id);
 
         return 'ticketed';
     }
@@ -195,7 +195,7 @@ class AutoTicketingService
         } else {
             $summary .= ' Issue it by hand or refund it on the Failed bookings page.';
         }
-        AutomationRun::record('auto_ticketing', 'failed', $summary, $booking->id);
+        WorkflowRun::record('auto_ticketing', 'failed', $summary, $booking->id);
         try {
             $n = app(NotificationService::class);
             $n->alertStaff('staff_alert', $n->bookingVars($booking, ['reason' => $summary]), $booking->id);

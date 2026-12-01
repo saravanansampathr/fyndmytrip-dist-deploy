@@ -77,7 +77,7 @@ class BookingLifecycle
             }
             // AI & automation workflow rules ("when a booking is paid / fails / ...").
             try {
-                app(\App\Domains\Automation\Services\AutomationEngine::class)->onStatusChange($fresh, $to);
+                app(\App\Domains\Automation\Services\WorkflowEngine::class)->onStatusChange($fresh, $to);
             } catch (Throwable $e) {
                 Log::warning("Booking {$booking->id} automation rules failed: ".$e->getMessage());
             }

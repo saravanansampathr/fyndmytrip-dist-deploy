@@ -165,8 +165,8 @@ rules and statistics, so it costs nothing:
 free self-hosted Ollama / LM Studio on your own machine), or Anthropic. The key is stored encrypted and is
 never shown again.
 
-Deploy: run migrations (adds `automation_rules` and `automation_runs`) and keep the Laravel scheduler cron
-(`* * * * * php artisan schedule:run`); it runs `automation:run` every minute and `automation:briefing` hourly.
+Deploy: run migrations (adds `workflow_rules` and `workflow_runs`) and keep the Laravel scheduler cron
+(`* * * * * php artisan schedule:run`); it runs `workflows:run` every minute and `automation:briefing` hourly.
 
 ## Testing
 

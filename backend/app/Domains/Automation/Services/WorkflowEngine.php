@@ -2,8 +2,8 @@
 
 namespace App\Domains\Automation\Services;
 
-use App\Domains\Automation\Models\AutomationRule;
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRule;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingEvent;
 use App\Domains\Booking\Services\BookingStatusService;
@@ -23,7 +23,7 @@ use Throwable;
  * are checked by the scheduler every few minutes. Each rule acts at most
  * once per booking and trigger. Everything runs on this server.
  */
-class AutomationEngine
+class WorkflowEngine
 {
     public const TRIGGERS = [
         'booking_paid' => ['label' => 'Booking paid', 'help' => 'Payment received (confirmed or ticketed).', 'timed' => false],
@@ -125,7 +125,7 @@ class AutomationEngine
         return $n;
     }
 
-    /** Time-based triggers. Run by automation:run. */
+    /** Time-based triggers. Run by workflows:run. */
     public function runTimed(?Carbon $now = null): int
     {
         if (! $this->enabled()) {
@@ -133,7 +133,7 @@ class AutomationEngine
         }
         $now ??= now();
         $done = 0;
-        $rules = AutomationRule::query()->where('is_enabled', true)->whereIn('trigger', ['hold_unpaid', 'travel_soon', 'trip_completed'])->get();
+        $rules = WorkflowRule::query()->where('is_enabled', true)->whereIn('trigger', ['hold_unpaid', 'travel_soon', 'trip_completed'])->get();
         foreach ($rules as $rule) {
             foreach ($this->dueBookings($rule, $now) as $booking) {
                 if ($this->matches($rule, $booking)) {
@@ -146,7 +146,7 @@ class AutomationEngine
     }
 
     /** Bookings a timed rule is due for (window: the last day, so a missed cron run catches up). */
-    public function dueBookings(AutomationRule $rule, Carbon $now): \Illuminate\Support\Collection
+    public function dueBookings(WorkflowRule $rule, Carbon $now): \Illuminate\Support\Collection
     {
         $n = max(0, (int) (($rule->conditions ?? [])['wait'] ?? 0));
         $q = Booking::withoutTenantScope()->with(['tenant', 'createdBy']);
@@ -170,12 +170,12 @@ class AutomationEngine
 
     protected function rulesFor(string $trigger, Booking $booking): \Illuminate\Support\Collection
     {
-        return AutomationRule::query()->where('is_enabled', true)->where('trigger', $trigger)->get()
-            ->filter(fn (AutomationRule $r) => ! $r->tenant_id || in_array($booking->tenant_id, $this->subtreeIds($r->tenant_id), true));
+        return WorkflowRule::query()->where('is_enabled', true)->where('trigger', $trigger)->get()
+            ->filter(fn (WorkflowRule $r) => ! $r->tenant_id || in_array($booking->tenant_id, $this->subtreeIds($r->tenant_id), true));
     }
 
     /** Do the rule's conditions hold for this booking? */
-    public function matches(AutomationRule $rule, Booking $booking): bool
+    public function matches(WorkflowRule $rule, Booking $booking): bool
     {
         $c = $rule->conditions ?? [];
         $amount = (float) ($booking->total_amount > 0 ? $booking->total_amount : $booking->gross_amount);
@@ -203,10 +203,10 @@ class AutomationEngine
     }
 
     /** Runs a rule's actions once for this booking. */
-    public function execute(AutomationRule $rule, Booking $booking, string $trigger): bool
+    public function execute(WorkflowRule $rule, Booking $booking, string $trigger): bool
     {
         $key = "rule:{$rule->id}:{$trigger}:{$booking->id}";
-        if (AutomationRun::already($key)) {
+        if (WorkflowRun::already($key)) {
             return false;
         }
         $done = [];
@@ -223,7 +223,7 @@ class AutomationEngine
             }
         }
         $summary = trim(implode('; ', $done).($failed ? ' | failed: '.implode('; ', $failed) : '')) ?: 'Nothing to do';
-        AutomationRun::record('rule', $failed && ! $done ? 'failed' : 'done', $rule->name.': '.$summary, $booking->id, $rule->id, $trigger, $key);
+        WorkflowRun::record('rule', $failed && ! $done ? 'failed' : 'done', $rule->name.': '.$summary, $booking->id, $rule->id, $trigger, $key);
         $rule->forceFill(['run_count' => $rule->run_count + 1, 'last_run_at' => now()])->saveQuietly();
 
         return true;
@@ -290,7 +290,7 @@ class AutomationEngine
     }
 
     /** How many bookings in the last N days this rule would have acted on (dry run). */
-    public function preview(AutomationRule $rule, int $days = 30): array
+    public function preview(WorkflowRule $rule, int $days = 30): array
     {
         $trigger = $rule->trigger;
         $q = Booking::withoutTenantScope()->where('created_at', '>=', now()->subDays($days));

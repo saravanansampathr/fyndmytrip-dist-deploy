@@ -2,18 +2,18 @@
 
 namespace App\Console\Commands;
 
-use App\Domains\Automation\Services\AutomationEngine;
+use App\Domains\Automation\Services\WorkflowEngine;
 use App\Domains\Automation\Services\AutoTicketingService;
 use Illuminate\Console\Command;
 
 /** AI & automation: auto-ticketing retries and time-based workflow rules. Every minute. */
-class RunAutomations extends Command
+class RunWorkflows extends Command
 {
-    protected $signature = 'automation:run';
+    protected $signature = 'workflows:run';
 
     protected $description = 'Retry ticketing of paid bookings and run time-based automation rules';
 
-    public function handle(AutoTicketingService $ticketing, AutomationEngine $engine): int
+    public function handle(AutoTicketingService $ticketing, WorkflowEngine $engine): int
     {
         $t = $ticketing->run();
         $n = $engine->runTimed();
