@@ -7,6 +7,9 @@
 //   ?template=N  start on template N        ?selected=N  the partner's current one
 //   ?page=home|results|details|travellers|payment|done   ?device=both|desktop|phone
 //   ?brand=Name&logo=URL  show the partner's name and logo in the preview
+//   ?focus=1  full-screen mode: no template list, the frames as large as the
+//             window allows (desktop at real size on a wide screen), with
+//             previous/next arrows and the ← → keys to step through templates
 import { TEMPLATES } from './templates.js';
 import { PAGES } from './preview.js';
 
@@ -19,7 +22,10 @@ const S = {
   page: PAGES[P.get('page')] ? P.get('page') : 'home',
   device: ['both', 'desktop', 'phone'].includes(P.get('device')) ? P.get('device') : 'both',
   q: '', scheme: '',
+  focus: P.get('focus') === '1',
 };
+// On a phone-sized screen the desktop frame is too small to read: start on the phone frame.
+if (!P.get('device') && innerWidth < 700) S.device = 'phone';
 const LABELS = { home: 'Home & search', results: 'Results', details: 'Fare details', travellers: 'Travellers', payment: 'Payment', done: 'Confirmation' };
 const AXIS_NAMES = { header: 'Header', hero: 'Search', results: 'Results', details: 'Details', travellers: 'Travellers', payment: 'Payment', footer: 'Footer' };
 const $ = (id) => document.getElementById(id);
@@ -78,10 +84,14 @@ function load(frame, url) {
 function fit() {
   const stage = $('st-stage');
   const w = stage.clientWidth;
+  // In full-screen mode the frames also fit the window height.
+  const room = S.focus ? Math.max(320, innerHeight - stage.getBoundingClientRect().top - 70) : Infinity;
   const both = S.device === 'both' && w > 560;
-  const phoneW = S.device === 'desktop' ? 0 : S.device === 'phone' ? Math.min(330, w) : both ? Math.min(300, Math.round(w * 0.3)) : Math.min(300, w);
+  const phoneMax = S.focus ? Math.min(390, Math.round((room - 46) * 390 / 780)) : 330;
+  let phoneW = S.device === 'desktop' ? 0 : S.device === 'phone' ? Math.min(phoneMax, w) : both ? Math.min(S.focus ? phoneMax : 300, Math.round(w * 0.3)) : Math.min(300, w);
+  phoneW = Math.max(200, phoneW);
   const deskSpace = S.device === 'phone' ? 0 : both ? w - phoneW - 28 : w;
-  const ds = Math.min(1, deskSpace / 1366);
+  const ds = Math.min(1, deskSpace / 1366, (room - 40) / 860);
   const dvp = $('st-desk-vp');
   dvp.style.setProperty('--s', ds); dvp.style.width = Math.round(1366 * ds) + 'px'; dvp.style.height = Math.round(860 * ds) + 'px';
   const ps = phoneW / 390;
@@ -99,8 +109,11 @@ function update() {
   $('st-open').href = url;
   document.querySelectorAll('#st-device [data-device]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.device === S.device)));
   document.querySelectorAll('#st-scheme [data-scheme]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.scheme === S.scheme)));
+  document.documentElement.classList.toggle('st-focus', S.focus);
+  $('st-focus').setAttribute('aria-pressed', String(S.focus)); $('st-focus').textContent = S.focus ? 'Exit full screen' : 'Full screen';
   renderMeta(t); renderPages(); fit();
   const q = new URLSearchParams(location.search); q.set('template', t.id); q.set('page', S.page); q.set('device', S.device);
+  if (S.focus) q.set('focus', '1'); else q.delete('focus');
   history.replaceState(null, '', '?' + q);
 }
 
@@ -129,5 +142,25 @@ $('st-use').addEventListener('click', () => {
   $('st-use').disabled = true;
 });
 addEventListener('resize', fit);
+// The portal's "Full screen" button switches this mode from outside.
+addEventListener('message', (m) => { if (m.source === parent && m.data && m.data.type === 'fmt-studio-set-focus' && S.focus !== !!m.data.on) { S.focus = !!m.data.on; update(); } });
+// The portal's template gallery asks to show one template (its "Preview" button).
+addEventListener('message', (m) => { if (m.source === parent && m.data && m.data.type === 'fmt-studio-show' && TEMPLATES.some((t) => t.id === +m.data.templateId) && S.id !== +m.data.templateId) { choose(+m.data.templateId); document.querySelector('.st-item.on')?.scrollIntoView({ block: 'nearest' }); } });
+// Step through templates without the list (works in full-screen mode too).
+function step(d) { const list = visible().length ? visible() : TEMPLATES; const i = list.findIndex((t) => t.id === S.id); choose(list[(i + d + list.length) % list.length].id); document.querySelector('.st-item.on')?.scrollIntoView({ block: 'nearest' }); }
+$('st-prev').addEventListener('click', () => step(-1));
+$('st-next').addEventListener('click', () => step(1));
+$('st-focus').addEventListener('click', () => { S.focus = !S.focus; update(); if (EMBED) parent.postMessage({ type: 'fmt-studio-focus', on: S.focus }, '*'); });
+function onKey(e) {
+  if (e.target.closest?.('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'f' || e.key === 'F') $('st-focus').click();
+  else if (e.key === 'Escape' && S.focus) $('st-focus').click();
+}
+addEventListener('keydown', onKey);
+// A preview page can take keyboard focus (a click inside it, or its own
+// autofocus); keep the studio's keys (Esc, arrows, F) working from there too.
+['st-desk', 'st-ph'].forEach((id) => $(id).addEventListener('load', () => { try { $(id).contentWindow.addEventListener('keydown', onKey); } catch (_) { /* other origin */ } }));
 renderList(); update();
 document.querySelector('.st-item.on')?.scrollIntoView({ block: 'center' });

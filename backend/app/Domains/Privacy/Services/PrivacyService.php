@@ -77,6 +77,12 @@ class PrivacyService
             ] : null,
             'support_tickets' => SupportTicket::query()->where('raised_by_user_id', $user->id)->orderBy('id')->get()
                 ->map(fn ($t) => ['subject' => $t->subject, 'status' => $t->status, 'created_at' => optional($t->created_at)->toIso8601String()])->values(),
+            'saved_travellers' => \App\Domains\Travellers\Models\SavedTraveller::query()->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(fn ($t) => $t->toApi(true))->values(),
+            'reviews' => \App\Domains\Reviews\Models\Review::query()->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(fn ($r) => ['about' => $r->subject_name, 'rating' => $r->rating, 'title' => $r->title, 'text' => $r->body, 'status' => $r->status, 'written_at' => optional($r->created_at)->toIso8601String()])->values(),
+            'wishlist' => \App\Domains\Reviews\Models\WishlistItem::query()->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(fn ($w) => ['item' => $w->title, 'saved_price' => $w->price_at_save, 'saved_at' => optional($w->created_at)->toIso8601String()])->values(),
             'consent_history' => ConsentLog::query()->where('user_id', $user->id)->orderBy('id')->get(['purpose', 'granted', 'created_at'])
                 ->map(fn ($c) => ['purpose' => $c->purpose, 'granted' => $c->granted, 'at' => optional($c->created_at)->toIso8601String()])->values(),
         ];
@@ -109,6 +115,10 @@ class PrivacyService
                     'passport_number' => null, 'document_number' => null, 'passport_issue_date' => null, 'passport_expiry_date' => null,
                 ])->saveQuietly());
             });
+            // Saved co-traveller passports and the wishlist go; reviews stay (other travellers rely on them) without the name.
+            \App\Domains\Travellers\Models\SavedTraveller::query()->where('user_id', $user->id)->delete();
+            \App\Domains\Reviews\Models\WishlistItem::query()->where('user_id', $user->id)->delete();
+            \App\Domains\Reviews\Models\Review::query()->where('user_id', $user->id)->update(['display_name' => 'Former traveller']);
             $user->tokens()->delete();
             $user->forceFill([
                 'name' => 'Deleted user', 'email' => 'erased-'.$user->id.'-'.Str::lower(Str::random(6)).'@invalid.local', 'phone' => null,

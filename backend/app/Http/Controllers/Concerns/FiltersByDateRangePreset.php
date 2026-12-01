@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
  */
 trait FiltersByDateRangePreset
 {
-    public const RANGE_PRESETS = ['today', 'week', 'month', 'quarter', 'half_year', 'year', 'custom'];
+    public const RANGE_PRESETS = ['today', 'yesterday', 'week', 'month', 'quarter', 'half_year', 'year', 'last_7', 'last_30', 'last_90', 'last_180', 'last_365', 'custom'];
 
     /**
      * @return array{0: Carbon, 1: Carbon, 2: string}
@@ -45,6 +45,14 @@ trait FiltersByDateRangePreset
         }
 
         $to = $now->copy()->endOfDay();
+
+        if ($preset === 'yesterday') {
+            return [$now->copy()->subDay()->startOfDay(), $now->copy()->subDay()->endOfDay(), $preset];
+        }
+        if (str_starts_with($preset, 'last_')) {
+            // Rolling windows: "last 90 days" includes today.
+            return [$now->copy()->subDays((int) substr($preset, 5) - 1)->startOfDay(), $to, $preset];
+        }
 
         $from = match ($preset) {
             'today' => $now->copy()->startOfDay(),

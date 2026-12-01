@@ -129,6 +129,21 @@ class SettingsService
                     'min_booking_amount' => 2000,
                 ],
             ],
+            'reviews' => [
+                // Verified reviews after a trip; held for moderation unless auto_approve.
+                'enabled' => true,
+                'auto_approve' => false,
+                'request_emails' => true,
+                'request_after_days' => 1,
+                // Wishlist: email when a saved package gets at least this % cheaper.
+                'wishlist_drop_pct' => 3,
+            ],
+            'trip_tools' => [
+                // My trips → Manage trip: change requests travellers may raise online.
+                'change_requests_enabled' => true,
+                // Per-airline overrides of config/airlines.php, keyed by IATA code.
+                'airlines' => [],
+            ],
             'fare_alerts' => [
                 'enabled' => true,
                 'max_per_user' => 10,
@@ -145,6 +160,43 @@ class SettingsService
                 'max_failed_payments_day' => 3,
                 'max_bookings_per_traveller_day' => 3,
                 'blocked_email_domains' => ['mailinator.com', 'guerrillamail.com', 'tempmail.com', '10minutemail.com', 'yopmail.com', 'trashmail.com'],
+            ],
+            // AI & automation (Admin → AI & automation). Everything here
+            // runs on this server with no paid service.
+            'automation' => [
+                'auto_ticketing' => [
+                    // Paid bookings the supplier refused, or that are not
+                    // ticketed yet, are retried with the supplier.
+                    'enabled' => true,
+                    'max_attempts' => 4,
+                    // Wait before attempt 1, 2, 3, 4 (minutes).
+                    'retry_minutes' => [2, 5, 15, 30],
+                    // A confirmed booking counts as stuck after this long.
+                    'stuck_after_minutes' => 10,
+                    // After the last attempt: 'alert' (staff decide on the
+                    // Failed bookings page) or 'refund' (refund the customer
+                    // automatically to where they paid from).
+                    'give_up_action' => 'alert',
+                ],
+                'workflows_enabled' => true,
+                // Results list: add a "Recommended" score to every flight.
+                'smart_ranking' => true,
+                // Morning email to the alert list: what happened, what is
+                // unusual, what to do.
+                'daily_briefing' => ['enabled' => false, 'hour' => 8],
+            ],
+            // Optional: an AI model of your own for nicer wording. Nothing
+            // needs it; without it every feature uses its built-in rules.
+            'ai' => [
+                // none | gemini | openai (any OpenAI-style API: OpenAI,
+                // Groq, OpenRouter, Together, or a self-hosted Ollama /
+                // LM Studio / vLLM) | anthropic
+                'provider' => 'none',
+                'base_url' => '',
+                'model' => '',
+                'api_key' => '', // stored encrypted, never sent back
+                'use_for_chat' => true,
+                'use_for_insights' => true,
             ],
             'monitoring' => [
                 // Who gets emailed about failed bookings, failed payments

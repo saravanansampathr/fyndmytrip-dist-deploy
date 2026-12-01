@@ -45,6 +45,7 @@ class HolidayPackageSearchController extends Controller
             ->when($request->string('sort') === 'price_high', fn ($q) => $q->orderByDesc('sell_price'))
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
             ->when(! $request->filled('sort'), fn ($q) => $q->orderByDesc('created_at'))
+            ->with(['rates', 'priceTiers'])
             ->paginate($request->integer('per_page', 12));
 
         $packages->getCollection()->each(function (HolidayPackage $p) use ($request) {
@@ -63,10 +64,10 @@ class HolidayPackageSearchController extends Controller
             ->where('slug', $slug)
             ->where('status', HolidayPackage::STATUS_ACTIVE)
             ->where(fn ($q) => $this->scopeVisibleTo($q, $user))
-            ->with(['itineraryDays', 'priceTiers', 'media'])
+            ->with(['itineraryDays', 'priceTiers', 'media', 'rates'])
             ->firstOrFail();
 
-        $this->presentPrices($request, $package, withTiers: true);
+        $this->presentPrices($request, $package, withTiers: true, detail: true);
         $this->hideCost($request, $package);
 
         return response()->json(['data' => $package]);
@@ -139,9 +140,9 @@ class HolidayPackageSearchController extends Controller
             ->where('slug', $slug)
             ->where('status', HolidayPackage::STATUS_ACTIVE)
             ->where(fn ($q) => $this->scopeVisibleTo($q, $user))
-            ->with(['itineraryDays', 'priceTiers'])
+            ->with(['itineraryDays', 'priceTiers', 'rates'])
             ->firstOrFail();
-        $this->presentPrices($request, $package, withTiers: true);
+        $this->presentPrices($request, $package, withTiers: true, detail: true);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:191'],
@@ -163,8 +164,11 @@ class HolidayPackageSearchController extends Controller
         $lines[] = "{$package->duration_nights} nights / {$package->duration_days} days · ".ucfirst($package->package_type).
             ($package->category ? " · {$package->category}" : '').
             ($package->hotel_category ? " · {$package->hotel_category} hotels" : '');
-        $lines[] = "Starts from {$package->currency} ".number_format((float) $package->sell_price, 2).' per person (GST excluded)';
+        $lines[] = "Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person (GST excluded)';
         $lines[] = '';
+        foreach (self::datedPriceLines($package) as $l) {
+            $lines[] = $l;
+        }
 
         if ($package->itineraryDays->count() > 0) {
             $lines[] = 'Day-wise itinerary:';
@@ -251,7 +255,42 @@ class HolidayPackageSearchController extends Controller
      * the package has no tier for them), with the viewer's own margin
      * rule applied per person — the same pricing the booking uses.
      */
-    public function presentPrices(Request $request, HolidayPackage $package, bool $withTiers): void
+    /**
+     * Departures and month prices for the email and PDF, so a package with
+     * dated prices never shows only its base price.
+     *
+     * @return list<string>
+     */
+    public static function datedPriceLines(HolidayPackage $package): array
+    {
+        $lines = [];
+        $deps = collect($package->getAttribute('departures') ?? [])->where('available', true)->take(8);
+        if ($deps->isNotEmpty()) {
+            $lines[] = 'Departure dates:';
+            foreach ($deps as $d) {
+                $lines[] = '  '.\Illuminate\Support\Carbon::parse($d['date'])->format('d M Y').": {$package->currency} ".number_format((float) $d['price'], 2).' per person'
+                    .($d['seats_left'] !== null ? " ({$d['seats_left']} seats left)" : '');
+            }
+            $lines[] = '';
+        }
+        $months = collect($package->getAttribute('price_calendar') ?? [])->filter(fn ($m) => $m['from_price'] !== null);
+        if ($months->pluck('from_price')->unique()->count() > 1) {
+            $lines[] = 'Price by month (per person from):';
+            foreach ($months as $m) {
+                $lines[] = "  {$m['label']}: {$package->currency} ".number_format((float) $m['from_price'], 2);
+            }
+            $lines[] = '';
+        }
+        $offers = collect($package->getAttribute('group_offers') ?? []);
+        if ($offers->isNotEmpty()) {
+            $lines[] = 'Group offers: '.$offers->map(fn ($g) => "{$g['size_label']} {$g['offer']}")->implode('; ');
+            $lines[] = '';
+        }
+
+        return $lines;
+    }
+
+    public function presentPrices(Request $request, HolidayPackage $package, bool $withTiers, bool $detail = false): void
     {
         $user = $request->user();
         $tenant = $user?->tenant ?? $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
@@ -272,9 +311,17 @@ class HolidayPackageSearchController extends Controller
             ? $markup->applyMarkup($tenant, \App\Domains\Booking\Models\Booking::MODULE_HOLIDAY, $role, $catalog, $context)['gross_amount']
             : $catalog;
 
+        // Prices on the chosen travel date (month / season / departure rate)
+        // when the visitor gave one; the base price otherwise.
+        $date = $request->input('travel_date');
+        $date = is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : null;
+        $pricing = app(\App\Domains\Holiday\Services\HolidayPricing::class);
+        $hasRates = $package->relationLoaded('rates') ? $package->rates->isNotEmpty() : $package->rates()->exists();
+
+        $shownTiers = null;
         if ($withTiers) {
-            $tiers = collect(array_keys(HolidayPackage::OCCUPANCY_FALLBACK_FACTORS))->map(function (string $occ) use ($package, $sell) {
-                $price = $package->priceForOccupancy($occ);
+            $tiers = collect(\App\Domains\Holiday\Services\HolidayPricing::OCCUPANCIES)->map(function (string $occ) use ($package, $sell, $pricing, $date) {
+                $price = $pricing->priceFor($package, $occ, $date);
                 $existing = $package->priceTiers->firstWhere('occupancy_type', $occ);
                 $tier = $existing ? clone $existing : new \App\Domains\Holiday\Models\HolidayPackagePriceTier;
                 $tier->forceFill([
@@ -288,10 +335,36 @@ class HolidayPackageSearchController extends Controller
 
                 return $tier;
             });
-            $package->setRelation('priceTiers', $tiers->values());
+            $shownTiers = $tiers->values();
         }
 
-        $package->setAttribute('sell_price', $sell((string) $package->sell_price));
+        $adult = $pricing->priceFor($package, \App\Domains\Holiday\Models\HolidayPackagePriceTier::OCC_ADULT_SHARING, $date);
+        // Set last (with the tiers): the calendar, departures and from-price
+        // read the base price and tiers, which must not hold date prices yet.
+        $shownSell = $date ? $sell($adult['sell_price']) : $sell((string) $package->sell_price);
+        $package->setAttribute('price_date', $date);
+        $package->setAttribute('rate_label', $adult['rate_label']);
+        $package->setAttribute('from_price', $hasRates ? $sell($pricing->fromPrice($package)) : $sell((string) $package->sell_price));
+        if ($date) {
+            $package->setAttribute('date_available', $pricing->unavailableReason($package, $date, 1) === null);
+        }
+
+        $offers = $tenant ? app(\App\Domains\Pricing\Services\GroupPricingService::class)->offers($tenant, \App\Domains\Booking\Models\Booking::MODULE_HOLIDAY, [
+            'user' => $user, 'role' => $role, 'product_id' => $package->id,
+            'is_international' => $context['is_international'], 'travel_date' => $date,
+        ]) : collect();
+        $package->setAttribute('group_offers', app(\App\Domains\Pricing\Services\GroupPricingService::class)->present($offers, $package->currency ?: 'INR'));
+
+        if ($detail) {
+            $package->setAttribute('price_calendar', $hasRates ? $pricing->calendar($package, $sell) : []);
+            $package->setAttribute('departures', $pricing->departures($package, $sell));
+        }
+        $package->setAttribute('sell_price', $shownSell);
+        if ($shownTiers !== null) {
+            $package->setRelation('priceTiers', $shownTiers);
+        }
+        // Rates are internal (net prices): the public sees the calendar above.
+        $package->unsetRelation('rates');
     }
 
     /**

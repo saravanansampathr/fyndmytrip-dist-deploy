@@ -96,3 +96,21 @@ h1,h2{margin:0;line-height:1.2}
   .st-main{padding:14px 14px 24px}
   .st-top{position:static}
 }
+
+/* previous / next and full-screen mode */
+.st-nav{display:inline-flex;gap:4px}
+.st-icon{padding:6px 12px;font-size:18px;line-height:1}
+.st-focus .st-body{grid-template-columns:minmax(0,1fr)}
+.st-focus .st-side{display:none}
+.st-focus .st-main{padding:12px 18px 16px}
+.st-focus .st-meta{margin-bottom:8px}
+.st-focus .st-axes,.st-focus .st-title p,.st-focus .st-note{display:none}
+.st-focus .st-pages{margin-bottom:12px}
+.st-focus .st-stage{gap:24px}
+@media (max-width:700px){
+  .st-top{padding:12px 14px}
+  .st-tools{gap:6px}
+  .st-tools .st-btn{padding:7px 10px;font-size:13px}
+  .st-meta h2{font-size:19px}
+  .st-axes{display:none}
+}

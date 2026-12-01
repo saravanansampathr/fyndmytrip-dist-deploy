@@ -13,6 +13,15 @@
 #      Supplier routing page runs after accounts (step 8).
 #  12. Margins & commissions: rule screens, paid = quoted with rules live, commission reversal
 #  13. Theme studio (every template's journey on desktop + phone), OTA kit, dashboard command center
+#  14. Analytics hub: analytics, bookings/group desks, holiday seasonal pricing, automations, Ctrl+K search, template full-screen preview
+#  14. Saved travellers, checkout picker, Manage trip (web check-in, change requests, refund tracker)
+#  15. Agent quotations (build from live fares, markup, client link, accept)
+#  16. Reviews (rate finished trips, moderation, package page) and wishlist (save, price drop)
+#  14. Holiday & group pricing: seasonal/departure prices, price history, group prices, 10-traveller booking, group quote, website
+#  14. Storefront layout audit: every template x journey page on desktop + phone (no sideways
+#      scroll, nothing cut off, no broken images, checkout bar never covers a field)
+#  15. Portal layout: admin, partner and customer pages on desktop + phone (pills and buttons on
+#      one line, tables fit, sidebar and side panels scroll, long tables scroll in their card)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -50,3 +59,11 @@ echo "== partner finance (onboarding, balances, reconciliation, own markup, two 
 echo "== partner gateways (ours or own payment/SMS/WhatsApp/email, terms, collections)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_gateways_seed.php")" >/dev/null); node "$ROOT/e2e/ui_partner_gateways_e2e.js"
 echo "== margins & commissions (admin rule screens, every service paid = quoted, commission earned and taken back)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_margin_commission_e2e.js"
 echo "== theme studio, OTA kit and dashboard command center"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/partner_finance_seed.php")" >/dev/null); node "$ROOT/e2e/studio_e2e.js"
+echo "== analytics hub (analytics, bookings & group desks, holiday pricing, automations, global search, template preview)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/analytics_hub_seed.php")" >/dev/null); node "$ROOT/e2e/analytics_hub_e2e.js"
+echo "== saved travellers + manage trip (check-in links, change requests, refund tracker)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_trip_tools_e2e.js"
+echo "== agent quotations (live fares, markup, client link, accept)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_quotes_e2e.js"
+echo "== reviews and wishlist (rate trips, moderation, package page, price drop)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; PKG_SLUG=$(cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/reviews_seed.php")") BACKEND_DIR="$BACKEND_DIR" E2E_DB="$E2E_DB" node "$ROOT/e2e/ui_reviews_e2e.js"
+echo "== AI & automation (insights, forecast, auto-ticketing, workflows, ask your data, optional AI)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/ai_automation_seed.php")" >/dev/null); node "$ROOT/e2e/ui_ai_automation_e2e.js"
+echo "== holiday & group pricing (dated prices, price history, group prices, group quotes, website)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_holiday_group_pricing_e2e.js"
+echo "== storefront layout audit (every template x journey page, desktop + phone)"; SF_URL="$SF_URL" node "$ROOT/e2e/layout_audit_e2e.js"
+echo "== portal layout (text stays in its box, sidebar and side panels scroll, long tables scroll in their card)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/portal_layout_e2e.js"

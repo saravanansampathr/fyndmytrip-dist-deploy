@@ -2,7 +2,7 @@
 
 | Folder | What it is |
 |---|---|
-| `backend/` | Laravel 11 API (PHP 8.2+): tenants (Master → White-label → Agent → Sub-agent, API partners), users and roles, flights, hotels, buses, cabs, holidays, cruises, activities, insurance, visa, wallet and credit, payments, coupons, cashback, commission, margin (markup) rules, refunds, reports, invoices. |
+| `backend/` | Laravel 12 API (PHP 8.2+): tenants (Master → White-label → Agent → Sub-agent, API partners), users and roles, flights, hotels, buses, cabs, holidays, cruises, activities, insurance, visa, wallet and credit, payments, coupons, cashback, commission, margin (markup) rules, refunds, reports, invoices. |
 | `frontend/` | Compiled portal + storefront (Vite/React build 106) with logos, favicon, icons, payment badges and airport/country data. Calls `https://api-demo.fyndmytrip.in/api`. |
 | `storefront/` | Customer booking storefront with **54 complete design templates** (source included, no build step): home and search, results, details, traveller details, payment and confirmation for flights, hotels, buses, cabs, holidays, cruises, activities, insurance and visas. |
 | `tools/frontend-margin-patch/` | How the Margin rules page in `frontend/` was produced (the React source is not in this repo, only the build). |
@@ -143,6 +143,30 @@ Managed at **Margin rules** in the portal, or `/api/markup-rules`.
 - **Which rule wins:** the nearest account up the chain that has a matching rule; inside it the most specific rule (user → account → service → user type → supplier → scope). Rules from levels above are a ceiling that can't be exceeded.
 - **Who can edit:** super admin, platform staff, white-label admins, agents, API users (`markup.manage`). Sub-agents can only view (`markup.view`). Direct customers have no access.
 - **Check a margin** (`POST /api/markup-rules/preview`) shows the margin and sell price a chosen user or account would get.
+
+## AI & automation (no subscription needed)
+
+Admin menu **AI & automation** (super admin and staff). Everything below runs on your own server with
+rules and statistics, so it costs nothing:
+
+| Feature | Free, built in | Needs your own AI key (optional) |
+|---|---|---|
+| Auto-ticketing: retries paid bookings the supplier failed or left unticketed (2, 5, 15, 30 min back-off), checks the supplier first so nothing is booked twice, then alerts staff or refunds | Yes | No |
+| Workflows: "when X happens and Y is true, do Z" rules, 8 ready-made recipes, test on past bookings before switching on | Yes | No |
+| Forecast of bookings and sales for 14 days (Holt-Winters, weekly pattern) | Yes | No |
+| Anomaly alerts (failed bookings, sales drops, supplier failure spikes) | Yes | No |
+| Demand ideas (searched but not booked routes), customer segments, win-back and hotel cross-sell lists | Yes | No |
+| Smart flight ranking (Cheapest, Fastest, Best value tags) | Yes | No |
+| Ask your data in plain English ("sales by service last 30 days") with a chart | Yes, for common questions | Understands unusual wording |
+| Daily briefing by email | Yes | Friendlier wording |
+| Website chat assistant | Off | Yes |
+
+**Your AI** tab: choose No AI (default), Gemini, any OpenAI-style service (OpenAI, Groq, OpenRouter, or a
+free self-hosted Ollama / LM Studio on your own machine), or Anthropic. The key is stored encrypted and is
+never shown again.
+
+Deploy: run migrations (adds `workflow_rules` and `workflow_runs`) and keep the Laravel scheduler cron
+(`* * * * * php artisan schedule:run`); it runs `workflows:run` every minute and `automation:briefing` hourly.
 
 ## Testing
 

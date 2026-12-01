@@ -50,9 +50,9 @@ class HolidayPackagePdfController extends Controller
                     ->orWhere('share_with_network', true)
                     ->when(is_null($user->tenant_id), fn ($q2) => $q2->orWhere('share_on_platform_site', true));
             })
-            ->with(['itineraryDays', 'priceTiers', 'tenant', 'media'])
+            ->with(['itineraryDays', 'priceTiers', 'tenant', 'media', 'rates'])
             ->firstOrFail();
-        app(HolidayPackageSearchController::class)->presentPrices($request, $package, withTiers: true);
+        app(HolidayPackageSearchController::class)->presentPrices($request, $package, withTiers: true, detail: true);
 
         $occupancyLabels = [
             'adult_sharing' => 'Adult (sharing)',

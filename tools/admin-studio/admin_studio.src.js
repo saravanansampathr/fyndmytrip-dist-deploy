@@ -16,23 +16,40 @@ function fmtStudioUrl(p){let q=new URLSearchParams();Object.entries(p||{}).forEa
 // booking journey; "Use this template" there picks it here (the form still
 // needs Save, as before).
 function FmtStudioPicker({templates:e,selectedId:t,onSelect:n,fmtBrand:b}){
- let[viewing,setViewing]=(0,x.useState)(t??1),[full,setFull]=(0,x.useState)(!1),ref=(0,x.useRef)(null);
+ let[viewing,setViewing]=(0,x.useState)(t??1),[full,setFull]=(0,x.useState)(!1),[q,setQ]=(0,x.useState)(``),ref=(0,x.useRef)(null);
  let origin=(0,x.useMemo)(()=>{try{return new URL(fmtStoreBase()).origin}catch(_){return location.origin}},[]);
  (0,x.useEffect)(()=>{function on(m){if(m.origin!==origin||!m.data||ref.current&&m.source!==ref.current.contentWindow)return;
   if(m.data.type===`fmt-studio-view`)setViewing(m.data.templateId);
-  if(m.data.type===`fmt-studio-use`){let tpl=e.find(x=>x.id===m.data.templateId);tpl&&n(tpl)}}
+  if(m.data.type===`fmt-studio-use`){let tpl=e.find(x=>x.id===m.data.templateId);tpl&&n(tpl)}
+  if(m.data.type===`fmt-studio-focus`)setFull(!!m.data.on)}
   window.addEventListener(`message`,on);return()=>window.removeEventListener(`message`,on)},[e,n,origin]);
- (0,x.useEffect)(()=>{if(!full)return;let k=ev=>{ev.key===`Escape`&&setFull(!1)};window.addEventListener(`keydown`,k);return()=>window.removeEventListener(`keydown`,k)},[full]);
- let cur=e.find(x=>x.id===t),src=(0,x.useMemo)(()=>fmtStudioUrl({embed:1,selected:t||``,template:t||1,brand:b&&b.name?String(b.name).replace(/\s*\((master|default)\)\s*$/i,``):``,logo:b&&b.logo_url||``}),[t,b&&b.name,b&&b.logo_url]);
+ (0,x.useEffect)(()=>{if(!full)return;let k=ev=>{ev.key===`Escape`&&setFull(!1)};window.addEventListener(`keydown`,k);document.body.style.overflow=`hidden`;return()=>{window.removeEventListener(`keydown`,k);document.body.style.overflow=``}},[full]);
+ // Full screen = the overlay here + the studio's own full-screen layout (no list, frames as large as the window).
+ (0,x.useEffect)(()=>{try{ref.current&&ref.current.contentWindow&&ref.current.contentWindow.postMessage({type:`fmt-studio-set-focus`,on:full},origin)}catch(_){}},[full,origin]);
+ let first=(0,x.useRef)(t),list=e||[];
+ let cur=list.find(x=>x.id===t),src=(0,x.useMemo)(()=>fmtStudioUrl({embed:1,selected:first.current||``,template:first.current||1,brand:b&&b.name?String(b.name).replace(/\s*\((master|default)\)\s*$/i,``):``,logo:b&&b.logo_url||``}),[b&&b.name,b&&b.logo_url]);
+ // The live template is the one saved when the page opened; picking another
+ // does not reload the preview (the studio keeps its page, device and full-screen state).
+ // A gallery card's Preview shows that template in the studio, full screen.
+ let show=id=>{setViewing(id);try{ref.current&&ref.current.contentWindow&&ref.current.contentWindow.postMessage({type:`fmt-studio-show`,templateId:id},origin)}catch(_){}setFull(!0)};
+ let shown=list.filter(x=>!q||String(x.name||``).toLowerCase().includes(q.toLowerCase())||String(x.id)===q.trim());
  return fmtH(`div`,{className:`fmt-studio-pick`,"data-testid":`fmt-studio-picker`},
   fmtH(`div`,{className:`fmt-studio-bar`},
-   fmtH(`div`,null,fmtH(`b`,null,cur?`Current: ${cur.name}`:`No template chosen yet`),fmtH(`span`,null,`Pick a template on the left, then step through Home, Results, Fare details, Travellers, Payment and Confirmation on a laptop and a phone.`)),
+   fmtH(`div`,null,fmtH(`b`,null,cur?`Current: ${cur.name}`:`Current: Classic Navy (default)`,cur&&first.current!==t&&fmtH(`em`,{className:`fmt-unsaved`},`Chosen, not saved yet`)),fmtH(`span`,null,`Preview any template before it goes live: step through Home, Results, Fare details, Travellers, Payment and Confirmation on a laptop and a phone. Full screen shows it as large as your screen allows; use ← and → to move between templates. Nothing changes on the live site until you press Save.`)),
    fmtH(`div`,{className:`fmt-studio-acts`},
     fmtH(`a`,{href:`/theme-preview?template=${viewing}`,target:`_blank`,rel:`noreferrer`,className:`fmt-btn fmt-btn-ghost`},`Main-site homepage`),
-    fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>setFull(!0)},`Full screen`))),
+    fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-primary`,onClick:()=>setFull(!0),"data-testid":`fmt-studio-full`},`Preview full screen`))),
+  list.length>0&&fmtH(`div`,{className:`fmt-tpl-strip`},
+   fmtH(`div`,{className:`fmt-tpl-head`},fmtH(`b`,null,`${list.length} templates`),fmtH(`input`,{type:`search`,value:q,placeholder:`Find a template`,"aria-label":`Find a template`,onChange:ev=>setQ(ev.target.value)})),
+   fmtH(`div`,{className:`fmt-tpl-row`,role:`list`},shown.map(tp=>fmtH(`div`,{key:tp.id,role:`listitem`,className:`fmt-tpl-card`+(tp.id===t?` on`:``)+(tp.id===viewing?` vw`:``)},
+    fmtH(`i`,{"aria-hidden":!0,style:tp.accent_color?{background:`linear-gradient(135deg,${tp.accent_color},#fff)`,color:`#fff`}:null},String(tp.name||`T`).slice(0,1)),
+    fmtH(`b`,null,tp.name||`Template ${tp.id}`),tp.id===t&&fmtH(`em`,null,`Selected`),
+    fmtH(`div`,null,fmtH(`button`,{type:`button`,onClick:()=>show(tp.id),"data-testid":`fmt-tpl-preview-${tp.id}`},`Preview`),tp.id!==t&&fmtH(`button`,{type:`button`,className:`use`,onClick:()=>n(tp)},`Choose`)))))),
   fmtH(`div`,{className:full?`fmt-studio-frame full`:`fmt-studio-frame`},
-   full&&fmtH(`button`,{type:`button`,className:`fmt-studio-close`,onClick:()=>setFull(!1),"aria-label":`Close full screen`},`Close`),
-   fmtH(`iframe`,{ref,src,title:`Theme studio`,className:`fmt-studio-iframe`,"data-testid":`fmt-studio-frame`})))}
+   // Same children in both states (Close is only hidden), so opening full
+   // screen never remounts, and so reloads, the iframe.
+   fmtH(`iframe`,{ref,src,title:`Theme studio`,className:`fmt-studio-iframe`,"data-testid":`fmt-studio-frame`}),
+   fmtH(`button`,{type:`button`,className:`fmt-studio-close`,hidden:!full,onClick:()=>setFull(!1),"aria-label":`Close full screen`},`Close`)))}
 
 // ---- standalone page: /theme-studio ------------------------------------------
 function FmtThemeStudioPage(){
@@ -58,7 +75,7 @@ function FmtCommandCenter({user:u}){
  let platform=d&&d.scope&&d.scope.is_platform_wide;
  let kpi=(label,val,sub,test)=>fmtH(`div`,{className:`fmt-kpi`,"data-testid":test},fmtH(`span`,null,label),fmtH(`b`,null,sum.isLoading?`…`:val),sub&&fmtH(`small`,null,sub));
  let tCount=tix.data&&tix.data.meta?tix.data.meta.total:tix.data&&tix.data.data?tix.data.data.length:null;
- let acts=[[`/flights`,`New booking`,`Search and book for a customer`],[`/reports`,`Bookings & reports`,`Every booking, refunds, exports`],[`/markup-rules`,`Margins`,`Markup rules by service`],[`/commission-rules`,`Commissions`,`What partners earn`],[`/tenants`,`Partners`,`White-label, agents, API`],[`/theme-studio`,`Theme studio`,`Preview storefront templates`],[`/partner-finance`,`Partner finance`,`Balances and invoices`],[`/support-tickets`,`Support`,`Customer and partner tickets`]].filter(a=>u.role!==`agent`||[`/flights`,`/reports`,`/support-tickets`].includes(a[0]));
+ let acts=[[`/flights`,`New booking`,`Search and book for a customer`],[`/reports`,`Bookings & reports`,`Every booking, refunds, exports`],[`/markup-rules`,`Margins`,`Markup rules by service`],[`/commission-rules`,`Commissions`,`What partners earn`],[`/tenants`,`Partners`,`White-label, agents, API`],[`/analytics`,`Analytics`,`Sales, funnel, map, forecasts`],[`/bookings-desk`,`Bookings desk`,`Search, filter, act on bookings`],[`/group-desk`,`Group desk`,`Group requests for every service`],[`/ai-automation`,`AI & automation`,`Auto-ticketing, rules, ask your data`],[`/holiday-pricing`,`Holiday & group pricing`,`Seasonal, month-wise and group prices`],[`/theme-studio`,`Theme studio`,`Preview storefront templates`],[`/partner-finance`,`Partner finance`,`Balances and invoices`],[`/support-tickets`,`Support`,`Customer and partner tickets`]].filter(a=>(a[0]!==`/ai-automation`||[`super_admin`,`staff`].includes(u.role))&&(u.role!==`agent`||[`/flights`,`/reports`,`/support-tickets`,`/analytics`,`/bookings-desk`,`/group-desk`,`/holiday-pricing`].includes(a[0])));
  return fmtH(`section`,{className:`fmt-cc`,"data-testid":`fmt-command-center`},
   fmtH(`div`,{className:`fmt-cc-head`},
    fmtH(`div`,null,fmtH(`p`,{className:`fmt-cc-date`},new Date().toLocaleDateString(`en-IN`,{weekday:`long`,day:`numeric`,month:`long`})),fmtH(`h1`,null,`${greet}, ${String(u.name||``).split(` `)[0]}`),fmtH(`p`,{className:`fmt-muted`},platform?`Here is how the whole platform is doing.`:`Here is how your business is doing.`)),

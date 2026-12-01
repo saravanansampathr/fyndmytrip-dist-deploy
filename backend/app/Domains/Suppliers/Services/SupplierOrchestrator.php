@@ -389,6 +389,14 @@ class SupplierOrchestrator
         return $adapter->confirmBooking($supplierBookingRef, $credentials);
     }
 
+    /** The supplier's own view of a booking (used to check if it was ticketed after all). */
+    public function retrieve(Tenant $tenant, string $supplierCode, string $supplierBookingRef): array
+    {
+        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
+
+        return $adapter->retrieveBooking($supplierBookingRef, $credentials);
+    }
+
     public function cancel(Tenant $tenant, string $supplierCode, string $supplierBookingRef): bool
     {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);

@@ -178,5 +178,6 @@ export function monogram(name) {
   const n = String(name || '?');
   const ini = n.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n[0];
   let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `<div class="thumb k-mono" style="--h:${h}" aria-hidden="true">${esc(ini)}</div>`;
+  // A logo-sized tail-fin tile: same colour for the same carrier everywhere.
+  return `<div class="thumb k-mono" style="--h:${h}" aria-hidden="true"><span>${esc(ini)}</span></div>`;
 }

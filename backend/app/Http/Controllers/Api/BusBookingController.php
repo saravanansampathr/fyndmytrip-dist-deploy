@@ -126,6 +126,7 @@ class BusBookingController extends Controller
                 'currency' => $item->currency,
                 'status' => Booking::STATUS_TICKETED,
                 'metadata' => [
+                    'group_pricing' => $pricing['group_pricing'] ?? null,
                     'inventory_item_id' => $item->id,
                     'operator_name' => $item->operator_name,
                     'bus_type' => $item->bus_type,
@@ -660,6 +661,7 @@ class BusBookingController extends Controller
             // for a real-flow booking renders identically to one created by
             // the legacy store() tool above instead of showing blanks.
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'operator_name' => $segment['carrier_or_provider'] ?? null,
                 'bus_type' => $segment['bus_type'] ?? $segment['fare_basis'] ?? null,
                 'origin' => $segment['origin'] ?? null,

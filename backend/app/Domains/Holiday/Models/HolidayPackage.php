@@ -41,6 +41,17 @@ class HolidayPackage extends Model
 
     public const DEFAULT_MARKUP_PERCENT = '10.00';
 
+    /** How the package is priced — see HolidayPricing. */
+    public const PRICING_FIXED = 'fixed';
+
+    public const PRICING_MONTHLY = 'monthly';
+
+    public const PRICING_SEASONAL = 'seasonal';
+
+    public const PRICING_DEPARTURES = 'departures';
+
+    public const PRICING_MODES = [self::PRICING_FIXED, self::PRICING_MONTHLY, self::PRICING_SEASONAL, self::PRICING_DEPARTURES];
+
     protected $fillable = [
         'tenant_id',
         'share_on_platform_site',
@@ -66,6 +77,7 @@ class HolidayPackage extends Model
         'net_price',
         'markup_percent',
         'sell_price',
+        'pricing_mode',
         'currency',
         'inclusions',
         'exclusions',
@@ -94,6 +106,10 @@ class HolidayPackage extends Model
         static::creating(function (self $package) {
             if (empty($package->status)) {
                 $package->status = self::STATUS_DRAFT;
+            }
+
+            if (empty($package->pricing_mode)) {
+                $package->pricing_mode = self::PRICING_FIXED;
             }
 
             if (empty($package->markup_percent)) {
@@ -222,6 +238,16 @@ class HolidayPackage extends Model
     public function priceTiers(): HasMany
     {
         return $this->hasMany(HolidayPackagePriceTier::class);
+    }
+
+    public function rates(): HasMany
+    {
+        return $this->hasMany(HolidayPackageRate::class)->orderBy('rate_type')->orderBy('start_date')->orderBy('year')->orderBy('month');
+    }
+
+    public function priceChanges(): HasMany
+    {
+        return $this->hasMany(HolidayPackagePriceChange::class)->orderByDesc('id');
     }
 
     public function media(): HasMany

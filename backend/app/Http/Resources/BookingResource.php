@@ -50,6 +50,7 @@ class BookingResource extends JsonResource
             'passenger_count' => $this->passenger_count,
             'contact_email' => $this->contact_email,
             'contact_phone' => $this->contact_phone,
+            'created_at' => $this->created_at?->toIso8601String(),
             'segments' => $this->whenLoaded('segments'),
             'passengers' => $this->whenLoaded('passengers'),
             'ancillaries' => $this->whenLoaded('ancillaries'),

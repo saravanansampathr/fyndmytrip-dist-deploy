@@ -7,15 +7,16 @@ import { payMarks } from './kit.js';
 export function header(ctx) {
   const v = ctx.t.layout.header;
   const b = ctx.brand;
-  const logo = `<a class="logo" href="#/">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : `<span class="logo-mark">${esc((b.name || 'F')[0])}</span>`}<span class="logo-name">${esc(b.name)}</span></a>`;
+  const logo = `<a class="logo" href="#/" title="${esc(b.name)}">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : `<span class="logo-mark">${esc((b.name || 'F')[0])}</span>`}<span class="logo-name">${esc(b.name)}</span></a>`;
   const svcLinks = ORDER.map((k) => `<a class="nav-svc ${ctx.svc === k ? 'on' : ''}" href="#/?s=${k}" data-svc="${k}">${icon(SERVICES[k].icon, 18)}<span>${SERVICES[k].label}</span></a>`).join('');
   const u = auth.member;
   const account = u
-    ? `<span class="acct">${icon('user', 18)}<span>${esc(u.name.split(' ')[0])}</span><button class="link" data-act="logout">Sign out</button></span>`
-    : `<a class="acct" href="#/login">${icon('user', 18)}<span>Sign in</span></a>`;
+    ? `<span class="acct"><span class="acct-av" aria-hidden="true">${esc((u.name || '?')[0].toUpperCase())}</span><span class="acct-name">${esc(u.name.split(' ')[0])}</span><button class="link acct-out" data-act="logout">Sign out</button></span>`
+    : `<a class="acct" href="#/login" aria-label="Sign in">${icon('user', 18)}<span class="acct-name">Sign in</span></a>`;
   const help = `<span class="help">${esc(b.support_phone || '+91 80 4000 0000')} · ${esc(b.support_email || 'support@' + (b.domain || 'fyndmytrip.com'))}</span>`;
   const curs = Object.keys(fx.rates);
-  const tpl = `<a class="nav-link" href="#/templates">Templates</a>` + (curs.length > 1 ? `<select class="cur-select" data-cur aria-label="Currency">${curs.map((c) => `<option value="${c}" ${c === fx.cur ? 'selected' : ''}>${c}</option>`).join('')}</select>` : '');
+  // Customers never see the template gallery link; partners use the Theme studio.
+  const tpl = (curs.length > 1 ? `<select class="cur-select" data-cur aria-label="Currency">${curs.map((c) => `<option value="${c}" ${c === fx.cur ? 'selected' : ''}>${c}</option>`).join('')}</select>` : '');
   switch (v) {
     case 'centered':
       return `<header class="hdr hdr-centered"><div class="wrap hdr-top">${account}${logo}${tpl}</div><nav class="wrap svc-nav">${svcLinks}</nav></header>`;
@@ -44,7 +45,7 @@ function footerInner(ctx) {
   const b = ctx.brand;
   const year = new Date().getFullYear();
   const cols = `<div><h4>Book</h4>${ORDER.map((k) => `<a href="#/?s=${k}">${SERVICES[k].label}</a>`).join('')}</div>
-    <div><h4>Help</h4><a href="#/login">My account</a><a href="#/templates">Storefront templates</a><span>${esc(b.support_email || 'support@fyndmytrip.com')}</span></div>
+    <div><h4>Help</h4><a href="#/login">My account</a><span>${esc(b.support_email || 'support@fyndmytrip.com')}</span></div>
     <div><h4>Pay with</h4><span>Cards · UPI · Net banking · Wallet</span><span>${icon('lock', 16)} Secure checkout</span></div>`;
   const copy = `© ${year} ${esc(b.name)}`;
   switch (v) {

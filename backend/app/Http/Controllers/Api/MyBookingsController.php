@@ -147,7 +147,7 @@ class MyBookingsController extends Controller
     }
 
     /** A one-line, module-appropriate description for the list row. */
-    protected function summaryFor(Booking $booking): string
+    public function summaryFor(Booking $booking): string
     {
         $meta = $booking->metadata ?? [];
 
@@ -173,7 +173,7 @@ class MyBookingsController extends Controller
      * a precomputed 'nights' for hotel bookings (see HotelBookingController)
      * — reused here rather than recomputed.
      */
-    protected function travelSummaryFor(Booking $booking): array
+    public function travelSummaryFor(Booking $booking): array
     {
         $meta = $booking->metadata ?? [];
         $start = $booking->travel_date_start;
@@ -236,7 +236,7 @@ class MyBookingsController extends Controller
     }
 
     /** Which downloadable PDF (if any) applies to this booking's module. */
-    protected function pdfUrlFor(Booking $booking): ?string
+    public function pdfUrlFor(Booking $booking): ?string
     {
         $meta = $booking->metadata ?? [];
 
@@ -270,7 +270,7 @@ class MyBookingsController extends Controller
      * opened, so a booking ticketed and later cancelled by an unusual
      * path may simply be missing the link here without being wrong.
      */
-    protected function invoiceUrlFor(Booking $booking): ?string
+    public function invoiceUrlFor(Booking $booking): ?string
     {
         $eligible = [Booking::STATUS_TICKETED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED];
 

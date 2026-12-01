@@ -174,6 +174,17 @@ async function frameReady(frame, sel) {
     const before = await fetch(`${API}/api/tenants/${wl.id}/whitelabel`, { headers: { Accept: 'application/json', Authorization: 'Bearer ' + login.token } }).then((r) => r.json()).catch(() => ({}));
     const target = TEMPLATES.find((t) => t.id !== (before.data || before).template_id && t.id > 1);
     await frame.locator(`.st-item[data-id="${target.id}"]`).click();
+    // Full-screen preview before choosing: overlay + the studio's own full-screen layout, same iframe (no reload).
+    const iframeBefore = await p.locator('[data-testid=fmt-studio-picker] iframe').elementHandle();
+    await p.getByTestId('fmt-studio-full').click(); await p.waitForTimeout(800);
+    const fullOn = await p.locator('.fmt-studio-frame.full').count() === 1;
+    const studioFocus = await frame.locator('html.st-focus').count() === 1 && !(await frame.locator('.st-side').isVisible().catch(() => false));
+    const sameFrame = await iframeBefore.evaluate((el) => el.isConnected);
+    check('Preview full screen: overlay, studio in full-screen layout, no reload', fullOn && studioFocus && sameFrame, JSON.stringify({ fullOn, studioFocus, sameFrame }));
+    await frame.locator('[data-device=phone]').click(); await frame.locator('[data-page=payment]').click(); await p.waitForTimeout(600);
+    check('full screen: phone payment page shown', await frame.locator('#st-ph').isVisible() && await frame.locator('#st-ph').evaluate((f) => /#\/payment\//.test(f.contentWindow.location.href)));
+    await frame.locator('#st-focus').click(); await p.waitForTimeout(600);
+    check('Exit full screen closes the overlay', await p.locator('.fmt-studio-frame.full').count() === 0 && await frame.locator('html.st-focus').count() === 0);
     await frame.locator('#st-use').click(); await p.waitForTimeout(500);
     check('"Use this template" picks it in the settings form', /Current: /.test(await p.locator('.fmt-studio-bar b').textContent()) && (await p.locator('.fmt-studio-bar b').textContent()).includes(target.name), await p.locator('.fmt-studio-bar b').textContent());
     const save = p.locator('button[type=submit], button:has-text("Save")').filter({ visible: true }).last();
