@@ -113,6 +113,21 @@ class BrandSignInTest extends TestCase
         $this->login('staff@fmt.test', [])->assertOk();
     }
 
+    public function test_unknown_site_gets_the_master_rules(): void
+    {
+        $this->createUserForTenant($this->master, User::ROLE_CUSTOMER, ['email' => 'fmt@cust.test']);
+        $this->createUserForTenant($this->acme, User::ROLE_CUSTOMER, ['email' => 'acme@cust.test']);
+        $this->createUserForTenant($this->acmeAgency, User::ROLE_AGENT, ['email' => 'agent@acme.test']);
+        $unknown = ['X-Storefront-Host' => 'nosuchsite.fyndmytrip.com', 'X-Client' => 'fyndmytrip-app/1'];
+
+        $this->login('acme@cust.test', $unknown)->assertStatus(422);
+        $this->login('agent@acme.test', $unknown)->assertStatus(422);
+        $this->login('fmt@cust.test', $unknown)->assertOk();
+        $token = User::query()->where('email', 'agent@acme.test')->first()->issueApiToken();
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders()->withHeaders($unknown + ['Authorization' => 'Bearer '.$token])->getJson('/api/auth/me')->assertStatus(401);
+    }
+
     public function test_tenant_uuid_cannot_cross_brands(): void
     {
         $this->createUserForTenant($this->master, User::ROLE_CUSTOMER, ['email' => 'fmt@cust.test']);
