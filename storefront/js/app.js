@@ -11,6 +11,7 @@ import * as pages from './pages.js';
 import { pageSeo } from './ota.js';
 import { PREVIEW, seedPreview, previewBrand } from './preview.js';
 
+const cleanBrand = (n) => String(n || 'FyndMyTrip').replace(/\s*\((master|default)\)\s*$/i, '').trim() || 'FyndMyTrip';
 const ctx = { t: null, brand: { name: 'FyndMyTrip' }, svc: 'flight', query: {}, id: null };
 
 function parseHash() {
@@ -55,6 +56,8 @@ async function boot() {
   if (PREVIEW) { seedPreview(store); document.documentElement.dataset.preview = '1'; }
   try { const r = await api('GET', '/whitelabel/current'); ctx.brand = r.data || ctx.brand; } catch { /* API down: still render */ }
   if (PREVIEW) ctx.brand = previewBrand(ctx.brand);
+  // The master account is stored as "FyndMyTrip (Master)"; customers see the brand only.
+  ctx.brand = { ...ctx.brand, name: cleanBrand(ctx.brand.name) };
   try {
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* old browser */ }
     const r = (await api('GET', '/currency-rates', { tz })).data;

@@ -18,6 +18,8 @@
 #  15. Agent quotations (build from live fares, markup, client link, accept)
 #  16. Reviews (rate finished trips, moderation, package page) and wishlist (save, price drop)
 #  14. Holiday & group pricing: seasonal/departure prices, price history, group prices, 10-traveller booking, group quote, website
+#  14. Storefront layout audit: every template x journey page on desktop + phone (no sideways
+#      scroll, nothing cut off, no broken images, checkout bar never covers a field)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -61,3 +63,4 @@ echo "== agent quotations (live fares, markup, client link, accept)"; CACHE_STOR
 echo "== reviews and wishlist (rate trips, moderation, package page, price drop)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; PKG_SLUG=$(cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/reviews_seed.php")") BACKEND_DIR="$BACKEND_DIR" E2E_DB="$E2E_DB" node "$ROOT/e2e/ui_reviews_e2e.js"
 echo "== AI & automation (insights, forecast, auto-ticketing, workflows, ask your data, optional AI)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/ai_automation_seed.php")" >/dev/null); node "$ROOT/e2e/ui_ai_automation_e2e.js"
 echo "== holiday & group pricing (dated prices, price history, group prices, group quotes, website)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_holiday_group_pricing_e2e.js"
+echo "== storefront layout audit (every template x journey page, desktop + phone)"; SF_URL="$SF_URL" node "$ROOT/e2e/layout_audit_e2e.js"
