@@ -52,7 +52,7 @@ class AnalyticsController extends Controller
 
         // ---- one pass over the bookings in the period -----------------------
         $cols = ['id', 'tenant_id', 'module', 'channel', 'status', 'supplier_code', 'created_by_user_id', 'total_amount', 'markup_amount',
-            'commission_amount', 'discount_amount', 'supplier_net_amount', 'passenger_count', 'is_international', 'travel_date_start', 'created_at', 'contact_email'];
+            'commission_amount', 'discount_amount', 'loyalty_discount', 'supplier_net_amount', 'passenger_count', 'is_international', 'travel_date_start', 'created_at', 'contact_email'];
         $k = $this->kpiZero();
         $series = $this->buckets($from, $to, $grain);
         $by = ['module' => [], 'status' => [], 'channel' => [], 'supplier' => [], 'user' => [], 'tenant' => []];
@@ -66,7 +66,7 @@ class AnalyticsController extends Controller
         foreach ($base()->whereBetween('created_at', [$from, $to])->select($cols)->orderBy('id')->cursor() as $b) {
             $paid = ! in_array($b->status, self::UNPAID, true);
             $amt = $paid ? (float) $b->total_amount : 0.0;
-            $profit = $paid ? (float) $b->markup_amount - (float) $b->commission_amount - (float) $b->discount_amount : 0.0;
+            $profit = $paid ? (float) $b->markup_amount - (float) $b->commission_amount - (float) $b->discount_amount - (float) $b->loyalty_discount : 0.0;
             $this->addKpi($k, $b, $paid, $amt, $profit);
             if ($paid && $b->contact_email) {
                 $customers[strtolower($b->contact_email)] = true;
@@ -118,7 +118,7 @@ class AnalyticsController extends Controller
         $p = $this->kpiZero();
         foreach ($base()->whereBetween('created_at', [$prevFrom, $prevTo])->select($cols)->cursor() as $b) {
             $paid = ! in_array($b->status, self::UNPAID, true);
-            $this->addKpi($p, $b, $paid, $paid ? (float) $b->total_amount : 0.0, $paid ? (float) $b->markup_amount - (float) $b->commission_amount - (float) $b->discount_amount : 0.0);
+            $this->addKpi($p, $b, $paid, $paid ? (float) $b->total_amount : 0.0, $paid ? (float) $b->markup_amount - (float) $b->commission_amount - (float) $b->discount_amount - (float) $b->loyalty_discount : 0.0);
         }
         $prevByModule = $base()->whereBetween('created_at', [$prevFrom, $prevTo])->whereNotIn('status', self::UNPAID)
             ->selectRaw('module, COALESCE(SUM(total_amount),0) as sales')->groupBy('module')->pluck('sales', 'module');

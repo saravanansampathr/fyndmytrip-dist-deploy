@@ -277,6 +277,14 @@ Route::middleware('tenant')->group(function () {
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
         Route::post('/loyalty/redeem', [\App\Http\Controllers\Api\LoyaltyController::class, 'redeem'])->middleware('throttle:10,1');
+        Route::get('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'bookingOptions'])->whereNumber('booking');
+        Route::put('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'applyToBooking'])->whereNumber('booking')->middleware(['throttle:30,1', 'booking.lock']);
+        Route::delete('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'applyToBooking'])->whereNumber('booking')->middleware('booking.lock');
+        Route::get('/loyalty/programme', [\App\Http\Controllers\Api\LoyaltyController::class, 'programme']);
+        Route::put('/loyalty/programme', [\App\Http\Controllers\Api\LoyaltyController::class, 'updateProgramme']);
+        Route::get('/admin/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminOverview']);
+        Route::get('/admin/loyalty/customers', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminCustomers']);
+        Route::post('/admin/loyalty/adjust', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminAdjust'])->middleware('throttle:60,1');
         Route::get('/fare-alerts', [\App\Http\Controllers\Api\FareAlertController::class, 'index']);
         Route::post('/fare-alerts', [\App\Http\Controllers\Api\FareAlertController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('/fare-alerts/{id}', [\App\Http\Controllers\Api\FareAlertController::class, 'destroy'])->whereNumber('id');

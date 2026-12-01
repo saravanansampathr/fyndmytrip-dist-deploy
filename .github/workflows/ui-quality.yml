@@ -58,7 +58,14 @@ jobs:
         working-directory: e2e/ux
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          # Ubuntu's package mirror sometimes times out on the font packages;
+          # retry instead of failing the whole run on a network blip.
+          for i in 1 2 3 4; do
+            npx playwright install --with-deps chromium && break
+            [ "$i" = 4 ] && exit 1
+            echo "Browser install failed (try $i), retrying in $((i * 20))s"; sleep $((i * 20))
+            sudo apt-get update -o Acquire::Retries=5 || true
+          done
 
       - name: Backend tests
         working-directory: backend

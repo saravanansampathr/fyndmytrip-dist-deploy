@@ -57,19 +57,21 @@ class BusinessReportsController extends Controller
                 'margin' => round($margin, 2),
                 'gst_on_margin' => round($tax, 2),
                 'discount' => round((float) $b->discount_amount, 2),
+                // Loyalty points customers used to pay: a cost, like a coupon.
+                'points_discount' => round((float) $b->loyalty_discount, 2),
                 'commission_paid' => round((float) $b->commission_amount, 2),
-                'net_profit' => round($margin - $tax - (float) $b->commission_amount - (float) $b->discount_amount, 2),
+                'net_profit' => round($margin - $tax - (float) $b->commission_amount - (float) $b->discount_amount - (float) $b->loyalty_discount, 2),
             ];
         });
 
         if ($group !== 'booking') {
             $key = ['agent' => 'agent', 'partner' => 'partner', 'supplier' => 'supplier', 'service' => 'service', 'month' => 'date'][$group];
             $rows = $rows->groupBy(fn ($r) => $group === 'month' ? substr((string) $r['date'], 0, 7) : ($r[$key] ?? '—'))
-                ->map(fn (Collection $g, $k) => ['group' => $k ?: '—', 'bookings' => $g->count()] + $this->sum($g, ['sale', 'supplier_cost', 'margin', 'gst_on_margin', 'discount', 'commission_paid', 'net_profit']))
+                ->map(fn (Collection $g, $k) => ['group' => $k ?: '—', 'bookings' => $g->count()] + $this->sum($g, ['sale', 'supplier_cost', 'margin', 'gst_on_margin', 'discount', 'points_discount', 'commission_paid', 'net_profit']))
                 ->sortByDesc('sale')->values();
         }
 
-        $totals = ['bookings' => $bookings->count()] + $this->sum($group === 'booking' ? $rows : $rows, ['sale', 'supplier_cost', 'margin', 'gst_on_margin', 'discount', 'commission_paid', 'net_profit']);
+        $totals = ['bookings' => $bookings->count()] + $this->sum($group === 'booking' ? $rows : $rows, ['sale', 'supplier_cost', 'margin', 'gst_on_margin', 'discount', 'points_discount', 'commission_paid', 'net_profit']);
 
         return $this->respond($request, "profit-{$group}", $rows, $totals);
     }

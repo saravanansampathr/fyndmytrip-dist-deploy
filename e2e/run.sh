@@ -23,7 +23,8 @@
 #  15. Portal layout: admin, partner and customer pages on desktop + phone (pills and buttons on
 #      one line, tables fit, sidebar and side panels scroll, long tables scroll in their card)
 #  16. White-label mobile apps page (partner app branding, store details, checklist, admin store steps)
-#  17. Service pages: one menu after login, landing page per service, hotel/bus cards, holiday photos, steppers
+#  17. Loyalty points (admin per-service programme, points at checkout, my rewards, partner page, storefront)
+#  18. Service pages: one menu after login, landing page per service, hotel/bus cards, holiday photos, steppers
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -70,4 +71,5 @@ echo "== holiday & group pricing (dated prices, price history, group prices, gro
 echo "== storefront layout audit (every template x journey page, desktop + phone)"; SF_URL="$SF_URL" node "$ROOT/e2e/layout_audit_e2e.js"
 echo "== portal layout (text stays in its box, sidebar and side panels scroll, long tables scroll in their card)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/portal_layout_e2e.js"
 echo "== white-label mobile apps (partner branding, icon checks, store details, checklist, send for build, admin steps)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan tinker --execute="$(cat "$ROOT/e2e/mobile_apps_seed.php")" >/dev/null); node "$ROOT/e2e/ui_mobile_apps_e2e.js"
+echo "== loyalty points (admin per-service programme, points at checkout, my rewards, partner programme, storefront)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_loyalty_e2e.js"
 echo "== service pages (one menu, landing per service, hotel/bus cards, holiday photos, steppers desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/service_pages_e2e.js"

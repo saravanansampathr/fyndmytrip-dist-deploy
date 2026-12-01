@@ -470,3 +470,12 @@ input:focus,select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .ota-date.is-on{color:var(--primary);box-shadow:inset 0 -3px 0 var(--primary)}
 .ota-date.is-on small{color:#047857;font-weight:700}
 @media (max-width:640px){input:not([type=checkbox]):not([type=radio]),select{font-size:16px}}
+/* Loyalty points at checkout */
+.pts-box{margin:12px 0;padding:12px;border:1px dashed color-mix(in srgb,var(--primary,#0b6) 45%,transparent);border-radius:var(--radius,8px);background:color-mix(in srgb,var(--primary,#0b6) 5%,transparent);display:grid;gap:8px}
+.pts-box.off{border-style:solid;border-color:var(--line,#e5e7eb);background:none}
+.pts-box p{margin:0}
+.pts-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pts-head span{margin-left:auto}
+.pts-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pts-row input{width:9rem;max-width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line,#d1d5db);border-radius:var(--radius,8px);font:inherit}
+.pts-row .link{font-weight:600;text-decoration:underline;background:none;border:0;color:inherit;cursor:pointer}
+.pts-ok{color:var(--success,#047857);display:flex;gap:6px;align-items:center}
+.pts-earn{display:flex;gap:6px;align-items:flex-start;font-size:13px;margin:8px 0;color:var(--muted,#555)}.pts-earn b{color:var(--text,#111)}

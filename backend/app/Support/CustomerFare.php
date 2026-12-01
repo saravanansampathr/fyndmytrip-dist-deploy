@@ -142,6 +142,10 @@ class CustomerFare
         if ($discount > 0) {
             $rows[] = ['label' => 'Discount', 'amount' => -round($discount, 2)];
         }
+        $points = (float) $booking->loyalty_discount;
+        if ($points > 0) {
+            $rows[] = ['label' => 'Loyalty points ('.number_format((int) $booking->loyalty_points_used).')', 'amount' => -round($points, 2)];
+        }
         $tcs = (float) ($booking->metadata['tcs_amount'] ?? 0);
         if ($tcs > 0) {
             $rows[] = ['label' => 'TCS u/s 206C(1G)', 'amount' => round($tcs, 2)];

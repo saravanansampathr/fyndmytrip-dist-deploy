@@ -115,13 +115,37 @@ class SettingsService
             // leaves those alone).
             'roles' => ['customised' => []],
             'loyalty' => [
-                // Customers earn points on completed bookings and turn them
-                // into wallet money. Off until the business switches it on.
+                // Customers (B2C, on our site, a white-label site or the app)
+                // earn points after their trip and use them at checkout. Off
+                // until the business switches it on. See LoyaltyService.
                 'enabled' => false,
-                'points_per_100' => 1,
+                // Money value of one point, in the base currency (INR).
                 'point_value' => 0.25,
                 'min_redeem_points' => 200,
                 'expiry_months' => 12,
+                // 'trip_completed': points arrive earn_delay_days after the
+                // trip ends (daily job). 'booking_confirmed': as soon as the
+                // booking is ticketed / confirmed.
+                'earn_when' => 'trip_completed',
+                'earn_delay_days' => 1,
+                // Use points to pay part of a booking (capped per service).
+                'redeem_at_checkout' => true,
+                // Also let customers move points into their wallet.
+                'wallet_transfer' => false,
+                // Per service: earn_percent = % of the amount paid given back
+                // as points (0.25 % = 1 point per ₹100 at ₹0.25 a point);
+                // max_redeem_percent = most of a booking points may pay.
+                'services' => array_combine($services, array_map(fn ($s) => [
+                    'enabled' => true,
+                    'earn_percent' => in_array($s, ['hotel', 'holiday'], true) ? 0.5 : 0.25,
+                    'max_redeem_percent' => 20,
+                ], $services)),
+                // Bonus campaigns, e.g. 2x points on holidays for a sale:
+                // [{name, multiplier, services: [] (empty = all), starts_on, ends_on, enabled}]
+                'campaigns' => [],
+                // White-label partners may run their own programme (their
+                // settings, their customers) instead of FyndMyTrip's.
+                'partners_may_run_own' => true,
                 'referral' => [
                     'enabled' => false,
                     'referrer_points' => 500,

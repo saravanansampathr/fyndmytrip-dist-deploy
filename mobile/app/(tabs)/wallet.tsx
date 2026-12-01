@@ -12,6 +12,7 @@ import { WEBSITE_URL } from '../../src/config';
 import { Button, Empty, Skeleton } from '../../src/components/ui';
 import { TabHeader } from '../../src/components/Header';
 import { C, elevate } from '../../src/theme';
+import { PointsSummary, isCustomer } from '../../src/components/Points';
 
 // Ledger amounts are positive; entry_type ('credit' / 'debit') gives the sign.
 const credit = (e: any) => String(e.entry_type).toLowerCase() === 'credit';
@@ -60,6 +61,7 @@ export default function Wallet() {
                 </View>
               ) : <Text style={[st.bl, { marginTop: 10 }]}>Refunds from cancelled bookings are added here.</Text>}
             </View>
+            {isCustomer(user) ? <PointsSummary key={user?.id} /> : null}
             {partner ? <Button kind="ghost" icon="add-circle-outline" title="Top up in partner portal" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} style={{ marginTop: 12 }} /> : null}
             <Text style={st.h}>Transactions</Text>
             {rows === null ? <Skeleton h={60} r={14} /> : null}

@@ -378,11 +378,14 @@ export async function payment(root, ctx) {
   if (booking.status !== 'held') { go(`#/done/${ctx.svc}/${ctx.id}`); return; }
   let wallet = null;
   if (auth.member) { try { wallet = (await api('GET', '/wallet')).data; } catch { /* no wallet */ } }
+  // Loyalty points: how many this booking may use (capped per service in admin) and what it earns.
+  let pts = null;
+  if (auth.member) { try { pts = (await api('GET', `/loyalty/bookings/${ctx.id}`)).data; } catch { /* points off */ } }
   const total = Number(booking.total_amount);
   const bal = wallet ? Number(wallet.balance ?? wallet.available_balance ?? 0) : 0;
   const methods = Object.keys(METHODS).filter((m) => m !== 'fmt_wallet' || (wallet && !booking.is_international && bal >= total));
   const offer = saved?.offer;
-  const sum = `<div class="pay-sum"><h3>Booking summary</h3><p><b>${esc(offer ? svc.title(offer) : svc.label)}</b></p><dl><dt>Booking ID</dt><dd>${esc(booking.booking_code || booking.booking_reference)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(booking.travel_date_start || ''))}</dd><dt>Travellers</dt><dd>${booking.passenger_count}</dd><dt>Base fare</dt><dd>${money(booking.gross_amount, booking.currency)}</dd>${Number(booking.extras_amount) ? `<dt>Extras</dt><dd>${money(booking.extras_amount)}</dd>` : ''}${Number(booking.discount_amount) ? `<dt>Discount</dt><dd>−${money(booking.discount_amount)}</dd>` : ''}<dt class="tot">Total payable</dt><dd class="tot">${money(total, booking.currency)}</dd></dl>${wallet ? `<p class="muted small">Wallet balance: ${money(bal)}</p>` : ''}${trust()}</div>`;
+  const sum = `<div class="pay-sum"><h3>Booking summary</h3><p><b>${esc(offer ? svc.title(offer) : svc.label)}</b></p><dl><dt>Booking ID</dt><dd>${esc(booking.booking_code || booking.booking_reference)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(booking.travel_date_start || ''))}</dd><dt>Travellers</dt><dd>${booking.passenger_count}</dd><dt>Base fare</dt><dd>${money(booking.gross_amount, booking.currency)}</dd>${Number(booking.extras_amount) ? `<dt>Extras</dt><dd>${money(booking.extras_amount)}</dd>` : ''}${Number(booking.discount_amount) ? `<dt>Discount</dt><dd>−${money(booking.discount_amount)}</dd>` : ''}${Number(booking.loyalty_discount) ? `<dt>Points used (${Number(booking.loyalty_points_used).toLocaleString('en-IN')})</dt><dd>−${money(booking.loyalty_discount)}</dd>` : ''}<dt class="tot">Total payable</dt><dd class="tot">${money(total, booking.currency)}</dd></dl>${wallet ? `<p class="muted small">Wallet balance: ${money(bal)}</p>` : ''}${pointsBox(pts)}${trust()}</div>`;
   const opt = (m, type) => { const [l, ic, d] = METHODS[m]; return type === 'radio' ? `<label class="pm"><input type="radio" name="pm" value="${m}">${icon(ic, 22)}<span><b>${l}</b><small>${d}</small></span></label>` : `<button type="button" class="pm" data-pm="${m}">${icon(ic, type === 'tile' ? 30 : 20)}<b>${l}</b><small>${d}</small></button>`; };
   const payBtn = `<button class="btn btn-primary btn-lg btn-pay ota-cta" data-pay disabled>${icon('lock', 18)} Pay ${money(total, booking.currency)}</button>`;
   // Guests have no wallet: offer sign-in instead (a new hold is made under the account).
@@ -406,6 +409,7 @@ export async function payment(root, ctx) {
   root.querySelectorAll('input[name=pm]').forEach((r) => r.addEventListener('change', () => choose(r.value)));
   root.querySelector('[data-pm-select]')?.addEventListener('change', (e) => choose(e.target.value));
   payBtnEl?.addEventListener('click', () => pay(payBtnEl));
+  bindPoints(root, ctx, pts);
   root.querySelector('[data-wallet-login]')?.addEventListener('click', () => { toast('Sign in below, then continue to pay with your wallet.'); go(`#/travellers/${ctx.svc}`); });
   async function pay(btn) {
     if (!chosen) return;
@@ -423,6 +427,40 @@ export async function payment(root, ctx) {
   }
 }
 
+// Use points at checkout, and what this booking earns. Shown only to signed-in customers.
+function pointsBox(p) {
+  if (!p) return '';
+  const n = (v) => Number(v || 0).toLocaleString('en-IN');
+  const earn = p.earn && p.earn.points > 0 ? `<p class="pts-earn" data-pts-earn>${icon('star', 16)} <span>You'll earn <b>${n(p.earn.points)} points</b> ${p.earn.when === 'trip_completed' ? 'after your trip' : 'when this booking is confirmed'}${p.earn.campaign ? ` (${esc(p.earn.campaign)}, ${p.earn.multiplier}x)` : ''}.</span></p>` : '';
+  if (!p.available && !p.applied_points) return p.balance > 0 && p.reason ? `<div class="pts-box off"><p class="small muted">${icon('star', 14)} You have ${n(p.balance)} points. ${esc(p.reason)}</p></div>${earn}` : earn;
+  const val = p.applied_points || p.max_points;
+  return `<div class="pts-box" data-pts><div class="pts-head">${icon('star', 18)}<b>Use your points</b><span class="muted small">${n(p.balance)} available</span></div>`
+    + `<p class="small muted">Use ${n(p.min_points)} to ${n(p.max_points)} points on this booking (up to ${p.max_percent}% of it). ${n(p.max_points)} points = ${money(p.max_amount)} off.</p>`
+    + `<div class="pts-row"><input type="number" inputmode="numeric" min="${p.min_points}" max="${p.max_points}" step="1" value="${val}" data-pts-in aria-label="Points to use"><button type="button" class="btn btn-ghost" data-pts-apply>${p.applied_points ? 'Update' : 'Apply'}</button>${p.applied_points ? '<button type="button" class="link" data-pts-remove>Remove</button>' : ''}</div>`
+    + (p.applied_points ? `<p class="pts-ok small">${icon('check', 14)} ${n(p.applied_points)} points used: ${money(p.applied_amount)} off.</p>` : '') + `</div>${earn}`;
+}
+function bindPoints(root, ctx, p) {
+  if (!p) return;
+  const box = root.querySelector('[data-pts]');
+  if (!box) return;
+  const send = async (btn, points) => {
+    busy(btn, true, points ? 'Applying…' : 'Removing…');
+    try {
+      const r = points ? await api('PUT', `/loyalty/bookings/${ctx.id}`, { points }) : await api('DELETE', `/loyalty/bookings/${ctx.id}`);
+      const saved = store.get('booking');
+      if (saved) store.set('booking', { ...saved, booking: r.data });
+      toast(r.message || 'Updated.');
+      payment(root, ctx);
+    } catch (e) { toast(e.message); busy(btn, false); }
+  };
+  box.querySelector('[data-pts-apply]')?.addEventListener('click', (e) => {
+    const v = Math.floor(Number(box.querySelector('[data-pts-in]').value));
+    if (!(v >= p.min_points && v <= p.max_points)) { toast(`Enter between ${p.min_points} and ${p.max_points} points.`); return; }
+    send(e.currentTarget, v);
+  });
+  box.querySelector('[data-pts-remove]')?.addEventListener('click', (e) => send(e.currentTarget, 0));
+}
+
 // ---------------------------------------------------------------- confirmation
 const STATUS = { ticketed: 'Ticketed', confirmed: 'Confirmed', held: 'On hold', pending: 'Pending', cancelled: 'Cancelled', failed: 'Failed' };
 const DOCS = { flight: 'ticket.pdf', hotel: 'voucher.pdf', bus: 'ticket.pdf', cab: 'voucher.pdf', cruise: 'ticket.pdf', activity: 'voucher.pdf', insurance: 'policy.pdf' };
@@ -434,7 +472,7 @@ export async function done(root, ctx) {
   const ok = ['ticketed', 'confirmed'].includes(b.status);
   const ref = b.booking_code || b.booking_reference || b.id;
   const mask = (e) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
-  root.innerHTML = `${progress(ok ? 4 : 3)}<section class="wrap narrow done"><div class="card done-card ota-done ${ok ? 'ok' : ''}"><div class="ota-done-head"><div class="done-ic">${icon(ok ? 'check' : 'lock', 40)}</div><div><h1>${ok ? 'Booking confirmed' : 'Booking ' + esc(b.status)}</h1><p class="muted">${b.contact_email ? `We've sent the details to <b>${esc(mask(b.contact_email))}</b>.` : 'Your booking details are below.'} Thank you for booking with ${esc(String(ctx.brand.name || 'us').replace(/\s*\((master|default)\)\s*$/i, ''))}.</p></div></div><dl><dt>Booking reference</dt><dd data-ref>${esc(ref)}</dd><dt>Status</dt><dd data-status data-raw="${esc(b.status)}"><span class="st-pill st-${esc(b.status)}">${esc(STATUS[b.status] || nice(b.status))}</span></dd>${b.supplier_booking_ref ? `<dt>${ctx.svc === 'flight' ? 'Airline PNR' : 'Confirmation no.'}</dt><dd>${esc(b.supplier_booking_ref)}</dd>` : ''}${(b.ticket_numbers || []).length ? `<dt>Ticket / voucher no.</dt><dd>${esc(b.ticket_numbers.join(', '))}</dd>` : ''}<dt>Amount paid</dt><dd>${money(b.total_amount, b.currency)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(b.travel_date_start || ''))}</dd></dl><div class="done-actions">${ok && DOCS[ctx.svc] ? `<button class="btn btn-primary" data-doc="${svc.base}/${b.id}/${DOCS[ctx.svc]}">Download ${DOCS[ctx.svc].replace('.pdf', '')}</button>` : ''}${ok && ctx.svc === 'flight' && b.can_hide_fare ? `<button class="btn btn-ghost" data-doc="${svc.base}/${b.id}/ticket.pdf?fare=0" data-name="ticket-no-fare.pdf">Ticket without fare</button>` : ''}${ok ? `<button class="btn btn-ghost" data-doc="/bookings/${b.id}/invoice.pdf">Download invoice</button>` : ''}<a class="btn btn-ghost" href="#/?s=${ctx.svc}">Book another</a></div>${ok ? confirmExtras(b, ctx.svc, svc.label, ctx.brand) : ''}</div></section>`;
+  root.innerHTML = `${progress(ok ? 4 : 3)}<section class="wrap narrow done"><div class="card done-card ota-done ${ok ? 'ok' : ''}"><div class="ota-done-head"><div class="done-ic">${icon(ok ? 'check' : 'lock', 40)}</div><div><h1>${ok ? 'Booking confirmed' : 'Booking ' + esc(b.status)}</h1><p class="muted">${b.contact_email ? `We've sent the details to <b>${esc(mask(b.contact_email))}</b>.` : 'Your booking details are below.'} Thank you for booking with ${esc(String(ctx.brand.name || 'us').replace(/\s*\((master|default)\)\s*$/i, ''))}.</p></div></div><dl><dt>Booking reference</dt><dd data-ref>${esc(ref)}</dd><dt>Status</dt><dd data-status data-raw="${esc(b.status)}"><span class="st-pill st-${esc(b.status)}">${esc(STATUS[b.status] || nice(b.status))}</span></dd>${b.supplier_booking_ref ? `<dt>${ctx.svc === 'flight' ? 'Airline PNR' : 'Confirmation no.'}</dt><dd>${esc(b.supplier_booking_ref)}</dd>` : ''}${(b.ticket_numbers || []).length ? `<dt>Ticket / voucher no.</dt><dd>${esc(b.ticket_numbers.join(', '))}</dd>` : ''}${Number(b.loyalty_discount) ? `<dt>Points used</dt><dd>${Number(b.loyalty_points_used).toLocaleString('en-IN')} (−${money(b.loyalty_discount)})</dd>` : ''}<dt>Amount paid</dt><dd>${money(b.total_amount, b.currency)}</dd>${ok && b.loyalty_earn && b.loyalty_earn.points > 0 ? `<dt>Points you'll earn</dt><dd data-earn>${Number(b.loyalty_earn.points).toLocaleString('en-IN')}${b.loyalty_earn.when === 'trip_completed' ? ' after your trip' : ''}</dd>` : ''}<dt>Travel date</dt><dd>${esc(fmtDate(b.travel_date_start || ''))}</dd></dl><div class="done-actions">${ok && DOCS[ctx.svc] ? `<button class="btn btn-primary" data-doc="${svc.base}/${b.id}/${DOCS[ctx.svc]}">Download ${DOCS[ctx.svc].replace('.pdf', '')}</button>` : ''}${ok && ctx.svc === 'flight' && b.can_hide_fare ? `<button class="btn btn-ghost" data-doc="${svc.base}/${b.id}/ticket.pdf?fare=0" data-name="ticket-no-fare.pdf">Ticket without fare</button>` : ''}${ok ? `<button class="btn btn-ghost" data-doc="/bookings/${b.id}/invoice.pdf">Download invoice</button>` : ''}<a class="btn btn-ghost" href="#/?s=${ctx.svc}">Book another</a></div>${ok ? confirmExtras(b, ctx.svc, svc.label, ctx.brand) : ''}</div></section>`;
   bindConfirm(root);
   root.querySelectorAll('[data-doc]').forEach((btn) => btn.addEventListener('click', async () => {
     try { const res = await api('GET', btn.dataset.doc, null, { raw: true }); const blob = await res.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = btn.dataset.name || btn.dataset.doc.split('/').pop(); a.click(); }
