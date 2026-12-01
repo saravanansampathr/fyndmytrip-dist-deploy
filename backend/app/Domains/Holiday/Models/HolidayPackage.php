@@ -3,6 +3,7 @@
 namespace App\Domains\Holiday\Models;
 
 use App\Domains\Tenancy\Models\Tenant;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -100,6 +101,41 @@ class HolidayPackage extends Model
         'terms' => 'array',
         'synced_at' => 'datetime',
     ];
+
+    /**
+     * Sample packages were seeded with Lorem Picsum links, which show a random
+     * photo (or nothing, when the service is slow or blocked). Those links, and
+     * an empty cover, are answered with our own destination artwork served by
+     * the API (public/img/destinations), so every site and app has a picture.
+     * A real photo uploaded by the admin is returned untouched.
+     */
+    public const ART_BY_SEED = [
+        'kashmir-valley' => 'kashmir', 'kerala-backwaters' => 'kerala', 'goa-beach' => 'goa',
+        'bali-island' => 'bali', 'dubai-skyline' => 'dubai', 'phuket-krabi' => 'phuket',
+        'phu-quoc-island' => 'phu-quoc', 'singapore-sentosa' => 'singapore',
+    ];
+
+    public const ART_BY_CATEGORY = [
+        'beach' => 'beach', 'hill station' => 'hills', 'backwaters' => 'kerala', 'honeymoon' => 'bali',
+        'city break' => 'city', 'family' => 'city', 'adventure' => 'hills', 'desert' => 'dubai',
+    ];
+
+    protected function coverImageUrl(): Attribute
+    {
+        return Attribute::get(function (?string $value) {
+            $value = $value !== null ? trim($value) : '';
+            if ($value !== '' && ! str_starts_with($value, 'https://picsum.photos/')) {
+                return $value;
+            }
+            $art = null;
+            if (preg_match('~picsum\.photos/seed/([^/]+)/~', $value, $m)) {
+                $art = self::ART_BY_SEED[$m[1]] ?? null;
+            }
+            $art ??= self::ART_BY_CATEGORY[strtolower((string) ($this->attributes['category'] ?? ''))] ?? 'beach';
+
+            return asset('img/destinations/'.$art.'.svg');
+        });
+    }
 
     protected static function booted(): void
     {

@@ -1,0 +1,260 @@
+/* fyndmytrip service pages layer (one menu, phone stepper, a landing page
+   per service, richer hotel/bus results and holiday detail). Spliced into the
+   compiled portal bundle by patch_service_pages.py, LAST in build_portal.sh,
+   so it can use fmtH (booking-ux), FmtServiceTabs/fmtRecentAll (ota-ui) and
+   FMT_SEO. Bundle names used: U = jsx-runtime, x = React, ft = useLocation,
+   Mn = Link, Hp = service icon ({module}).
+   Patterns are taken from how the big OTAs lay out each service (see
+   docs/service-pages.md); the design, copy and artwork are our own. Every
+   colour comes from the brand CSS variables, so white-label sites keep theirs. */
+
+// ---- which service a path belongs to -----------------------------------------
+var FMT_SVC_BY_PATH=[[`/flights`,`flight`],[`/hotels`,`hotel`],[`/buses`,`bus`],[`/cabs`,`cab`],[`/packages`,`holiday`],[`/cruises`,`cruise`],[`/activities`,`activity`],[`/insurance`,`insurance`],[`/visa`,`visa`]];
+function fmtSvcKey(p){p=p||location.pathname;for(let[a,k]of FMT_SVC_BY_PATH)if(p===a||p.startsWith(a+`/`))return k;return null}
+var FMT_ART=`/img/art/`;
+function fmtArtUrl(n){return FMT_ART+n+`.svg`}
+// Artwork for a place or a package when it has no photo of its own.
+function fmtArtFor(text,fallback){let t=String(text||``).toLowerCase(),m=[[/goa/,`goa`],[/kashmir|srinagar|gulmarg|ladakh/,`kashmir`],[/manali|shimla|munnar|ooty|darjeeling|hill|mountain/,`hills`],[/kerala|kochi|alleppey|backwater/,`kerala`],[/bali|ubud|indonesia/,`bali`],[/dubai|abu dhabi|\buae\b|emirates|desert|jaisalmer/,`dubai`],[/phuket|krabi|thailand|bangkok/,`phuket`],[/phu quoc|vietnam/,`phu-quoc`],[/singapore|sentosa/,`singapore`],[/maldives|andaman|beach|island|pondicherry/,`beach`],[/mumbai|delhi|bengaluru|chennai|hyderabad|kolkata|city|london|united kingdom|\buk\b|schengen|europe|jaipur|udaipur/,`city`]];
+ for(let[r,n]of m)if(r.test(t))return fmtArtUrl(n);return fmtArtUrl(fallback||`beach`)}
+
+// A photo that fails to load (a dead supplier or stock link) is replaced by
+// our artwork for that place instead of an empty box. Registered on window in
+// the capture phase so it runs before the older brand-tile fallback.
+(function(){try{window.addEventListener(`error`,e=>{let t=e.target;if(!t||t.tagName!==`IMG`||t.dataset.fspArt)return;
+ if(String(t.src).indexOf(FMT_ART)>=0)return;let k=fmtSvcKey()||`holiday`;t.dataset.fspArt=`1`;
+ t.src=fmtArtFor((t.alt||``)+` `+(t.closest(`[data-place]`)?.getAttribute(`data-place`)||``),{hotel:`hotel`,bus:`bus`,cab:`cab`,cruise:`cruise`,activity:`activity`,insurance:`insurance`,visa:`visa`,flight:`flight`}[k]||`beach`);
+ e.stopImmediatePropagation()},!0)}catch(_){}})();
+
+// Search requests from any service tell the landing sections to step aside
+// for the results.
+(function(){try{if(window.__fmtSvcHooked)return;window.__fmtSvcHooked=!0;let S=XMLHttpRequest.prototype.send,O=XMLHttpRequest.prototype.open;
+ XMLHttpRequest.prototype.open=function(m,u){this.__fmtS=[String(m).toUpperCase(),String(u)];return O.apply(this,arguments)};
+ XMLHttpRequest.prototype.send=function(){try{let[m,u]=this.__fmtS||[];if(m===`POST`&&/\/(flights|hotels|bus|cabs|cruises|activities|insurance)\/search(\?|$)/.test(u)){window.__fmtSearchedAt=location.pathname;window.dispatchEvent(new CustomEvent(`fmt:searched`))}}catch(_){}return S.apply(this,arguments)}}catch(_){}})();
+
+// ---- one menu ------------------------------------------------------------------
+// While a page shows the big service tabs (home and every service page), the
+// header's own row of service links is hidden: one menu, never two. Pages
+// without the tabs (account, bookings, dashboards) keep the header menu.
+function FmtOneMenu(){(0,x.useEffect)(()=>{let h=document.documentElement;h.classList.add(`fsp-one-menu`);return()=>h.classList.remove(`fsp-one-menu`)},[]);return null}
+
+// ---- booking steps -------------------------------------------------------------
+// Replaces the compiled stepper. Desktop: numbered steps with names. Phone:
+// "Step 2 of 4", the step's name, what comes next and a segmented bar, so
+// nothing overlaps on a narrow screen.
+function FmtStepper({steps:steps,currentIndex:at}){let n=steps.length,cur=steps[Math.min(Math.max(at,0),n-1)]||{},next=steps[at+1];
+ return fmtH(`div`,{className:`fsp-stp`,"data-testid":`fsp-stepper`},
+  fmtH(`ol`,{className:`fsp-stp-list`,"aria-label":`Booking progress`},steps.map((s,i)=>{let st=i<at?`done`:i===at?`on`:`todo`;
+   return fmtH(`li`,{key:s.key||i,className:`fsp-stp-i is-${st}`,"aria-current":st===`on`?`step`:void 0},
+    fmtH(`span`,{className:`fsp-stp-n`,"aria-hidden":`true`},st===`done`?`✓`:i+1),fmtH(`span`,{className:`fsp-stp-l`},s.label),
+    i<n-1&&fmtH(`span`,{className:`fsp-stp-bar`,"aria-hidden":`true`}))})),
+  fmtH(`div`,{className:`fsp-stp-m`,"aria-hidden":`true`},
+   fmtH(`div`,{className:`fsp-stp-mt`},fmtH(`span`,{className:`fsp-stp-mc`},`Step ${Math.min(at+1,n)} of ${n}`),next&&fmtH(`span`,{className:`fsp-stp-mn`},`Next: ${next.label}`)),
+   fmtH(`strong`,{className:`fsp-stp-ml`},cur.label),
+   fmtH(`div`,{className:`fsp-stp-seg`},steps.map((s,i)=>fmtH(`span`,{key:i,className:i<at?`is-done`:i===at?`is-on`:``})))))}
+
+// ---- landing content per service ----------------------------------------------
+var FMT_ROUTE=(f,t)=>`/flights/${f.toLowerCase()}-to-${t.toLowerCase()}-flights`;
+var FMT_SVC_CFG={
+ flight:{h1:`Book flights at the lowest fares`,lead:`Domestic and international flights from every major airline — compare live fares, pick seats and meals, and fly.`,
+  usps:[`Fares include taxes`,`Seats & meals at checkout`,`Web check-in links`],
+  sections:[
+   {type:`tiles`,title:`Popular flight routes`,sub:`Tap a route to see today's fares.`,items:[[`Delhi`,`Mumbai`,`city`],[`Mumbai`,`Goa`,`goa`],[`Chennai`,`Bengaluru`,`city`],[`Delhi`,`Goa`,`goa`],[`Delhi`,`Dubai`,`dubai`],[`Chennai`,`Singapore`,`singapore`],[`Delhi`,`Bangkok`,`phuket`],[`Mumbai`,`London`,`city`]].map(([a,b,art])=>({title:`${a} → ${b}`,sub:`${a} to ${b} flights`,art,to:FMT_ROUTE(a,b)}))},
+   {type:`features`,title:`Everything you need for a flight`,items:[[`🎓`,`Special fares`,`Student, senior citizen and armed forces fares with extra baggage or lower prices.`],[`🛫`,`Nearby airports`,`Include airports close by (BOM ⇄ PNQ, GOI ⇄ GOX) to find cheaper options.`],[`💺`,`Seats, meals & bags`,`Choose your seat, pre-book a meal and add baggage before you pay.`],[`📅`,`Fare calendar`,`Results show the cheapest fare for the days around your date.`],[`🧾`,`Manage your trip`,`Web check-in links, date-change requests and a live refund tracker in My Trips.`],[`👨‍👩‍👧`,`Saved travellers`,`Store family and frequent co-travellers once, fill every booking in one tap.`]]},
+   {type:`steps`,title:`Book in four steps`,items:[[`Search`,`From, to, date and travellers.`],[`Pick a fare`,`Sort by cheapest, fastest or earliest.`],[`Add details`,`Travellers, seats, meals and baggage.`],[`Pay & fly`,`E-ticket on email and WhatsApp in seconds.`]]},
+   {type:`faq`,title:`Flight booking questions`,items:[[`Do fares include taxes?`,`Yes. The price on the results page includes airline taxes and fees; you pay exactly what you see.`],[`Can I cancel or change my flight?`,`Open the booking in My Trips. Refundable fares can be cancelled there and the refund tracker shows each step. Date changes go to our team as a change request.`],[`When do I get my ticket?`,`Right after payment — on screen, by email and on WhatsApp if you opted in.`],[`How do I web check-in?`,`Every flight in My Trips has a direct link to the airline's web check-in page.`]]}]},
+ hotel:{h1:`Hotels, resorts & homestays`,lead:`From budget rooms to beach resorts — compare room types and meal plans, filter free cancellation, and book instantly.`,
+  usps:[`Free cancellation filter`,`Meal plans compared`,`Instant voucher`],
+  sections:[
+   {type:`tiles`,title:`Top destinations`,sub:`Handpicked stays in India's favourite cities and getaways.`,items:[[`Goa`,`goa`],[`Manali`,`hills`],[`Udaipur`,`city`],[`Kochi`,`kerala`],[`Munnar`,`kerala`],[`Jaipur`,`city`],[`Shimla`,`hills`],[`Dubai`,`dubai`]].map(([c,art])=>({title:c,sub:`Hotels in ${c}`,art,to:`/hotels/hotels-in-${c.toLowerCase()}`}))},
+   {type:`features`,title:`Why book hotels with us`,items:[[`🛏️`,`Every room type`,`Standard, deluxe and suites side by side, with the meal plan for each.`],[`🍳`,`Meal plans`,`Room only, breakfast, or breakfast & dinner — filter for what you want.`],[`↩️`,`Free cancellation`,`Show only rooms you can cancel without a charge.`],[`⭐`,`Star ratings`,`Filter 2 to 5 stars and sort by price.`],[`👥`,`Group stays`,`Booking 5+ rooms? Ask for a group rate from the hotel group desk.`],[`👛`,`Pay your way`,`UPI, cards, net banking, or your wallet balance.`]]},
+   {type:`faq`,title:`Hotel booking questions`,items:[[`Is the price per night or for the whole stay?`,`Results show the total for your dates and the per-night price below it, taxes included.`],[`When do I get the hotel voucher?`,`Immediately after payment, on screen and by email. Show it at check-in with a photo ID.`],[`Can I cancel?`,`Rooms marked "Free cancellation" can be cancelled from My Trips for a full refund within the policy.`]]}]},
+ bus:{h1:`Bus tickets, choose your seat`,lead:`AC sleepers, Volvo multi-axles and seaters from trusted operators — see the seat layout, boarding points and cancellation terms before you pay.`,
+  usps:[`Live seat layout`,`Boarding points & times`,`Ladies seats marked`],
+  sections:[
+   {type:`tiles`,title:`Popular bus routes`,sub:`Overnight sleepers and day buses on India's busiest routes.`,items:[[`Chennai`,`Bengaluru`],[`Bengaluru`,`Hyderabad`],[`Mumbai`,`Pune`],[`Delhi`,`Manali`],[`Delhi`,`Jaipur`],[`Chennai`,`Madurai`],[`Coimbatore`,`Chennai`],[`Ahmedabad`,`Mumbai`]].map(([a,b])=>({title:`${a} → ${b}`,sub:`${a} to ${b} buses`,art:{Bengaluru:`city`,Hyderabad:`singapore`,Pune:`hills`,Manali:`kashmir`,Jaipur:`dubai`,Madurai:`kerala`,Chennai:`beach`,Mumbai:`city`}[b]||`bus`,to:`/buses/${a.toLowerCase()}-to-${b.toLowerCase()}-bus-tickets`}))},
+   {type:`compare`,title:`Pick your bus type`,cols:[`Bus type`,`Best for`,`What to expect`],rows:[[`AC Sleeper`,`Overnight journeys`,`Lie-flat berths, blanket, reading light`],[`Volvo / multi-axle AC`,`Long day trips`,`Smooth ride, push-back seats, more legroom`],[`AC Seater`,`Short hops, budget`,`Reclining seats, air conditioning`],[`Non-AC Sleeper`,`Lowest fares overnight`,`Berths with windows that open`]]},
+   {type:`features`,title:`Bus booking made simple`,items:[[`💺`,`Choose your seat`,`See the full layout, upper and lower deck, and pick window or aisle.`],[`📍`,`Boarding & dropping`,`Every pickup and drop point with its time, before you book.`],[`👩`,`Ladies seats`,`Seats reserved for women are marked on the layout.`],[`↩️`,`Clear cancellation`,`Each bus shows its cancellation charges up front.`],[`🎫`,`M-ticket`,`Show the ticket on your phone — no print-out needed.`],[`🔎`,`Smart filters`,`AC, sleeper, departure time, operator and boarding point.`]]},
+   {type:`faq`,title:`Bus booking questions`,items:[[`Do I need a printed ticket?`,`No. The e-ticket on your phone or the SMS/WhatsApp message is enough for most operators.`],[`Can I change my boarding point?`,`Pick it while booking; to change it later, cancel and rebook, or contact support.`],[`How do refunds work?`,`Cancel from My Trips. The refund follows the operator's charges shown on the bus card.`]]}]},
+ cab:{h1:`Cabs for every trip`,lead:`Airport transfers, outstation one-way and round trips, and hourly rentals with upfront prices and verified drivers.`,
+  usps:[`Upfront pricing`,`Included kilometres shown`,`Sedan, SUV & more`],
+  sections:[
+   {type:`cards`,title:`Choose a trip type`,items:[[`✈️`,`Airport transfer`,`Fixed price to or from the airport; the driver waits for delayed flights.`],[`🛣️`,`Outstation one-way`,`Pay only for one side — no return fare for a drop.`],[`🔁`,`Outstation round trip`,`Keep the cab for the whole trip, driver allowance included.`],[`⏱️`,`Hourly rental`,`8 hrs / 80 km packages for city errands and meetings.`]]},
+   {type:`compare`,title:`Which car is right?`,cols:[`Car`,`Seats`,`Good for`],rows:[[`Hatchback`,`4`,`City rides, light luggage`],[`Sedan`,`4`,`Airport runs, business travel`],[`SUV`,`6–7`,`Families, outstation trips`],[`Tempo Traveller`,`12+`,`Groups and pilgrimages`]]},
+   {type:`features`,title:`Ride with confidence`,items:[[`💰`,`No surprises`,`Fare, included km and extra-km rate shown before you pay.`],[`🧑‍✈️`,`Verified drivers`,`Licensed, background-checked drivers from our partners.`],[`📲`,`Driver details`,`Name, car and number shared before pickup.`]]},
+   {type:`faq`,title:`Cab questions`,items:[[`Are tolls and parking included?`,`The cab card says what is included; tolls, parking and state permits are usually paid on the trip.`],[`What if I travel more kilometres?`,`Extra kilometres are charged at the rate shown on the cab card.`]]}]},
+ holiday:{h1:`Holiday packages`,lead:`Hand-crafted trips with hotels, transfers and sightseeing — honeymoons, family holidays, beaches and the hills, priced per person.`,
+  usps:[`Stays, transfers & sightseeing`,`Day-wise itinerary`,`Download as PDF`],late:!0,
+  sections:[
+   {type:`tiles`,title:`Explore by destination`,sub:`Our most-booked holidays in India and abroad.`,items:[[`Goa`,`goa`],[`Kashmir`,`kashmir`],[`Kerala`,`kerala`],[`Bali`,`bali`],[`Dubai`,`dubai`],[`Thailand`,`phuket`],[`Singapore`,`singapore`],[`Vietnam`,`phu-quoc`]].map(([c,art])=>({title:c,sub:`${c} packages`,art,search:c}))},
+   {type:`chips`,title:`Holidays by theme`,items:[`Honeymoon`,`Family`,`Beach`,`Hill Station`,`Backwaters`,`City Break`],href:c=>`/packages?category=${encodeURIComponent(c)}`},
+   {type:`steps`,title:`How booking a holiday works`,items:[[`Pick a package`,`Compare itineraries, hotels and inclusions.`],[`Choose a date`,`Seasonal and fixed-departure prices shown per person.`],[`Add travellers`,`Adults, children and infants priced separately.`],[`Confirm`,`Pay in full or the advance, and get your vouchers.`]]},
+   {type:`features`,title:`Why book a holiday with us`,items:[[`🗓️`,`Day-by-day plans`,`Know exactly what each day holds before you book.`],[`🏨`,`Handpicked stays`,`Hotel category shown on every package.`],[`👨‍👩‍👧‍👦`,`Group prices`,`Travelling 10 or more? Group slabs lower the per-person price.`],[`🧾`,`Clear inclusions`,`What is included and what is not, side by side.`]]},
+   {type:`faq`,title:`Holiday package questions`,items:[[`Are flights included?`,`Only where the package lists them under inclusions; otherwise add flights separately.`],[`Can the itinerary be customised?`,`Use "Email me this package" or contact support and our holiday desk will tailor it.`],[`How much do I pay to confirm?`,`The package terms show the advance needed to hold the booking; the rest is due before travel.`]]}]},
+ cruise:{h1:`Cruise holidays`,lead:`Ocean and river cruises by port and sail date — cabins, meals and on-board entertainment in one price.`,
+  usps:[`Meals on board included`,`Cabin choices`,`Ports across Asia`],
+  sections:[
+   {type:`cards`,title:`Cabin guide`,items:[[`🛏️`,`Interior`,`Best value — cosy cabins inside the ship.`],[`🪟`,`Ocean view`,`A window on the sea, more daylight.`],[`🌅`,`Balcony`,`Your own outdoor deck to watch the sunset.`],[`👑`,`Suite`,`Extra space, priority boarding and lounge access.`]]},
+   {type:`features`,title:`What a cruise includes`,items:[[`🍽️`,`All main meals`,`Buffet and main dining room are part of the fare.`],[`🎭`,`Entertainment`,`Shows, pools and kids' clubs on board.`],[`🧳`,`Unpack once`,`Visit several ports without changing hotels.`]]},
+   {type:`faq`,title:`Cruise questions`,items:[[`Do I need a passport?`,`Yes for international sailings, valid six months beyond your return. Domestic cruises need a photo ID.`],[`Are port taxes included?`,`The fare shown includes port charges; gratuities and drinks are usually paid on board.`]]}]},
+ activity:{h1:`Things to do`,lead:`Tours, attractions, adventure and local experiences at your destination — skip-the-line tickets and guided trips.`,
+  usps:[`Instant e-tickets`,`Guided tours`,`Adventure & attractions`],
+  sections:[
+   {type:`cards`,title:`Popular categories`,items:[[`🎢`,`Theme parks`,`Tickets for parks and water parks.`],[`🏛️`,`City tours`,`Guided walks and heritage tours.`],[`🪂`,`Adventure`,`Paragliding, rafting, scuba and more.`],[`🚤`,`Water sports`,`Jet ski, parasailing and boat rides.`],[`🍲`,`Food trails`,`Local food walks and cooking classes.`],[`🎟️`,`Attractions`,`Observation decks, museums and shows.`]]},
+   {type:`faq`,title:`Activity questions`,items:[[`How do I get my ticket?`,`A voucher is issued right after payment; show it on your phone at the venue.`],[`What if the activity is cancelled for weather?`,`The operator reschedules or refunds you in full.`]]}]},
+ insurance:{h1:`Travel insurance`,lead:`Cover medical emergencies, trip cancellation, lost baggage and flight delays — domestic and international plans in minutes.`,
+  usps:[`Policy issued instantly`,`Cashless hospitals abroad`,`24×7 claims help`],
+  sections:[
+   {type:`compare`,title:`What a plan can cover`,cols:[`Cover`,`Domestic`,`International`],rows:[[`Medical emergencies & hospitalisation`,`✓`,`✓`],[`Trip cancellation or cut short`,`✓`,`✓`],[`Lost or delayed checked baggage`,`✓`,`✓`],[`Flight delay compensation`,`✓`,`✓`],[`Loss of passport`,`—`,`✓`],[`Emergency evacuation`,`—`,`✓`]]},
+   {type:`steps`,title:`How to claim`,items:[[`Call or email`,`Tell the insurer as soon as it happens.`],[`Share documents`,`Bills, reports and your policy number.`],[`Get approval`,`Cashless at network hospitals, or reimbursed.`],[`Paid`,`Money straight to your bank account.`]]},
+   {type:`faq`,title:`Insurance questions`,items:[[`Is it mandatory for a visa?`,`Schengen and some other visas need travel medical cover — pick an international plan with the required sum insured.`],[`When does the cover start?`,`From the start date on your policy, which you choose when buying.`]]}]},
+ visa:{h1:`Visa services`,lead:`Tourist and business visas for popular countries — clear document lists, transparent fees and status updates until it's approved.`,
+  usps:[`Estimated dates up front`,`Document checklist`,`Status updates`],late:!0,
+  sections:[
+   {type:`tiles`,title:`Popular visas`,sub:`Search a country to see the visa types and fees.`,items:[[`Dubai (UAE)`,`dubai`],[`Singapore`,`singapore`],[`Thailand`,`phuket`],[`Vietnam`,`phu-quoc`],[`Indonesia (Bali)`,`bali`],[`United Kingdom`,`city`]].map(([c,art])=>({title:c,sub:`${c.replace(/ \(.*/,``)} visa`,art,search:c.replace(/ \(.*/,``)}))},
+   {type:`steps`,title:`How it works`,items:[[`Choose a visa`,`Pick the country and visa type.`],[`Fill the form`,`Traveller details and travel dates.`],[`Upload documents`,`Passport, photo and anything else on the checklist.`],[`Pay & track`,`We file it and keep you posted until it's issued.`]]},
+   {type:`features`,title:`Common documents`,items:[[`🛂`,`Passport`,`Valid for at least 6 months from your travel date, with blank pages.`],[`📸`,`Photo`,`Recent passport-size photo on a white background.`],[`🏦`,`Bank statement`,`Last 3–6 months for many countries.`],[`🏨`,`Bookings`,`Return flight and hotel bookings for your stay.`]]},
+   {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. The embassy or immigration office decides every application. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
+   {type:`features`,title:`Common reasons visas get refused`,items:[[`🛂`,`Passport issues`,`Less than 6 months' validity, damaged pages or no blank pages.`],[`📸`,`Wrong photo`,`Old photo, wrong size or a coloured background.`],[`🏦`,`Low or unclear funds`,`Bank statements that don't cover the trip, or large unexplained deposits.`],[`✈️`,`Missing bookings`,`No return ticket or hotel booking for the dates of stay.`]]}]}};
+
+function FmtHeroDeco(){let k=fmtSvcKey();if(!k)return null;let c=FMT_SVC_CFG[k];
+ return fmtH(x.Fragment,{},fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
+  c&&c.usps&&fmtH(`ul`,{className:`fsp-hero-usps`},c.usps.map(u=>fmtH(`li`,{key:u},fmtH(`span`,{"aria-hidden":`true`},`✓`),u))))}
+
+// Fill a list page's search box (holidays, visa) and run it.
+function fmtFillSearch(q){let i=document.querySelector(`.ota-search-card input[type=text],.ota-search-card input[type=search],.ota-search-card input:not([type])`);
+ if(!i)return;let set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,`value`).set;set.call(i,q);i.dispatchEvent(new Event(`input`,{bubbles:!0}));
+ i.scrollIntoView({behavior:`smooth`,block:`center`});i.focus()}
+function fmtToSearch(){let c=document.querySelector(`.ota-search-card`);c&&c.scrollIntoView({behavior:`smooth`,block:`start`});let i=c&&c.querySelector(`input,select`);i&&setTimeout(()=>i.focus({preventScroll:!0}),400)}
+
+function FmtLandSection({s:s,svc:svc}){
+ let head=fmtH(`div`,{className:`fsp-ls-head`},fmtH(`h2`,{className:`fsp-ls-h`},s.title),s.sub&&fmtH(`p`,{className:`fsp-ls-sub`},s.sub));
+ if(s.type===`tiles`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-tiles`},s.items.map(t=>{
+  let body=[fmtH(`img`,{key:`i`,src:fmtArtUrl(t.art),alt:``,loading:`lazy`,"data-fsp-art":`1`}),fmtH(`span`,{key:`t`,className:`fsp-tile-t`},fmtH(`strong`,{},t.title),fmtH(`small`,{},t.sub))];
+  return t.to?fmtH(Mn,{key:t.title,to:t.to,className:`fsp-tile`},...body):fmtH(`button`,{key:t.title,type:`button`,className:`fsp-tile`,onClick:()=>t.search?fmtFillSearch(t.search):fmtToSearch()},...body)})));
+ if(s.type===`chips`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-chips`},s.items.map(c=>s.href?fmtH(`a`,{key:c,href:s.href(c),className:`fsp-chip`},c):fmtH(`button`,{key:c,type:`button`,className:`fsp-chip`,onClick:()=>fmtToSearch()},c))));
+ if(s.type===`features`||s.type===`cards`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`ul`,{className:`fsp-feats${s.type===`cards`?` is-cards`:``}`},s.items.map(([ic,t,d])=>fmtH(`li`,{key:t,className:`fsp-feat`},fmtH(`span`,{className:`fsp-feat-ic`,"aria-hidden":`true`},ic),fmtH(`strong`,{},t),fmtH(`p`,{},d)))));
+ if(s.type===`steps`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`ol`,{className:`fsp-steps`},s.items.map(([t,d],i)=>fmtH(`li`,{key:t},fmtH(`span`,{className:`fsp-steps-n`,"aria-hidden":`true`},i+1),fmtH(`strong`,{},t),fmtH(`p`,{},d)))));
+ if(s.type===`compare`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-cmp-wrap`},fmtH(`table`,{className:`fsp-cmp`},
+  fmtH(`thead`,{},fmtH(`tr`,{},s.cols.map(c=>fmtH(`th`,{key:c,scope:`col`},c)))),fmtH(`tbody`,{},s.rows.map(r=>fmtH(`tr`,{key:r[0]},r.map((v,i)=>i?fmtH(`td`,{key:i},v):fmtH(`th`,{key:i,scope:`row`},v))))))));
+ if(s.type===`faq`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-faq`},s.items.map(([q,a])=>fmtH(`details`,{key:q},fmtH(`summary`,{},q),fmtH(`p`,{},a)))));
+ return null}
+
+function FmtSvcLanding(){let loc=ft(),k=fmtSvcKey(loc.pathname),c=k&&FMT_SVC_CFG[k],[hid,setHid]=(0,x.useState)(()=>window.__fmtSearchedAt===loc.pathname);
+ (0,x.useEffect)(()=>{setHid(window.__fmtSearchedAt===loc.pathname);let f=()=>setHid(!0);window.addEventListener(`fmt:searched`,f);return()=>window.removeEventListener(`fmt:searched`,f)},[loc.pathname]);
+ let land=fmtLandNow&&fmtLandNow();
+ return fmtH(x.Fragment,{},fmtH(FmtOneMenu,{}),c&&!land&&!(hid&&!c.late)&&fmtH(`div`,{className:`fsp-land fsp-land--${k}${c.late?` fsp-land--late`:``}`,"data-testid":`fsp-landing`,"data-svc":k},
+  c.sections.map((s,i)=>fmtH(FmtLandSection,{key:i,s,svc:k}))))}
+
+// ---- hotel results card --------------------------------------------------------
+function fmtHotelPerks(o){let m=String(o.meal_plan||``).toLowerCase(),r=[];
+ /breakfast/.test(m)&&r.push([`🍳`,`Breakfast included`]);/dinner|lunch|all meals|half board|full board/.test(m)&&r.push([`🍽️`,`Dinner included`]);
+ o.is_refundable&&r.push([`↩️`,`Free cancellation`]);(+o.star_rating||0)>=4&&r.push([`🏊`,`Resort-style facilities`]);return r}
+function FmtHotelCard({o:o,data:d,best:best,fmt:$,margin:margin,onSelect:sel}){
+ let nights=+o.nights||+d.nights||1,img=o.image_url||o.images?.[0]?.url||o.images?.[0]||([...String(o.carrier_or_provider||``)].reduce((a,c)=>a+c.charCodeAt(0),0)%2?fmtArtUrl(`hotel`):fmtArtFor(d.city,`hotel`)),stars=+o.star_rating||0,left=+o.seats_available||0,perks=fmtHotelPerks(o);
+ return fmtH(`article`,{className:`fsp-hc${best?` is-best`:``}`,"data-testid":`fsp-hotel-card`,"data-place":d.city||``},
+  fmtH(`div`,{className:`fsp-hc-img`},fmtH(`img`,{src:img,alt:o.carrier_or_provider,loading:`lazy`}),best&&fmtH(`span`,{className:`fsp-badge is-gold`},`Best price`)),
+  fmtH(`div`,{className:`fsp-hc-body`},
+   fmtH(`div`,{className:`fsp-hc-top`},fmtH(`h3`,{className:`fsp-hc-name`},o.carrier_or_provider),stars>0&&fmtH(`span`,{className:`fsp-stars`,"aria-label":`${stars} star hotel`},`★`.repeat(stars)),o.supplier_code===`OWN_INVENTORY`&&fmtH(`span`,{className:`fsp-badge`},`Own inventory`)),
+   fmtH(`p`,{className:`fsp-hc-loc`},`📍 `,d.city||``,stars?` · ${stars}-star ${stars>=4?`hotel`:`stay`}`:``),
+   fmtH(`div`,{className:`fsp-hc-room`},fmtH(`strong`,{},o.fare_basis||`Room`),o.meal_plan&&fmtH(`span`,{className:`fsp-tag`},o.meal_plan)),
+   fmtH(`ul`,{className:`fsp-hc-perks`},perks.map(([i,t])=>fmtH(`li`,{key:t,className:t===`Free cancellation`?`is-good`:``},fmtH(`span`,{"aria-hidden":`true`},i),t)),!o.is_refundable&&fmtH(`li`,{className:`is-muted`},`Non-refundable`)),
+   left>0&&left<=5&&fmtH(`p`,{className:`fsp-urgent`},`Only ${left} room${left>1?`s`:``} left at this price`),
+   margin&&o.net_amount&&fmtH(`p`,{className:`fsp-hc-net`},`Net ₹${$(o.net_amount)} + Markup ₹${$(o.markup_amount??`0`)}`)),
+  fmtH(`div`,{className:`fsp-hc-price`},
+   fmtH(`span`,{className:`fsp-hc-pn`},`₹`,$(+o.gross_amount/nights),fmtH(`small`,{},` / night`)),
+   fmtH(`strong`,{className:`fsp-hc-total`},`₹`,$(o.gross_amount)),
+   fmtH(`small`,{className:`fsp-hc-for`},`for ${nights} night${nights>1?`s`:``}${d.rooms>1?` · ${d.rooms} rooms`:``} · taxes included`),
+   fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:sel},`Select room`)))}
+
+// ---- bus results card (header part; seats and policy panels stay as built) -----
+function FmtBusHead({o:o,data:d,best:best,fmt:$,margin:margin,open:open,onSeats:onSeats,seatLabel:seatLabel,tm:tm,dur:dur}){
+ let sg=o.segments?.[0]||{},dep=sg.departure_at,arr=sg.arrival_at,next=dep&&arr&&String(arr).slice(0,10)>String(dep).slice(0,10),left=+o.seats_available||0,
+ price=o.seat_type===`seater`?o.gross_amount:(o.fare_starts_at||o.gross_amount),type=[o.bus_brand,o.is_ac?`A/C`:`Non A/C`,seatLabel].filter(Boolean).join(` · `);
+ return fmtH(`div`,{className:`fsp-bc${best?` is-best`:``}`,"data-testid":`fsp-bus-card`},
+  fmtH(`div`,{className:`fsp-bc-op`},fmtH(`h3`,{},o.carrier_or_provider),fmtH(`p`,{},type),
+   fmtH(`div`,{className:`fsp-bc-tags`},best&&fmtH(`span`,{className:`fsp-badge is-gold`},`Best price`),o.is_refundable?fmtH(`span`,{className:`fsp-tag is-good`},`Refundable`):fmtH(`span`,{className:`fsp-tag`},`Non-refundable`),o.supplier_code===`OWN_INVENTORY`&&fmtH(`span`,{className:`fsp-tag`},`Own inventory`))),
+  fmtH(`div`,{className:`fsp-bc-time`},
+   fmtH(`div`,{},fmtH(`strong`,{},tm(dep)),fmtH(`small`,{},o.boarding_point||sg.origin||d.origin)),
+   fmtH(`div`,{className:`fsp-bc-dur`},fmtH(`small`,{},dur(o.duration_minutes)),fmtH(`span`,{"aria-hidden":`true`})),
+   fmtH(`div`,{},fmtH(`strong`,{},tm(arr),next&&fmtH(`sup`,{title:`Next day`},`+1`)),fmtH(`small`,{},o.dropping_point||sg.destination||d.destination))),
+  fmtH(`div`,{className:`fsp-bc-seats ${left<=5?`is-low`:``}`},fmtH(`strong`,{},left),fmtH(`small`,{},` seat${left===1?``:`s`} left`)),
+  fmtH(`div`,{className:`fsp-bc-price`},o.seat_type!==`seater`&&fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},`₹`,$(price)),
+   margin&&o.net_amount&&fmtH(`small`,{className:`fsp-hc-net`},`Net ₹${$(o.net_amount)} + Markup ₹${$(o.markup_amount??`0`)}`),
+   fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onSeats,"aria-expanded":!!open},open?`Hide seats`:`View seats`)))}
+
+// ---- holiday package detail hero -----------------------------------------------
+var FMT_PKG_INC=[[/flight|airfare|air ticket/,`✈️`,`Flights`],[/hotel|stay|resort|houseboat|accommodation|night/,`🏨`,`Stay`],[/breakfast|meal|dinner|lunch/,`🍽️`,`Meals`],[/cab|car|transfer|pick-?up|drop|coach/,`🚐`,`Transfers`],[/tour|sightseeing|safari|ride|visit|cruise|show/,`📸`,`Sightseeing`],[/visa/,`🛂`,`Visa`]];
+function fmtPkgIncluded(p){let inc=(p.inclusions||[]).join(` `).toLowerCase();return FMT_PKG_INC.filter(([r])=>r.test(inc))}
+function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
+ stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url);
+ return fmtH(`div`,{className:`fsp-ph`,"data-testid":`fsp-package-hero`,"data-place":`${p.destination_city||``} ${p.name}`},
+  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name}),
+   fmtH(`div`,{className:`fsp-ph-over`},
+    fmtH(`div`,{className:`fsp-ph-badges`},fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold`},`Fixed departure`),p.category&&fmtH(`span`,{className:`fsp-badge`},p.category),p.package_type&&fmtH(`span`,{className:`fsp-badge fsp-cap`},p.package_type)),
+    fmtH(`h1`,{className:`fsp-ph-title`},p.name),stops.length>0&&fmtH(`p`,{className:`fsp-ph-route`},stops.map((s,i)=>fmtH(`span`,{key:i},s))))),
+  fmtH(`ul`,{className:`fsp-ph-facts`},
+   fmtH(`li`,{},fmtH(`small`,{},`Duration`),fmtH(`strong`,{},`${p.duration_nights} nights · ${p.duration_days} days`)),
+   (p.destination_city||p.destination_country)&&fmtH(`li`,{},fmtH(`small`,{},`Destination`),fmtH(`strong`,{},[p.destination_city,p.destination_country].filter(Boolean).join(`, `))),
+   p.hotel_category&&fmtH(`li`,{},fmtH(`small`,{},`Hotels`),fmtH(`strong`,{},p.hotel_category)),
+   p.is_fixed_departure&&p.valid_from&&fmtH(`li`,{},fmtH(`small`,{},`Departures`),fmtH(`strong`,{},`${p.valid_from} – ${p.valid_to||``}`))),
+  inc.length>0&&fmtH(`div`,{className:`fsp-ph-inc`},fmtH(`span`,{className:`fsp-ph-inc-h`},`Included`),inc.map(([,i,t])=>fmtH(`span`,{key:t,className:`fsp-ph-inc-i`},fmtH(`span`,{"aria-hidden":`true`},i),t))),
+  media.length>0&&G&&fmtH(G,{coverImageUrl:null,media}))}
+
+// ---- Visa: country cards and a country page (facts, estimated timeline,
+// documents checklist, what's included). Estimates only: approval is always
+// the embassy's decision, so nothing here promises a visa or a refund.
+function fmtWorkDays(label){let t=String(label||``).toLowerCase(),m=t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/),n=m?+m[2]:+(t.match(/\d+/)||[0])[0];
+ if(!n)return 0;if(/hour/.test(t))return Math.max(1,Math.ceil(n/24));if(/week/.test(t))return n*5;return n}
+function fmtAddWorkDays(n){let d=new Date();while(n>0){d.setDate(d.getDate()+1);let w=d.getDay();if(w!==0&&w!==6)n--}return d}
+function fspDayLabel(d){return d.toLocaleDateString(`en-IN`,{weekday:`short`,day:`numeric`,month:`short`})}
+var FMT_DOC_ICON=[[/passport/,`🛂`],[/photo/,`📸`],[/flight|ticket/,`✈️`],[/hotel|stay|accommodation/,`🏨`],[/bank|statement|salary|itr|income/,`🏦`],[/insurance/,`🩺`],[/letter|invitation|employ|leave|noc/,`📝`],[/form/,`🧾`]];
+function fmtDocIcon(d){let t=String(d).toLowerCase();for(let[r,i]of FMT_DOC_ICON)if(r.test(t))return i;return `📄`}
+function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onApply:onApply,Apply:Apply}){
+ let wd=fmtWorkDays(p.processing_time_label),eta=wd?fmtAddWorkDays(wd):null,art=fmtArtFor(`${p.destination_country_name} ${p.destination_country}`,`visa`),
+  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,docs=p.documents_required||[],inc=p.included_services||[],exc=p.excluded_services||[],
+  facts=[[`Visa type`,p.visa_type],[`Entry`,p.entry_type&&`${p.entry_type[0].toUpperCase()}${p.entry_type.slice(1)} entry`],[`Length of stay`,p.stay_days&&`Up to ${p.stay_days} days`],[`Validity`,p.validity_days&&`${p.validity_days} days`],[`Processing time`,p.processing_time_label&&p.processing_time_label.replace(/^in\s+/i,``)]].filter(f=>f[1]),
+  steps=[[`Apply and upload documents`,`Today`],[`Documents checked by our visa desk`,wd?fspDayLabel(fmtAddWorkDays(1)):`Within 1 working day`],[`Filed with the embassy or e-visa portal`,wd?fspDayLabel(fmtAddWorkDays(Math.min(2,wd))):`After the check`],[`Decision expected`,eta?`By ${fspDayLabel(eta)} (estimate)`:`As per the embassy`]];
+ return fmtH(`article`,{className:`fsp-visa${open?` is-open`:``}`,"data-testid":`fsp-visa-card`,"data-place":p.destination_country_name},
+  fmtH(`div`,{className:`fsp-visa-media`},fmtH(`img`,{src:art,alt:p.destination_country_name,loading:`lazy`}),
+   fmtH(`div`,{className:`fsp-visa-over`},fmtH(`h3`,{},p.destination_country_name),fmtH(`span`,{},p.visa_type))),
+  fmtH(`div`,{className:`fsp-visa-body`},
+   eta&&fmtH(`p`,{className:`fsp-visa-eta`},fmtH(`span`,{"aria-hidden":`true`},`🗓️`),fmtH(`span`,{},`Estimated by `,fmtH(`strong`,{},fspDayLabel(eta)),` if you apply today`)),
+   fmtH(`ul`,{className:`fsp-visa-facts`},facts.filter(f=>f[0]!==`Visa type`).map(([k,v])=>fmtH(`li`,{key:k},fmtH(`small`,{},k),fmtH(`strong`,{},v)))),
+   fmtH(`div`,{className:`fsp-visa-foot`},
+    fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`)),
+    fmtH(`div`,{className:`fsp-visa-btns`},
+     fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
+     fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
+   applying&&Apply&&fmtH(Apply,{product:p})),
+  open&&fmtH(`div`,{className:`fsp-visa-detail`,"data-testid":`fsp-visa-detail`},
+   fmtH(`section`,{},fmtH(`h4`,{},`Visa at a glance`),fmtH(`dl`,{className:`fsp-visa-dl`},facts.map(([k,v])=>fmtH(x.Fragment,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v))))),
+   fmtH(`section`,{},fmtH(`h4`,{},`How your application moves`),
+    fmtH(`ol`,{className:`fsp-visa-tl`},steps.map(([t,d],i)=>fmtH(`li`,{key:i},fmtH(`strong`,{},t),fmtH(`small`,{},d)))),
+    fmtH(`p`,{className:`fsp-visa-note`},`Dates are estimates in working days. The embassy or immigration office decides every application and can ask for more documents or time.`)),
+   docs.length>0&&fmtH(`section`,{},fmtH(`h4`,{},`Documents checklist`),fmtH(`ul`,{className:`fsp-visa-docs`},docs.map((d,i)=>fmtH(`li`,{key:i},fmtH(`span`,{"aria-hidden":`true`},fmtDocIcon(d)),d)))),
+   (inc.length>0||exc.length>0)&&fmtH(`section`,{className:`fsp-visa-ie`},
+    inc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Included`),fmtH(`ul`,{className:`fsp-visa-inc`},inc.map((d,i)=>fmtH(`li`,{key:i},d)))),
+    exc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Not included`),fmtH(`ul`,{className:`fsp-visa-exc`},exc.map((d,i)=>fmtH(`li`,{key:i},d)))))))}
+
+// ---- Results as a card grid (default) or a list; the choice is remembered per service.
+function fmtViewGet(k){try{return localStorage.getItem(`fsp-view-${k}`)||`grid`}catch(e){return `grid`}}
+function FmtResultList({k:k,n:n,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),
+ pick=w=>{setV(w);try{localStorage.setItem(`fsp-view-${k}`,w)}catch(e){}},label={hotel:[`hotel`,`hotels`],holiday:[`package`,`packages`],visa:[`visa`,`visas`]}[k]||[`result`,`results`];
+ return fmtH(`div`,{className:`fsp-rl`,"data-testid":`fsp-results-${k}`},
+  n>0&&fmtH(`div`,{className:`fsp-rl-bar`},fmtH(`span`,{},`${n} ${label[n===1?0:1]}`),
+   fmtH(`div`,{className:`fsp-rl-tog`,role:`group`,"aria-label":`View as`},
+    [[`grid`,`▦`,`Grid`],[`list`,`☰`,`List`]].map(([w,i,t])=>fmtH(`button`,{key:w,type:`button`,"aria-pressed":v===w,className:v===w?`is-on`:``,onClick:()=>pick(w)},fmtH(`span`,{"aria-hidden":`true`},i),t)))),
+  fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c))}
+function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
+ price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
+ return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},
+  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`}),
+   fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold fsp-pc-fd`},`Fixed departure`)),
+  fmtH(`div`,{className:`fsp-pc-body`},
+   p.category&&fmtH(`span`,{className:`fsp-pc-cat`},p.category),
+   fmtH(`h3`,{className:`fsp-pc-name`},p.name),
+   stops.length>0&&fmtH(`p`,{className:`fsp-pc-route`},stops.join(` → `)),
+   inc.length>0&&fmtH(`ul`,{className:`fsp-pc-inc`},inc.map(([,i,t])=>fmtH(`li`,{key:t},fmtH(`span`,{"aria-hidden":`true`},i),t))),
+   (p.inclusions||[]).length>0&&fmtH(`ul`,{className:`fsp-pc-list`},p.inclusions.slice(0,3).map((t,i)=>fmtH(`li`,{key:i},t)))),
+  fmtH(`div`,{className:`fsp-pc-price`},fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`),
+   fmtH(L,{to:`/packages/${p.slug}`,className:`fsp-btn`},`View details`)))}

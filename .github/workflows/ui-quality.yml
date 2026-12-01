@@ -4,7 +4,8 @@
 #   2. website bookings, every service and user type (e2e/ui_booking_e2e.js)
 #   3. storefront bookings on 4 representative templates (e2e/storefront_e2e.js)
 #   4. OTA journey + axe WCAG 2.1 AA + phone layout checks (e2e/ux/quality.js)
-#   5. Lighthouse budgets: accessibility and SEO >= 0.9 fail the run;
+#   5. service pages: one menu, landing per service, result cards, photos, steppers
+#   6. Lighthouse budgets: accessibility and SEO >= 0.9 fail the run;
 #      performance and best practices are reported as warnings
 # Screenshots, axe findings and Lighthouse reports are attached to the run
 # as the "ui-quality-results" artifact.
@@ -90,6 +91,10 @@ jobs:
       - name: OTA journey, accessibility (axe) and phone layout
         env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
         run: e2e/reset_db.sh > /dev/null && node e2e/ux/quality.js
+
+      - name: Service pages (one menu, landing pages, hotel/bus cards, holiday photos, steppers)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/service_pages_e2e.js
 
       - name: Lighthouse budgets
         run: |
