@@ -75,7 +75,10 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   await page.locator('[data-testid=sr-on-MOCKAIR2]').check();
   await page.fill('[data-testid=sr-include-MOCKAIR2]', 'BN');
   await page.click('[data-testid=sr-save]'); await page.waitForTimeout(700);
-  offers = await flights(cust, 21);
+  // Mock fares are fixed per date and supplier B is listed only where it is
+  // cheaper, so on some dates B wins no BlueNest flight at all (this check
+  // failed on such a date). Use the first day from +21 where B is listed.
+  for (let n = 21; n < 45; n++) { offers = await flights(cust, n); if (offers.some(o => o.supplier_code === 'MOCKAIR2')) break; }
   const bOffers = offers.filter(o => o.supplier_code === 'MOCKAIR2');
   check('airline rule: supplier B only sells BN', bOffers.length > 0 && bOffers.every(o => String(o.flight_number).startsWith('BN')), bOffers.map(o => o.flight_number));
   await page.fill('[data-testid=sr-include-MOCKAIR2]', ''); await page.click('[data-testid=sr-save]'); await page.waitForTimeout(700);
