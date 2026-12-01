@@ -101,6 +101,8 @@ Route::middleware('tenant')->group(function () {
     // guest" — see HolidayBookingController::guestStore()'s docblock.
     Route::post('/packages/{slug}/guest-bookings', [HolidayBookingController::class, 'guestStore'])->middleware(['throttle:public-write', 'captcha']);
     Route::post('/packages/{slug}/quote', [HolidayBookingController::class, 'quote'])->middleware('throttle:search');
+    // Group offers a visitor can get for a service / product (public).
+    Route::get('/group-pricing/offers', [\App\Http\Controllers\Api\GroupPricingController::class, 'offers'])->middleware('throttle:search');
 
     // Public storefront's flight search — "guest-accessible browsing,
     // login required only to complete a booking" (Platform Roadmap's B2C
@@ -669,6 +671,14 @@ Route::middleware('tenant')->group(function () {
 
         // Holiday Management (DMC) — admin CRM catalog management.
         Route::apiResource('holiday-packages', HolidayPackageController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+        Route::get('/holiday-packages/{holiday_package}/price-history', [HolidayPackageController::class, 'priceHistory']);
+        Route::post('/holiday-packages/{holiday_package}/adjust-prices', [HolidayPackageController::class, 'adjustPrices']);
+        // Group pricing slabs for every service (Admin → Group pricing).
+        Route::post('/group-pricing/preview', [\App\Http\Controllers\Api\GroupPricingController::class, 'preview']);
+        Route::get('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'index']);
+        Route::post('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'store']);
+        Route::put('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'update'])->whereNumber('groupPriceSlab');
+        Route::delete('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'destroy'])->whereNumber('groupPriceSlab');
         Route::apiResource('visa-products', VisaProductController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Holiday Management (DMC) — booking still requires an account

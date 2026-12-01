@@ -41,6 +41,17 @@ class HolidayPackage extends Model
 
     public const DEFAULT_MARKUP_PERCENT = '10.00';
 
+    /** How the package is priced — see HolidayPricing. */
+    public const PRICING_FIXED = 'fixed';
+
+    public const PRICING_MONTHLY = 'monthly';
+
+    public const PRICING_SEASONAL = 'seasonal';
+
+    public const PRICING_DEPARTURES = 'departures';
+
+    public const PRICING_MODES = [self::PRICING_FIXED, self::PRICING_MONTHLY, self::PRICING_SEASONAL, self::PRICING_DEPARTURES];
+
     protected $fillable = [
         'tenant_id',
         'share_on_platform_site',
@@ -66,12 +77,12 @@ class HolidayPackage extends Model
         'net_price',
         'markup_percent',
         'sell_price',
+        'pricing_mode',
         'currency',
         'inclusions',
         'exclusions',
         'terms',
         'status',
-        'pricing_mode',
         'synced_at',
     ];
 
@@ -95,6 +106,10 @@ class HolidayPackage extends Model
         static::creating(function (self $package) {
             if (empty($package->status)) {
                 $package->status = self::STATUS_DRAFT;
+            }
+
+            if (empty($package->pricing_mode)) {
+                $package->pricing_mode = self::PRICING_FIXED;
             }
 
             if (empty($package->markup_percent)) {
@@ -151,120 +166,7 @@ class HolidayPackage extends Model
      *
      * @return array{occupancy_type: string, age_label: ?string, sell_price: string, net_price: string, derived: bool}
      */
-    public function priceForOccupancy(string $occupancy, ?string $travelDate = null): array
-    {
-        $base = $this->basePriceForOccupancy($occupancy);
-        $rate = $travelDate ? $this->rateOn($travelDate) : null;
-        if (! $rate) {
-            return $base + ['season' => null];
-        }
-
-        return $this->applyRate($base, $rate, $occupancy);
-    }
-
-    public const PRICING_FIXED = 'fixed';
-    public const PRICING_SEASONAL = 'seasonal';
-
-    /**
-     * The seasonal rate in force on a travel date: a date range beats a
-     * month, and among several, the first by sort order. Fixed-price
-     * packages never use rates.
-     */
-    public function rateOn(string $travelDate): ?HolidayPackageRate
-    {
-        if (($this->pricing_mode ?? self::PRICING_FIXED) !== self::PRICING_SEASONAL) {
-            return null;
-        }
-        try {
-            $date = \Illuminate\Support\Carbon::parse($travelDate);
-        } catch (\Throwable) {
-            return null;
-        }
-        $rates = ($this->relationLoaded('rates') ? $this->rates : $this->rates()->get())
-            ->filter(fn (HolidayPackageRate $r) => $r->appliesOn($date))
-            ->sortBy(fn (HolidayPackageRate $r) => [$r->rate_type === HolidayPackageRate::TYPE_DATES ? 0 : 1, $r->sort_order, $r->id]);
-
-        return $rates->first();
-    }
-
-    /** Applies one seasonal rate to a base per-person price. */
-    public function applyRate(array $base, HolidayPackageRate $rate, string $occupancy): array
-    {
-        $D = fn ($v) => \Brick\Math\BigDecimal::of((string) ($v ?? 0));
-        $net = $D($base['net_price']);
-        $sell = $D($base['sell_price']);
-        $value = $D($rate->adjustment_value);
-
-        if ($rate->adjustment === HolidayPackageRate::ADJ_PRICE) {
-            $prices = (array) $rate->prices;
-            $own = $prices[$occupancy] ?? null;
-            if ($own === null || $own === '') {
-                // No price for this occupancy: scale the season's adult price
-                // by the same share the package uses for children/infants.
-                $adult = $prices[HolidayPackagePriceTier::OCC_ADULT_SHARING] ?? null;
-                $own = $adult !== null && $adult !== ''
-                    ? (string) $D($adult)->multipliedBy(self::OCCUPANCY_FALLBACK_FACTORS[$occupancy] ?? '1')->toScale(2, \Brick\Math\RoundingMode::HALF_UP)
-                    : null;
-            }
-            if ($own !== null) {
-                $markup = $sell->isZero() || $net->isZero()
-                    ? $D($this->markup_percent ?? self::DEFAULT_MARKUP_PERCENT)
-                    : $sell->minus($net)->multipliedBy(100)->dividedBy($net, 6, \Brick\Math\RoundingMode::HALF_UP);
-                $net = $D($own);
-                $sell = $D(self::priceWithMarkup((string) $net, (string) $markup));
-            }
-        } elseif ($rate->adjustment === HolidayPackageRate::ADJ_PERCENT) {
-            $f = \Brick\Math\BigDecimal::of('100')->plus($value)->dividedBy('100', 6, \Brick\Math\RoundingMode::HALF_UP);
-            $net = $net->multipliedBy($f);
-            $sell = $sell->multipliedBy($f);
-        } elseif ($rate->adjustment === HolidayPackageRate::ADJ_AMOUNT) {
-            $share = $D(self::OCCUPANCY_FALLBACK_FACTORS[$occupancy] ?? '1');
-            $delta = $value->multipliedBy($share);
-            $net = $net->plus($delta);
-            $sell = $sell->plus($delta);
-        }
-
-        $zero = \Brick\Math\BigDecimal::zero();
-        $fmt = fn ($v) => (string) ($v->isLessThan($zero) ? $zero : $v)->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
-
-        return array_merge($base, [
-            'net_price' => $fmt($net),
-            'sell_price' => $fmt($sell),
-            'season' => ['id' => $rate->id, 'label' => $rate->label],
-        ]);
-    }
-
-    /** Per-person sell price per month (and per date range) for the next months. */
-    public function priceCalendar(int $months = 12, string $occupancy = HolidayPackagePriceTier::OCC_ADULT_SHARING): array
-    {
-        $base = $this->basePriceForOccupancy($occupancy);
-        $out = ['base' => $base['sell_price'], 'months' => [], 'ranges' => []];
-        $start = now()->startOfMonth();
-        for ($i = 0; $i < $months; $i++) {
-            $m = $start->copy()->addMonths($i);
-            // A month rate, ignoring date ranges that happen to cover the 15th.
-            $monthRate = ($this->pricing_mode === self::PRICING_SEASONAL)
-                ? ($this->relationLoaded('rates') ? $this->rates : $this->rates()->get())
-                    ->filter(fn ($r) => $r->is_active && $r->rate_type === HolidayPackageRate::TYPE_MONTH && in_array($m->month, array_map('intval', (array) $r->months), true))
-                    ->sortBy('sort_order')->first()
-                : null;
-            $pm = $monthRate ? $this->applyRate($base, $monthRate, $occupancy) : $base + ['season' => null];
-            $out['months'][] = ['month' => $m->format('Y-m'), 'label' => $m->format('M Y'), 'sell_price' => $pm['sell_price'], 'season' => $pm['season']['label'] ?? null];
-        }
-        if ($this->pricing_mode === self::PRICING_SEASONAL) {
-            foreach (($this->relationLoaded('rates') ? $this->rates : $this->rates()->get()) as $r) {
-                if ($r->is_active && $r->rate_type === HolidayPackageRate::TYPE_DATES && $r->date_to && $r->date_to->gte(now()->startOfDay())) {
-                    $p = $this->applyRate($base, $r, $occupancy);
-                    $out['ranges'][] = ['label' => $r->label, 'from' => $r->date_from->toDateString(), 'to' => $r->date_to->toDateString(), 'sell_price' => $p['sell_price']];
-                }
-            }
-            usort($out['ranges'], fn ($a, $b) => strcmp($a['from'], $b['from']));
-        }
-
-        return $out;
-    }
-
-    protected function basePriceForOccupancy(string $occupancy): array
+    public function priceForOccupancy(string $occupancy): array
     {
         $tiers = $this->relationLoaded('priceTiers') ? $this->priceTiers : $this->priceTiers()->get();
         $tier = $tiers->firstWhere('occupancy_type', $occupancy);
@@ -340,7 +242,12 @@ class HolidayPackage extends Model
 
     public function rates(): HasMany
     {
-        return $this->hasMany(HolidayPackageRate::class)->orderBy('sort_order')->orderBy('id');
+        return $this->hasMany(HolidayPackageRate::class)->orderBy('rate_type')->orderBy('start_date')->orderBy('year')->orderBy('month');
+    }
+
+    public function priceChanges(): HasMany
+    {
+        return $this->hasMany(HolidayPackagePriceChange::class)->orderByDesc('id');
     }
 
     public function media(): HasMany

@@ -56,7 +56,7 @@ class MarkupService
         return [
             'gross_amount' => $resolved['gross_amount'],
             'markup_amount' => $resolved['markup_amount'],
-        ];
+        ] + (isset($resolved['group_pricing']) ? ['group_pricing' => $resolved['group_pricing']] : []);
     }
 
     /**
@@ -122,9 +122,31 @@ class MarkupService
             default => BigDecimal::of('0.00'),
         };
 
+        // Group price (Admin → Group pricing): a group of N gets a saving
+        // that comes out of this margin, never below the supplier's cost.
+        // Holidays and visas apply theirs on the catalogue price instead.
+        $group = null;
+        if (empty($context['skip_group']) && ! in_array($module, \App\Domains\Pricing\Models\GroupPriceSlab::CATALOG_MODULES, true)) {
+            $groupSize = (int) ($context['group_size'] ?? max($passengerCount, (int) ($context['share_booking_fee_over'] ?? 1)));
+            $grouping = app(\App\Domains\Pricing\Services\GroupPricingService::class);
+            $slab = $grouping->resolve($tenant, $module, $groupSize, [
+                'user' => $user, 'role' => $role, 'is_international' => ! empty($context['is_international']),
+                'travel_date' => $context['travel_date'] ?? null,
+            ]);
+            if ($slab) {
+                $gross = $net->plus($markup);
+                $saving = BigDecimal::of($grouping->discount($slab, (string) $gross->toScale(2, RoundingMode::HALF_UP), (string) $net, $passengerCount, $groupSize));
+                if ($saving->isGreaterThan(BigDecimal::zero())) {
+                    $markup = $markup->minus($saving);
+                    $group = $grouping->describe($slab, (string) $saving->toScale(2, RoundingMode::HALF_UP), $groupSize, $context['currency'] ?? 'INR');
+                }
+            }
+        }
+
         return [
             'gross_amount' => (string) $net->plus($markup)->toScale(2, RoundingMode::HALF_UP),
             'markup_amount' => (string) $markup->toScale(2, RoundingMode::HALF_UP),
+        ] + ($group ? ['group_pricing' => $group] : []) + [
             'rule' => $rule,
             'audience' => $audience,
             'value' => (string) $value,

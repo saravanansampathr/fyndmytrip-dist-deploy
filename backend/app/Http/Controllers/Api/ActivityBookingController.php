@@ -285,6 +285,7 @@ class ActivityBookingController extends Controller
             'contact_email' => $data['contact_email'] ?? $user->email,
             'contact_phone' => $data['contact_phone'] ?? $user->phone,
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'city' => $segment['origin'] ?? null,
                 'provider_name' => $segment['carrier_or_provider'] ?? null,
                 'category' => $segment['fare_basis'] ?? null,

@@ -296,6 +296,7 @@ class CruiseBookingController extends Controller
             'contact_email' => $data['contact_email'] ?? $user->email,
             'contact_phone' => $data['contact_phone'] ?? $user->phone,
             'metadata' => [
+                'group_pricing' => $pricing['group_pricing'] ?? null,
                 'departure_port' => $segment['origin'] ?? null,
                 'arrival_port' => $segment['destination'] ?? null,
                 'cruise_line' => $segment['carrier_or_provider'] ?? null,

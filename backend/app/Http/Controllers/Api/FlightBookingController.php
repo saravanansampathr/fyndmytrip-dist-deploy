@@ -449,6 +449,7 @@ class FlightBookingController extends Controller
 
         $totalNet = \Brick\Math\BigDecimal::of('0.00');
         $totalGross = \Brick\Math\BigDecimal::of('0.00');
+        $groupPricing = null;
         $totalMarkup = \Brick\Math\BigDecimal::of('0.00');
         $legHolds = [];
         $airlineTaxes = [];
@@ -513,6 +514,11 @@ class FlightBookingController extends Controller
             $totalNet = $totalNet->plus($legNet);
             $totalGross = $totalGross->plus($pricing['gross_amount']);
             $totalMarkup = $totalMarkup->plus($pricing['markup_amount']);
+            if (isset($pricing['group_pricing'])) {
+                $groupPricing = $groupPricing
+                    ? ['saving' => number_format((float) $groupPricing['saving'] + (float) $pricing['group_pricing']['saving'], 2, '.', '')] + $groupPricing
+                    : $pricing['group_pricing'];
+            }
 
             // The supplier's own priceCheck() re-confirmation is the
             // authoritative source for refundability (it can differ from
@@ -542,6 +548,7 @@ class FlightBookingController extends Controller
             // booking updates (see NotificationGatewayConfig), not a
             // structural booking field.
             'metadata' => array_filter([
+                'group_pricing' => $groupPricing,
                 'whatsapp_opt_in' => $data['whatsapp_opt_in'] ?? false,
                 'airline_taxes' => $airlineTaxes === [] ? null : array_map(fn ($v) => (string) $v, $airlineTaxes),
             ], fn ($v) => $v !== null),

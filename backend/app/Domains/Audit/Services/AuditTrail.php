@@ -43,6 +43,8 @@ class AuditTrail
         \App\Domains\Webhooks\Models\WebhookEndpoint::class => 'Webhook',
         \App\Domains\Reporting\Models\FraudFlag::class => 'Fraud check',
         \App\Domains\Corporate\Models\TripRequest::class => 'Trip request',
+        \App\Domains\Pricing\Models\GroupPriceSlab::class => 'Group price',
+        \App\Domains\Holiday\Models\HolidayPackageRate::class => 'Holiday rate',
     ];
 
     protected const SECRET = '/(secret|password|token|api_key|apikey|private|credential|auth_key|access_key|recovery)/i';

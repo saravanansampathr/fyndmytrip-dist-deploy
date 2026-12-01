@@ -148,9 +148,11 @@ export const SERVICES = {
     fields: [
       { name: 'q', label: 'Destination or package', placeholder: 'Kashmir, Kerala, Bali…', value: '', kind: 'place' },
       { name: 'travel_date', label: 'Travel date', type: 'date', value: () => day(30) },
-      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 20 },
+      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 60 },
     ],
-    body: (q) => ({ q: q.q, per_page: 24 }),
+    // The travel date prices each package for that day (month / season /
+    // departure rates), so results match checkout.
+    body: (q) => ({ q: q.q, per_page: 24, travel_date: q.travel_date || undefined }),
     offers: (r) => r.data || [],
     pax: (q) => +q.travellers || 1,
     id: (o) => o.slug,
@@ -159,7 +161,7 @@ export const SERVICES = {
     image: (o) => o.cover_image_url,
     title: (o) => o.name,
     subtitle: (o) => o.route_summary || o.destination_city,
-    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.category, o.hotel_category, o.package_type].filter(Boolean),
+    facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.date_available === false ? 'Not available on this date' : o.rate_label, (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : null, o.category, o.hotel_category, o.package_type].filter(Boolean),
     traveller: [['name', 'Full name'], ['occupancy_type', 'Room sharing', 'select', ['adult_sharing', 'adult_single', 'child_with_bed', 'child_without_bed', 'infant']]],
     bookPath: (o, guest) => `/packages/${o.slug}/${guest ? 'guest-bookings' : 'bookings'}`,
     payBase: '/holiday-bookings',
@@ -171,7 +173,7 @@ export const SERVICES = {
     fields: [
       { name: 'q', label: 'Country you are visiting', placeholder: 'Dubai, Singapore, Thailand…', value: '', kind: 'place' },
       { name: 'travel_date', label: 'Travel date', type: 'date', value: () => day(30) },
-      { name: 'travellers', label: 'Applicants', type: 'number', value: 1, min: 1, max: 10 },
+      { name: 'travellers', label: 'Applicants', type: 'number', value: 1, min: 1, max: 60 },
     ],
     body: (q) => ({ q: q.q, per_page: 50 }),
     offers: (r) => r.data || [],
@@ -181,7 +183,7 @@ export const SERVICES = {
     refundable: () => false,
     title: (o) => `${o.destination_country_name} ${o.visa_type}`,
     subtitle: (o) => `Processed ${o.processing_time_label}`,
-    facts: (o) => [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`, o.processing_time_label].filter(Boolean),
+    facts: (o) => [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`, o.processing_time_label, (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : null].filter(Boolean),
     traveller: [['name', 'Name as on passport'], ['passport_number', 'Passport number'], ['date_of_birth', 'Date of birth', 'date'], ['nationality', 'Nationality']],
     bookPath: (o) => `/visa/${o.id}/applications`,
     hold: (o, q, pax) => ({ travel_date: q.travel_date, applicants: pax.map((p) => ({ name: p.name, passport_number: p.passport_number, date_of_birth: p.date_of_birth || undefined, nationality: p.nationality || undefined })) }),

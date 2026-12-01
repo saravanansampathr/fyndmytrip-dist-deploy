@@ -72,8 +72,26 @@ class GroupBookingRequest extends Model
     /** Real-world group-desk convention (below this, instant bulk booking already covers it directly). */
     public const MINIMUM_PASSENGER_COUNT = 10;
 
+    /** Services a group request can be for (hotels have their own rooming-list flow). */
+    public const MODULES = ['flight', 'bus', 'holiday', 'visa', 'cab', 'cruise', 'activity', 'insurance', 'other'];
+
+    public const MODULE_LABELS = [
+        'flight' => 'Flights', 'bus' => 'Bus', 'holiday' => 'Holiday package', 'visa' => 'Visa',
+        'cab' => 'Cabs', 'cruise' => 'Cruise', 'activity' => 'Activities', 'insurance' => 'Insurance', 'other' => 'Other service',
+    ];
+
+    public const PRICING_PER_PERSON = 'per_person';
+
+    public const PRICING_TOTAL = 'total';
+
     protected $fillable = [
         'tenant_id',
+        'module',
+        'product_ref',
+        'product_name',
+        'pricing_basis',
+        'quote_lines',
+        'suggested_quote',
         'requested_by_user_id',
         'trip_type',
         'origin',
@@ -109,6 +127,8 @@ class GroupBookingRequest extends Model
         'depart_date' => 'date',
         'return_date' => 'date',
         'flexible_dates' => 'boolean',
+        'quote_lines' => 'array',
+        'suggested_quote' => 'array',
         'quoted_fare_per_pax' => 'decimal:2',
         'quoted_total_fare' => 'decimal:2',
         'deposit_amount' => 'decimal:2',
@@ -118,6 +138,19 @@ class GroupBookingRequest extends Model
         'deposit_paid_at' => 'datetime',
         'finalized_at' => 'datetime',
     ];
+
+    /** One line for emails and lists: "DEL → BOM" for flights, the package / place otherwise. */
+    public function summary(): string
+    {
+        $module = $this->module ?: 'flight';
+        if ($module === 'flight') {
+            return "{$this->origin} \u{2192} {$this->destination}";
+        }
+        $label = self::MODULE_LABELS[$module] ?? ucfirst($module);
+        $what = $this->product_name ?: trim(($this->origin ? $this->origin.' → ' : '').$this->destination);
+
+        return "{$label}: {$what}";
+    }
 
     protected static function booted(): void
     {

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Domains\Auth\Services\GuestCheckoutService;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Holiday\Models\HolidayPackage;
+use App\Domains\Holiday\Services\HolidayPricing;
+use App\Domains\Pricing\Services\GroupPricingService;
 use App\Domains\Suppliers\Services\MarkupService;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Domains\Wallet\Models\Wallet;
@@ -97,13 +99,21 @@ class HolidayBookingController extends Controller
         $package = $this->findBookable($slug, $asGuest ? null : $user);
         $data = $request->validate(self::bookingRules());
 
+        $this->assertAvailable($package, $data['travel_date'], $data['travelers']);
         $priced = $this->priceTravelers($package, $data['travelers'], $user->tenant, $user, $data['travel_date']);
         ['catalog' => $catalogAmount, 'net' => $netAmount, 'travelers' => $travelers, 'reseller' => $resellerPricing] = $priced;
 
         $grossAmount = \Brick\Math\BigDecimal::of($resellerPricing['gross_amount']);
         $tcs = $this->tcsFor($package, (float) $resellerPricing['gross_amount'], $data['pan'] ?? null, $data['contact_email'] ?? $user->email);
 
-        $booking = DB::transaction(function () use ($package, $data, $user, $grossAmount, $netAmount, $catalogAmount, $resellerPricing, $travelers, $tcs) {
+        $booking = DB::transaction(function () use ($package, $data, $user, $grossAmount, $netAmount, $catalogAmount, $resellerPricing, $travelers, $tcs, $priced) {
+            // Departure seats: lock the rate row and re-check, so two
+            // bookings at once cannot both take the last seats.
+            if ($priced['rate']) {
+                \App\Domains\Holiday\Models\HolidayPackageRate::query()->lockForUpdate()->find($priced['rate']['id']);
+                $this->assertAvailable($package, $data['travel_date'], $data['travelers']);
+            }
+
             return Booking::create([
                 'tenant_id' => $user->tenant_id,
                 'created_by_user_id' => $user->id,
@@ -142,6 +152,11 @@ class HolidayBookingController extends Controller
                     // added on top for its own customer.
                     'catalog_amount' => (string) $catalogAmount->toScale(2, \Brick\Math\RoundingMode::HALF_UP),
                     'reseller_markup_amount' => $resellerPricing['markup_amount'],
+                    // Which price applied: the package's base price or a
+                    // month / season / departure rate (Holiday pricing).
+                    'pricing_mode' => $package->pricing_mode,
+                    'rate' => $priced['rate'],
+                    'group_pricing' => $priced['group'],
                 ] + ($tcs['amount'] > 0 ? [
                     'tcs_amount' => number_format($tcs['amount'], 2, '.', ''),
                     'tcs_rate' => $tcs['rate'],
@@ -159,7 +174,7 @@ class HolidayBookingController extends Controller
             'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'contact_email' => ['nullable', 'email', 'max:191'],
             'contact_phone' => ['nullable', 'string', 'max:30'],
-            'travelers' => ['required', 'array', 'min:1', 'max:20'],
+            'travelers' => ['required', 'array', 'min:1', 'max:'.self::MAX_TRAVELLERS],
             'travelers.*.name' => ['required', 'string', 'max:191'],
             'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
             // PAN of the buyer, for TCS on overseas packages.
@@ -208,13 +223,15 @@ class HolidayBookingController extends Controller
         abort_if(! $tenant, 422, 'Unable to resolve which storefront this quote is for.');
 
         $data = $request->validate([
-            'travelers' => ['required', 'array', 'min:1', 'max:20'],
-            'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
             'travel_date' => ['nullable', 'date_format:Y-m-d'],
+            'travelers' => ['required', 'array', 'min:1', 'max:'.self::MAX_TRAVELLERS],
+            'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
         ]);
 
         $package = $this->findBookable($slug, $user);
-        $priced = $this->priceTravelers($package, $data['travelers'], $tenant, $user, $data['travel_date'] ?? null);
+        $date = $data['travel_date'] ?? null;
+        $priced = $this->priceTravelers($package, $data['travelers'], $tenant, $user, $date);
+        $unavailable = $date ? app(HolidayPricing::class)->unavailableReason($package, $date, $this->countTravellers($data['travelers'])) : null;
 
         $tcs = $this->tcsFor($package, (float) $priced['reseller']['gross_amount'], $request->input('pan'), $user?->email);
 
@@ -222,35 +239,89 @@ class HolidayBookingController extends Controller
             'total_amount' => number_format((float) $priced['reseller']['gross_amount'] + $tcs['amount'], 2, '.', ''),
             'tcs_amount' => number_format($tcs['amount'], 2, '.', ''),
             'currency' => $package->currency,
-            'travelers' => array_map(fn ($t) => ['occupancy_type' => $t['occupancy_type'], 'price' => $t['price'], 'season' => $t['season'] ?? null], $priced['travelers']),
-            'season' => $priced['travelers'][0]['season'] ?? null,
+            'travelers' => array_map(fn ($t) => ['occupancy_type' => $t['occupancy_type'], 'price' => $t['price']], $priced['travelers']),
+            'travel_date' => $date,
+            'rate' => $priced['rate'],
+            'group_pricing' => $priced['group'],
+            'available' => $unavailable === null,
+            'unavailable_reason' => $unavailable,
         ]]);
     }
 
+    /** Groups book up to this many travellers on one booking. */
+    public const MAX_TRAVELLERS = 60;
+
+    /** Infants ride along: they never count towards a group size or seats. */
+    protected function countTravellers(array $travelers): int
+    {
+        return count(array_filter($travelers, fn ($t) => ($t['occupancy_type'] ?? '') !== 'infant'));
+    }
+
+    protected function assertAvailable(HolidayPackage $package, string $date, array $travelers): void
+    {
+        $reason = app(HolidayPricing::class)->unavailableReason($package, $date, $this->countTravellers($travelers));
+        if ($reason) {
+            throw ValidationException::withMessages(['travel_date' => $reason]);
+        }
+    }
+
     /**
-     * @return array{catalog: \Brick\Math\BigDecimal, net: \Brick\Math\BigDecimal, travelers: array, reseller: array{gross_amount: string, markup_amount: string}}
+     * Prices every traveller for the travel date (base price, or the month /
+     * season / departure rate covering it — HolidayPricing), then the group
+     * price for the party size (GroupPricingService, on the catalogue price,
+     * never below supplier cost), then this account's own margin on top.
+     *
+     * @return array{catalog: \Brick\Math\BigDecimal, net: \Brick\Math\BigDecimal, travelers: array, reseller: array{gross_amount: string, markup_amount: string}, rate: ?array, group: ?array}
      */
-    protected function priceTravelers(HolidayPackage $package, array $travelersIn, $tenant, ?User $user, ?string $travelDate = null): array
+    protected function priceTravelers(HolidayPackage $package, array $travelersIn, $tenant, ?User $user, ?string $date = null): array
     {
         // "Gross" here is the tenant's own COST — the admin/DMC's catalog
         // price, already inclusive of the platform's own markup — not yet
         // what the tenant charges its customer. That comes from applying
         // this tenant's own MarkupRule (if any) on top.
+        $pricing = app(HolidayPricing::class);
         $catalogAmount = \Brick\Math\BigDecimal::zero();
         $netAmount = \Brick\Math\BigDecimal::zero();
+        $groupCatalog = \Brick\Math\BigDecimal::zero();
+        $groupNet = \Brick\Math\BigDecimal::zero();
         $travelers = [];
+        $rate = null;
 
         foreach ($travelersIn as $traveler) {
-            $price = $package->priceForOccupancy($traveler['occupancy_type'], $travelDate);
+            $price = $pricing->priceFor($package, $traveler['occupancy_type'], $date);
             $catalogAmount = $catalogAmount->plus($price['sell_price']);
             $netAmount = $netAmount->plus($price['net_price']);
+            if ($traveler['occupancy_type'] !== 'infant') {
+                $groupCatalog = $groupCatalog->plus($price['sell_price']);
+                $groupNet = $groupNet->plus($price['net_price']);
+            }
+            if ($price['rate_id']) {
+                $rate = ['id' => $price['rate_id'], 'label' => $price['rate_label']];
+            }
 
             $travelers[] = [
                 'name' => $traveler['name'] ?? null,
                 'occupancy_type' => $traveler['occupancy_type'],
                 'price' => $price['sell_price'],
-                'season' => $price['season']['label'] ?? null,
             ];
+        }
+
+        $group = null;
+        $groupSize = $this->countTravellers($travelersIn);
+        $grouping = app(GroupPricingService::class);
+        $slab = $tenant ? $grouping->resolve($tenant, Booking::MODULE_HOLIDAY, $groupSize, [
+            'user' => $user,
+            'role' => $this->markupRoleFor($user),
+            'product_id' => $package->id,
+            'is_international' => $package->booking_scope === HolidayPackage::SCOPE_INTERNATIONAL,
+            'travel_date' => $date,
+        ]) : null;
+        if ($slab) {
+            $saving = $grouping->discount($slab, (string) $groupCatalog, (string) $groupNet, $groupSize, $groupSize);
+            if ((float) $saving > 0) {
+                $catalogAmount = $catalogAmount->minus($saving);
+                $group = $grouping->describe($slab, $saving, $groupSize, $package->currency ?: 'INR');
+            }
         }
 
         $resellerPricing = $this->markupService->applyMarkup(
@@ -267,7 +338,7 @@ class HolidayBookingController extends Controller
             ],
         );
 
-        return ['catalog' => $catalogAmount, 'net' => $netAmount, 'travelers' => $travelers, 'reseller' => $resellerPricing];
+        return ['catalog' => $catalogAmount, 'net' => $netAmount, 'travelers' => $travelers, 'reseller' => $resellerPricing, 'rate' => $rate, 'group' => $group];
     }
 
     /**
