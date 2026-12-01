@@ -30,6 +30,12 @@ python3 "$ROOT/tools/ota-ui/patch_ota_ui.py" "$TMP/out"
 python3 "$ROOT/tools/admin-studio/patch_admin_studio.py" "$TMP/out"
 # Analytics hub: analytics, bookings/group desks, holiday pricing, automations, Ctrl+K search.
 python3 "$ROOT/tools/analytics-hub/patch_analytics_hub.py" "$TMP/out"
+# Saved travellers + Manage trip (check-in links, refund tracker, change requests).
+python3 "$ROOT/tools/trip-tools/patch_trip_tools.py" "$TMP/out"
+# Agent quotations (builder, share link, client accept page, PDF).
+python3 "$ROOT/tools/quotes/patch_quotes.py" "$TMP/out"
+# Reviews (verified, moderated) and wishlist with price-drop emails.
+python3 "$ROOT/tools/reviews/patch_reviews.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
