@@ -60,8 +60,16 @@ vouchers, weather policy. Adopted.
 international comparison, claim steps. Adopted.
 
 **Visa** (Atlys, VFS-style OTA visa pages): popular countries, 4-step process,
-document checklist, processing-time and fee FAQ. Adopted; country tiles fill the
+document checklist, processing-time and fee FAQ. Adopted, with the visa list laid
+out the way Atlys shows it (Saravanan's reference): country cards with an
+estimated "by" date, entry/stay/validity and price per traveller; details with the
+visa at a glance, an application timeline, the documents checklist and what is
+included. We do not copy their money-back or guaranteed-by-date promises: dates
+are labelled estimates and the FAQ says the embassy decides. Country tiles fill the
 visa search.
+
+**Grid or list**: hotel, holiday and visa results show a card grid by default with
+a Grid/List switch, remembered per service on that device.
 
 ## Photos
 
