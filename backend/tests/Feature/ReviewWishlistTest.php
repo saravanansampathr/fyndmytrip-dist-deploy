@@ -151,4 +151,23 @@ class ReviewWishlistTest extends TestCase
         $this->deleteJson("/api/my/wishlist/{$id}")->assertOk();
         $this->assertSame(1, WishlistItem::count());
     }
+
+    public function test_privacy_export_and_erase_cover_travellers_reviews_and_wishlist(): void
+    {
+        $u = $this->customer();
+        $b = $this->hotelStay($u, 3);
+        $this->postJson('/api/my/travellers', ['first_name' => 'Asha', 'last_name' => 'Rao', 'passport_number' => 'P7654321'])->assertCreated();
+        $this->postJson('/api/my/reviews', ['booking_id' => $b->id, 'rating' => 5, 'body' => 'Great'])->assertCreated();
+        $this->postJson('/api/my/wishlist', ['module' => 'hotel', 'subject_key' => 'hotel:x', 'title' => 'X Hotel', 'price' => 5000])->assertCreated();
+
+        $ex = $this->getJson('/api/privacy/export')->assertOk();
+        $this->assertSame('P7654321', $ex->json('saved_travellers.0.passport_number'));
+        $this->assertSame('Great', $ex->json('reviews.0.text'));
+        $this->assertSame('X Hotel', $ex->json('wishlist.0.item'));
+
+        $this->postJson('/api/privacy/delete-account', ['password' => 'password', 'confirm' => 'DELETE'])->assertOk();
+        $this->assertSame(0, \App\Domains\Travellers\Models\SavedTraveller::count());
+        $this->assertSame(0, WishlistItem::count());
+        $this->assertSame('Former traveller', Review::query()->value('display_name'));
+    }
 }
