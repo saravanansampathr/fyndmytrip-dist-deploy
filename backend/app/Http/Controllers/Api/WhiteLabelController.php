@@ -124,6 +124,8 @@ class WhiteLabelController extends Controller
                 // renders for this template across the whole booking flow.
                 'template_name' => $template['name'],
                 'storefront_layout' => $template['storefront_layout'] ?? null,
+                // The partner's own app, once live, for "Get the app" links.
+                'mobile_app' => $this->liveApp($tenant),
             ],
         ]);
     }
@@ -359,6 +361,16 @@ class WhiteLabelController extends Controller
         $resolved = gethostbyname($request->getHost());
 
         return $resolved !== $request->getHost() ? $resolved : null;
+    }
+
+    protected function liveApp(?Tenant $tenant): ?array
+    {
+        if (! $tenant || ! \Illuminate\Support\Facades\Schema::hasTable('mobile_apps')) {
+            return null;
+        }
+        $app = \App\Domains\MobileApps\Models\MobileApp::query()->where('tenant_id', $tenant->id)->where('status', 'live')->first();
+
+        return $app ? ['name' => $app->app_name, 'app_store_url' => $app->app_store_url, 'play_store_url' => $app->play_store_url] : null;
     }
 
     protected function authorizeAccess($user, Tenant $tenant): void

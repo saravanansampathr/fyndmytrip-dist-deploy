@@ -14,3 +14,6 @@ export const WEBSITE_URL = (process.env.EXPO_PUBLIC_WEBSITE_URL || extra.website
 
 // A partner's own branded app: show their logo/name, never FyndMyTrip's.
 export const WHITE_LABEL = !!(extra as any).whiteLabel;
+// The app's own name from the build (the partner's brand in their app), shown
+// until /whitelabel/current answers, and when the phone is offline.
+export const APP_NAME = String(Constants.expoConfig?.name || (WHITE_LABEL ? '' : 'FyndMyTrip')) || 'FyndMyTrip';

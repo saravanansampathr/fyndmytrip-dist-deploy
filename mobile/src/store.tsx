@@ -10,6 +10,7 @@ import { secure, prefs } from './storage';
 import { fx } from './money';
 import { C } from './theme';
 import { isPartner } from './roles';
+import { APP_NAME, WHITE_LABEL } from './config';
 
 export const flow: {
   offers: Record<string, any[]>;
@@ -44,7 +45,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [rawUser, setRawUser] = useState<User | null>(null);
   const [hasSession, setHasSession] = useState(false);
-  const [brand, setBrand] = useState<Brand>({ name: 'FyndMyTrip' });
+  const [brand, setBrand] = useState<Brand>({ name: APP_NAME });
   const [currency, setCur] = useState('INR');
   const [currencies, setCurrencies] = useState<string[]>(['INR']);
   const [services, setServices] = useState<string[] | null>(null);
@@ -108,7 +109,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // A guest checkout session only opens the guest's own booking; it is not a
   // signed-in account (see backend GuestCheckoutService).
   const user = rawUser && !rawUser.is_guest ? rawUser : null;
-  const brandName = String(brand.name || 'FyndMyTrip').replace(/\s*\((master|default)\)\s*$/i, '');
+  // A partner's own app shows the app name they chose in the portal (the
+  // store name), not the account's longer legal/business name.
+  const brandName = WHITE_LABEL && APP_NAME ? APP_NAME : String(brand.name || APP_NAME).replace(/\s*\((master|default)\)\s*$/i, '');
   const partner = isPartner(user);
   const value = useMemo(() => ({ ready, user, partner, hasSession, services, brand: { ...brand, name: brandName }, currency, currencies, setCurrency, signIn, signOut, toast }),
     [ready, user, partner, hasSession, services, brand, brandName, currency, currencies, setCurrency, signIn, signOut, toast]);

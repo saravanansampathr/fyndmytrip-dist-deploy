@@ -40,6 +40,8 @@ python3 "$ROOT/tools/reviews/patch_reviews.py" "$TMP/out"
 python3 "$ROOT/tools/ai-automation/patch_ai_automation.py" "$TMP/out"
 # Holiday & group pricing: dated holiday prices, group slabs, group requests for every service.
 python3 "$ROOT/tools/holiday-pricing/patch_holiday_pricing.py" "$TMP/out"
+# White-label mobile apps: partner branding, store details, checklist, store steps.
+python3 "$ROOT/tools/mobile-apps/patch_mobile_apps.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"

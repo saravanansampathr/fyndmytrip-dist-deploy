@@ -12,6 +12,15 @@
 #            PLAY_SERVICE_ACCOUNT_JSON (without it the .aab is only attached to the run)
 #   iOS      APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
 # See mobile/STORE.md for how to get each one.
+#
+# White-label partner app: enter the partner slug. Branding (name, app ID,
+# colours, icon, splash, domain, version) then comes from the partner's
+# "Mobile app" settings in the portal through GET /api/mobile-build/<slug>
+# (repository secret MOBILE_BUILD_TOKEN = the API's MOBILE_BUILD_TOKEN).
+# The job runs in the GitHub environment "partner-<slug>": put that
+# partner's own Apple and Play secrets there (same names as above), so each
+# app is signed and uploaded under the partner's own store accounts
+# (Apple guideline 4.2.6). See mobile/WHITE_LABEL.md.
 name: Mobile store release
 
 on:
@@ -25,15 +34,18 @@ on:
       version:
         description: 'Version shown in the store, e.g. 1.0.0'
         default: '1.0.0'
+      partner:
+        description: 'White-label partner slug (empty = the FyndMyTrip app). Branding comes from the portal.'
+        default: ''
       api_base:
         description: 'API the store app talks to (the LIVE API, not the demo)'
         required: true
       storefront_host:
-        description: 'Website domain the app belongs to, e.g. fyndmytrip.com (white-label: the partner domain)'
-        required: true
+        description: 'Website domain the app belongs to, e.g. fyndmytrip.com (partner builds: from the portal)'
+        default: ''
       website_url:
-        description: 'Website URL for Terms, Privacy and Contact, e.g. https://fyndmytrip.com'
-        required: true
+        description: 'Website URL for Terms, Privacy and Contact, e.g. https://fyndmytrip.com (partner builds: from the portal)'
+        default: ''
       app_name:
         description: 'White-label only: app name (empty = FyndMyTrip)'
         default: ''
@@ -54,11 +66,13 @@ env:
   APP_VERSION: ${{ inputs.version }}
   # Every upload needs a higher build number than the last one.
   APP_BUILD_NUMBER: ${{ github.run_number }}
+  MOBILE_BUILD_API: ${{ inputs.api_base }}
 
 jobs:
   android:
     if: inputs.platform != 'ios'
     runs-on: ubuntu-latest
+    environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -80,6 +94,19 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Partner branding from the portal
+        if: inputs.partner != ''
+        env:
+          MOBILE_BUILD_TOKEN: ${{ secrets.MOBILE_BUILD_TOKEN }}
+          PARTNER: ${{ inputs.partner }}
+        run: node scripts/partner-brand.js "$PARTNER"
+      - name: Check the build settings
+        run: |
+          if [ -z "$APP_PARTNER" ] && { [ -z "$EXPO_PUBLIC_STOREFRONT_HOST" ] || [ -z "$EXPO_PUBLIC_WEBSITE_URL" ]; }; then
+            echo "::error::Enter the website domain and URL (or a partner slug)."; exit 1
+          fi
+          npx expo config --type public --json > "$RUNNER_TEMP/app-config.json"
+          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.ios.bundleIdentifier,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
       - run: npx expo prebuild --platform android --no-install
       - name: Build the signed app bundle
         working-directory: mobile/android
@@ -100,7 +127,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: ${{ inputs.app_id || 'in.fyndmytrip.app' }}
+          packageName: ${{ env.APP_PARTNER_ID || inputs.app_id || 'in.fyndmytrip.app' }}
           releaseFiles: mobile/android/app/build/outputs/bundle/release/*.aab
           track: internal
           status: draft
@@ -108,6 +135,7 @@ jobs:
   ios:
     if: inputs.platform != 'android'
     runs-on: macos-latest
+    environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -125,6 +153,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
+      - name: Partner branding from the portal
+        if: inputs.partner != ''
+        env:
+          MOBILE_BUILD_TOKEN: ${{ secrets.MOBILE_BUILD_TOKEN }}
+          PARTNER: ${{ inputs.partner }}
+        run: node scripts/partner-brand.js "$PARTNER"
+      - name: Check the build settings
+        run: |
+          if [ -z "$APP_PARTNER" ] && { [ -z "$EXPO_PUBLIC_STOREFRONT_HOST" ] || [ -z "$EXPO_PUBLIC_WEBSITE_URL" ]; }; then
+            echo "::error::Enter the website domain and URL (or a partner slug)."; exit 1
+          fi
+          npx expo config --type public --json > "$RUNNER_TEMP/app-config.json"
+          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.ios.bundleIdentifier,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
       - run: npx expo prebuild --platform ios
       - name: Archive, sign and upload to App Store Connect
         working-directory: mobile/ios

@@ -71,4 +71,9 @@ return [
         // hasn't mapped a subdomain/custom_domain yet.
         'site_url' => env('PLATFORM_SITE_URL'),
     ],
+    // White-label app builds: the GitHub workflow sends this as X-Build-Token
+    // to GET /api/mobile-build/{partner}. Empty = that endpoint is off.
+    'mobile_build' => [
+        'token' => env('MOBILE_BUILD_TOKEN', ''),
+    ],
 ];

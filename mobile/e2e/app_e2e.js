@@ -17,6 +17,18 @@ async function run(name, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: SCALE, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+  // NATIVE=1: send API calls the way the phone app does, with no browser
+  // Origin header, so the API trusts X-Storefront-Host (a white-label build
+  // then books under the partner's account, as on a real phone).
+  if (process.env.NATIVE) {
+    await ctx.route(/\/api\//, async (r) => {
+      const req = r.request();
+      if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+      const headers = { ...req.headers() }; delete headers.origin; delete headers.referer;
+      const resp = await r.fetch({ headers });
+      await r.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } });
+    });
+  }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -86,6 +98,15 @@ async function payAndConfirm(page, method) {
 (async () => {
   await run('guest flight: calendar, travellers sheet, sort/filter, promo code, UPI', async (page) => {
     await open(page);
+    // EXPECT_BRAND="Acme Travel": a white-label build shows only the partner's brand.
+    if (process.env.EXPECT_BRAND) {
+      await page.waitForTimeout(800);
+      const name = await text(page, 'brand-name').catch(() => null);
+      const logo = await page.locator(tid('brand-logo')).count();
+      if (name !== process.env.EXPECT_BRAND && !logo) throw new Error('home shows brand ' + name);
+      if (/fyndmytrip/i.test(await page.locator('body').innerText())) throw new Error('FyndMyTrip shown in a partner app');
+      if (/fyndmytrip/i.test(await page.title())) throw new Error('FyndMyTrip in the page title: ' + await page.title());
+    }
     await shot(page, '01-home');
     await click(page, 'svc-flight');
     await page.locator(tid('search-btn')).waitFor();
