@@ -57,6 +57,26 @@ class PaymentCheckoutController extends Controller
         return response()->json(['data' => $result + ['transaction_id' => $txn->id]]);
     }
 
+    /**
+     * What the customer will pay with this method and currency, shown on
+     * the payment step before opening the gateway: the international card
+     * markup (when they pick "International card") and the amount in the
+     * charge currency. Nothing is saved.
+     */
+    public function quote(Request $request)
+    {
+        $data = $request->validate([
+            'booking_id' => ['required', 'integer'],
+            'method' => ['required', 'string', 'in:'.implode(',', PaymentMethodRoute::METHODS)],
+            'currency' => ['nullable', 'string', 'size:3'],
+        ]);
+        $booking = $this->bookingFor($request->user(), (int) $data['booking_id']);
+        $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $booking->id)
+            ->where('status', PaymentTransaction::STATUS_INITIATED)->latest('id')->first();
+
+        return response()->json(['data' => $this->payments->quote($booking, $data['method'], $data['currency'] ?? null, $booking->status === Booking::STATUS_HELD ? $txn : null)]);
+    }
+
     /** For the Stripe popup: has the customer finished paying? */
     public function status(Request $request, int $transaction)
     {

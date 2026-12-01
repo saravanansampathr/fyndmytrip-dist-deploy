@@ -228,6 +228,7 @@ Route::middleware('tenant')->group(function () {
 
         // Real card/UPI payments (Razorpay / Stripe).
         Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'create'])->middleware('throttle:payment');
+        Route::get('/payments/quote', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'quote']);
         Route::get('/payments/checkout/{transaction}/status', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'status']);
 
         // Admin settings (Phase 1): tax, security, monitoring, messages,
@@ -570,6 +571,12 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSettlements']);
         Route::post('/admin/gateway-settlements/{settlement}/mark-paid', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminMarkSettled'])->whereNumber('settlement');
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
+        // International card markup (Stripe): extra margin per service / currency.
+        Route::post('/admin/card-fee-rules/preview', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'preview']);
+        Route::get('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'index']);
+        Route::post('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'store']);
+        Route::put('/admin/card-fee-rules/{cardFeeRule}', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'update'])->whereNumber('cardFeeRule');
+        Route::delete('/admin/card-fee-rules/{cardFeeRule}', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'destroy'])->whereNumber('cardFeeRule');
         Route::apiResource('payment-method-routes', PaymentMethodRouteController::class)->only(['index', 'store', 'update', 'destroy']);
         // Supplier routing: which supplier serves which service, priority,
         // airline rules, lowest-price merging, live price comparison.

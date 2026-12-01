@@ -390,7 +390,7 @@ export async function payment(root, ctx) {
   const payBtn = `<button class="btn btn-primary btn-lg btn-pay ota-cta" data-pay disabled>${icon('lock', 18)} Pay ${money(total, booking.currency)}</button>`;
   // Guests have no wallet: offer sign-in instead (a new hold is made under the account).
   const walletLogin = auth.member ? '' : `<p class="wallet-login">${icon('wallet', 18)} <span>Have an account? <button type="button" class="link" data-wallet-login>Sign in to use your wallet balance</button></span></p>`;
-  const secure = walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
+  const secure = `<p class="card-fee" data-card-fee hidden role="status" aria-live="polite"></p>` + walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
   const v = ctx.t.layout.payment;
   let html;
   switch (v) {
@@ -404,7 +404,35 @@ export async function payment(root, ctx) {
   root.innerHTML = `${progress(2)}<section class="wrap pay pay-${v}">${html}</section>`;
   let chosen = '';
   const payBtnEl = root.querySelector('[data-pay]');
-  const choose = (m) => { chosen = m; root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; };
+  // International card (Stripe): show the extra card markup and the amount
+  // in the customer's currency before they pay (GET /payments/quote).
+  let quoted = null;
+  const feeEl = root.querySelector('[data-card-fee]');
+  const payLabel = (amt) => { root.querySelectorAll('[data-pay], [data-pay-now]').forEach((b) => { if (!b.dataset.busy) b.innerHTML = `${icon('lock', 18)} Pay ${money(amt, booking.currency)}`; }); };
+  async function quoteFor(m) {
+    quoted = null;
+    const chargeNote = root.querySelector('[data-charge-note]');
+    if (chargeNote) chargeNote.hidden = m === 'international_card'; // the card note below gives the real amount
+    if (feeEl) { feeEl.hidden = true; feeEl.innerHTML = ''; }
+    if (m !== 'international_card') { payLabel(total); return null; }
+    try {
+      const q = (await api('GET', `/payments/quote?booking_id=${Number(ctx.id)}&method=${m}&currency=${encodeURIComponent(charging())}`)).data;
+      if (chosen !== m) return null;
+      quoted = q;
+      const fee = Number(q.card_fee || 0);
+      const all = Number(q.booking_total || total);
+      const inCur = q.charge_currency && q.charge_currency !== q.base_currency ? ` Your card is charged <b>${esc(q.charge_currency)} ${Number(q.charge_amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</b>.` : '';
+      if (feeEl) {
+        feeEl.innerHTML = fee > 0
+          ? `${icon('globe', 16)} <span>International card fee <b>${money(fee, booking.currency)}</b> is added for cards issued outside India. Total <b>${money(all, booking.currency)}</b>.${inCur}</span>`
+          : `${icon('globe', 16)} <span>Pay with a card issued outside India.${inCur}</span>`;
+        feeEl.hidden = false;
+      }
+      payLabel(all);
+      return q;
+    } catch (e) { toast(e.message); return null; }
+  }
+  const choose = (m) => { chosen = m; root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; quoteFor(m); };
   root.querySelectorAll('[data-pm]').forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pm); if (b.hasAttribute('data-pay-now')) pay(b); }));
   root.querySelectorAll('input[name=pm]').forEach((r) => r.addEventListener('change', () => choose(r.value)));
   root.querySelector('[data-pm-select]')?.addEventListener('change', (e) => choose(e.target.value));
@@ -413,6 +441,8 @@ export async function payment(root, ctx) {
   root.querySelector('[data-wallet-login]')?.addEventListener('click', () => { toast('Sign in below, then continue to pay with your wallet.'); go(`#/travellers/${ctx.svc}`); });
   async function pay(btn) {
     if (!chosen) return;
+    // The international card fee must be on screen before taking the money.
+    if (chosen === 'international_card' && !quoted) { const q = await quoteFor(chosen); if (q && Number(q.card_fee) > 0) { toast('An international card fee applies. Check the new total, then tap Pay again.'); return; } }
     busy(btn, true, 'Processing payment…');
     try {
       let r;

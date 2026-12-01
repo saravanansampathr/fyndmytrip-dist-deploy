@@ -91,6 +91,7 @@ class MyPaymentsController extends Controller
                 'method' => $txn->method,
                 'amount' => (string) $txn->amount,
                 'wallet_amount' => (string) $txn->wallet_amount,
+                'card_fee' => (string) ($txn->card_fee ?? '0.00'),
                 'currency' => $txn->currency,
                 'charge_currency' => $txn->charge_currency,
                 'charge_amount' => $txn->charge_amount !== null ? (string) $txn->charge_amount : null,

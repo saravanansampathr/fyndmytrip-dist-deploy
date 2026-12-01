@@ -41,6 +41,9 @@ export default function Payment() {
   const [code, setCode] = useState('');
   const [cBusy, setCBusy] = useState(false);
   const rzpDone = useRef<(r: any) => void>(() => {});
+  // International card (Stripe): the extra card fee and the amount in the
+  // customer's currency, shown before paying (GET /payments/quote).
+  const [quote, setQuote] = useState<any>(null);
   const payBase = svc.payBase || (svc.base as string);
 
   useEffect(() => {
@@ -61,6 +64,15 @@ export default function Payment() {
   if (!b) return <SkeletonCards n={3} />;
 
   const total = Number(b.total_amount);
+  const cardFee = method === 'international_card' && quote ? Number(quote.card_fee || 0) : 0;
+  const payTotal = cardFee > 0 ? Number(quote.booking_total) : total;
+  async function pick(m: string) {
+    setMethod(m);
+    setQuote(null);
+    if (m !== 'international_card') return;
+    try { setQuote((await api('GET', `/payments/quote?booking_id=${Number(id)}&method=${m}&currency=${encodeURIComponent(charging())}`)).data); }
+    catch (e: any) { toast(e.message); }
+  }
   // Partners can also spend their credit line.
   const bal = wallet ? Number((partner ? wallet.available_to_spend : null) ?? wallet.balance ?? 0) : 0;
   const methods = Object.keys(METHODS).filter((m) => m !== 'fmt_wallet' || (wallet && !b.is_international && bal >= total));
@@ -106,6 +118,7 @@ export default function Payment() {
 
   async function pay() {
     if (!method) { toast('Choose how you would like to pay.'); return; }
+    if (method === 'international_card' && !quote) { toast('Getting the international card price…'); await pick(method); return; }
     setBusy(true);
     try {
       let r;
@@ -130,7 +143,8 @@ export default function Payment() {
           {b.travel_date_start ? <Row label="Travel date" value={fmtDate(b.travel_date_start)} /> : null}
           {b.passenger_count != null ? <Row label="Travellers" value={String(b.passenger_count)} /> : null}
           {fareRows(b, partner).map((r) => <Row key={r.label} label={r.label} value={(r.amount < 0 ? '−' : '') + money(Math.abs(r.amount), b.currency)} />)}
-          <Row label="Total payable" value={money(total, b.currency)} bold testID="pay-total" />
+          {cardFee > 0 ? <Row label="International card fee" value={money(cardFee, b.currency)} testID="pay-card-fee" /> : null}
+          <Row label="Total payable" value={money(payTotal, b.currency)} bold testID="pay-total" />
           {wallet ? <Muted style={{ marginTop: 6 }}>{partner ? 'Wallet and credit available' : 'Wallet balance'}: {money(bal)}</Muted> : null}
         </Card>
         {canCoupon ? (
@@ -154,7 +168,7 @@ export default function Payment() {
         <Card>
           <H2>Payment options</H2>
           {methods.map((m) => (
-            <Pressable key={m} testID={`pm-${m}`} accessibilityRole="radio" accessibilityState={{ checked: method === m }} onPress={() => setMethod(m)} style={[st.pm, method === m && st.pmOn]}>
+            <Pressable key={m} testID={`pm-${m}`} accessibilityRole="radio" accessibilityState={{ checked: method === m }} onPress={() => pick(m)} style={[st.pm, method === m && st.pmOn]}>
               <View style={[st.pmIc, method === m && { backgroundColor: C.primarySoft }]}><Ionicons name={METHODS[m][1]} size={20} color={method === m ? C.primary : C.navy} /></View>
               <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{METHODS[m][0]}</Text>{m === 'fmt_wallet' || m === 'upi' ? <Tag text={m === 'upi' ? 'Fastest' : 'Instant'} tone="ok" /> : null}</View><Muted>{m === 'fmt_wallet' ? `${METHODS[m][2]} · ${money(bal)} available` : METHODS[m][2]}</Muted></View>
               <Ionicons name={method === m ? 'radio-button-on' : 'radio-button-off'} size={20} color={method === m ? C.primary : '#94a3b8'} />
@@ -173,11 +187,21 @@ export default function Payment() {
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/cancellation-policy`)}>cancellation policy</Text> and{' '}
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/privacy-policy`)}>privacy policy</Text>. Traveller names must match their ID.
         </Text>
-        {charging() !== fx.base ? <Muted style={{ marginTop: 8 }}>You are charged {money(total, b.currency)} ({inr(total)}) in {charging()} at today's rate.</Muted> : null}
+        {method === 'international_card' && quote ? (
+          <View style={st.feeBox} testID="card-fee-note">
+            <Ionicons name="globe-outline" size={18} color="#9a3412" />
+            <Text style={{ flex: 1, color: '#7c2d12', fontSize: 13 }}>
+              {cardFee > 0 ? `An international card fee of ${inr(cardFee)} is added for cards issued outside India. ` : ''}
+              {quote.charge_currency && quote.charge_currency !== quote.base_currency ? `Your card is charged ${quote.charge_currency} ${Number(quote.charge_amount).toFixed(2)}.` : ''}
+              {quote.test_mode ? ' Test mode: no real money is taken.' : ''}
+            </Text>
+          </View>
+        ) : null}
+        {charging() !== fx.base ? <Muted style={{ marginTop: 8 }}>You are charged {money(payTotal, b.currency)} ({inr(payTotal)}) in {charging()} at today's rate.</Muted> : null}
         <Muted style={{ marginTop: 8 }}>Payments are processed securely by our payment partner. Your booking is held while you pay.</Muted>
         <Trust />
       </ScrollView>
-      <StickyBar label="Total payable" amount={money(total, b.currency)}>
+      <StickyBar label="Total payable" amount={money(payTotal, b.currency)}>
         <Button title={method ? 'Pay now' : 'Choose a payment option'} icon="lock-closed" busy={busy} onPress={pay} testID="pay-btn" />
       </StickyBar>
       <RazorpaySheet opts={rzp} onDone={(r) => rzpDone.current(r)} />
@@ -190,5 +214,6 @@ const st = StyleSheet.create({
   pmOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
   pmIc: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   code: { flex: 1, minHeight: 48, borderWidth: 1.5, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, fontSize: 15, color: C.ink, letterSpacing: 1 },
+  feeBox: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 12, backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fed7aa', marginBottom: 8 },
   applied: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: C.okBg },
 });

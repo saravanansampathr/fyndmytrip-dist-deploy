@@ -53,7 +53,8 @@ class TaxService
             return $existing;
         }
 
-        $markup = (float) $booking->markup_amount;
+        // Our margin, plus the international card markup (also ours, GST-inclusive).
+        $markup = (float) $booking->markup_amount + \App\Domains\Payments\Services\CardFeeService::feeOf($booking);
         $rate = $this->gstRate($booking->module);
         $tax = $markup > 0 ? round($markup - $markup / (1 + $rate / 100), 2) : 0.0;
 

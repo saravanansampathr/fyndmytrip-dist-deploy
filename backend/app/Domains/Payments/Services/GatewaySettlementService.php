@@ -103,7 +103,10 @@ class GatewaySettlementService
         }
 
         $s = $this->settings->for($tenant)['payment'];
-        $gross = BigDecimal::of((string) $txn->amount)->toScale(2, RoundingMode::HALF_UP);
+        // The international card markup (CardFeeService) is ours and only
+        // charged when our gateway collects, so it is not part of what the
+        // partner owes or of the collection fee.
+        $gross = BigDecimal::of((string) $txn->amount)->minus((string) ($txn->card_fee ?? '0'))->toScale(2, RoundingMode::HALF_UP);
         $by = $txn->collected_by === self::BY_PARTNER ? self::BY_PARTNER : self::BY_PLATFORM;
         $feePercent = $by === self::BY_PLATFORM ? (float) $s['platform_fee_percent'] : 0.0;
         $fee = $gross->multipliedBy((string) $feePercent)->dividedBy(100, 2, RoundingMode::HALF_UP);
