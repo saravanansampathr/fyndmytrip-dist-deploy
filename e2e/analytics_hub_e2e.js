@@ -115,7 +115,8 @@ async function api(pathname, token, opts = {}) {
     check('search finds the bus group', await p.locator('.fa-t tbody tr').count() === 1);
     await p.screenshot({ path: path.join(OUT, 'group-desk.png') });
     await p.locator('.fa-t tbody tr').first().click(); await settle(p, 1000);
-    check('a row opens the request page', /\/group-bookings\/\d+/.test(p.url()), p.url());
+    await p.locator('.fixed.inset-0').first().waitFor({ timeout: 8000 }).catch(() => {});
+    check('a row opens the request page', /\/group-bookings\?open=\d+/.test(p.url()) && await p.locator('.fixed.inset-0').count() > 0, p.url());
     await p.goto(FE + '/group-desk'); await settle(p, 800);
     await p.getByTestId('fa-group-new').click(); await settle(p, 800);
     check('New group request opens the request form', /\/group-bookings$/.test(p.url()), p.url());

@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * cruises, activities, insurance, other) and hotel group requests (their
  * own rooming-list flow) — with search, filters, date presets, stage
  * counts and pagination. Quoting, deposits, name lists and finalising stay
- * on each request's own page (/group-bookings/{id}, /hotel-group-bookings/{id}).
+ * on each request's own page (/group-bookings?open={id}, /hotel-group-bookings?open={id}).
  */
 class GroupDeskController extends Controller
 {
@@ -67,7 +67,7 @@ class GroupDeskController extends Controller
                     'pax' => (int) $g->passenger_count, 'status' => $g->status, 'stage' => $this->stage($g->status),
                     'quoted_total' => $g->quoted_total_fare, 'contact_name' => $g->contact_name, 'contact_email' => $g->contact_email,
                     'tenant_id' => $g->tenant_id, 'created_at' => $g->created_at?->toIso8601String(),
-                    'link' => '/group-bookings/'.$g->id,
+                    'link' => '/group-bookings?open='.$g->id,
                 ]));
         }
         if ($module === '' || $module === 'hotel') {
@@ -77,7 +77,7 @@ class GroupDeskController extends Controller
                 'pax' => (int) $g->guest_count, 'status' => $g->status, 'stage' => $this->stage($g->status),
                 'quoted_total' => $g->quoted_total_fare, 'contact_name' => $g->contact_name, 'contact_email' => $g->contact_email,
                 'tenant_id' => $g->tenant_id, 'created_at' => $g->created_at?->toIso8601String(),
-                'link' => '/hotel-group-bookings/'.$g->id,
+                'link' => '/hotel-group-bookings?open='.$g->id,
             ]));
         }
         $names = \App\Domains\Tenancy\Models\Tenant::query()->whereIn('id', $rows->pluck('tenant_id')->filter()->unique())->pluck('name', 'id');

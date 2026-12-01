@@ -67,10 +67,10 @@ class GlobalSearchController extends Controller
             $groupReqs = GroupBookingRequest::withoutTenantScope()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))
                 ->where(fn ($w) => $w->where('destination', 'like', $like)->orWhere('origin', 'like', $like)->orWhere('product_name', 'like', $like)->orWhere('contact_name', 'like', $like)->orWhere('contact_email', 'like', $like)
                     ->orWhere('id', ltrim(preg_replace('/^GB/i', '', $q), '0') ?: 0))
-                ->latest()->limit(5)->get()->map(fn ($g) => ['id' => $g->id, 'title' => 'GB'.$g->id.' · '.$g->summary(), 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->passenger_count.' travellers', 'link' => '/group-bookings/'.$g->id]);
+                ->latest()->limit(5)->get()->map(fn ($g) => ['id' => $g->id, 'title' => 'GB'.$g->id.' · '.$g->summary(), 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->passenger_count.' travellers', 'link' => '/group-bookings?open='.$g->id]);
             $hotelReqs = HotelGroupBookingRequest::withoutTenantScope()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))
                 ->where(fn ($w) => $w->where('city', 'like', $like)->orWhere('contact_name', 'like', $like)->orWhere('contact_email', 'like', $like))
-                ->latest()->limit(3)->get()->map(fn ($g) => ['id' => 'h'.$g->id, 'title' => 'GH'.$g->id.' · Hotels: '.$g->city, 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->rooms_requested.' rooms', 'link' => '/hotel-group-bookings/'.$g->id]);
+                ->latest()->limit(3)->get()->map(fn ($g) => ['id' => 'h'.$g->id, 'title' => 'GH'.$g->id.' · Hotels: '.$g->city, 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->rooms_requested.' rooms', 'link' => '/hotel-group-bookings?open='.$g->id]);
             $groups[] = ['type' => 'groups', 'label' => 'Group requests', 'items' => $groupReqs->concat($hotelReqs)->values()];
         }
 

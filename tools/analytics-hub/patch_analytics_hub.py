@@ -65,6 +65,12 @@ def main():
     s = sub_once(s, menu, ''.join(
         f"{{to:`{p}`,label:`{l}`,icon:`{i}`,roles:{r}}}," for p, _, l, i, r in PAGES) + menu)
 
+    # Group desk rows link to /group-bookings?open=ID (and the hotel page):
+    # those list pages open the request's detail modal from ?open=.
+    for key in ('group-bookings', 'hotel-group-bookings'):
+        anchor = f"[o,s]=(0,x.useState)(null),c=zi({{queryKey:[`{key}`,n]"
+        s = sub_once(s, anchor, f"[o,s]=(0,x.useState)(()=>{{let e=Number(new URLSearchParams(window.location.search).get(`open`));return e>0?e:null}}),c=zi({{queryKey:[`{key}`,n]", key)
+
     # Global search button + Ctrl+K palette in the signed-in shell.
     shell = "children:[(0,U.jsx)(FmtAppBar,{}),(0,U.jsxs)(`aside`,{id:`fmt-side`"
     s = sub_once(s, shell, "children:[(0,U.jsx)(FmtAppBar,{}),(0,U.jsx)(FaGlobalSearch,{}),(0,U.jsxs)(`aside`,{id:`fmt-side`")

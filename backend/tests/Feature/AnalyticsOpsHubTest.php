@@ -144,7 +144,7 @@ class AnalyticsOpsHubTest extends TestCase
         $row = collect($desk['data'])->firstWhere('id', $visa->id);
         $this->assertSame('visa', $row['module']);
         $this->assertSame('Sun Travels', $row['account']);
-        $this->assertSame('/group-bookings/'.$visa->id, $row['link']);
+        $this->assertSame('/group-bookings?open='.$visa->id, $row['link']);
         $this->assertStringContainsString('UAE 30-day tourist visa', $row['title']);
         $this->assertSame(1, $this->getJson('/api/group-desk?module=bus')->json('meta.total'));
         $this->assertSame(1, $this->getJson('/api/group-desk?status=quoted')->json('meta.total'));
@@ -159,7 +159,7 @@ class AnalyticsOpsHubTest extends TestCase
         // Global search finds a group request by its place, in scope.
         Sanctum::actingAs($this->partnerAdmin, ['*']);
         $g = collect($this->getJson('/api/admin/search?q=Madurai')->json('data.groups'))->firstWhere('type', 'groups');
-        $this->assertSame('/group-bookings/'.$bus->id, $g['items'][0]['link']);
+        $this->assertSame('/group-bookings?open='.$bus->id, $g['items'][0]['link']);
         $this->assertNull(collect($this->getJson('/api/admin/search?q=Agra')->json('data.groups'))->firstWhere('type', 'groups'));
     }
 
