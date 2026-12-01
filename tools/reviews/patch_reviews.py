@@ -30,6 +30,11 @@ def main():
     s = (assets / main_name).read_text(encoding='utf-8')
 
     s = sub_once(s, 'function Use(){', (HERE / 'reviews.src.js').read_text(encoding='utf-8').strip() + '\nfunction Use(){')
+    # Package page traveller rows: the name box and occupancy select overflowed a 390px phone (min-width auto).
+    s = sub_once(s, "(0,U.jsx)(`input`,{placeholder:`Full name`,value:e.name,onChange:e=>ne(t,{name:e.target.value}),className:`flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm`})",
+                 "(0,U.jsx)(`input`,{placeholder:`Full name`,value:e.name,onChange:e=>ne(t,{name:e.target.value}),className:`flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm`,style:{minWidth:0}})")
+    s = sub_once(s, "(0,U.jsx)(`select`,{value:e.occupancy_type,onChange:e=>ne(t,{occupancy_type:e.target.value}),className:`rounded-md border border-slate-300 px-1 py-1 text-xs`,",
+                 "(0,U.jsx)(`select`,{value:e.occupancy_type,onChange:e=>ne(t,{occupancy_type:e.target.value}),className:`rounded-md border border-slate-300 px-1 py-1 text-xs`,style:{maxWidth:`48%`},")
     s = sub_once(s, "(0,U.jsx)(H,{path:`/packages/:slug`,element:(0,U.jsx)(Use,{})})",
                  "(0,U.jsx)(H,{path:`/packages/:slug`,element:(0,U.jsx)(FmtPackagePage,{})})")
     s = sub_once(s, "(0,U.jsx)(H,{path:`/my-travellers`,element:(0,U.jsx)(FmtTravellersPage,{})})",

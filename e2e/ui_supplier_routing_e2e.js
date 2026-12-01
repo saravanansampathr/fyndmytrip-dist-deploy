@@ -75,8 +75,9 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   await page.locator('[data-testid=sr-on-MOCKAIR2]').check();
   await page.fill('[data-testid=sr-include-MOCKAIR2]', 'BN');
   await page.click('[data-testid=sr-save]'); await page.waitForTimeout(700);
-  offers = await flights(cust, 21);
-  const bOffers = offers.filter(o => o.supplier_code === 'MOCKAIR2');
+  // Which flights fly (and which supplier is cheaper) depends on the date, so try a few days.
+  let bOffers = [];
+  for (let d = 21; d <= 34 && !bOffers.length; d++) bOffers = (await flights(cust, d)).filter(o => o.supplier_code === 'MOCKAIR2');
   check('airline rule: supplier B only sells BN', bOffers.length > 0 && bOffers.every(o => String(o.flight_number).startsWith('BN')), bOffers.map(o => o.flight_number));
   await page.fill('[data-testid=sr-include-MOCKAIR2]', ''); await page.click('[data-testid=sr-save]'); await page.waitForTimeout(700);
 

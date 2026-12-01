@@ -90,7 +90,9 @@ const money = s => Number(String(s).replace(/[^0-9]/g, ''));
   await client.page.goto(FE + '/quote/' + token); await client.page.waitForLoadState('networkidle');
   check('client page loads', await client.page.locator('[data-testid=public-quote]').count() === 1);
   const html = await client.page.content();
-  check('client page hides cost and markup', !/Your cost|markup|You earn|MOCK/i.test(await client.page.locator('[data-testid=public-quote]').innerText()));
+  // Supplier codes are upper case (MOCKAIR); the airline 'MockAir Express' may show.
+  const pubText = await client.page.locator('[data-testid=public-quote]').innerText();
+  check('client page hides cost and markup', !/Your cost|markup|You earn/i.test(pubText) && !/\bMOCK[A-Z0-9]*\b/.test(pubText), pubText.match(/.{0,30}(Your cost|markup|You earn|MOCK[A-Z0-9]*).{0,30}/gi));
   check('client sees 4 items', await client.page.locator('[data-testid=pq-item]').count() === 4);
   const noScroll = await client.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   check('client page fits phone width', noScroll);

@@ -113,7 +113,7 @@ const fitsWidth = page => page.evaluate(() => document.documentElement.scrollWid
 
   ({ ctx, page, errors } = await open(browser, { width: 390, height: 844 }));
   await page.goto(FE + '/packages/' + slug); await page.waitForLoadState('networkidle');
-  check('save strip and reviews fit phone width', await page.evaluate(() => ['pkg-strip', 'rv-block'].every(id => { const r = document.querySelector(`[data-testid=${id}]`).getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; })));
+  check('package page fits phone width', await fitsWidth(page));
   await page.locator('[data-testid=rv-block]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: OUT + '/shots/package_reviews_phone.png' });
   await ctx.close();
