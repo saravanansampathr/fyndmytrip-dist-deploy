@@ -156,6 +156,15 @@ Route::middleware('tenant')->group(function () {
     // account, same gap as Cabs/Insurance/Cruises/Activities above.
     // Exchange rates for the storefront currency switcher — not sensitive,
     // and guests use the switcher too (it 401'd for every signed-out visitor).
+    // Optional passport upload with auto-check (flights, insurance, visa) —
+    // guests too, so these sit outside auth; each scan is only visible to
+    // its uploader (account or one-time X-Passport-Token) and staff. See
+    // PassportScanController.
+    Route::post('/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'store'])->middleware('throttle:public-write');
+    Route::get('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1');
+    Route::get('/passport-scans/{uuid}/file', [\App\Http\Controllers\Api\PassportScanController::class, 'file'])->whereUuid('uuid')->middleware('throttle:60,1');
+    Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
+    Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
@@ -478,6 +487,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings/{booking}/manage', [\App\Http\Controllers\Api\ManageTripController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1');
         // Saved travellers (co-travellers) for one-tap checkout.
+        Route::get('/admin/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'index']);
         Route::get('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'index']);
         Route::post('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'store'])->middleware('throttle:60,1');
         Route::put('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'update'])->whereNumber('id');

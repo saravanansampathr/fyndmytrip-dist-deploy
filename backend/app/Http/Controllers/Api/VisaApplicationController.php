@@ -44,6 +44,11 @@ class VisaApplicationController extends Controller
             'applicants.*.passport_number' => ['required', 'string', 'max:20'],
             'applicants.*.date_of_birth' => ['nullable', 'date', 'before:today'],
             'applicants.*.nationality' => ['nullable', 'string', 'max:60'],
+            // Optional, typed or filled from a passport upload (PassportScanController).
+            'applicants.*.passport_issue_date' => ['nullable', 'date'],
+            'applicants.*.passport_expiry_date' => ['nullable', 'date'],
+            'applicants.*.passport_country' => ['nullable', 'string', 'size:2'],
+            'applicants.*.passport_scan_id' => ['nullable', 'uuid'],
         ]);
 
         $count = count($data['applicants']);
@@ -111,8 +116,14 @@ class VisaApplicationController extends Controller
                 'passenger_type' => 'adult',
                 'passport_number' => $applicant['passport_number'],
                 'dob' => $applicant['date_of_birth'] ?? null,
+                'document_type' => 'passport',
+                'passport_issue_date' => $applicant['passport_issue_date'] ?? null,
+                'passport_expiry_date' => $applicant['passport_expiry_date'] ?? null,
+                'passport_country' => isset($applicant['passport_country']) ? strtoupper($applicant['passport_country']) : null,
+                'nationality' => isset($applicant['nationality']) && strlen($applicant['nationality']) === 2 ? strtoupper($applicant['nationality']) : null,
             ]);
         }
+        app(\App\Domains\Travellers\Services\PassportScanService::class)->attachToBooking($booking, $data['applicants'], $user);
 
         return response()->json(['data' => new BookingResource($booking->fresh(['passengers']))], 201);
     }

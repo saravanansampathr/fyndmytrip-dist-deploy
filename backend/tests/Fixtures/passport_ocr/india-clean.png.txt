@@ -1,0 +1,59 @@
+
+REPUBLIC OF INDIA
+
+PASSPORT / PASSEPORT
+
+Type / Type
+
+[3
+
+Country code / Code du pays
+
+IND
+
+Passport No. / No du passeport
+
+28812345
+
+Surname / Nom
+
+SHARMA
+
+Given names / Prénoms
+
+PRIYA ANIL
+
+Nationality / Nationalité
+
+INDIAN
+
+Date of birth / Date de naissance
+
+12/04/1990
+
+Sex / Sexe
+
+E
+
+Place of birth / Lieu de naissance
+
+CAPITAL CITY
+
+Date of issue / Date de délivrance
+
+12/06/2023
+
+Date of expiry / Date d'expiration
+
+11/06/2033
+
+Authority / Autorité
+
+MINISTRY OF FOREIGN AFFAIRS
+
+P<INDSHARMA<<PRIYA<ANIL<<<<<<<<<<<<<<<<<<<<<
+78812345<6IND9004126F3306116<<<<<<<<<<<<<<<b
+
+NDA MINISTRYOFFOREIGNAFFAIRS
+P<INDSHARMA<<PRIYA<ANIL<<<<<<<<<<<<<<<<<<<<<
+Z8812345<6IND9004126F3306116<<<<<<<<<<<<<<<6

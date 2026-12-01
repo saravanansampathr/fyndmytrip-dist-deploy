@@ -246,6 +246,15 @@ class InsuranceBookingController extends Controller
             'contact_phone' => ['nullable', 'string', 'max:30'],
             'passengers' => ['required', 'array', 'min:1', 'max:20'],
             'passengers.*.name' => ['required', 'string', 'max:191'],
+            // Optional passport details for overseas cover, typed or filled
+            // from a passport upload (PassportScanController).
+            'passengers.*.dob' => ['nullable', 'date', 'before:today'],
+            'passengers.*.passport_number' => ['nullable', 'string', 'max:20'],
+            'passengers.*.passport_issue_date' => ['nullable', 'date'],
+            'passengers.*.passport_expiry_date' => ['nullable', 'date'],
+            'passengers.*.passport_country' => ['nullable', 'string', 'size:2'],
+            'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
+            'passengers.*.passport_scan_id' => ['nullable', 'uuid'],
         ]);
 
         $user = $request->user();
@@ -310,8 +319,16 @@ class InsuranceBookingController extends Controller
             $booking->passengers()->create([
                 'name' => $passenger['name'],
                 'passenger_type' => BookingPassenger::TYPE_ADULT,
+                'dob' => $passenger['dob'] ?? null,
+                'passport_number' => isset($passenger['passport_number']) ? strtoupper($passenger['passport_number']) : null,
+                'passport_issue_date' => $passenger['passport_issue_date'] ?? null,
+                'passport_expiry_date' => $passenger['passport_expiry_date'] ?? null,
+                'passport_country' => isset($passenger['passport_country']) ? strtoupper($passenger['passport_country']) : null,
+                'nationality' => isset($passenger['nationality']) ? strtoupper($passenger['nationality']) : null,
+                'document_type' => isset($passenger['passport_number']) ? 'passport' : null,
             ]);
         }
+        app(\App\Domains\Travellers\Services\PassportScanService::class)->attachToBooking($booking, $data['passengers'], $user);
 
         if ($segment !== []) {
             $rawPayload = $segment;
