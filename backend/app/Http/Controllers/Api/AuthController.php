@@ -125,19 +125,36 @@ class AuthController extends Controller
             ], 429);
         }
 
-        $usersQuery = User::query()->where('email', $data['email']);
-
+        // Each site and app only accepts its own brand's accounts (see
+        // BrandAccess). The same email may have an account on more than
+        // one brand: use the one that belongs to this site.
+        $onlyTenantId = null;
         if (! empty($data['tenant_uuid'])) {
             $tenant = Tenant::query()->where('uuid', $data['tenant_uuid'])->first();
             abort_if(! $tenant, 422, 'Unknown tenant.');
-            $usersQuery->where('tenant_id', $tenant->id);
+            $onlyTenantId = $tenant->id;
         }
 
-        $user = $usersQuery->first();
+        $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
+        $candidates = app(\App\Domains\Tenancy\Services\BrandAccess::class)
+            ->candidates($data['email'], $site, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request), $onlyTenantId);
 
         // Check a dummy hash for unknown emails too, so response time does
         // not reveal which email addresses have accounts.
-        $passwordOk = Hash::check($data['password'], $user?->password_hash ?: self::dummyHash());
+        $user = null;
+        $passwordOk = false;
+        foreach ($candidates as $candidate) {
+            if ($candidate->password_hash && Hash::check($data['password'], $candidate->password_hash)) {
+                $user = $candidate;
+                $passwordOk = true;
+                break;
+            }
+        }
+        if ($candidates->isEmpty()) {
+            Hash::check($data['password'], self::dummyHash());
+        }
+        $user ??= $candidates->first();
+
         if (! $user || ! $user->password_hash || ! $passwordOk) {
             RateLimiter::hit($throttleKey, $lockSeconds);
             RateLimiter::hit($accountKey, $lockSeconds * 3);
@@ -277,13 +294,15 @@ class AuthController extends Controller
 
         $data = $request->validate(['email' => ['required', 'email']]);
 
-        $user = User::query()->where('tenant_id', $tenant->id)->where('email', $data['email'])->first();
+        // The account this site's sign-in would use (same rules as login).
+        $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
 
         if ($user) {
             $code = strtoupper(Str::random(8));
 
             DB::table('password_reset_tokens')->updateOrInsert(
-                ['tenant_id' => $tenant->id, 'email' => $user->email],
+                ['tenant_id' => $user->tenant_id, 'email' => $user->email],
                 ['token' => Hash::make($code), 'created_at' => now()],
             );
 
@@ -325,10 +344,12 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'max:200', 'confirmed'],
         ]);
 
-        $record = DB::table('password_reset_tokens')
-            ->where('tenant_id', $tenant->id)
-            ->where('email', $data['email'])
-            ->first();
+        $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
+        $record = $user ? DB::table('password_reset_tokens')
+            ->where('tenant_id', $user->tenant_id)
+            ->where('email', $user->email)
+            ->first() : null;
 
         // Codes last config('security.password_reset_minutes') and are thrown
         // away after a few wrong tries, so they cannot be guessed. (The old
@@ -341,7 +362,7 @@ class AuthController extends Controller
 
         if (! $codeIsValid) {
             if ($record && RateLimiter::hit($attemptsKey, 3600) >= max(1, (int) config('security.password_reset_max_attempts', 5))) {
-                DB::table('password_reset_tokens')->where('tenant_id', $tenant->id)->where('email', $data['email'])->delete();
+                DB::table('password_reset_tokens')->where('tenant_id', $user->tenant_id)->where('email', $user->email)->delete();
                 RateLimiter::clear($attemptsKey);
             }
             \App\Support\Security\SecurityEvents::record('reset_failed', ['email' => Str::lower($data['email'])], null, $tenant->id);
@@ -351,12 +372,11 @@ class AuthController extends Controller
         }
         RateLimiter::clear($attemptsKey);
 
-        $user = User::query()->where('tenant_id', $tenant->id)->where('email', $data['email'])->firstOrFail();
         $user->forceFill(['password_hash' => Hash::make($data['password'])])->save();
         $user->tokens()->delete();
 
-        DB::table('password_reset_tokens')->where('tenant_id', $tenant->id)->where('email', $data['email'])->delete();
-        \App\Support\Security\SecurityEvents::record('password_reset', ['email' => $user->email], $user->id, $tenant->id);
+        DB::table('password_reset_tokens')->where('tenant_id', $user->tenant_id)->where('email', $user->email)->delete();
+        \App\Support\Security\SecurityEvents::record('password_reset', ['email' => $user->email], $user->id, $user->tenant_id);
 
         return response()->json(['message' => 'Password updated. You can now sign in.']);
     }

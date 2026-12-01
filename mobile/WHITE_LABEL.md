@@ -25,6 +25,17 @@ One codebase, one build per partner. Each partner's app has its own name, app ID
 
 The Progress tab shows each step (todo, in progress, done, blocked) to the partner, with a note from staff. When the app is live, `/whitelabel/current` returns the store links so the partner's website can show "Get the app" badges.
 
+## Who can sign in to which app
+
+Each app and website only accepts its own brand's accounts. A brand is FyndMyTrip or one white-label partner, including the agents and sub-agents under it.
+
+- The Acme Travel app accepts Acme's customers, admins, staff and agents. It refuses FyndMyTrip's customers, agents and staff.
+- The FyndMyTrip app refuses partners' customers and agents.
+- The same email can have a separate account on each brand. Each app signs in to its own account.
+- Sign-up, password reset and agent sign-up follow the same rule.
+- If an app session belongs to another brand (for example from before this rule), it is ended and the app signs out.
+- The portal on the main FyndMyTrip address still lets partners' admins, staff and agents in, because that is where they manage their account. Partners' customers cannot sign in there.
+
 ## One-time setup (staff)
 
 1. Pick a long random token (at least 24 characters) and set it in two places:

@@ -28,6 +28,14 @@ class ResolveTenant
         if ($user) {
             $tenant = $user->tenant;
 
+            // The phone app only works with its own brand's accounts (see
+            // BrandAccess). A session from another brand (for example one
+            // signed in before this rule) is ended, so the app signs out.
+            if (\App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request) && $request->headers->has('X-Storefront-Host')
+                && ! app(\App\Domains\Tenancy\Services\BrandAccess::class)->canSignIn($user, $this->resolveTenantFromHost($request), true)) {
+                return response()->json(['message' => 'This account belongs to another site. Please sign in again.'], 401);
+            }
+
             if ($tenant) {
                 $this->context->set($tenant);
 
