@@ -197,3 +197,13 @@ fieldset{min-width:0}
 @media (max-width:700px){
   .ota-cta:disabled{opacity:1;background:color-mix(in srgb,var(--primary) 40%,#a3a9b5);color:#fff}
 }
+
+/* Side panels (filters, trip summary, payment summary) stay in the window on
+   desktop and scroll on their own, instead of running off the bottom of the
+   screen until the end of the page. Below the sticky glass header when there is one. */
+@media (min-width:861px){
+  .filters,.sticky,.mini-sum,.pay-dark{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;align-self:start}
+  [data-header="glass"] :is(.filters,.sticky,.mini-sum,.pay-dark){top:calc(var(--hdr-h,72px) + 12px);max-height:calc(100vh - var(--hdr-h,72px) - 24px)}
+}
+/* Phone: the fixed checkout bar does the job of a sticky fare card. */
+@media (max-width:860px){.sticky{position:static}}

@@ -29,8 +29,12 @@ function renderChrome() {
     auth.clear(); renderChrome(); location.hash = '#/';
   });
   document.querySelector('[data-cur]')?.addEventListener('change', (e) => { setCurrency(e.target.value); route(); });
+  hdrHeight();
 }
 ctx.refreshChrome = renderChrome;
+// Side panels sit below a sticky header; its height changes with the template and screen width.
+function hdrHeight() { const h = document.querySelector('#hdr > *'); document.documentElement.style.setProperty('--hdr-h', (h ? Math.round(h.getBoundingClientRect().height) : 0) + 'px'); }
+window.addEventListener('resize', hdrHeight);
 
 async function route() {
   const { parts, query } = parseHash();
