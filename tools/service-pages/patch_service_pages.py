@@ -73,7 +73,7 @@ def main():
     # 4. Hotel results: one rich card per room offer.
     s = sub_between(s, 'M.map(e=>(0,U.jsxs)(X,{className:`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`,children:[(0,U.jsxs)(`div`,{className:`flex-1 space-y-1`,children:[(0,U.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,U.jsx)(`span`,{className:`font-semibold text-brand-navy`,children:e.carrier_or_provider}),(0,U.jsx)(`span`,{className:`text-sm text-brand-gold`',
                     'children:`Select`})]})]},e.external_id))',
-                    'M.map(e=>(0,U.jsx)(FmtHotelCard,{o:e,data:h,best:e.external_id===N,fmt:$,margin:w&&h.can_view_margin,onSelect:()=>P(e)},e.external_id))', 'hotel card')
+                    '(0,U.jsx)(FmtResultList,{k:`hotel`,n:M.length,children:M.map(e=>(0,U.jsx)(FmtHotelCard,{o:e,data:h,best:e.external_id===N,fmt:$,margin:w&&h.can_view_margin,onSelect:()=>P(e)},e.external_id))})', 'hotel card')
 
     # 5. Bus results: card head (operator, times, seats, price).
     s = sub_between(s, '(0,U.jsxs)(`div`,{className:`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`,children:[(0,U.jsxs)(`div`,{className:`flex-1 space-y-1`,children:[(0,U.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,U.jsx)(`span`,{className:`font-semibold text-brand-navy`,children:e.carrier_or_provider}),e.bus_brand&&',
@@ -84,6 +84,14 @@ def main():
     s = sub_between(s, '(0,U.jsxs)(`div`,{children:[(0,U.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,U.jsxs)(Z,{tone:`teal`,children:[B.duration_nights,`N / `,B.duration_days,`D`]})',
                     '(0,U.jsx)(Hse,{coverImageUrl:B.cover_image_url,media:B.media??[]})',
                     '(0,U.jsx)(FmtPkgHero,{p:B,Gallery:Hse})', 'package hero')
+
+    # 7. Holiday list and visa list: card grid by default, list on request.
+    s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:v.data?.data.map(e=>(0,U.jsxs)(X,{className:`flex flex-col overflow-hidden !p-0`',
+                    'children:`View details`})]})]})]},e.id))})',
+                    '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+    s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:i.data?.data.map(e=>(0,U.jsxs)(X,{className:`space-y-2`',
+                    'n===e.id&&(0,U.jsx)(Zse,{product:e})]})]},e.id))})',
+                    '(0,U.jsx)(FmtResultList,{k:`visa`,n:i.data?.data.length||0,children:i.data?.data.map(e=>(0,U.jsx)(FmtVisaCard,{p:e,open:n===e.id,onDetails:()=>r(n===e.id?null:e.id),applying:fmtVa===e.id,onApply:()=>fmtVaS(fmtVa===e.id?null:e.id),Apply:FmtVisaApply},e.id))})', 'visa list')
 
     # --- write ---------------------------------------------------------------
     css = (HERE / 'service_pages.css').read_text(encoding='utf-8')

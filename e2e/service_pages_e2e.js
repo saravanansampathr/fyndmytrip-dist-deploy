@@ -85,6 +85,33 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
     const cover = await page.evaluate(async api => { const r = await fetch(api + '/api/packages'); const j = await r.json(); return (j.data || []).map(p => p.cover_image_url); }, API);
     check('API: no package points at the stock-photo service any more', cover.length > 0 && cover.every(u => u && !/picsum/.test(u)), cover.join(' '));
 
+    // grid by default, list on request (remembered); hotels, holidays, visa
+    await go(page, '/packages'); await page.waitForTimeout(800);
+    check('holidays: cards in a grid by default', await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-items.is-grid [data-testid=fsp-package-card]').count() >= 4);
+    await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-tog button').filter({ hasText: 'List' }).click(); await page.waitForTimeout(300);
+    check('holidays: list view on request', await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-items.is-list').count() === 1);
+    await go(page, '/packages'); await page.waitForTimeout(800);
+    check('holidays: list choice remembered', await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-items.is-list').count() === 1);
+    await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-tog button').filter({ hasText: 'Grid' }).click();
+    await go(page, '/hotels'); await btn(page, /^Search hotels$/); await page.waitForTimeout(800);
+    check('hotels: cards in a grid by default', await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-items.is-grid [data-testid=fsp-hotel-card]').count() > 0);
+    await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-tog button').filter({ hasText: 'List' }).click(); await page.waitForTimeout(300);
+    check('hotels: list view on request', await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-items.is-list [data-testid=fsp-hotel-card]').count() > 0);
+    await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-tog button').filter({ hasText: 'Grid' }).click();
+
+    // visa: country cards with estimated date, details with timeline + checklist, no promises
+    await go(page, '/visa'); await page.waitForTimeout(800);
+    const vc = page.locator('[data-testid=fsp-visa-card]');
+    check('visa: country cards in a grid', await vc.count() >= 3 && await page.locator('[data-testid=fsp-results-visa] .fsp-rl-items.is-grid').count() === 1, await vc.count());
+    check('visa: estimated date and price on the card', /Estimated by/.test(await vc.first().innerText()) && /per traveller/.test(await vc.first().innerText()));
+    const vImg = await imagesOk(page, '[data-testid=fsp-visa-card] img');
+    check('visa: every card has a picture', vImg.n >= 3 && vImg.bad.length === 0, JSON.stringify(vImg));
+    await vc.first().locator('.fsp-visa-more').click(); await page.waitForTimeout(300);
+    const vd = await page.locator('[data-testid=fsp-visa-detail]').innerText().catch(() => '');
+    check('visa: details show timeline and documents checklist', /How your application moves/i.test(vd) && /Documents checklist/i.test(vd) && /Passport/.test(vd), vd.slice(0, 200));
+    const body = await page.locator('main').innerText();
+    check('visa: no money-back or guaranteed-visa promises', !/money[ -]?back|100\s*%|guaranteed|assured/i.test(body), (body.match(/.{0,40}(money[ -]?back|100\s*%|guaranteed|assured).{0,40}/i) || [''])[0]);
+
     // booking stepper on desktop: every step name readable, none overlapping
     await go(page, '/flights'); await btn(page, /^Search flights$/); await page.waitForTimeout(800);
     await page.locator('button').filter({ hasText: /^Book$/ }).filter({ visible: true }).first().click(); await settle(page);
@@ -99,6 +126,8 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
   {
     const { ctx, page, errors } = await session(browser, 'customer@fyndmytrip.com', PHONE);
     for (const [path, svc] of SERVICES) { await go(page, path); check(`phone ${svc}: no sideways scroll`, await noSideScroll(page)); }
+    await go(page, '/visa'); await page.locator('.fsp-visa-more').first().click(); await page.waitForTimeout(300);
+    check('phone visa details: no sideways scroll', await noSideScroll(page));
     await go(page, '/flights'); await btn(page, /^Search flights$/); await page.waitForTimeout(800);
     await page.locator('button').filter({ hasText: /^Book$/ }).filter({ visible: true }).first().click(); await settle(page);
     const m = page.locator('.fsp-stp-m');

@@ -14,7 +14,7 @@ function fmtSvcKey(p){p=p||location.pathname;for(let[a,k]of FMT_SVC_BY_PATH)if(p
 var FMT_ART=`/img/art/`;
 function fmtArtUrl(n){return FMT_ART+n+`.svg`}
 // Artwork for a place or a package when it has no photo of its own.
-function fmtArtFor(text,fallback){let t=String(text||``).toLowerCase(),m=[[/goa/,`goa`],[/kashmir|srinagar|gulmarg|ladakh/,`kashmir`],[/manali|shimla|munnar|ooty|darjeeling|hill|mountain/,`hills`],[/kerala|kochi|alleppey|backwater/,`kerala`],[/bali|ubud/,`bali`],[/dubai|abu dhabi|desert|jaisalmer/,`dubai`],[/phuket|krabi|thailand|bangkok/,`phuket`],[/phu quoc|vietnam/,`phu-quoc`],[/singapore|sentosa/,`singapore`],[/maldives|andaman|beach|island|pondicherry/,`beach`],[/mumbai|delhi|bengaluru|chennai|hyderabad|kolkata|city|london|jaipur|udaipur/,`city`]];
+function fmtArtFor(text,fallback){let t=String(text||``).toLowerCase(),m=[[/goa/,`goa`],[/kashmir|srinagar|gulmarg|ladakh/,`kashmir`],[/manali|shimla|munnar|ooty|darjeeling|hill|mountain/,`hills`],[/kerala|kochi|alleppey|backwater/,`kerala`],[/bali|ubud|indonesia/,`bali`],[/dubai|abu dhabi|\buae\b|emirates|desert|jaisalmer/,`dubai`],[/phuket|krabi|thailand|bangkok/,`phuket`],[/phu quoc|vietnam/,`phu-quoc`],[/singapore|sentosa/,`singapore`],[/maldives|andaman|beach|island|pondicherry/,`beach`],[/mumbai|delhi|bengaluru|chennai|hyderabad|kolkata|city|london|united kingdom|\buk\b|schengen|europe|jaipur|udaipur/,`city`]];
  for(let[r,n]of m)if(r.test(t))return fmtArtUrl(n);return fmtArtUrl(fallback||`beach`)}
 
 // A photo that fails to load (a dead supplier or stock link) is replaced by
@@ -108,12 +108,13 @@ var FMT_SVC_CFG={
    {type:`steps`,title:`How to claim`,items:[[`Call or email`,`Tell the insurer as soon as it happens.`],[`Share documents`,`Bills, reports and your policy number.`],[`Get approval`,`Cashless at network hospitals, or reimbursed.`],[`Paid`,`Money straight to your bank account.`]]},
    {type:`faq`,title:`Insurance questions`,items:[[`Is it mandatory for a visa?`,`Schengen and some other visas need travel medical cover — pick an international plan with the required sum insured.`],[`When does the cover start?`,`From the start date on your policy, which you choose when buying.`]]}]},
  visa:{h1:`Visa services`,lead:`Tourist and business visas for popular countries — clear document lists, transparent fees and status updates until it's approved.`,
-  usps:[`Document checklist`,`Online application`,`Status updates`],late:!0,
+  usps:[`Estimated dates up front`,`Document checklist`,`Status updates`],late:!0,
   sections:[
    {type:`tiles`,title:`Popular visas`,sub:`Search a country to see the visa types and fees.`,items:[[`Dubai (UAE)`,`dubai`],[`Singapore`,`singapore`],[`Thailand`,`phuket`],[`Vietnam`,`phu-quoc`],[`Indonesia (Bali)`,`bali`],[`United Kingdom`,`city`]].map(([c,art])=>({title:c,sub:`${c.replace(/ \(.*/,``)} visa`,art,search:c.replace(/ \(.*/,``)}))},
    {type:`steps`,title:`How it works`,items:[[`Choose a visa`,`Pick the country and visa type.`],[`Fill the form`,`Traveller details and travel dates.`],[`Upload documents`,`Passport, photo and anything else on the checklist.`],[`Pay & track`,`We file it and keep you posted until it's issued.`]]},
    {type:`features`,title:`Common documents`,items:[[`🛂`,`Passport`,`Valid for at least 6 months from your travel date, with blank pages.`],[`📸`,`Photo`,`Recent passport-size photo on a white background.`],[`🏦`,`Bank statement`,`Last 3–6 months for many countries.`],[`🏨`,`Bookings`,`Return flight and hotel bookings for your stay.`]]},
-   {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`]]}]}};
+   {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. The embassy or immigration office decides every application. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
+   {type:`features`,title:`Common reasons visas get refused`,items:[[`🛂`,`Passport issues`,`Less than 6 months' validity, damaged pages or no blank pages.`],[`📸`,`Wrong photo`,`Old photo, wrong size or a coloured background.`],[`🏦`,`Low or unclear funds`,`Bank statements that don't cover the trip, or large unexplained deposits.`],[`✈️`,`Missing bookings`,`No return ticket or hotel booking for the dates of stay.`]]}]}};
 
 function FmtHeroDeco(){let k=fmtSvcKey();if(!k)return null;let c=FMT_SVC_CFG[k];
  return fmtH(x.Fragment,{},fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
@@ -198,3 +199,62 @@ function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.n
    p.is_fixed_departure&&p.valid_from&&fmtH(`li`,{},fmtH(`small`,{},`Departures`),fmtH(`strong`,{},`${p.valid_from} – ${p.valid_to||``}`))),
   inc.length>0&&fmtH(`div`,{className:`fsp-ph-inc`},fmtH(`span`,{className:`fsp-ph-inc-h`},`Included`),inc.map(([,i,t])=>fmtH(`span`,{key:t,className:`fsp-ph-inc-i`},fmtH(`span`,{"aria-hidden":`true`},i),t))),
   media.length>0&&G&&fmtH(G,{coverImageUrl:null,media}))}
+
+// ---- Visa: country cards and a country page (facts, estimated timeline,
+// documents checklist, what's included). Estimates only: approval is always
+// the embassy's decision, so nothing here promises a visa or a refund.
+function fmtWorkDays(label){let t=String(label||``).toLowerCase(),m=t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/),n=m?+m[2]:+(t.match(/\d+/)||[0])[0];
+ if(!n)return 0;if(/hour/.test(t))return Math.max(1,Math.ceil(n/24));if(/week/.test(t))return n*5;return n}
+function fmtAddWorkDays(n){let d=new Date();while(n>0){d.setDate(d.getDate()+1);let w=d.getDay();if(w!==0&&w!==6)n--}return d}
+function fspDayLabel(d){return d.toLocaleDateString(`en-IN`,{weekday:`short`,day:`numeric`,month:`short`})}
+var FMT_DOC_ICON=[[/passport/,`🛂`],[/photo/,`📸`],[/flight|ticket/,`✈️`],[/hotel|stay|accommodation/,`🏨`],[/bank|statement|salary|itr|income/,`🏦`],[/insurance/,`🩺`],[/letter|invitation|employ|leave|noc/,`📝`],[/form/,`🧾`]];
+function fmtDocIcon(d){let t=String(d).toLowerCase();for(let[r,i]of FMT_DOC_ICON)if(r.test(t))return i;return `📄`}
+function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onApply:onApply,Apply:Apply}){
+ let wd=fmtWorkDays(p.processing_time_label),eta=wd?fmtAddWorkDays(wd):null,art=fmtArtFor(`${p.destination_country_name} ${p.destination_country}`,`visa`),
+  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,docs=p.documents_required||[],inc=p.included_services||[],exc=p.excluded_services||[],
+  facts=[[`Visa type`,p.visa_type],[`Entry`,p.entry_type&&`${p.entry_type[0].toUpperCase()}${p.entry_type.slice(1)} entry`],[`Length of stay`,p.stay_days&&`Up to ${p.stay_days} days`],[`Validity`,p.validity_days&&`${p.validity_days} days`],[`Processing time`,p.processing_time_label&&p.processing_time_label.replace(/^in\s+/i,``)]].filter(f=>f[1]),
+  steps=[[`Apply and upload documents`,`Today`],[`Documents checked by our visa desk`,wd?fspDayLabel(fmtAddWorkDays(1)):`Within 1 working day`],[`Filed with the embassy or e-visa portal`,wd?fspDayLabel(fmtAddWorkDays(Math.min(2,wd))):`After the check`],[`Decision expected`,eta?`By ${fspDayLabel(eta)} (estimate)`:`As per the embassy`]];
+ return fmtH(`article`,{className:`fsp-visa${open?` is-open`:``}`,"data-testid":`fsp-visa-card`,"data-place":p.destination_country_name},
+  fmtH(`div`,{className:`fsp-visa-media`},fmtH(`img`,{src:art,alt:p.destination_country_name,loading:`lazy`}),
+   fmtH(`div`,{className:`fsp-visa-over`},fmtH(`h3`,{},p.destination_country_name),fmtH(`span`,{},p.visa_type))),
+  fmtH(`div`,{className:`fsp-visa-body`},
+   eta&&fmtH(`p`,{className:`fsp-visa-eta`},fmtH(`span`,{"aria-hidden":`true`},`🗓️`),fmtH(`span`,{},`Estimated by `,fmtH(`strong`,{},fspDayLabel(eta)),` if you apply today`)),
+   fmtH(`ul`,{className:`fsp-visa-facts`},facts.filter(f=>f[0]!==`Visa type`).map(([k,v])=>fmtH(`li`,{key:k},fmtH(`small`,{},k),fmtH(`strong`,{},v)))),
+   fmtH(`div`,{className:`fsp-visa-foot`},
+    fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`)),
+    fmtH(`div`,{className:`fsp-visa-btns`},
+     fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
+     fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
+   applying&&Apply&&fmtH(Apply,{product:p})),
+  open&&fmtH(`div`,{className:`fsp-visa-detail`,"data-testid":`fsp-visa-detail`},
+   fmtH(`section`,{},fmtH(`h4`,{},`Visa at a glance`),fmtH(`dl`,{className:`fsp-visa-dl`},facts.map(([k,v])=>fmtH(x.Fragment,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v))))),
+   fmtH(`section`,{},fmtH(`h4`,{},`How your application moves`),
+    fmtH(`ol`,{className:`fsp-visa-tl`},steps.map(([t,d],i)=>fmtH(`li`,{key:i},fmtH(`strong`,{},t),fmtH(`small`,{},d)))),
+    fmtH(`p`,{className:`fsp-visa-note`},`Dates are estimates in working days. The embassy or immigration office decides every application and can ask for more documents or time.`)),
+   docs.length>0&&fmtH(`section`,{},fmtH(`h4`,{},`Documents checklist`),fmtH(`ul`,{className:`fsp-visa-docs`},docs.map((d,i)=>fmtH(`li`,{key:i},fmtH(`span`,{"aria-hidden":`true`},fmtDocIcon(d)),d)))),
+   (inc.length>0||exc.length>0)&&fmtH(`section`,{className:`fsp-visa-ie`},
+    inc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Included`),fmtH(`ul`,{className:`fsp-visa-inc`},inc.map((d,i)=>fmtH(`li`,{key:i},d)))),
+    exc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Not included`),fmtH(`ul`,{className:`fsp-visa-exc`},exc.map((d,i)=>fmtH(`li`,{key:i},d)))))))}
+
+// ---- Results as a card grid (default) or a list; the choice is remembered per service.
+function fmtViewGet(k){try{return localStorage.getItem(`fsp-view-${k}`)||`grid`}catch(e){return `grid`}}
+function FmtResultList({k:k,n:n,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),
+ pick=w=>{setV(w);try{localStorage.setItem(`fsp-view-${k}`,w)}catch(e){}},label={hotel:[`hotel`,`hotels`],holiday:[`package`,`packages`],visa:[`visa`,`visas`]}[k]||[`result`,`results`];
+ return fmtH(`div`,{className:`fsp-rl`,"data-testid":`fsp-results-${k}`},
+  n>0&&fmtH(`div`,{className:`fsp-rl-bar`},fmtH(`span`,{},`${n} ${label[n===1?0:1]}`),
+   fmtH(`div`,{className:`fsp-rl-tog`,role:`group`,"aria-label":`View as`},
+    [[`grid`,`▦`,`Grid`],[`list`,`☰`,`List`]].map(([w,i,t])=>fmtH(`button`,{key:w,type:`button`,"aria-pressed":v===w,className:v===w?`is-on`:``,onClick:()=>pick(w)},fmtH(`span`,{"aria-hidden":`true`},i),t)))),
+  fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c))}
+function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
+ price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
+ return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},
+  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`}),
+   fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold fsp-pc-fd`},`Fixed departure`)),
+  fmtH(`div`,{className:`fsp-pc-body`},
+   p.category&&fmtH(`span`,{className:`fsp-pc-cat`},p.category),
+   fmtH(`h3`,{className:`fsp-pc-name`},p.name),
+   stops.length>0&&fmtH(`p`,{className:`fsp-pc-route`},stops.join(` → `)),
+   inc.length>0&&fmtH(`ul`,{className:`fsp-pc-inc`},inc.map(([,i,t])=>fmtH(`li`,{key:t},fmtH(`span`,{"aria-hidden":`true`},i),t))),
+   (p.inclusions||[]).length>0&&fmtH(`ul`,{className:`fsp-pc-list`},p.inclusions.slice(0,3).map((t,i)=>fmtH(`li`,{key:i},t)))),
+  fmtH(`div`,{className:`fsp-pc-price`},fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`),
+   fmtH(L,{to:`/packages/${p.slug}`,className:`fsp-btn`},`View details`)))}

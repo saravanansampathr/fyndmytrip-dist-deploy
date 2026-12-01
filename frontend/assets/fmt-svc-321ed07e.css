@@ -177,3 +177,87 @@ html.fsp-one-menu .fsp-mnav{display:none!important}
 
 /* package list and home cards: our artwork fills a failed photo */
 img[data-fsp-art]{object-fit:cover}
+
+/* ---- results: grid (default) or list ---- */
+.fsp-rl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--fsp-muted)}
+.fsp-rl-tog{display:inline-flex;padding:3px;border:1px solid var(--fsp-line);border-radius:10px;background:#fff}
+.fsp-rl-tog button{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:13px;font-weight:700;color:#475569;cursor:pointer}
+.fsp-rl-tog button.is-on{background:var(--fsp-acc);color:#fff}
+.fsp-rl-items{display:grid;gap:16px}
+.fsp-rl-items.is-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.fsp-rl-items.is-list{grid-template-columns:minmax(0,1fr)}
+/* hotel card stacks in the grid */
+.fsp-rl-items.is-grid .fsp-hc{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
+.fsp-rl-items.is-grid .fsp-hc-img{min-height:0;aspect-ratio:16/9}
+.fsp-rl-items.is-grid .fsp-hc-price{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;border-left:0;border-top:1px dashed var(--fsp-line);text-align:left}
+.fsp-rl-items.is-grid .fsp-hc-for{margin:0;flex-basis:100%;order:3}
+.fsp-rl-items.is-grid .fsp-hc-price .fsp-btn{order:4;width:100%}
+
+/* ---- holiday package card ---- */
+.fsp-pc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--fsp-line);border-radius:var(--fsp-r);overflow:hidden;transition:box-shadow .2s}
+.fsp-pc:hover{box-shadow:0 14px 30px -16px rgba(15,23,42,.35)}
+.fsp-pc-img{position:relative;aspect-ratio:16/10;background:#e2e8f0}
+.fsp-pc-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fsp-pc-img .fsp-badge{position:absolute;top:10px;left:10px}
+.fsp-pc-img .fsp-pc-fd{left:auto;right:10px}
+.fsp-pc-body{flex:1;padding:14px 16px;min-width:0}
+.fsp-pc-cat{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--fsp-acc)}
+.fsp-pc-name{margin:2px 0 4px;font-size:17px;font-weight:800;color:var(--fsp-ink)}
+.fsp-pc-route{margin:0 0 10px;font-size:13px;color:var(--fsp-muted)}
+.fsp-pc-inc{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 8px;padding:0}
+.fsp-pc-inc li{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--fsp-acc) 8%,#fff);font-size:12px;font-weight:600;color:var(--fsp-ink)}
+.fsp-pc-list{list-style:none;margin:0;padding:0;font-size:13px;color:#334155}
+.fsp-pc-list li::before{content:"✓ ";color:var(--fsp-good);font-weight:700}
+.fsp-pc-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:12px 16px;border-top:1px dashed var(--fsp-line)}
+.fsp-pc-price small{font-size:12px;color:var(--fsp-muted)}
+.fsp-pc-price strong{font-size:22px;font-weight:800;color:var(--fsp-ink)}
+.fsp-pc-price .fsp-btn{margin-left:auto;align-self:center}
+.fsp-rl-items.is-list .fsp-pc{display:grid;grid-template-columns:260px minmax(0,1fr) 210px}
+.fsp-rl-items.is-list .fsp-pc-img{aspect-ratio:auto;min-height:180px}
+.fsp-rl-items.is-list .fsp-pc-price{flex-direction:column;align-items:flex-end;justify-content:center;border-top:0;border-left:1px dashed var(--fsp-line);text-align:right}
+.fsp-rl-items.is-list .fsp-pc-price .fsp-btn{margin:8px 0 0}
+@media (max-width:760px){.fsp-rl-items.is-list .fsp-pc{grid-template-columns:150px minmax(0,1fr)}.fsp-rl-items.is-list .fsp-pc-price{grid-column:1/-1;flex-direction:row;align-items:center;border-left:0;border-top:1px dashed var(--fsp-line)}.fsp-rl-items.is-list .fsp-pc-price .fsp-btn{margin:0 0 0 auto}}
+
+/* ---- visa card + country details ---- */
+.fsp-visa{display:flex;flex-direction:column;background:#fff;border:1px solid var(--fsp-line);border-radius:var(--fsp-r);overflow:hidden}
+.fsp-visa-media{position:relative;aspect-ratio:16/8;background:#e2e8f0}
+.fsp-visa-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fsp-visa-over{position:absolute;inset:auto 0 0 0;padding:28px 16px 12px;background:linear-gradient(transparent,rgba(15,23,42,.78));color:#fff}
+.fsp-visa-over h3{margin:0;font-size:20px;font-weight:800}
+.fsp-visa-over span{font-size:13px;opacity:.92}
+.fsp-visa-body{flex:1;display:flex;flex-direction:column;gap:12px;padding:14px 16px}
+.fsp-visa-eta{display:flex;align-items:center;gap:6px;margin:0;padding:8px 10px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:13px}
+.fsp-visa-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;list-style:none;margin:0;padding:0}
+.fsp-visa-facts small,.fsp-visa-dl dt{display:block;font-size:12px;color:var(--fsp-muted)}
+.fsp-visa-facts strong{font-size:14px;color:var(--fsp-ink)}
+.fsp-visa-foot{margin-top:auto;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px dashed var(--fsp-line)}
+.fsp-visa-price{display:block;font-size:22px;font-weight:800;color:var(--fsp-ink);line-height:1.1}
+.fsp-visa-foot small{font-size:12px;color:var(--fsp-muted)}
+.fsp-visa-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fsp-visa-more{border:1px solid var(--fsp-line);background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--fsp-ink);cursor:pointer}
+.fsp-visa.is-open{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+.fsp-visa.is-open .fsp-visa-media{aspect-ratio:auto;min-height:220px}
+.fsp-visa.is-open .fsp-visa-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fsp-visa-detail{grid-column:1/-1}
+.fsp-visa-btns>*{flex:1 1 auto;text-align:center}
+@media (max-width:700px){.fsp-visa.is-open{grid-template-columns:1fr}.fsp-visa.is-open .fsp-visa-media{min-height:0;aspect-ratio:16/8}.fsp-visa.is-open .fsp-visa-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fsp-visa-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 24px;padding:16px;border-top:1px solid var(--fsp-line);background:#f8fafc}
+.fsp-visa-detail h4{margin:0 0 10px;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--fsp-ink)}
+.fsp-visa-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+.fsp-visa-dl dd{margin:0;font-size:14px;font-weight:600;color:var(--fsp-ink)}
+.fsp-visa-tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid color-mix(in srgb,var(--fsp-acc) 35%,#fff)}
+.fsp-visa-tl li{position:relative;padding:0 0 12px}
+.fsp-visa-tl li::before{content:"";position:absolute;left:-25px;top:3px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--fsp-acc)}
+.fsp-visa-tl li:last-child::before{background:var(--fsp-acc)}
+.fsp-visa-tl strong{display:block;font-size:14px;color:var(--fsp-ink)}
+.fsp-visa-tl small{font-size:12px;color:var(--fsp-muted)}
+.fsp-visa-note{margin:4px 0 0;font-size:12px;color:var(--fsp-muted)}
+.fsp-visa-docs,.fsp-visa-inc,.fsp-visa-exc{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:#334155}
+.fsp-visa-docs li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:#fff;border:1px solid var(--fsp-line);border-radius:10px}
+.fsp-visa-inc li::before{content:"✓ ";color:var(--fsp-good);font-weight:700}
+.fsp-visa-exc li::before{content:"✕ ";color:var(--fsp-warn);font-weight:700}
+.fsp-visa-ie{display:grid;gap:16px}
+.fsp-rl-items.is-list .fsp-visa:not(.is-open){display:grid;grid-template-columns:240px minmax(0,1fr)}
+.fsp-rl-items.is-list .fsp-visa-media{aspect-ratio:auto;min-height:170px}
+.fsp-rl-items.is-list .fsp-visa-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){.fsp-rl-items.is-list .fsp-visa:not(.is-open){grid-template-columns:1fr}.fsp-rl-items.is-list .fsp-visa-media{min-height:0;aspect-ratio:16/8}.fsp-rl-items.is-list .fsp-visa-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}

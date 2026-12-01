@@ -35,6 +35,9 @@ ctx.refreshChrome = renderChrome;
 // Side panels sit below a sticky header; its height changes with the template and screen width.
 function hdrHeight() { const h = document.querySelector('#hdr > *'); document.documentElement.style.setProperty('--hdr-h', (h ? Math.round(h.getBoundingClientRect().height) : 0) + 'px'); }
 window.addEventListener('resize', hdrHeight);
+// The header's height also changes between pages (its service links hide while the
+// search box shows the service switcher), so keep measuring it.
+if (window.ResizeObserver) new ResizeObserver(hdrHeight).observe(document.getElementById('hdr'));
 
 async function route() {
   const { parts, query } = parseHash();
