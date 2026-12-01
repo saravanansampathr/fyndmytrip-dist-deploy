@@ -151,12 +151,16 @@ function step(d) { const list = visible().length ? visible() : TEMPLATES; const 
 $('st-prev').addEventListener('click', () => step(-1));
 $('st-next').addEventListener('click', () => step(1));
 $('st-focus').addEventListener('click', () => { S.focus = !S.focus; update(); if (EMBED) parent.postMessage({ type: 'fmt-studio-focus', on: S.focus }, '*'); });
-addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+function onKey(e) {
+  if (e.target.closest?.('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 'f' || e.key === 'F') $('st-focus').click();
   else if (e.key === 'Escape' && S.focus) $('st-focus').click();
-});
+}
+addEventListener('keydown', onKey);
+// A preview page can take keyboard focus (a click inside it, or its own
+// autofocus); keep the studio's keys (Esc, arrows, F) working from there too.
+['st-desk', 'st-ph'].forEach((id) => $(id).addEventListener('load', () => { try { $(id).contentWindow.addEventListener('keydown', onKey); } catch (_) { /* other origin */ } }));
 renderList(); update();
 document.querySelector('.st-item.on')?.scrollIntoView({ block: 'center' });
