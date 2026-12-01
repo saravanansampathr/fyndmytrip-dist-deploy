@@ -195,6 +195,8 @@ Route::middleware('tenant')->group(function () {
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-
     // Password screens — see WhiteLabelController::current()'s docblock.
     Route::get('/whitelabel/current', [WhiteLabelController::class, 'current']);
+    // The GitHub build of a partner app reads its branding here (X-Build-Token = MOBILE_BUILD_TOKEN).
+    Route::get('/mobile-build/{key}', [\App\Http\Controllers\Api\MobileAppController::class, 'ciBuildConfig'])->where('key', '[A-Za-z0-9-]{2,64}')->middleware('throttle:30,1');
     // Which services and inventories this account (signed-in user's
     // account, else the site being visited) can sell. Used by the partner
     // portal, storefronts and the mobile app to hide what is switched off.
@@ -336,6 +338,15 @@ Route::middleware('tenant')->group(function () {
         Route::get('/tenants/{tenant}/whitelabel', [WhiteLabelController::class, 'show']);
         Route::put('/tenants/{tenant}/whitelabel', [WhiteLabelController::class, 'update']);
         Route::post('/tenants/{tenant}/whitelabel/verify-dns', [WhiteLabelController::class, 'verifyDns']);
+
+        // White-label partner apps (Play Store / App Store), see MobileAppController.
+        Route::get('/tenants/{tenant}/mobile-app', [\App\Http\Controllers\Api\MobileAppController::class, 'show']);
+        Route::put('/tenants/{tenant}/mobile-app', [\App\Http\Controllers\Api\MobileAppController::class, 'update']);
+        Route::post('/tenants/{tenant}/mobile-app/assets', [\App\Http\Controllers\Api\MobileAppController::class, 'upload'])->middleware('throttle:30,1');
+        Route::delete('/tenants/{tenant}/mobile-app/screenshots/{media}', [\App\Http\Controllers\Api\MobileAppController::class, 'removeScreenshot'])->whereNumber('media');
+        Route::post('/tenants/{tenant}/mobile-app/submit', [\App\Http\Controllers\Api\MobileAppController::class, 'submit'])->middleware('throttle:10,1');
+        Route::get('/tenants/{tenant}/mobile-app/build-config', [\App\Http\Controllers\Api\MobileAppController::class, 'buildConfig']);
+        Route::get('/admin/mobile-apps', [\App\Http\Controllers\Api\MobileAppController::class, 'index']);
 
         // An API Partner tenant's own "FyndMyTrip Connect API" credentials —
         // see ApiPartnerCredentialController's docblock. Deliberately a

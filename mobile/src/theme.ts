@@ -7,6 +7,10 @@ import { Platform, ViewStyle } from 'react-native';
 
 const raw = String((Constants.expoConfig?.extra as any)?.primaryColor || '#ff234f');
 const brand = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#ff234f';
+// The dark colour of headers and partner screens: the partner's second brand
+// colour in their own app (APP_SECONDARY_COLOR / brand.json secondary_color).
+const raw2 = String((Constants.expoConfig?.extra as any)?.secondaryColor || '#14213d');
+const dark = /^#[0-9a-fA-F]{6}$/.test(raw2) ? raw2 : '#14213d';
 
 /** Mix a hex colour with white (t > 0) or black (t < 0). */
 export function shade(hex: string, t: number) {
@@ -34,8 +38,8 @@ export const C = {
   warnBg: '#fef3c7',
   err: '#dc2626',
   errBg: '#fee2e2',
-  navy: '#14213d',
-  navySoft: '#22325a',
+  navy: dark,
+  navySoft: shade(dark, 0.12),
   gold: '#f5b301',
 };
 

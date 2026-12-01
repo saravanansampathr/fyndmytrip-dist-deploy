@@ -40,4 +40,4 @@ The build number goes up by itself (the workflow's run number). Android lands as
 
 ## White-label partner apps
 
-Same workflow with the partner's app name, app ID (e.g. `com.acmetravel.app`), colour, domain and website. Publish under the partner's own store accounts (their secrets, e.g. in a copy of this repo or a GitHub environment) or under yours with their name. Each partner app needs its own app record in Play Console and App Store Connect.
+Each partner app is published from the partner's **own** Apple Developer and Google Play accounts (Apple guideline 4.2.6 rejects template apps published from one account). The partner fills in the **Mobile app** page in the portal, staff run this workflow with the `partner` input, and the branding comes from the portal. The full steps, the approval checklist and the reviewer pack are in [WHITE_LABEL.md](WHITE_LABEL.md).

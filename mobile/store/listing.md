@@ -51,7 +51,7 @@ First release: book flights, hotels, buses, cabs, holidays, cruises, activities,
 
 ## Screenshots
 
-Phone screenshots are in `mobile/store/screenshots/` (1290 × 2796, accepted by both stores for the 6.7"/6.9" iPhone slot and Play phone screenshots). The App Store also asks for iPad screenshots because the app runs on iPad; the same files can be used for iPad 13" after you set `supportsTablet` to `false` in `app.json` if you prefer phone only.
+Phone screenshots are in `mobile/store/screenshots/` (1290 × 2796, for the 6.7"/6.9" iPhone slot). Google Play refuses screenshots whose long side is more than twice the short side, so make the Play set at 1080 × 1920 with `SHOT_SIZE=play node e2e/store_screenshots.js`. The App Store also asks for iPad screenshots because the app runs on iPad; the same files can be used for iPad 13" after you set `supportsTablet` to `false` in `app.json` if you prefer phone only.
 
 ## App access (reviewers need to sign in)
 

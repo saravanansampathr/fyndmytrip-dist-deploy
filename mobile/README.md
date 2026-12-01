@@ -93,6 +93,8 @@ npx expo start            # scan the QR code with the Expo Go app, or press a / 
 npm run typecheck
 ```
 
+Dependency pin: `package.json` `overrides` forces `minimatch` 11 under `@expo/fingerprint` (Expo's build-cache fingerprint tool, used only at build time). Expo SDK 58 still asks for minimatch 10, which has a moderate denial-of-service advisory (GHSA-g3hv-75wg-m249, fixed in 11.0.1). The tool only calls `new Minimatch()`, `.match()`, `.negate` and `.pattern`, which work the same in 11, and the project fingerprint hash is identical with either version. Remove the override once an Expo release depends on minimatch 11 (`npm ls minimatch` shows it), then check `npm audit` is still clean.
+
 End-to-end check against a local API (same database setup as `e2e/run.sh`):
 
 ```bash

@@ -51,6 +51,9 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx expo export --platform web --output-dir dist-web
+      # White-label: app.config.js + scripts/partner-brand.js rules, and a partner web build.
+      - run: node e2e/whitelabel_test.js
+      - run: APP_PARTNER=demo-acme npx expo export --platform web --output-dir dist-web-partner
 
   android:
     needs: check
@@ -95,3 +98,39 @@ jobs:
         with:
           name: fyndmytrip-ios-simulator-app
           path: mobile/FyndMyTrip-simulator.zip
+
+  # A white-label partner build (the sample partner in mobile/partners/demo-acme)
+  # must compile and carry the partner's own name, app ID and icon.
+  android-white-label:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    env:
+      APP_PARTNER: demo-acme
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: The native project is the partner's
+        run: |
+          grep -q 'com.acmetravel.demo' android/app/build.gradle
+          grep -q '>Acme Travel<' android/app/src/main/res/values/strings.xml
+          ! grep -rqi 'fyndmytrip' android/app/src/main/res/values/strings.xml
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: mobile/android
+      - name: The APK is the partner's
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt" | head -3
+          grep -q "package: name='com.acmetravel.demo'" "$RUNNER_TEMP/badging.txt"
+          grep -q "application-label:'Acme Travel'" "$RUNNER_TEMP/badging.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: white-label-demo-android-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk

@@ -46,7 +46,8 @@
       "storefrontHost": "demo.fyndmytrip.in",
       "websiteUrl": "https://demo.fyndmytrip.in",
       "primaryColor": "#ff234f",
-      "whiteLabel": false
+      "whiteLabel": false,
+      "secondaryColor": "#14213d"
     }
   }
 }

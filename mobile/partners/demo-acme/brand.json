@@ -1,0 +1,19 @@
+{
+  "slug": "demo-acme",
+  "app_name": "Acme Travel",
+  "short_name": "Acme",
+  "app_id": "com.acmetravel.demo",
+  "scheme": "acmetravel",
+  "version": "1.0.0",
+  "primary_color": "#0055aa",
+  "secondary_color": "#102a43",
+  "splash_color": "#0055aa",
+  "icon": "./partners/demo-acme/icon.png",
+  "splash": "./partners/demo-acme/icon.png",
+  "storefront_host": "acmetravel.fyndmytrip.com",
+  "website_url": "https://demo.fyndmytrip.in",
+  "api_base": "https://api-demo.fyndmytrip.in/api",
+  "apple_team_id": null,
+  "asc_app_id": null,
+  "play_publisher": "partner"
+}
