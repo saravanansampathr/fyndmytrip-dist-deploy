@@ -140,9 +140,9 @@ class HolidayPackageSearchController extends Controller
             ->where('slug', $slug)
             ->where('status', HolidayPackage::STATUS_ACTIVE)
             ->where(fn ($q) => $this->scopeVisibleTo($q, $user))
-            ->with(['itineraryDays', 'priceTiers'])
+            ->with(['itineraryDays', 'priceTiers', 'rates'])
             ->firstOrFail();
-        $this->presentPrices($request, $package, withTiers: true);
+        $this->presentPrices($request, $package, withTiers: true, detail: true);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:191'],
@@ -164,8 +164,11 @@ class HolidayPackageSearchController extends Controller
         $lines[] = "{$package->duration_nights} nights / {$package->duration_days} days · ".ucfirst($package->package_type).
             ($package->category ? " · {$package->category}" : '').
             ($package->hotel_category ? " · {$package->hotel_category} hotels" : '');
-        $lines[] = "Starts from {$package->currency} ".number_format((float) $package->sell_price, 2).' per person (GST excluded)';
+        $lines[] = "Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person (GST excluded)';
         $lines[] = '';
+        foreach (self::datedPriceLines($package) as $l) {
+            $lines[] = $l;
+        }
 
         if ($package->itineraryDays->count() > 0) {
             $lines[] = 'Day-wise itinerary:';
@@ -252,6 +255,41 @@ class HolidayPackageSearchController extends Controller
      * the package has no tier for them), with the viewer's own margin
      * rule applied per person — the same pricing the booking uses.
      */
+    /**
+     * Departures and month prices for the email and PDF, so a package with
+     * dated prices never shows only its base price.
+     *
+     * @return list<string>
+     */
+    public static function datedPriceLines(HolidayPackage $package): array
+    {
+        $lines = [];
+        $deps = collect($package->getAttribute('departures') ?? [])->where('available', true)->take(8);
+        if ($deps->isNotEmpty()) {
+            $lines[] = 'Departure dates:';
+            foreach ($deps as $d) {
+                $lines[] = '  '.\Illuminate\Support\Carbon::parse($d['date'])->format('d M Y').": {$package->currency} ".number_format((float) $d['price'], 2).' per person'
+                    .($d['seats_left'] !== null ? " ({$d['seats_left']} seats left)" : '');
+            }
+            $lines[] = '';
+        }
+        $months = collect($package->getAttribute('price_calendar') ?? [])->filter(fn ($m) => $m['from_price'] !== null);
+        if ($months->pluck('from_price')->unique()->count() > 1) {
+            $lines[] = 'Price by month (per person from):';
+            foreach ($months as $m) {
+                $lines[] = "  {$m['label']}: {$package->currency} ".number_format((float) $m['from_price'], 2);
+            }
+            $lines[] = '';
+        }
+        $offers = collect($package->getAttribute('group_offers') ?? []);
+        if ($offers->isNotEmpty()) {
+            $lines[] = 'Group offers: '.$offers->map(fn ($g) => "{$g['size_label']} {$g['offer']}")->implode('; ');
+            $lines[] = '';
+        }
+
+        return $lines;
+    }
+
     public function presentPrices(Request $request, HolidayPackage $package, bool $withTiers, bool $detail = false): void
     {
         $user = $request->user();

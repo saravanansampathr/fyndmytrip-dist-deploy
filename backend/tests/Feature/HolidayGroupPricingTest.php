@@ -134,6 +134,28 @@ class HolidayGroupPricingTest extends TestCase
         $this->assertEqualsWithDelta(25000 * 1.12, (float) $list['sell_price'], 0.01);
     }
 
+    public function test_brochure_email_and_pdf_show_dated_prices_not_only_the_base(): void
+    {
+        $dep = $this->day(30);
+        $this->saveRates([
+            ['rate_type' => 'departure', 'label' => 'Diwali', 'start_date' => $dep, 'adult_sharing_net' => '30000', 'seats' => 12],
+        ], 'departures')->assertOk();
+        $from = (float) $this->getJson("/api/packages/{$this->package->slug}")->json('data.from_price');
+        $this->assertEqualsWithDelta(30000 * 1.10, $from, 0.01); // only the departure is sold
+
+        config(['mail.default' => 'array']);
+        $this->postJson("/api/packages/{$this->package->slug}/enquire", ['name' => 'Asha', 'email' => 'asha@example.com'])->assertSuccessful();
+        $sent = app('mailer')->getSymfonyTransport()->messages();
+        $this->assertNotEmpty($sent);
+        $body = $sent->last()->getOriginalMessage()->getTextBody();
+        $this->assertStringContainsString('Starts from INR '.number_format($from, 2), $body);
+        $this->assertStringContainsString('Departure dates:', $body);
+        $this->assertStringContainsString('(12 seats left)', $body);
+
+        $pdf = $this->get("/api/packages/{$this->package->slug}/itinerary.pdf")->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+    }
+
     public function test_departures_only_packages_seats_and_stop_sale(): void
     {
         $dep = $this->day(30);

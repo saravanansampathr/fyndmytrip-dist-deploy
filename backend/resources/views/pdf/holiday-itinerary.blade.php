@@ -179,7 +179,7 @@
     <div class="content">
         <div class="price-strip">
             <span class="label">Starts from</span><br>
-            <span class="amount">{{ $package->currency }} {{ number_format((float) $package->sell_price, 2) }}</span>
+            <span class="amount">{{ $package->currency }} {{ number_format((float) ($package->from_price ?? $package->sell_price), 2) }}</span>
             <span style="font-size:10px;"> / person, taxes extra</span>
         </div>
 
@@ -263,6 +263,16 @@
                     @endforeach
                 </tbody>
             </table>
+        @endif
+
+        @php($datedLines = \App\Http\Controllers\Api\HolidayPackageSearchController::datedPriceLines($package))
+        @if(count($datedLines))
+            <h2 class="section">Dates &amp; prices</h2>
+            <ul class="plain">
+                @foreach($datedLines as $line)
+                    @if(trim($line) !== '')<li>{{ trim($line) }}</li>@endif
+                @endforeach
+            </ul>
         @endif
 
         @if($package->terms && count($package->terms))
