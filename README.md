@@ -144,6 +144,30 @@ Managed at **Margin rules** in the portal, or `/api/markup-rules`.
 - **Who can edit:** super admin, platform staff, white-label admins, agents, API users (`markup.manage`). Sub-agents can only view (`markup.view`). Direct customers have no access.
 - **Check a margin** (`POST /api/markup-rules/preview`) shows the margin and sell price a chosen user or account would get.
 
+## AI & automation (no subscription needed)
+
+Admin menu **AI & automation** (super admin and staff). Everything below runs on your own server with
+rules and statistics, so it costs nothing:
+
+| Feature | Free, built in | Needs your own AI key (optional) |
+|---|---|---|
+| Auto-ticketing: retries paid bookings the supplier failed or left unticketed (2, 5, 15, 30 min back-off), checks the supplier first so nothing is booked twice, then alerts staff or refunds | Yes | No |
+| Workflows: "when X happens and Y is true, do Z" rules, 8 ready-made recipes, test on past bookings before switching on | Yes | No |
+| Forecast of bookings and sales for 14 days (Holt-Winters, weekly pattern) | Yes | No |
+| Anomaly alerts (failed bookings, sales drops, supplier failure spikes) | Yes | No |
+| Demand ideas (searched but not booked routes), customer segments, win-back and hotel cross-sell lists | Yes | No |
+| Smart flight ranking (Cheapest, Fastest, Best value tags) | Yes | No |
+| Ask your data in plain English ("sales by service last 30 days") with a chart | Yes, for common questions | Understands unusual wording |
+| Daily briefing by email | Yes | Friendlier wording |
+| Website chat assistant | Off | Yes |
+
+**Your AI** tab: choose No AI (default), Gemini, any OpenAI-style service (OpenAI, Groq, OpenRouter, or a
+free self-hosted Ollama / LM Studio on your own machine), or Anthropic. The key is stored encrypted and is
+never shown again.
+
+Deploy: run migrations (adds `automation_rules` and `automation_runs`) and keep the Laravel scheduler cron
+(`* * * * * php artisan schedule:run`); it runs `automation:run` every minute and `automation:briefing` hourly.
+
 ## Testing
 
 ```bash

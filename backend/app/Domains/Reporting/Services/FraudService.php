@@ -106,6 +106,10 @@ class FraudService
             ]), $booking->id);
         } catch (\Throwable) {
         }
+        try {
+            app(\App\Domains\Automation\Services\AutomationEngine::class)->fire('risk_flagged', $booking->fresh() ?? $booking);
+        } catch (\Throwable) {
+        }
 
         return $flag;
     }

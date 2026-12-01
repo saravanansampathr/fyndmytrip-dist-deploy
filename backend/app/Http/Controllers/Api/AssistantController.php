@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Backend half of the storefront "AI chat" (see frontend
@@ -56,13 +54,18 @@ PROMPT;
 
     public function status(Request $request)
     {
-        return response()->json(['enabled' => (bool) config('services.assistant.gemini_key')]);
+        return response()->json(['enabled' => app(\App\Domains\Automation\Services\AiProvider::class)->enabled('chat')]);
     }
 
+    /**
+     * Uses the AI connection chosen in Admin → AI & automation (Gemini,
+     * any OpenAI-style API including a free self-hosted model, or Claude);
+     * GEMINI_API_KEY in .env still works when nothing is chosen there.
+     */
     public function chat(Request $request)
     {
-        $apiKey = config('services.assistant.gemini_key');
-        if (! $apiKey) {
+        $ai = app(\App\Domains\Automation\Services\AiProvider::class);
+        if (! $ai->enabled('chat')) {
             return response()->json(['error' => 'assistant_disabled'], 503);
         }
 
@@ -73,40 +76,17 @@ PROMPT;
             'history.*.text' => ['required_with:history', 'string', 'max:400'],
         ]);
 
-        $contents = [];
+        $messages = [];
         foreach (array_slice($data['history'] ?? [], -self::MAX_HISTORY_MESSAGES) as $turn) {
-            $contents[] = [
-                'role' => $turn['from'] === 'user' ? 'user' : 'model',
-                'parts' => [['text' => $turn['text']]],
-            ];
+            $messages[] = ['role' => $turn['from'] === 'user' ? 'user' : 'assistant', 'text' => $turn['text']];
         }
-        $contents[] = ['role' => 'user', 'parts' => [['text' => $data['message']]]];
+        $messages[] = ['role' => 'user', 'text' => $data['message']];
 
-        try {
-            $response = Http::timeout(8)
-                ->post(
-                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . $apiKey,
-                    [
-                        'contents' => $contents,
-                        'systemInstruction' => ['parts' => [['text' => self::SYSTEM_INSTRUCTION]]],
-                        'generationConfig' => ['maxOutputTokens' => 120, 'temperature' => 0.4],
-                    ]
-                );
-        } catch (\Throwable $e) {
-            Log::warning('Assistant Gemini call failed', ['error' => $e->getMessage()]);
-            return response()->json(['error' => 'assistant_unavailable'], 503);
-        }
-
-        if (! $response->successful()) {
-            Log::warning('Assistant Gemini call returned error', ['status' => $response->status(), 'body' => $response->body()]);
-            return response()->json(['error' => 'assistant_unavailable'], 503);
-        }
-
-        $reply = $response->json('candidates.0.content.parts.0.text');
+        $reply = $ai->complete(self::SYSTEM_INSTRUCTION, $messages, 160, 'chat', $request->user('sanctum')?->id);
         if (! $reply) {
             return response()->json(['error' => 'assistant_unavailable'], 503);
         }
 
-        return response()->json(['reply' => trim($reply)]);
+        return response()->json(['reply' => $reply]);
     }
 }

@@ -42,5 +42,8 @@ Schedule::call(fn () => app(\App\Domains\Loyalty\Services\LoyaltyService::class)
 Schedule::command(\App\Console\Commands\SendTripReminders::class)->dailyAt('09:00')->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendPaymentPendingReminders::class)->everyFiveMinutes()->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendAbandonedSearchEmails::class)->hourlyAt(17)->withoutOverlapping();
-// Booking automations (Admin › Automations): reminders, alerts, risk flags.
-Schedule::command(\App\Console\Commands\RunAutomations::class)->everyFiveMinutes()->withoutOverlapping();
+
+// AI & automation: auto-ticketing retries + time-based workflow rules, and
+// the optional morning briefing email (Admin → AI & automation).
+Schedule::command(\App\Console\Commands\RunAutomations::class)->everyMinute()->withoutOverlapping();
+Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->withoutOverlapping();

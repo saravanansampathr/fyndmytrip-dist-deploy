@@ -261,6 +261,10 @@ class FlightBookingController extends Controller
             // listed once, at the best price (Admin → Supplier routing).
             $offers = $this->orchestrator->mergeOffers($tenant, Booking::MODULE_FLIGHT, $offers, $canViewMargin);
             usort($offers, fn ($a, $b) => $a['gross_amount'] <=> $b['gross_amount']);
+            // "Recommended" score per flight (AI & automation → smart ranking).
+            if (app(\App\Domains\Settings\Services\SettingsService::class)->value('automation', 'smart_ranking', true)) {
+                $offers = app(\App\Domains\Automation\Services\SmartRankingService::class)->rank($offers, $leg['origin'], $leg['destination']);
+            }
 
             // "Margin need to show to all even i am keeping markup to super
             // admin" — net_amount/markup_amount used to go out to every

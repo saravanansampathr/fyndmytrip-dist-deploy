@@ -3,23 +3,16 @@
 namespace App\Domains\Automation\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** A workflow rule: when {trigger} happens and {conditions} hold, run {actions}. */
 class AutomationRule extends Model
 {
-    protected $fillable = ['tenant_id', 'name', 'trigger', 'conditions', 'action', 'action_params', 'is_active', 'last_run_at', 'actions_count', 'created_by_user_id'];
+    protected $fillable = ['tenant_id', 'name', 'trigger', 'conditions', 'actions', 'is_enabled', 'recipe', 'run_count', 'last_run_at', 'created_by'];
 
-    protected $casts = ['conditions' => 'array', 'action_params' => 'array', 'is_active' => 'boolean', 'last_run_at' => 'datetime'];
-
-    public function runs(): HasMany
-    {
-        return $this->hasMany(AutomationRun::class);
-    }
-
-    public function cond(string $key, mixed $default = null): mixed
-    {
-        $v = ($this->conditions ?? [])[$key] ?? null;
-
-        return $v === null || $v === '' ? $default : $v;
-    }
+    protected $casts = [
+        'conditions' => 'array',
+        'actions' => 'array',
+        'is_enabled' => 'boolean',
+        'last_run_at' => 'datetime',
+    ];
 }

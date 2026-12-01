@@ -5,288 +5,334 @@ namespace App\Domains\Automation\Services;
 use App\Domains\Automation\Models\AutomationRule;
 use App\Domains\Automation\Models\AutomationRun;
 use App\Domains\Booking\Models\Booking;
-use App\Domains\Booking\Models\GroupEnquiry;
-use App\Domains\Booking\Services\BookingLifecycle;
+use App\Domains\Booking\Models\BookingEvent;
 use App\Domains\Booking\Services\BookingStatusService;
 use App\Domains\Notifications\Services\NotificationService;
-use App\Domains\Reporting\Models\FraudFlag;
+use App\Domains\Settings\Services\SettingsService;
+use App\Domains\Support\Models\SupportTicket;
 use App\Domains\Tenancy\Models\Tenant;
-use App\Domains\Tenancy\Services\TenantService;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Booking automations. Each rule watches for a situation (its trigger),
- * narrowed by conditions (service, channel, minimum amount, minutes...),
- * and takes one action on every booking or request that matches. A rule
- * acts at most once per subject (unique run row), so running often is
- * safe. "AI" here is the risk scorer, forecasting and anomaly maths in
- * this folder: no outside service and no subscription.
+ * Workflow automations: "when this happens to a booking, and these
+ * conditions hold, do that". Booking events (paid, ticketed, failed,
+ * cancelled, refunded, flagged as risky) fire straight from the booking
+ * lifecycle; time-based triggers (unpaid hold, trip coming up, trip over)
+ * are checked by the scheduler every few minutes. Each rule acts at most
+ * once per booking and trigger. Everything runs on this server.
  */
 class AutomationEngine
 {
     public const TRIGGERS = [
-        'hold_expiring' => ['Held booking not paid', 'A booking is held but not paid after the minutes you set.', ['minutes' => 30]],
-        'booking_stuck' => ['Paid but not ticketed', 'Payment went through but the supplier has not ticketed or confirmed after the minutes you set.', ['minutes' => 15]],
-        'booking_failed' => ['Booking failed', 'A booking failed at the supplier or at payment.', []],
-        'high_risk' => ['High-risk booking (AI score)', 'The risk score (value vs usual, last-minute travel, new or guest login, throwaway email, repeated failures) is at or above the threshold.', ['threshold' => 50]],
-        'travel_soon_unticketed' => ['Travel soon, still not ticketed', 'Travel starts within the hours you set and the booking is not ticketed yet.', ['hours' => 48]],
-        'refund_pending' => ['Refund waiting too long', 'A refund has been processing longer than the hours you set.', ['hours' => 48]],
-        'group_unanswered' => ['Group request not quoted', 'A new group request has had no quote for the hours you set.', ['hours' => 4]],
-        'group_quote_expiring' => ['Group quote about to expire', 'A group quote expires within the days you set and has not been accepted.', ['days' => 2]],
-        'supplier_failure_spike' => ['Supplier failing', 'A supplier\'s failed bookings in the last 24 hours reach the percentage you set.', ['threshold' => 20, 'min_bookings' => 5]],
-        'sales_anomaly' => ['Unusual sales day (AI)', 'Today\'s bookings are far above or below the normal pattern of the last 4 weeks.', ['z' => 2]],
+        'booking_paid' => ['label' => 'Booking paid', 'help' => 'Payment received (confirmed or ticketed).', 'timed' => false],
+        'booking_ticketed' => ['label' => 'Booking ticketed', 'help' => 'Supplier issued the ticket / voucher.', 'timed' => false],
+        'booking_failed' => ['label' => 'Booking failed', 'help' => 'The supplier refused the booking.', 'timed' => false],
+        'booking_cancelled' => ['label' => 'Booking cancelled', 'help' => 'Cancelled by the customer, staff or the system.', 'timed' => false],
+        'booking_refunded' => ['label' => 'Booking refunded', 'help' => 'The refund has been paid.', 'timed' => false],
+        'risk_flagged' => ['label' => 'Fraud check flagged it', 'help' => 'Risk score at or above the review level.', 'timed' => false],
+        'hold_unpaid' => ['label' => 'Held but not paid', 'help' => 'Still unpaid this many minutes after the hold.', 'timed' => true, 'unit' => 'minutes'],
+        'travel_soon' => ['label' => 'Trip coming up', 'help' => 'This many hours before the travel date.', 'timed' => true, 'unit' => 'hours'],
+        'trip_completed' => ['label' => 'Trip finished', 'help' => 'This many days after the trip ended.', 'timed' => true, 'unit' => 'days'],
     ];
 
     public const ACTIONS = [
-        'alert_staff' => 'Alert the team (dashboard + email to the alert list)',
-        'notify_customer' => 'Remind the customer (email/SMS/WhatsApp template)',
-        'flag_review' => 'Flag for review (fraud & risk queue)',
-        'auto_cancel_hold' => 'Cancel the unpaid hold and release seats',
-        'log_only' => 'Only record it in the log',
+        'message_customer' => 'Send the customer a message (email / SMS / WhatsApp)',
+        'alert_staff' => 'Email the staff alert list',
+        'tag' => 'Tag the booking',
+        'create_ticket' => 'Open a support ticket for the ops team',
+        'cancel_hold' => 'Cancel the unpaid hold (releases seats)',
     ];
 
-    /** Ready-made rules the admin can add with one click. */
-    public const TEMPLATES = [
-        ['name' => 'Remind customers to pay held bookings after 30 minutes', 'trigger' => 'hold_expiring', 'conditions' => ['minutes' => 30], 'action' => 'notify_customer', 'action_params' => ['event' => 'payment_pending']],
-        ['name' => 'Alert ops when a paid booking is not ticketed in 15 minutes', 'trigger' => 'booking_stuck', 'conditions' => ['minutes' => 15], 'action' => 'alert_staff'],
-        ['name' => 'Flag high-risk bookings (AI score 50+) for review', 'trigger' => 'high_risk', 'conditions' => ['threshold' => 50], 'action' => 'flag_review'],
-        ['name' => 'Alert ops when travel is within 48 hours and not ticketed', 'trigger' => 'travel_soon_unticketed', 'conditions' => ['hours' => 48], 'action' => 'alert_staff'],
-        ['name' => 'Alert finance when a refund waits 2 days', 'trigger' => 'refund_pending', 'conditions' => ['hours' => 48], 'action' => 'alert_staff'],
-        ['name' => 'Chase group requests not quoted in 4 hours', 'trigger' => 'group_unanswered', 'conditions' => ['hours' => 4], 'action' => 'alert_staff'],
-        ['name' => 'Follow up group quotes expiring in 2 days', 'trigger' => 'group_quote_expiring', 'conditions' => ['days' => 2], 'action' => 'alert_staff'],
-        ['name' => 'Warn when a supplier fails 20% of bookings', 'trigger' => 'supplier_failure_spike', 'conditions' => ['threshold' => 20, 'min_bookings' => 5], 'action' => 'alert_staff'],
-        ['name' => 'Spot unusual sales days', 'trigger' => 'sales_anomaly', 'conditions' => ['z' => 2], 'action' => 'alert_staff'],
-        ['name' => 'Cancel unpaid holds after 2 hours', 'trigger' => 'hold_expiring', 'conditions' => ['minutes' => 120], 'action' => 'auto_cancel_hold'],
+    public const STATUS_TRIGGERS = [
+        Booking::STATUS_CONFIRMED => 'booking_paid',
+        Booking::STATUS_TICKETED => 'booking_ticketed',
+        Booking::STATUS_FAILED => 'booking_failed',
+        Booking::STATUS_CANCELLED => 'booking_cancelled',
+        Booking::STATUS_REFUNDED => 'booking_refunded',
     ];
 
-    public function __construct(
-        protected BookingRiskScorer $scorer,
-        protected NotificationService $notifications,
-        protected BookingStatusService $status,
-    ) {}
-
-    /**
-     * Runs every active rule (or one rule). With $dryRun nothing is
-     * changed or logged; the matches are returned so the admin can preview.
-     *
-     * @return array<int, array{rule:int, matches:array}>
-     */
-    public function run(?AutomationRule $only = null, bool $dryRun = false): array
+    /** Ready-made rules, added switched off so the owner turns on what fits. */
+    public static function recipes(): array
     {
-        $rules = $only ? collect([$only]) : AutomationRule::query()->where('is_active', true)->get();
-        $out = [];
+        return [
+            ['recipe' => 'pay_nudge', 'name' => 'Remind customers to pay for a held booking', 'trigger' => 'hold_unpaid',
+                'conditions' => ['wait' => 20],
+                'actions' => [['type' => 'message_customer', 'channels' => ['email', 'whatsapp'], 'subject' => 'Your {{service}} booking {{booking_code}} is waiting',
+                    'body' => "Hi {{customer_name}}, your {{service}} booking {{booking_code}} is on hold but not paid yet. Prices can change, so pay now to keep it: {{manage_url}}"]]],
+            ['recipe' => 'failed_sorry', 'name' => 'Tell the customer when a booking fails, and open a ticket', 'trigger' => 'booking_failed',
+                'conditions' => [],
+                'actions' => [
+                    ['type' => 'message_customer', 'channels' => ['email', 'sms'], 'subject' => 'We are working on your booking {{booking_code}}',
+                        'body' => 'Hi {{customer_name}}, the airline/hotel did not confirm booking {{booking_code}} straight away. We are retrying automatically and will confirm or refund you in full shortly. No action needed.'],
+                    ['type' => 'create_ticket', 'subject' => 'Booking failed after payment', 'priority' => 'high'],
+                ]],
+            ['recipe' => 'vip_alert', 'name' => 'Alert staff about high-value bookings', 'trigger' => 'booking_paid',
+                'conditions' => ['min_amount' => 200000],
+                'actions' => [['type' => 'alert_staff', 'text' => 'High-value booking {{booking_code}} ({{currency}} {{amount}}) just paid. Give it white-glove care.'], ['type' => 'tag', 'tag' => 'VIP']]],
+            ['recipe' => 'risky_hold', 'name' => 'Open a review ticket for risky bookings', 'trigger' => 'risk_flagged',
+                'conditions' => ['min_risk_score' => 70],
+                'actions' => [['type' => 'create_ticket', 'subject' => 'Check this booking before issuing / travel (fraud score)', 'priority' => 'high'], ['type' => 'tag', 'tag' => 'Fraud review']]],
+            ['recipe' => 'intl_docs', 'name' => 'Passport & visa reminder 3 days before an international trip', 'trigger' => 'travel_soon',
+                'conditions' => ['wait' => 72, 'international' => 'yes'],
+                'actions' => [['type' => 'message_customer', 'channels' => ['email', 'whatsapp'], 'subject' => 'Your trip {{booking_code}} is in 3 days: documents check',
+                    'body' => 'Hi {{customer_name}}, your trip is on {{travel_date}}. Please carry your passport (valid 6+ months), visa and the e-ticket. Arrive 3 hours early for international flights.']]],
+            ['recipe' => 'review_ask', 'name' => 'Ask for a review the day after the trip', 'trigger' => 'trip_completed',
+                'conditions' => ['wait' => 1],
+                'actions' => [['type' => 'message_customer', 'channels' => ['email'], 'subject' => 'How was your trip?',
+                    'body' => 'Hi {{customer_name}}, welcome back! How was your {{service}} booking {{booking_code}}? Reply to this email and tell us; it helps other travellers.']]],
+            ['recipe' => 'hotel_cross_sell', 'name' => 'Suggest a hotel after a flight is ticketed', 'trigger' => 'booking_ticketed',
+                'conditions' => ['modules' => ['flight']],
+                'actions' => [['type' => 'message_customer', 'channels' => ['email'], 'subject' => 'Need a stay at your destination?',
+                    'body' => 'Hi {{customer_name}}, your flight {{booking_code}} is confirmed. Book your hotel now and save: {{manage_url}}']]],
+            ['recipe' => 'release_holds', 'name' => 'Cancel holds still unpaid after 2 hours', 'trigger' => 'hold_unpaid',
+                'conditions' => ['wait' => 120],
+                'actions' => [['type' => 'cancel_hold']]],
+        ];
+    }
+
+    /** @var array<int, array<int,int>> */
+    protected array $subtrees = [];
+
+    public function __construct(protected SettingsService $settings) {}
+
+    public function enabled(): bool
+    {
+        return (bool) $this->settings->value('automation', 'workflows_enabled', true);
+    }
+
+    /** Called by the booking lifecycle after a status change. */
+    public function onStatusChange(Booking $booking, string $to): void
+    {
+        if (isset(self::STATUS_TRIGGERS[$to])) {
+            $this->fire(self::STATUS_TRIGGERS[$to], $booking);
+        }
+    }
+
+    public function fire(string $trigger, Booking $booking): int
+    {
+        if (! $this->enabled()) {
+            return 0;
+        }
+        $n = 0;
+        foreach ($this->rulesFor($trigger, $booking) as $rule) {
+            if ($this->matches($rule, $booking)) {
+                $n += $this->execute($rule, $booking, $trigger) ? 1 : 0;
+            }
+        }
+
+        return $n;
+    }
+
+    /** Time-based triggers. Run by automation:run. */
+    public function runTimed(?Carbon $now = null): int
+    {
+        if (! $this->enabled()) {
+            return 0;
+        }
+        $now ??= now();
+        $done = 0;
+        $rules = AutomationRule::query()->where('is_enabled', true)->whereIn('trigger', ['hold_unpaid', 'travel_soon', 'trip_completed'])->get();
         foreach ($rules as $rule) {
-            try {
-                $matches = $this->matches($rule);
-            } catch (Throwable $e) {
-                report($e);
-                $matches = collect();
-            }
-            $done = [];
-            foreach ($matches as $m) {
-                if ($dryRun) {
-                    $done[] = $m;
-                    continue;
-                }
-                if (AutomationRun::query()->where('automation_rule_id', $rule->id)->where('subject_type', $m['type'])->where('subject_id', $m['id'])->exists()) {
-                    continue;
-                }
-                [$outcome, $msg] = $this->act($rule, $m);
-                try {
-                    AutomationRun::query()->create([
-                        'automation_rule_id' => $rule->id, 'tenant_id' => $m['tenant_id'] ?? $rule->tenant_id,
-                        'trigger' => $rule->trigger, 'action' => $rule->action, 'subject_type' => $m['type'], 'subject_id' => $m['id'],
-                        'subject_label' => mb_substr($m['label'], 0, 191), 'outcome' => $outcome, 'message' => mb_substr($msg, 0, 500), 'score' => $m['score'] ?? null,
-                    ]);
-                    $done[] = $m + ['outcome' => $outcome, 'message' => $msg];
-                } catch (\Illuminate\Database\QueryException) {
-                    // Another run logged it first.
+            foreach ($this->dueBookings($rule, $now) as $booking) {
+                if ($this->matches($rule, $booking)) {
+                    $done += $this->execute($rule, $booking, $rule->trigger) ? 1 : 0;
                 }
             }
-            if (! $dryRun) {
-                $rule->forceFill(['last_run_at' => now(), 'actions_count' => $rule->actions_count + count($done)])->save();
-            }
-            $out[] = ['rule' => $rule->id, 'name' => $rule->name, 'matches' => $done];
         }
 
-        return $out;
+        return $done;
     }
 
-    /** @return Collection<int, array{type:string,id:int,label:string,tenant_id:?int,booking?:Booking,score?:int,reason:string}> */
-    public function matches(AutomationRule $rule): Collection
+    /** Bookings a timed rule is due for (window: the last day, so a missed cron run catches up). */
+    public function dueBookings(AutomationRule $rule, Carbon $now): \Illuminate\Support\Collection
     {
-        $bookings = function () use ($rule) {
-            $q = Booking::withoutTenantScope();
-            if ($rule->tenant_id) {
-                $q->whereIn('tenant_id', app(TenantService::class)->getDescendantIdsRobust(Tenant::query()->findOrFail($rule->tenant_id)));
-            }
-            if ($m = $rule->cond('module')) {
-                $q->whereIn('module', (array) $m);
-            }
-            if ($c = $rule->cond('channel')) {
-                $q->whereIn('channel', (array) $c);
-            }
-            if ($min = $rule->cond('min_amount')) {
-                $q->where('total_amount', '>=', $min);
-            }
-
-            return $q;
+        $n = max(0, (int) (($rule->conditions ?? [])['wait'] ?? 0));
+        $q = Booking::withoutTenantScope()->with(['tenant', 'createdBy']);
+        $q = match ($rule->trigger) {
+            'hold_unpaid' => $q->where('status', Booking::STATUS_HELD)
+                ->where('created_at', '<=', $now->copy()->subMinutes($n))->where('created_at', '>=', $now->copy()->subMinutes($n)->subDay()),
+            'travel_soon' => $q->whereIn('status', [Booking::STATUS_TICKETED, Booking::STATUS_CONFIRMED])
+                ->whereNotNull('travel_date_start')
+                ->where('travel_date_start', '<=', $now->copy()->addHours($n)->toDateString())->where('travel_date_start', '>=', $now->toDateString()),
+            'trip_completed' => $q->whereIn('status', [Booking::STATUS_TICKETED, Booking::STATUS_CONFIRMED])
+                ->whereRaw('COALESCE(travel_date_end, travel_date_start) <= ?', [$now->copy()->subDays($n)->toDateString()])
+                ->whereRaw('COALESCE(travel_date_end, travel_date_start) >= ?', [$now->copy()->subDays($n + 3)->toDateString()]),
+            default => $q->whereRaw('1 = 0'),
         };
-        $asRows = fn ($list, string $reason) => collect($list)->map(fn (Booking $b) => [
-            'type' => 'booking', 'id' => $b->id, 'tenant_id' => $b->tenant_id, 'booking' => $b,
-            'label' => $b->booking_code.' · '.ucfirst($b->module).' · '.$b->currency.' '.number_format((float) $b->total_amount, 2), 'reason' => $reason,
-        ]);
-
-        switch ($rule->trigger) {
-            case 'hold_expiring':
-                $min = (int) $rule->cond('minutes', 30);
-
-                return $asRows($bookings()->where('status', Booking::STATUS_HELD)->where('created_at', '<=', now()->subMinutes($min))
-                    ->where('created_at', '>=', now()->subDays(3))->limit(200)->get()
-                    ->reject(fn ($b) => BookingLifecycle::wasPaid($b)), "Held more than {$min} minutes without payment");
-            case 'booking_stuck':
-                $min = (int) $rule->cond('minutes', 15);
-
-                return $asRows($bookings()->where('status', Booking::STATUS_CONFIRMED)->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
-                    ->where('updated_at', '<=', now()->subMinutes($min))->where('created_at', '>=', now()->subDays(7))->limit(200)->get(), "Paid, not ticketed after {$min} minutes");
-            case 'booking_failed':
-                return $asRows($bookings()->where('status', Booking::STATUS_FAILED)->where('updated_at', '>=', now()->subDay())->limit(200)->get(), 'Booking failed');
-            case 'travel_soon_unticketed':
-                $h = (int) $rule->cond('hours', 48);
-
-                return $asRows($bookings()->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_HELD])
-                    ->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
-                    ->whereBetween('travel_date_start', [now()->startOfDay(), now()->addHours($h)])->limit(200)->get(), "Travel within {$h} hours, not ticketed");
-            case 'high_risk':
-                $t = (int) $rule->cond('threshold', 50);
-                $rows = collect();
-                $list = $bookings()->whereNotIn('status', [Booking::STATUS_CART, Booking::STATUS_FAILED])->where('created_at', '>=', now()->subDay())->with('createdBy')->limit(300)->get();
-                $typical = $this->typicalValues($list->pluck('tenant_id')->unique()->all());
-                foreach ($list as $b) {
-                    $r = $this->scorer->score($b, $typical[$b->tenant_id] ?? null);
-                    if ($r['score'] >= $t) {
-                        $rows->push(['type' => 'booking', 'id' => $b->id, 'tenant_id' => $b->tenant_id, 'booking' => $b, 'score' => $r['score'],
-                            'label' => $b->booking_code.' · risk '.$r['score'], 'reason' => implode('; ', $r['reasons'])]);
-                    }
-                }
-
-                return $rows;
-            case 'refund_pending':
-                $h = (int) $rule->cond('hours', 48);
-
-                return $asRows($bookings()->where('status', Booking::STATUS_REFUND_PROCESSING)->where('updated_at', '<=', now()->subHours($h))->limit(200)->get(), "Refund processing over {$h} hours");
-            case 'group_unanswered':
-                $h = (int) $rule->cond('hours', 4);
-
-                return GroupEnquiry::query()->where('status', GroupEnquiry::STATUS_NEW)->where('created_at', '<=', now()->subHours($h))
-                    ->when($rule->tenant_id, fn ($q) => $q->whereIn('tenant_id', app(TenantService::class)->getDescendantIdsRobust(Tenant::query()->findOrFail($rule->tenant_id))))
-                    ->limit(200)->get()->map(fn ($g) => ['type' => 'group_enquiry', 'id' => $g->id, 'tenant_id' => $g->tenant_id,
-                        'label' => $g->reference.' · '.$g->title.' · '.$g->paxCount().' pax', 'reason' => "No quote after {$h} hours"]);
-            case 'group_quote_expiring':
-                $d = (int) $rule->cond('days', 2);
-
-                return GroupEnquiry::query()->where('status', GroupEnquiry::STATUS_QUOTED)->whereBetween('quote_valid_until', [now()->toDateString(), now()->addDays($d)->toDateString()])
-                    ->when($rule->tenant_id, fn ($q) => $q->whereIn('tenant_id', app(TenantService::class)->getDescendantIdsRobust(Tenant::query()->findOrFail($rule->tenant_id))))
-                    ->limit(200)->get()->map(fn ($g) => ['type' => 'group_enquiry', 'id' => $g->id, 'tenant_id' => $g->tenant_id,
-                        'label' => $g->reference.' · '.$g->title, 'reason' => 'Quote expires '.$g->quote_valid_until->toDateString()]);
-            case 'supplier_failure_spike':
-                $t = (float) $rule->cond('threshold', 20);
-                $min = (int) $rule->cond('min_bookings', 5);
-                $day = (int) now()->format('Ymd');
-
-                return $bookings()->where('created_at', '>=', now()->subDay())->whereNotNull('supplier_code')
-                    ->whereNotIn('status', [Booking::STATUS_CART])
-                    ->select('supplier_code', DB::raw('COUNT(*) as n'), DB::raw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed"))
-                    ->groupBy('supplier_code')->get()
-                    ->filter(fn ($r) => $r->n >= $min && $r->failed / $r->n * 100 >= $t)
-                    ->map(fn ($r) => ['type' => 'supplier', 'id' => $day * 1000 + (crc32($r->supplier_code) % 1000), 'tenant_id' => $rule->tenant_id,
-                        'label' => $r->supplier_code.' · '.$r->failed.'/'.$r->n.' failed', 'reason' => round($r->failed / $r->n * 100).'% of bookings failed in 24 hours'])->values();
-            case 'sales_anomaly':
-                $z = (float) $rule->cond('z', 2);
-                $start = now()->subDays(28)->startOfDay();
-                $rows = $bookings()->where('created_at', '>=', $start)->whereNotIn('status', [Booking::STATUS_CART, Booking::STATUS_FAILED])->get(['created_at']);
-                $daily = [];
-                for ($d = $start->copy(); $d->lte(now()); $d->addDay()) {
-                    $daily[$d->toDateString()] = 0;
-                }
-                foreach ($rows as $r) {
-                    $k = $r->created_at->toDateString();
-                    if (isset($daily[$k])) {
-                        $daily[$k]++;
-                    }
-                }
-                $score = InsightMath::zLast(array_values($daily));
-                if ($score === null || abs($score) < $z) {
-                    return collect();
-                }
-                $today = end($daily);
-
-                return collect([['type' => 'day', 'id' => (int) now()->format('Ymd'), 'tenant_id' => $rule->tenant_id,
-                    'label' => now()->toDateString().' · '.$today.' bookings', 'score' => (int) min(100, abs($score) * 20),
-                    'reason' => ($score > 0 ? 'Unusually high' : 'Unusually low').' bookings today (z = '.$score.') against the last 4 weeks']]);
+        if ($rule->tenant_id) {
+            $q->whereIn('tenant_id', $this->subtreeIds($rule->tenant_id));
         }
 
-        return collect();
+        return $q->limit(500)->get();
     }
 
-    /** Average paid booking value per account over 90 days. */
-    public function typicalValues(array $tenantIds): array
+    protected function rulesFor(string $trigger, Booking $booking): \Illuminate\Support\Collection
     {
-        if (! $tenantIds) {
-            return [];
+        return AutomationRule::query()->where('is_enabled', true)->where('trigger', $trigger)->get()
+            ->filter(fn (AutomationRule $r) => ! $r->tenant_id || in_array($booking->tenant_id, $this->subtreeIds($r->tenant_id), true));
+    }
+
+    /** Do the rule's conditions hold for this booking? */
+    public function matches(AutomationRule $rule, Booking $booking): bool
+    {
+        $c = $rule->conditions ?? [];
+        $amount = (float) ($booking->total_amount > 0 ? $booking->total_amount : $booking->gross_amount);
+        if (! empty($c['modules']) && ! in_array($booking->module, (array) $c['modules'], true)) {
+            return false;
+        }
+        if (! empty($c['channels']) && ! in_array($booking->channel, (array) $c['channels'], true)) {
+            return false;
+        }
+        if (isset($c['min_amount']) && $c['min_amount'] !== '' && $amount < (float) $c['min_amount']) {
+            return false;
+        }
+        if (isset($c['max_amount']) && $c['max_amount'] !== '' && $c['max_amount'] !== null && $amount > (float) $c['max_amount']) {
+            return false;
+        }
+        $intl = $c['international'] ?? 'any';
+        if ($intl === 'yes' && ! $booking->is_international || $intl === 'no' && $booking->is_international) {
+            return false;
+        }
+        if (! empty($c['min_risk_score']) && (int) (($booking->metadata ?? [])['fraud_score'] ?? 0) < (int) $c['min_risk_score']) {
+            return false;
         }
 
-        return Booking::withoutTenantScope()->whereIn('tenant_id', $tenantIds)->where('created_at', '>=', now()->subDays(90))
-            ->whereNotIn('status', [Booking::STATUS_CART, Booking::STATUS_HELD, Booking::STATUS_FAILED])
-            ->groupBy('tenant_id')->select('tenant_id', DB::raw('AVG(total_amount) as avg_value'), DB::raw('COUNT(*) as n'))
-            ->get()->filter(fn ($r) => $r->n >= 5)->mapWithKeys(fn ($r) => [$r->tenant_id => (float) $r->avg_value])->all();
+        return true;
     }
 
-    /** @return array{0:string,1:string} [outcome, message] */
-    protected function act(AutomationRule $rule, array $m): array
+    /** Runs a rule's actions once for this booking. */
+    public function execute(AutomationRule $rule, Booking $booking, string $trigger): bool
     {
-        $b = $m['booking'] ?? null;
-        try {
-            switch ($rule->action) {
-                case 'notify_customer':
-                    if (! $b) {
-                        return ['skipped', 'Only bookings have a customer to remind.'];
-                    }
-                    $event = ($rule->action_params ?? [])['event'] ?? 'payment_pending';
-                    $this->notifications->sendForBooking($event, $b);
-
-                    return ['done', "Sent \"{$event}\" to the customer. ".$m['reason']];
-                case 'flag_review':
-                    if ($b) {
-                        FraudFlag::query()->firstOrCreate(
-                            ['subject_type' => FraudFlag::SUBJECT_BOOKING, 'subject_id' => $b->id, 'status' => FraudFlag::STATUS_OPEN],
-                            ['risk_score' => $m['score'] ?? 50, 'reason' => mb_substr('Automation: '.$m['reason'], 0, 250)]
-                        );
-                    }
-
-                    return ['done', 'Flagged for review. '.$m['reason']];
-                case 'auto_cancel_hold':
-                    if (! $b || $b->status !== Booking::STATUS_HELD || BookingLifecycle::wasPaid($b)) {
-                        return ['skipped', 'Not an unpaid hold any more.'];
-                    }
-                    $this->status->transition($b, Booking::STATUS_CANCELLED, null, 'Automation "'.$rule->name.'": not paid in time.');
-                    app(\App\Domains\Suppliers\Services\FlightSeatMapService::class)->releaseForBooking($b->id);
-                    app(\App\Domains\Suppliers\Services\BusSeatMapService::class)->releaseForBooking($b->id);
-
-                    return ['done', 'Hold cancelled and seats released. '.$m['reason']];
-                case 'alert_staff':
-                    $this->notifications->alertStaff('automation_alert', ['title' => $rule->name, 'subject' => $m['label'], 'message' => $m['reason']], $b?->id);
-
-                    return ['alert', $m['reason']];
-                default:
-                    return ['alert', $m['reason']];
+        $key = "rule:{$rule->id}:{$trigger}:{$booking->id}";
+        if (AutomationRun::already($key)) {
+            return false;
+        }
+        $done = [];
+        $failed = [];
+        foreach ((array) $rule->actions as $action) {
+            try {
+                $r = $this->act($action, $booking);
+                if ($r) {
+                    $done[] = $r;
+                }
+            } catch (Throwable $e) {
+                $failed[] = ($action['type'] ?? '?').': '.$e->getMessage();
+                Log::warning("Automation rule {$rule->id} on booking {$booking->id}: ".$e->getMessage());
             }
-        } catch (Throwable $e) {
-            report($e);
-
-            return ['failed', mb_substr($e->getMessage(), 0, 300)];
         }
+        $summary = trim(implode('; ', $done).($failed ? ' | failed: '.implode('; ', $failed) : '')) ?: 'Nothing to do';
+        AutomationRun::record('rule', $failed && ! $done ? 'failed' : 'done', $rule->name.': '.$summary, $booking->id, $rule->id, $trigger, $key);
+        $rule->forceFill(['run_count' => $rule->run_count + 1, 'last_run_at' => now()])->saveQuietly();
+
+        return true;
+    }
+
+    protected function act(array $a, Booking $booking): ?string
+    {
+        $notify = app(NotificationService::class);
+        $vars = $notify->bookingVars($booking->loadMissing(['tenant', 'createdBy']));
+
+        switch ($a['type'] ?? '') {
+            case 'message_customer':
+                $email = $booking->contact_email ?: $booking->createdBy?->email;
+                $phone = $booking->contact_phone ?: $booking->createdBy?->phone;
+                $sent = [];
+                foreach ((array) ($a['channels'] ?? ['email']) as $ch) {
+                    $to = $ch === 'email' ? $email : $phone;
+                    if ($to && in_array($ch, ['email', 'sms', 'whatsapp'], true)) {
+                        $log = $notify->deliver('automation', ['subject' => $a['subject'] ?? 'About your booking {{booking_code}}', 'body' => (string) ($a['body'] ?? '')], $ch, $to, $vars, $booking->tenant, $booking->id);
+                        if ($log && $log->status === 'sent') {
+                            $sent[] = $ch;
+                        }
+                    }
+                }
+
+                return $sent ? 'messaged customer ('.implode(', ', $sent).')' : 'no message sent (no contact or provider)';
+            case 'alert_staff':
+                $text = NotificationService::render((string) ($a['text'] ?? 'Booking {{booking_code}} needs attention.'), $vars);
+                $notify->alertStaff('staff_alert', $notify->bookingVars($booking, ['reason' => $text]), $booking->id);
+
+                return 'alerted staff';
+            case 'tag':
+                $tag = mb_substr(trim((string) ($a['tag'] ?? '')), 0, 40);
+                if ($tag === '') {
+                    return null;
+                }
+                $meta = $booking->fresh()->metadata ?? [];
+                $meta['tags'] = array_values(array_unique([...((array) ($meta['tags'] ?? [])), $tag]));
+                $booking->forceFill(['metadata' => $meta])->saveQuietly();
+
+                return "tagged \"{$tag}\"";
+            case 'create_ticket':
+                $t = SupportTicket::withoutGlobalScopes()->create([
+                    'tenant_id' => $booking->tenant_id, 'booking_id' => $booking->id, 'category' => SupportTicket::CATEGORY_OTHER,
+                    'subject' => mb_substr(NotificationService::render((string) ($a['subject'] ?? 'Automation: check booking {{booking_code}}'), $vars).' ('.($booking->booking_code ?? $booking->id).')', 0, 191),
+                    'description' => 'Opened automatically by an AI & automation rule.',
+                    'status' => 'open', 'priority' => in_array($a['priority'] ?? '', SupportTicket::PRIORITIES, true) ? $a['priority'] : 'normal',
+                    'raised_by_user_id' => $booking->created_by_user_id,
+                ]);
+
+                return "opened ticket #{$t->id}";
+            case 'cancel_hold':
+                $fresh = $booking->fresh();
+                if ($fresh->status !== Booking::STATUS_HELD) {
+                    return null;
+                }
+                app(BookingStatusService::class)->transition($fresh, Booking::STATUS_CANCELLED, null, 'Unpaid hold released by an automation rule.');
+                BookingEvent::log($booking->id, BookingEvent::TYPE_MANUAL_NOTE, 'Unpaid hold cancelled automatically.');
+
+                return 'cancelled unpaid hold';
+        }
+
+        return null;
+    }
+
+    /** How many bookings in the last N days this rule would have acted on (dry run). */
+    public function preview(AutomationRule $rule, int $days = 30): array
+    {
+        $trigger = $rule->trigger;
+        $q = Booking::withoutTenantScope()->where('created_at', '>=', now()->subDays($days));
+        $statusFor = array_flip(self::STATUS_TRIGGERS);
+        if (isset($statusFor[$trigger])) {
+            $q->whereHas('statusHistory', fn ($h) => $h->where('to_status', $statusFor[$trigger]));
+        } elseif ($trigger === 'risk_flagged') {
+            $q->where('metadata', 'like', '%fraud_score%');
+        } elseif ($trigger === 'hold_unpaid') {
+            $q->whereIn('status', [Booking::STATUS_HELD, Booking::STATUS_CANCELLED]);
+        } else {
+            $q->whereIn('status', [Booking::STATUS_TICKETED, Booking::STATUS_CONFIRMED]);
+        }
+        if ($rule->tenant_id) {
+            $q->whereIn('tenant_id', $this->subtreeIds($rule->tenant_id));
+        }
+        $rows = $q->latest('id')->limit(1000)->get()->filter(fn ($b) => $this->matches($rule, $b));
+        if ($trigger === 'risk_flagged') {
+            $min = (int) $this->settings->value('fraud', 'review_score', 50);
+            $rows = $rows->filter(fn ($b) => (int) (($b->metadata ?? [])['fraud_score'] ?? 0) >= $min);
+        }
+
+        return [
+            'days' => $days,
+            'matches' => $rows->count(),
+            'examples' => $rows->take(5)->map(fn ($b) => ['id' => $b->id, 'booking_code' => $b->booking_code, 'module' => $b->module, 'status' => $b->status, 'amount' => (float) $b->total_amount])->values(),
+        ];
+    }
+
+    /** @return array<int,int> the account and every account under it */
+    public function subtreeIds(int $tenantId): array
+    {
+        if (isset($this->subtrees[$tenantId])) {
+            return $this->subtrees[$tenantId];
+        }
+        $ids = [$tenantId];
+        $frontier = [$tenantId];
+        for ($i = 0; $i < 8 && $frontier; $i++) {
+            $frontier = Tenant::query()->whereIn('parent_tenant_id', $frontier)->pluck('id')->all();
+            $ids = [...$ids, ...$frontier];
+        }
+
+        return $this->subtrees[$tenantId] = array_values(array_unique(array_map('intval', $ids)));
     }
 }

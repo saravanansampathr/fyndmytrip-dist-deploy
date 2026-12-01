@@ -137,6 +137,17 @@ class NotificationService
             return null;
         }
 
+        return $this->deliver($event, $template, $channel, $to, $vars, $tenant, $bookingId);
+    }
+
+    /**
+     * Sends one message with the given text (subject/body with {{placeholders}})
+     * instead of a saved template — used by AI & automation workflow rules.
+     *
+     * @param  array{subject:?string, body:string, provider_template_id?:?string}  $template
+     */
+    public function deliver(string $event, array $template, string $channel, string $to, array $vars, ?Tenant $tenant, ?int $bookingId = null): ?NotificationLog
+    {
         $gateway = $this->gatewayFor($channel, $tenant);
         if (! $gateway && $channel !== 'email') {
             return null; // no SMS/WhatsApp provider connected yet

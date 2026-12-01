@@ -3,18 +3,21 @@
 namespace App\Console\Commands;
 
 use App\Domains\Automation\Services\AutomationEngine;
+use App\Domains\Automation\Services\AutoTicketingService;
 use Illuminate\Console\Command;
 
+/** AI & automation: auto-ticketing retries and time-based workflow rules. Every minute. */
 class RunAutomations extends Command
 {
-    protected $signature = 'automations:run';
+    protected $signature = 'automation:run';
 
-    protected $description = 'Run every active booking automation rule once';
+    protected $description = 'Retry ticketing of paid bookings and run time-based automation rules';
 
-    public function handle(AutomationEngine $engine): int
+    public function handle(AutoTicketingService $ticketing, AutomationEngine $engine): int
     {
-        $n = collect($engine->run())->sum(fn ($r) => count($r['matches']));
-        $this->info("Automations acted on {$n} item(s).");
+        $t = $ticketing->run();
+        $n = $engine->runTimed();
+        $this->info("Auto-ticketing: {$t['checked']} checked, {$t['ticketed']} ticketed, {$t['retrying']} retrying, {$t['gave_up']} handed to staff. Rules: {$n} actions.");
 
         return self::SUCCESS;
     }

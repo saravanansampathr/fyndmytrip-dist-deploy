@@ -36,6 +36,8 @@ python3 "$ROOT/tools/trip-tools/patch_trip_tools.py" "$TMP/out"
 python3 "$ROOT/tools/quotes/patch_quotes.py" "$TMP/out"
 # Reviews (verified, moderated) and wishlist with price-drop emails.
 python3 "$ROOT/tools/reviews/patch_reviews.py" "$TMP/out"
+# AI & automation: briefing, forecast, auto-ticketing robot, workflow rules, Ask your data.
+python3 "$ROOT/tools/ai-automation/patch_ai_automation.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
