@@ -4,7 +4,10 @@
 import { esc, icon } from './ui.js';
 
 const STEPS = ['Choose', 'Travellers', 'Payment', 'Confirmation'];
-export const progress = (at) => `<ol class="ota-steps wrap" aria-label="Booking progress">${STEPS.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}><span>${i < at ? icon('check', 14) : i + 1}</span>${s}</li>`).join('')}</ol>`;
+// Phones get a compact "Step 2 of 4 · Travellers · Next: Payment" header with a
+// segmented bar instead of four squeezed pills (css/polish.css, .ota-steps-m).
+export const progress = (at) => `<ol class="ota-steps wrap" aria-label="Booking progress">${STEPS.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}><span>${i < at ? icon('check', 14) : i + 1}</span>${s}</li>`).join('')}</ol>`
+  + `<div class="ota-steps-m wrap" aria-hidden="true"><div><b>Step ${at + 1} of ${STEPS.length}</b>${STEPS[at + 1] ? `<span>Next: ${STEPS[at + 1]}</span>` : ''}</div><strong>${STEPS[at] || ''}</strong><p>${STEPS.map((_, i) => `<i class="${i < at ? 'done' : i === at ? 'on' : ''}"></i>`).join('')}</p></div>`;
 
 export const trust = () => `<ul class="ota-trust"><li>${icon('check', 16)} Price includes all taxes and fees</li><li>${icon('lock', 16)} Secure payment by UPI, cards, net banking or wallet</li><li>${icon('shield', 16)} Instant confirmation on email and mobile</li></ul>`;
 
