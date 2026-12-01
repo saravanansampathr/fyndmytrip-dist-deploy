@@ -7,7 +7,8 @@
 //   - customers never see "(Master)" / "(Default)" or the Templates link,
 //   - airline monograms stay logo-sized,
 //   - the phone checkout bar does not cover a form field,
-//   - the currency picker does not stretch.
+//   - the currency picker does not stretch,
+//   - side panels (filters, trip summary) fit the window or scroll, below any sticky header.
 // Env: SF_URL (storefront served by e2e/spa_server.py), RESULTS_DIR,
 // TEMPLATES=1,2,3 (default all), SHOTS=1 to save screenshots.
 const { chromium } = require('playwright');
@@ -66,7 +67,15 @@ async function audit(page) {
     const hdrTpl = [...document.querySelectorAll('#hdr a, #ftr a')].filter((a) => /templates/i.test(a.textContent) && vis(a)).length;
     const mono = [...document.querySelectorAll('.k-mono')].filter(vis).map((m) => m.getBoundingClientRect()).filter((r) => r.width > 64 || r.height > 64).length;
     const cur = document.querySelector('.cur-select'); const curW = cur && vis(cur) ? cur.getBoundingClientRect().width : 0;
-    return { scrollW: document.documentElement.scrollWidth, W, cut: [...new Set(cut)].slice(0, 5), imgs, master: /\((master|default)\)/i.test(text), hdrTpl, mono, curW };
+    // Side panels that stick while the page scrolls must fit the window (or scroll on their own)
+    // and must not slide under a sticky header.
+    const hdr = document.querySelector('#hdr > *'); const hs = hdr && getComputedStyle(hdr).position === 'sticky' && hdr.getBoundingClientRect().width > innerWidth * 0.6 ? hdr.getBoundingClientRect().height : 0;
+    const panels = [...document.querySelectorAll('#page .filters, #page .sticky, #page .mini-sum, #page .pay-dark')].filter((e) => vis(e) && getComputedStyle(e).position === 'sticky').map((e) => {
+      const s = getComputedStyle(e); const tall = e.getBoundingClientRect().height > innerHeight - 8 && !['auto', 'scroll'].includes(s.overflowY);
+      const under = parseFloat(s.top) < hs - 1;
+      return tall || under ? `${e.className} ${tall ? 'taller than the window' : ''}${under ? ` top ${s.top} under a ${Math.round(hs)}px header` : ''}` : '';
+    }).filter(Boolean);
+    return { scrollW: document.documentElement.scrollWidth, W, cut: [...new Set(cut)].slice(0, 5), imgs, master: /\((master|default)\)/i.test(text), hdrTpl, mono, curW, panels };
   });
 }
 
@@ -123,6 +132,7 @@ async function ctaCovers(page) {
         check(`${tag}: no Templates link for customers`, !a.hdrTpl, a.hdrTpl);
         check(`${tag}: airline logos stay logo-sized`, !a.mono, a.mono);
         check(`${tag}: currency picker is compact`, a.curW < 140, a.curW);
+        check(`${tag}: side panels stay in the window`, !a.panels.length, a.panels.join(' | '));
         if (dev === 'phone' && ['details', 'travellers', 'payment'].includes(name)) {
           const c = await ctaCovers(page);
           check(`${tag}: checkout bar never covers a field`, !c, c);
