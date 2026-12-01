@@ -43,6 +43,14 @@ class BookingResource extends JsonResource
             'extras_amount' => (string) $this->extras_amount,
             'coupon_code' => $this->coupon_code,
             'discount_amount' => (string) $this->discount_amount,
+            // Loyalty points used at checkout (taken off like a coupon) and,
+            // for the customer who booked, the points this booking earns.
+            'loyalty_points_used' => (int) $this->loyalty_points_used,
+            'loyalty_discount' => (string) ($this->loyalty_discount ?? '0.00'),
+            'loyalty_earn' => $this->when(
+                $request->user() && (int) $request->user()->id === (int) $this->created_by_user_id && $request->user()->role === \App\Models\User::ROLE_CUSTOMER,
+                fn () => rescue(fn () => app(\App\Domains\Loyalty\Services\LoyaltyService::class)->quote($this->resource, $request->user()), null, false)
+            ),
             'total_amount' => (string) ($this->total_amount && (float) $this->total_amount > 0 ? $this->total_amount : $this->recalculateTotal()),
             'currency' => $this->currency,
             'travel_date_start' => $this->travel_date_start?->toDateString(),

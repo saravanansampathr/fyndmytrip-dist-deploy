@@ -29,15 +29,12 @@ class BookingLifecycle
             Log::error("Invoice/credit note for booking {$booking->id} failed: ".$e->getMessage());
         }
 
-        // Loyalty points: earned when the trip is booked for good, taken
-        // back when it is cancelled or refunded.
+        // Loyalty points: earned after the trip (daily job) or on
+        // confirmation, as admin chose; points used at checkout come back
+        // and earned ones are taken back when a booking is cancelled,
+        // fails or is refunded.
         try {
-            $loyalty = app(\App\Domains\Loyalty\Services\LoyaltyService::class);
-            if ($to === Booking::STATUS_TICKETED || ($to === Booking::STATUS_CONFIRMED && in_array($booking->module, self::CONFIRM_ONLY_MODULES, true))) {
-                $loyalty->earn($booking);
-            } elseif (in_array($to, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUNDED], true)) {
-                $loyalty->reverse($booking);
-            }
+            app(\App\Domains\Loyalty\Services\LoyaltyService::class)->onStatusChange($booking, $to);
         } catch (Throwable $e) {
             Log::warning("Loyalty points for booking {$booking->id} failed: ".$e->getMessage());
         }

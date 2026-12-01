@@ -42,6 +42,8 @@ python3 "$ROOT/tools/ai-automation/patch_ai_automation.py" "$TMP/out"
 python3 "$ROOT/tools/holiday-pricing/patch_holiday_pricing.py" "$TMP/out"
 # White-label mobile apps: partner branding, store details, checklist, store steps.
 python3 "$ROOT/tools/mobile-apps/patch_mobile_apps.py" "$TMP/out"
+# Loyalty points: points at checkout, admin programme per service, partner page.
+python3 "$ROOT/tools/loyalty/patch_loyalty.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"

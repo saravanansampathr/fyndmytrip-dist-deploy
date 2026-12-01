@@ -26,7 +26,7 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   let { ctx, page, errors } = await open(browser);
   await login(page, 'admin@fyndmytrip.com');
   await page.goto(FE + '/admin-settings'); await page.waitForLoadState('networkidle');
-  for (const [tab, text] of [['Platform & currencies', 'Maintenance mode'], ['Banners, offers & FAQ', 'Home banners'], ['Analytics & ads', 'Google Analytics 4 ID'], ['Fraud checks', 'Flagged bookings'], ['Agent sign-ups', 'Agents who applied'], ['Rewards & alerts', 'Loyalty points (customers)'], ['Reports', 'Download CSV'], ['Roles', 'What each role may do'], ['Change history', 'Who changed what']]) {
+  for (const [tab, text] of [['Platform & currencies', 'Maintenance mode'], ['Banners, offers & FAQ', 'Home banners'], ['Analytics & ads', 'Google Analytics 4 ID'], ['Fraud checks', 'Flagged bookings'], ['Agent sign-ups', 'Agents who applied'], ['Rewards & alerts', 'By service'], ['Reports', 'Download CSV'], ['Roles', 'What each role may do'], ['Change history', 'Who changed what']]) {
     await page.click(`button:has-text("${tab}")`);
     check(`tab ${tab}`, await seen(page, text));
     await page.screenshot({ path: OUT + `/shots/p2-${tab.split(' ')[0].toLowerCase()}.png`, fullPage: true });

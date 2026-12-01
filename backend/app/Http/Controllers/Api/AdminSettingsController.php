@@ -123,18 +123,7 @@ class AdminSettingsController extends Controller
                 'country_currency' => ['sometimes', 'array'],
                 'country_currency.*' => ['string', Rule::in(\App\Domains\Payments\Services\CurrencyService::SUPPORTED)],
             ],
-            'loyalty' => [
-                'enabled' => ['sometimes', 'boolean'],
-                'points_per_100' => ['sometimes', 'numeric', 'min:0', 'max:100'],
-                'point_value' => ['sometimes', 'numeric', 'min:0', 'max:100'],
-                'min_redeem_points' => ['sometimes', 'integer', 'min:1'],
-                'expiry_months' => ['sometimes', 'integer', 'min:1', 'max:120'],
-                'referral' => ['sometimes', 'array'],
-                'referral.enabled' => ['sometimes', 'boolean'],
-                'referral.referrer_points' => ['sometimes', 'integer', 'min:0'],
-                'referral.referee_points' => ['sometimes', 'integer', 'min:0'],
-                'referral.min_booking_amount' => ['sometimes', 'numeric', 'min:0'],
-            ],
+            'loyalty' => LoyaltyController::rules(true),
             'fare_alerts' => [
                 'enabled' => ['sometimes', 'boolean'],
                 'max_per_user' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -159,6 +148,9 @@ class AdminSettingsController extends Controller
         };
 
         $data = $request->validate($rules);
+        if ($group === 'loyalty') {
+            $data = LoyaltyController::normalise($data);
+        }
         if (isset($data['gst_rates'])) {
             $data['gst_rates'] = array_intersect_key(array_map('floatval', $data['gst_rates']), array_flip(self::SERVICES));
         }

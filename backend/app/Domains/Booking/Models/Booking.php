@@ -130,6 +130,8 @@ class Booking extends Model
         'extras_amount',
         'coupon_code',
         'discount_amount',
+        'loyalty_points_used',
+        'loyalty_discount',
         'total_amount',
         'metadata',
     ];
@@ -142,6 +144,8 @@ class Booking extends Model
         'commission_amount' => 'decimal:2',
         'extras_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'loyalty_points_used' => 'integer',
+        'loyalty_discount' => 'decimal:2',
         'total_amount' => 'decimal:2',
         'travel_date_start' => 'date',
         'travel_date_end' => 'date',
@@ -243,7 +247,8 @@ class Booking extends Model
 
     /**
      * What the customer actually owes right now: base fare + markup,
-     * plus seats/meals/baggage/insurance, minus any applied coupon. This
+     * plus seats/meals/baggage/insurance, minus any applied coupon and any
+     * loyalty points used (see LoyaltyService::applyToBooking()). This
      * is recalculated whenever extras or a coupon change (see
      * FlightBookingController::extras()/applyCoupon()) and is what
      * confirm() debits from the wallet.
@@ -253,6 +258,7 @@ class Booking extends Model
         $total = \Brick\Math\BigDecimal::of((string) $this->gross_amount)
             ->plus((string) $this->extras_amount)
             ->minus((string) $this->discount_amount)
+            ->minus((string) ($this->loyalty_discount ?? '0'))
             // TCS collected on overseas tour packages (see TaxService::tcsFor()).
             ->plus((string) ($this->metadata['tcs_amount'] ?? '0'));
 

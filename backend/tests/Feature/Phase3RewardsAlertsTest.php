@@ -47,7 +47,7 @@ class Phase3RewardsAlertsTest extends TestCase
     public function test_points_referrals_redeem_and_reversal(): void
     {
         $master = $this->createMasterTenant();
-        app(SettingsService::class)->put('loyalty', ['enabled' => true, 'points_per_100' => 1, 'point_value' => 0.5, 'min_redeem_points' => 100, 'referral' => ['enabled' => true, 'referrer_points' => 300, 'referee_points' => 150, 'min_booking_amount' => 2000]]);
+        app(SettingsService::class)->put('loyalty', ['enabled' => true, 'earn_when' => 'booking_confirmed', 'wallet_transfer' => true, 'services' => ['flight' => ['earn_percent' => 0.5]], 'point_value' => 0.5, 'min_redeem_points' => 100, 'referral' => ['enabled' => true, 'referrer_points' => 300, 'referee_points' => 150, 'min_booking_amount' => 2000]]);
         $friend = $this->createUserForTenant($master, User::ROLE_CUSTOMER, ['email' => 'friend@example.com']);
         Sanctum::actingAs($friend);
         $code = $this->getJson('/api/loyalty')->assertOk()->json('data.referral.code');

@@ -13,6 +13,7 @@ import { openDocument } from '../src/docs';
 import { statusText } from '../src/status';
 import { Button, Card, Empty, H2, Muted, Row } from '../src/components/ui';
 import { C, SVC_COLOR } from '../src/theme';
+import { PointsDone } from '../src/components/Points';
 
 const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
 
@@ -66,6 +67,7 @@ export default function Done() {
           <Row label="Amount paid" value={money(b.total_amount, b.currency)} testID="done-paid" />
           {b.travel_date_start ? <Row label="Travel date" value={fmtDate(b.travel_date_start)} /> : null}
         </Card>
+        <PointsDone booking={b} />
         {ok ? (
           <View style={{ gap: 10, marginBottom: 12 }}>
             {docName && svc.base ? <Button title={`Download ${docName.replace('.pdf', '')}`} icon="download-outline" busy={dl === 'doc'} onPress={() => doc(`${svc.base}/${b.id}/${docName}`, `${ref}-${docName}`)} testID="dl-doc" /> : null}

@@ -66,16 +66,13 @@ fmtP2Row(fmtAsH(J,{onClick:save},`Save fraud rules`),fmtAsMsg(m))))}
 function FmtAsRewards({loyalty:l,fareAlerts:fa,onSaved}){
 let[a,setA]=(0,x.useState)(()=>JSON.parse(JSON.stringify(l))),[b,setB]=(0,x.useState)(()=>({...fa})),[m,setM]=(0,x.useState)(null);
 let set=fmtP2Set(setA),setb=fmtP2Set(setB);
-let save=fmtP2Save(async()=>{let r1=await K.put(`/admin/settings/loyalty`,a);let r2=await K.put(`/admin/settings/fare_alerts`,b);setA(r1.data.data);setB(r2.data.data);onSaved&&onSaved()},setM);
+let save=fmtP2Save(async()=>{let r1=await K.put(`/admin/settings/loyalty`,fmtLyClean(a,!0));let r2=await K.put(`/admin/settings/fare_alerts`,b);setA(r1.data.data);setB(r2.data.data);onSaved&&onSaved()},setM);
 return fmtAsH(`div`,{className:`space-y-5`},
-fmtP2Card(fmtP2Title(`Loyalty points (customers)`),fmtP2Chk(a,set,`enabled`,`Customers earn points on completed bookings`),fmtP2Grid(
-fmtP2Num(a,set,`points_per_100`,`Points per ₹100 spent`),fmtP2Num(a,set,`point_value`,`Value of 1 point (₹)`),fmtP2Num(a,set,`min_redeem_points`,`Smallest number of points to use`),fmtP2Num(a,set,`expiry_months`,`Points expire after (months)`)),
-fmtP2Note(`Customers move points into their wallet from My account. Points are taken back if the booking is cancelled or refunded.`)),
-fmtP2Card(fmtP2Title(`Refer a friend`),fmtP2Chk(a,set,`referral.enabled`,`Customers get a referral link`),fmtP2Grid(
-fmtP2Num(a,set,`referral.referrer_points`,`Points for the person who referred`),fmtP2Num(a,set,`referral.referee_points`,`Points for the new customer`),fmtP2Num(a,set,`referral.min_booking_amount`,`Their first booking must be at least (₹)`))),
+fmtAsH(FmtLyAdminOverview,{}),
+fmtAsH(FmtLyProgrammeForm,{v:a,set,master:!0}),
 fmtP2Card(fmtP2Title(`Fare drop alerts`),fmtP2Chk(b,setb,`enabled`,`Customers can save a flight route and get an email when the fare drops`),fmtP2Grid(
 fmtP2Num(b,setb,`max_per_user`,`Alerts per person`),fmtP2Num(b,setb,`min_drop_percent`,`Email when the fare drops by at least (%)`))),
-fmtP2Row(fmtAsH(J,{onClick:save},`Save rewards and alerts`),fmtAsMsg(m)))}
+fmtP2Row(fmtAsH(J,{onClick:save,"data-testid":`rewards-save`},`Save rewards and alerts`),fmtAsMsg(m)))}
 
 /* ---------- Roles ---------- */
 function FmtAsRoles(){
@@ -255,16 +252,12 @@ let lq=zi({queryKey:[`fmt-loyalty`],queryFn:async()=>(await K.get(`/loyalty`)).d
 let aq=zi({queryKey:[`fmt-alerts`],queryFn:async()=>(await K.get(`/fare-alerts`)).data.data,enabled:cust});
 let pq=zi({queryKey:[`fmt-privacy`],queryFn:async()=>(await K.get(`/privacy`)).data.data});
 let[pts,setPts]=(0,x.useState)(``),[m,setM]=(0,x.useState)(null),[m2,setM2]=(0,x.useState)(null),[m3,setM3]=(0,x.useState)(null),[al,setAl]=(0,x.useState)({origin:``,destination:``,depart_date:``,target_price:``});
-let redeem=fmtP2Save(async()=>{let{data:r}=await K.post(`/loyalty/redeem`,{points:Number(pts)});setPts(``);lq.refetch();setM({ok:!0,text:r.message})},setM,``);
 let addAlert=fmtP2Save(async()=>{let b={...al};b.target_price===``&&delete b.target_price;await K.post(`/fare-alerts`,b);setAl({origin:``,destination:``,depart_date:``,target_price:``});aq.refetch()},setM2,`We will email you when the fare drops.`);
 async function consent(v){setM3(null);try{let{data:r}=await K.put(`/privacy/consent`,{marketing:v});pq.refetch();setM3({ok:!0,text:r.message})}catch(e){setM3({ok:!1,text:q(e)})}}
 async function del(){let pw=prompt(`This deletes your login for good. Enter your password to continue:`);if(!pw)return;if(prompt(`Type DELETE to confirm`)!==`DELETE`)return;try{let{data:r}=await K.post(`/privacy/delete-account`,{password:pw,confirm:`DELETE`});alert(r.message);qs.dispatch(Bs());location.href=`/`}catch(e){setM3({ok:!1,text:q(e)})}}
 let l=lq.data,p=pq.data;
 return fmtAsH(`div`,{className:`mx-auto max-w-3xl space-y-5`},fmtAsH(`h1`,{className:`text-2xl font-bold text-brand-navy`},`Rewards & privacy`),
-cust&&l?.enabled&&fmtP2Card(fmtP2Title(`Your points`),fmtAsH(`p`,{className:`text-3xl font-bold text-brand-teal-dark`},`${l.points} points`),fmtAsH(`p`,{className:`text-sm text-slate-600`},`Worth ${fmtAsMoney(l.worth)}. You earn ${l.points_per_100} point(s) for every ₹100 you spend; points last ${l.expiry_months} months.`),
-fmtP2Row(fmtAsH(`input`,{type:`number`,className:fmtAsIn+` max-w-[10rem]`,placeholder:`Min ${l.min_redeem_points}`,value:pts,onChange:e=>setPts(e.target.value)}),fmtAsH(J,{onClick:redeem,disabled:!pts},`Move to my wallet`),fmtAsMsg(m)),
-l.referral&&fmtAsH(`div`,{className:`rounded-md bg-slate-50 p-3 text-sm`},fmtAsH(`p`,{className:`font-medium`},`Invite friends: you get ${l.referral.you_get} points and they get ${l.referral.friend_gets} when they make their first booking.`),fmtAsH(`p`,{},`Your code: `,fmtAsH(`code`,{className:`select-all`},l.referral.code),` · Link: `,fmtAsH(`code`,{className:`select-all`},l.referral.link)),fmtAsH(`p`,{className:`text-xs text-slate-500`},`${l.referral.friends_joined} friend(s) joined so far.`)),
-fmtP2Table((l.history||[]).slice(0,20),[[r=>new Date(r.created_at).toLocaleDateString(),`Date`],[`points`,`Points`],[`note`,`What for`]])),
+cust&&l?.enabled&&fmtAsH(FmtLyMyPoints,{l,onChange:()=>lq.refetch()}),
 cust&&fmtP2Card(fmtP2Title(`Fare drop alerts`),fmtP2Note(`Save a flight route and date; we email you when the price drops.`),fmtP2Row(
 fmtAsH(`input`,{className:fmtAsIn+` max-w-[6rem]`,placeholder:`From (MAA)`,maxLength:3,value:al.origin,onChange:e=>setAl({...al,origin:e.target.value.toUpperCase()})}),fmtAsH(`input`,{className:fmtAsIn+` max-w-[6rem]`,placeholder:`To (DEL)`,maxLength:3,value:al.destination,onChange:e=>setAl({...al,destination:e.target.value.toUpperCase()})}),
 fmtAsH(`input`,{type:`date`,className:fmtAsIn+` max-w-[10rem]`,value:al.depart_date,onChange:e=>setAl({...al,depart_date:e.target.value})}),fmtAsH(`input`,{type:`number`,className:fmtAsIn+` max-w-[9rem]`,placeholder:`Target ₹ (optional)`,value:al.target_price,onChange:e=>setAl({...al,target_price:e.target.value})}),fmtAsH(J,{onClick:addAlert},`Add alert`)),fmtAsMsg(m2),

@@ -32,7 +32,7 @@ Frontend: upload the contents of `frontend/` to the web root with an SPA fallbac
 * * * * * cd /home/<user>/<app>/backend && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-It reconciles gateway payments every 10 minutes, cancels unpaid holds every 5 minutes (time set in Admin settings → Platform), alerts staff hourly about paid bookings not yet ticketed close to travel, retries partner webhooks every minute, checks fare alerts every 6 hours, reminds agents about expiring KYC documents daily at 09:00, expires old loyalty points daily at 03:00, and makes the daily backup at 01:30 (database + uploads, in `storage/app/backups`). **Admin settings → Security & health** shows whether the cron job and the backup are running; `GET /api/health` is the same check for an uptime monitor.
+It reconciles gateway payments every 10 minutes, cancels unpaid holds every 5 minutes (time set in Admin settings → Platform), alerts staff hourly about paid bookings not yet ticketed close to travel, retries partner webhooks every minute, checks fare alerts every 6 hours, reminds agents about expiring KYC documents daily at 09:00, adds loyalty points for completed trips daily at 02:45 (`loyalty:credit-trips`), expires old loyalty points daily at 03:00, and makes the daily backup at 01:30 (database + uploads, in `storage/app/backups`). **Admin settings → Security & health** shows whether the cron job and the backup are running; `GET /api/health` is the same check for an uptime monitor.
 
 ## Admin settings (no code changes needed)
 
@@ -54,7 +54,13 @@ Phase 2 and 3 tabs in **Admin settings**:
 - **Analytics & ads:** Google Analytics 4, Tag Manager, Google Ads (with purchase conversion label) and Meta Pixel IDs per website. Only IDs are stored; the storefront loads the standard tags and reports a purchase on the confirmation page.
 - **Fraud checks:** every paid booking is scored (high value from a new account, throw-away email, many bookings or failed payments from one contact, the same traveller many times, last-minute expensive international trips). Flagged bookings are listed here and emailed to the alert list; nothing is blocked automatically.
 - **Agent sign-ups:** agents apply at `/agent-signup` with PAN, GSTIN and KYC documents (stored privately). Approve to create the agent account (optionally with document expiry dates) or reject with a reason; the applicant is emailed either way.
-- **Rewards & alerts:** loyalty points (earn rate, point value, minimum to use, expiry), refer-a-friend points, and fare drop alerts. All off by default except fare alerts.
+- **Rewards & alerts:** loyalty points, refer-a-friend points, and fare drop alerts. Points are off by default. When on:
+  - **By service:** each service (flights, hotels, buses, cabs, holidays, insurance, visas, cruises, activities) has its own on/off, earn % (the share of the amount paid that comes back as points) and max use % (how much of a booking points can pay for). Defaults: 0.25% back on everything, 0.5% on hotels and holidays, points can pay up to 20%.
+  - **Programme:** value of 1 point (default ₹0.25), minimum to use (200), expiry (12 months), points added after the trip (default, 1 day after travel) or when the booking is confirmed, use at checkout, and optionally move points to the wallet.
+  - **Bonus campaigns:** a multiplier (for example 2x) for chosen services between two dates.
+  - **White-label partners:** each partner uses FyndMyTrip's programme, runs its own (if Admin settings allow it), or switches points off, from **Loyalty points** in its portal menu.
+  - Only signed-in customers earn and use points; agents and B2B logins earn commission. Points used at checkout come off the total like a coupon (reports subtract them from profit) and come back if the booking is not paid, is cancelled or refunded; points earned are taken back on a refund.
+  - The Rewards tab also shows points out there, their value (liability), use by service, recent activity, and lets staff find a customer and add or remove points.
 - **Reports:** profit (margin, GST, commission, net) by booking, agent, partner, supplier, service or month; sales; cancellations and refunds; searches to bookings; GSTR-1 (B2B, B2CS, credit notes, HSN/SAC); TCS and TDS by quarter. Every report downloads as CSV.
 - **Roles:** what each role may do (super admin only). A changed role is no longer reset by the deploy seeder; *Reset to built-in* undoes it. Extra rights for one person: `PUT /api/tenants/{tenant}/users/{user}/rights`.
 - **Change history:** who changed which rule, setting, gateway, template, page, role, user or account, with old and new values (secrets hidden).

@@ -857,6 +857,8 @@ class FlightBookingController extends Controller
         $booking->discount_amount = $discount;
         $booking->total_amount = $booking->recalculateTotal();
         $booking->save();
+        // Points used on this booking stay within their cap after the coupon.
+        app(\App\Domains\Loyalty\Services\LoyaltyService::class)->refit($booking);
 
         return new BookingResource($booking->fresh(['passengers', 'segments', 'ancillaries']));
     }

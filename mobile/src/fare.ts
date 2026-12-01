@@ -25,10 +25,12 @@ export function fareRows(b: any, partner = false): { label: string; amount: numb
     const rows = [{ label: 'Airline / supplier fare', amount: gross - fee - (okTaxes ? sum : 0) }, ...(okTaxes ? list.map(([label, amount]) => ({ label, amount })) : []), { label: 'Convenience fee (incl. GST)', amount: fee }];
     if (Number(b.extras_amount)) rows.push({ label: 'Add-ons', amount: Number(b.extras_amount) });
     if (Number(b.discount_amount)) rows.push({ label: `Discount${b.coupon_code ? ' (' + b.coupon_code + ')' : ''}`, amount: -Number(b.discount_amount) });
+    if (Number(b.loyalty_discount)) rows.push({ label: `Points used (${Number(b.loyalty_points_used || 0).toLocaleString('en-IN')})`, amount: -Number(b.loyalty_discount) });
     return rows;
   }
   const rows = sum > 0 && sum < gross ? [{ label: 'Base Fare', amount: gross - sum }, ...list.map(([label, amount]) => ({ label, amount }))] : [{ label: 'Base Fare', amount: gross }];
   if (Number(b.extras_amount)) rows.push({ label: 'Add-ons', amount: Number(b.extras_amount) });
   if (Number(b.discount_amount)) rows.push({ label: `Discount${b.coupon_code ? ' (' + b.coupon_code + ')' : ''}`, amount: -Number(b.discount_amount) });
+  if (Number(b.loyalty_discount)) rows.push({ label: `Points used (${Number(b.loyalty_points_used || 0).toLocaleString('en-IN')})`, amount: -Number(b.loyalty_discount) });
   return rows;
 }
