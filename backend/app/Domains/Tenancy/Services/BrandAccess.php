@@ -48,6 +48,11 @@ class BrandAccess
         return $this->brands[$tenant->id] = Tenant::query()->where('type', Tenant::TYPE_MASTER)->first() ?? $tenant;
     }
 
+    protected function master(): ?Tenant
+    {
+        return Tenant::query()->where('type', Tenant::TYPE_MASTER)->first();
+    }
+
     public static function isAppRequest(Request $request): bool
     {
         return str_starts_with(strtolower((string) $request->header('X-Client')), 'fyndmytrip-app');
@@ -64,6 +69,9 @@ class BrandAccess
     /** May this account sign in on the site (or app) whose tenant is $site? */
     public function canSignIn(User $user, ?Tenant $site, bool $app): bool
     {
+        // A host that matches no site (e.g. an unknown subdomain) gets the
+        // master brand's rules, never "anyone may sign in".
+        $site ??= $this->master();
         if (! $site) {
             return true;
         }
@@ -91,6 +99,7 @@ class BrandAccess
             ->when($onlyTenantId, fn ($q) => $q->where('tenant_id', $onlyTenantId))
             ->orderBy('id')->limit(20)->get();
 
+        $site ??= $this->master();
         $siteBrand = $this->brandOf($site);
 
         return $users
