@@ -51,7 +51,11 @@ class AgentApplicationController extends Controller
             'documents.iata' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
         ], ['consent.accepted' => 'Please agree to the terms and privacy policy.']);
 
-        abort_if(User::query()->where('email', $d['email'])->exists() || AgentApplication::query()->where('email', $d['email'])->where('status', 'pending')->exists(),
+        // Accounts are per brand (see BrandAccess): the same email may be a
+        // customer of another brand, but not already an account of this one.
+        $brands = app(\App\Domains\Tenancy\Services\BrandAccess::class);
+        $taken = User::query()->with('tenant')->where('email', $d['email'])->get()->contains(fn (User $u) => $brands->sameBrand($u->tenant, $parent));
+        abort_if($taken || AgentApplication::query()->where('email', $d['email'])->where('parent_tenant_id', $parent->id)->where('status', 'pending')->exists(),
             422, 'An account or application with this email already exists. Sign in, or use another email.');
 
         $app = DB::transaction(function () use ($d, $parent, $request) {

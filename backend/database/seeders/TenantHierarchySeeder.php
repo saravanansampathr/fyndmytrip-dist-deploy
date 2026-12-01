@@ -105,6 +105,9 @@ class TenantHierarchySeeder extends Seeder
         ], $master);
 
         $partnerAdmin = $this->makeUser($whiteLabel, 'Acme Partner Admin', 'admin@acmetravel.fyndmytrip.com', User::ROLE_PARTNER_ADMIN);
+        // Acme's own website / app customer (each brand only signs in its own customers).
+        $acmeCustomer = $this->makeUser($whiteLabel, 'Acme Customer', 'customer@acmetravel.fyndmytrip.com', User::ROLE_CUSTOMER);
+        $this->fundWallet($walletService, $whiteLabel, $acmeCustomer, '10000.00');
 
         $agent = $tenantService->createTenant([
             'type' => Tenant::TYPE_AGENT,

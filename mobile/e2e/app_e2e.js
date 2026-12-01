@@ -55,7 +55,9 @@ async function open(page) {
   await page.goto(APP + '/');
   await page.locator(tid('svc-flight')).waitFor({ timeout: 30000 });
 }
-async function signIn(page, email = 'customer@fyndmytrip.com') {
+const CUSTOMER = process.env.CUSTOMER_EMAIL || 'customer@fyndmytrip.com';
+const AGENT = process.env.AGENT_EMAIL || 'agent@fyndmytrip.com';
+async function signIn(page, email = CUSTOMER) {
   await page.goto(APP + '/login');
   await page.locator(tid('a-email')).fill(email);
   await page.locator(tid('a-password')).fill('password');
@@ -295,11 +297,29 @@ async function payAndConfirm(page, method) {
     return { name };
   });
 
+  // Each app only accepts its own brand's accounts (OTHER_BRAND_EMAILS: comma list).
+  await run('accounts of another brand cannot sign in', async (page) => {
+    const refused = [];
+    for (const email of (process.env.OTHER_BRAND_EMAILS || 'customer@acmetravel.fyndmytrip.com,agent@acmetravel.fyndmytrip.com').split(',')) {
+      await page.goto(APP + '/login' + (email.startsWith('agent') ? '?who=partner' : ''));
+      await page.locator(tid('a-email')).fill(email);
+      await page.locator(tid('a-password')).fill('password');
+      await click(page, 'a-submit');
+      await page.getByText('These credentials do not match our records.').first().waitFor({ timeout: 15000 });
+      if (!new URL(page.url()).pathname.includes('login')) throw new Error(email + ' was signed in');
+      const token = await page.evaluate(() => Object.keys(localStorage).filter((k) => /token/i.test(k) && localStorage.getItem(k)).length);
+      if (token) throw new Error(email + ' got a session');
+      refused.push(email);
+    }
+    await shot(page, '21b-other-brand-refused');
+    return { refused };
+  });
+
   await run('partner (agent) books for a customer from wallet', async (page) => {
     await page.goto(APP + '/login?who=partner');
     await page.locator(tid('a-email')).waitFor();
     await shot(page, '22-partner-login');
-    await page.locator(tid('a-email')).fill('agent@fyndmytrip.com');
+    await page.locator(tid('a-email')).fill(AGENT);
     await page.locator(tid('a-password')).fill('password');
     await click(page, 'a-submit');
     await page.locator(tid('partner-wallet')).waitFor({ timeout: 20000 });
