@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domains\Automation\Services\AutomationEngine;
-use App\Domains\Automation\Services\BookingRiskScorer;
 use App\Domains\Automation\Services\InsightMath;
+use App\Domains\Reporting\Services\FraudService;
+use App\Domains\Settings\Services\SettingsService;
 use App\Domains\Booking\Models\Airport;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingSegment;
@@ -383,7 +383,7 @@ class AnalyticsController extends Controller
             $add('warn', 'High cancellations', round($k['cancelled'] / $k['paid'] * 100, 1).'% of paid bookings were cancelled or refunded.');
         }
         if ($k['held'] > 0) {
-            $add('info', $k['held'].' bookings waiting for payment', 'Held bookings not yet paid. An automation can remind customers or release seats.', '/automations');
+            $add('info', $k['held'].' bookings waiting for payment', 'Held bookings not yet paid. Open them, or set an AI & automation rule to remind customers.', '/bookings-desk?status=held');
         }
         $daily = array_column($d['series'], 'paid');
         if ($d['range']['grain'] === 'day' && ($z = InsightMath::zLast($daily)) !== null && abs($z) >= 2) {
@@ -407,17 +407,18 @@ class AnalyticsController extends Controller
             $add('info', 'Top route '.$r['from_city'].' → '.$r['to_city'], $r['count'].' paid flight bookings. Feature it on the homepage and set a fare alert campaign.');
         }
 
-        // AI risk scan of the last 7 days (max 300 bookings).
+        // Risk scan of the last 7 days (max 300 bookings), with the same fraud
+        // rules and review score the booking flow uses (Admin settings › Fraud).
         $recent = $this->filtered($request, $tenantIds)->where('created_at', '>=', now()->subDays(7))
             ->whereNotIn('status', [Booking::STATUS_CART, Booking::STATUS_FAILED])->with('createdBy')->latest('id')->limit(300)->get();
         if ($recent->isNotEmpty()) {
-            $typical = app(AutomationEngine::class)->typicalValues($recent->pluck('tenant_id')->unique()->all());
-            $scorer = app(BookingRiskScorer::class);
-            $risky = $recent->map(fn ($b) => ['b' => $b] + $scorer->score($b, $typical[$b->tenant_id] ?? null))->filter(fn ($r) => $r['score'] >= 50);
+            $fraud = app(FraudService::class);
+            $review = (int) (app(SettingsService::class)->get('fraud')['review_score'] ?? 50);
+            $risky = $recent->map(fn ($b) => ['b' => $b] + $fraud->score($b))->filter(fn ($r) => $r['score'] >= $review);
             if ($risky->isNotEmpty()) {
                 $top = $risky->sortByDesc('score')->first();
                 $add('bad', $risky->count().' high-risk booking'.($risky->count() > 1 ? 's' : '').' this week',
-                    'Highest: '.$top['b']->booking_code.' (score '.$top['score'].': '.implode(', ', $top['reasons']).').', '/automations');
+                    'Highest: '.$top['b']->booking_code.' (score '.$top['score'].': '.implode(', ', $top['reasons']).').', '/bookings-desk?open='.$top['b']->id);
             }
         }
 

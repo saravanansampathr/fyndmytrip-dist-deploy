@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Analytics & operations hub layer for the compiled portal: Analytics
-(overall + per service), Bookings desk, Group desk (every service), Holiday
-pricing (fixed or month/date-wise), Automations, and global search (Ctrl+K).
+(overall + per service), Bookings desk, Group desk (every group request,
+every service) and global search (Ctrl+K). Holiday & group pricing and
+AI & automation have their own layers (tools/holiday-pricing, tools/ai-automation).
 
 Runs after tools/admin-studio/patch_admin_studio.py (uses fmtH, the Theme
 studio route/menu entries and the app shell as anchors).
@@ -19,15 +20,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(sys.argv[1])
 MARK = '/* fyndmytrip analytics & operations hub layer'
 
-ADMIN = '[`super_admin`,`staff`,`partner_admin`]'
 SELLERS = '[`super_admin`,`staff`,`partner_admin`,`agent`]'
 DESKS = '[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]'
 PAGES = [
     ('/analytics', 'FaAnalyticsPage', 'Analytics', '📊', SELLERS),
     ('/bookings-desk', 'FaBookingsDesk', 'Bookings desk', '🗂️', DESKS),
     ('/group-desk', 'FaGroupDesk', 'Group desk', '👥', DESKS),
-    ('/holiday-pricing', 'FaHolidayPricing', 'Holiday pricing', '🏝️', ADMIN),
-    ('/automations', 'FaAutomations', 'Automations', '⚡', ADMIN),
 ]
 
 

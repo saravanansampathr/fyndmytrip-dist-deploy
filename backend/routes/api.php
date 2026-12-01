@@ -92,7 +92,6 @@ Route::middleware('tenant')->group(function () {
     // wildcard route below would greedily match "filters" as a slug.
     Route::get('/packages/filters', [HolidayPackageSearchController::class, 'filters']);
     Route::get('/packages/{slug}', [HolidayPackageSearchController::class, 'show']);
-    Route::get('/packages/{slug}/price-calendar', [HolidayPackageSearchController::class, 'priceCalendar'])->middleware('throttle:search');
     Route::get('/packages/{slug}/itinerary.pdf', [HolidayPackagePdfController::class, 'download']);
     // "Once customers enquired email need to go with details" — a public
     // "email me this itinerary" action, separate from booking.
@@ -349,26 +348,11 @@ Route::middleware('tenant')->group(function () {
         Route::delete('/tenants/{tenant}/api-credentials/{credential}', [ApiPartnerCredentialController::class, 'destroy']);
 
 
-        // Analytics & operations hub: analytics, global search, group desk,
-        // holiday seasonal pricing, booking automations.
+        // Analytics & operations hub: analytics, global search (Ctrl+K) and
+        // the group desk (every group request, all services).
         Route::get('/analytics/overview', [\App\Http\Controllers\Api\AnalyticsController::class, 'overview']);
         Route::get('/admin/search', \App\Http\Controllers\Api\GlobalSearchController::class)->middleware('throttle:60,1');
         Route::get('/group-desk', [\App\Http\Controllers\Api\GroupDeskController::class, 'desk']);
-        Route::get('/group-enquiries', [\App\Http\Controllers\Api\GroupDeskController::class, 'index']);
-        Route::post('/group-enquiries', [\App\Http\Controllers\Api\GroupDeskController::class, 'store']);
-        Route::get('/group-enquiries/{groupEnquiry}', [\App\Http\Controllers\Api\GroupDeskController::class, 'show']);
-        foreach (['quote', 'accept', 'confirm', 'reject', 'cancel', 'assign'] as $act) {
-            Route::post("/group-enquiries/{groupEnquiry}/{$act}", [\App\Http\Controllers\Api\GroupDeskController::class, $act]);
-        }
-        Route::get('/holiday-packages/{holidayPackage}/rates', [\App\Http\Controllers\Api\HolidayRatesController::class, 'show']);
-        Route::put('/holiday-packages/{holidayPackage}/rates', [\App\Http\Controllers\Api\HolidayRatesController::class, 'update']);
-        Route::get('/automations', [\App\Http\Controllers\Api\AutomationController::class, 'index']);
-        Route::get('/automations/runs', [\App\Http\Controllers\Api\AutomationController::class, 'runs']);
-        Route::post('/automations/run', [\App\Http\Controllers\Api\AutomationController::class, 'runNow'])->middleware('throttle:10,1');
-        Route::post('/automations', [\App\Http\Controllers\Api\AutomationController::class, 'store']);
-        Route::put('/automations/{automation}', [\App\Http\Controllers\Api\AutomationController::class, 'update']);
-        Route::delete('/automations/{automation}', [\App\Http\Controllers\Api\AutomationController::class, 'destroy']);
-        Route::post('/automations/{automation}/preview', [\App\Http\Controllers\Api\AutomationController::class, 'preview']);
 
         Route::get('/reports/summary', [ReportsController::class, 'summary']);
         Route::get('/reports/bookings', [ReportsController::class, 'bookings']);

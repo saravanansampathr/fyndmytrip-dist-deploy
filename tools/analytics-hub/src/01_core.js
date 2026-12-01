@@ -1,5 +1,5 @@
 /* fyndmytrip analytics & operations hub layer: Analytics, Bookings desk,
-   Group desk, Holiday pricing, Automations and global search (Ctrl+K).
+   Group desk (every service) and global search (Ctrl+K).
    Spliced into the compiled portal bundle by patch_analytics_hub.py, after
    tools/admin-studio. Bundle names used: U = react/jsx-runtime, x = React,
    zi = useQuery, K = API client (axios), Xs = auth store selector,

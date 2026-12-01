@@ -2,16 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Automation\Models\AutomationRule;
-use App\Domains\Automation\Models\AutomationRun;
 use App\Domains\Automation\Services\InsightMath;
 use App\Domains\Booking\Models\Booking;
-use App\Domains\Booking\Models\GroupEnquiry;
-use App\Domains\Holiday\Models\HolidayPackage;
-use App\Domains\Reporting\Models\FraudFlag;
+use App\Domains\Booking\Models\GroupBookingRequest;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Models\User;
-use Database\Seeders\HolidaySamplePackageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\InteractsWithTenants;
@@ -19,10 +14,10 @@ use Tests\TestCase;
 
 /**
  * Analytics & operations hub: the analytics overview (filters, date
- * presets, KPIs vs previous period, funnel, flow, insights), global search,
- * holiday seasonal pricing, group requests for every service with the
- * Group desk, and booking automations (AI risk flag, auto-cancel, once
- * per booking), all scoped to what each login may see.
+ * presets, KPIs vs previous period, funnel, flow, insights), global search
+ * and the Group desk over group requests for every service, all scoped to
+ * what each login may see. Holiday pricing and automations are covered by
+ * HolidayGroupPricingTest and AiAutomationTest.
  */
 class AnalyticsOpsHubTest extends TestCase
 {
@@ -129,131 +124,43 @@ class AnalyticsOpsHubTest extends TestCase
         $this->assertNotEmpty(collect($this->getJson('/api/admin/search?q=Sun Travels')->json('data.groups'))->firstWhere('type', 'accounts'));
     }
 
-    public function test_holiday_package_month_and_date_prices_drive_quote_and_booking(): void
-    {
-        $this->seed(HolidaySamplePackageSeeder::class);
-        $pkg = HolidayPackage::query()->where('slug', 'goa-beach-escape-north-south-goa')->firstOrFail();
-        $base = (float) $pkg->priceForOccupancy('adult_sharing')['sell_price'];
-        $peakMonth = now()->addMonths(2);
-        $festival = now()->addMonths(4)->startOfMonth()->addDays(9);
-
-        Sanctum::actingAs($this->partnerAdmin, ['*']);
-        $this->putJson("/api/holiday-packages/{$pkg->id}/rates", ['pricing_mode' => 'seasonal', 'rates' => []])->assertForbidden();
-
-        Sanctum::actingAs($this->staff, ['*']);
-        $this->putJson("/api/holiday-packages/{$pkg->id}/rates", ['pricing_mode' => 'seasonal', 'rates' => [
-            ['label' => 'Bad', 'rate_type' => 'dates', 'date_from' => '2027-01-10', 'date_to' => '2027-01-01', 'adjustment' => 'percent', 'adjustment_value' => 5],
-        ]])->assertStatus(422);
-        $res = $this->putJson("/api/holiday-packages/{$pkg->id}/rates", ['pricing_mode' => 'seasonal', 'rates' => [
-            ['label' => 'Peak', 'rate_type' => 'month', 'months' => [$peakMonth->month], 'adjustment' => 'percent', 'adjustment_value' => 20],
-            ['label' => 'Monsoon offer', 'rate_type' => 'month', 'months' => [now()->addMonths(4)->month], 'adjustment' => 'amount', 'adjustment_value' => -1000],
-            ['label' => 'Festival week', 'rate_type' => 'dates', 'date_from' => $festival->toDateString(), 'date_to' => $festival->copy()->addDays(6)->toDateString(),
-                'adjustment' => 'price', 'prices' => ['adult_sharing' => 30000]],
-        ]])->assertOk()->json('data');
-        $this->assertSame('seasonal', $res['pricing_mode']);
-        $this->assertCount(3, $res['rates']);
-        $this->assertCount(12, $res['calendar']['months']);
-        $this->assertCount(1, $res['calendar']['ranges']);
-
-        $pkg->refresh();
-        $peak = (float) $pkg->priceForOccupancy('adult_sharing', $peakMonth->copy()->day(15)->toDateString())['sell_price'];
-        $this->assertEqualsWithDelta($base * 1.2, $peak, 0.02, 'month rate +20%');
-        $fest = $pkg->priceForOccupancy('adult_sharing', $festival->copy()->addDay()->toDateString());
-        $this->assertSame('Festival week', $fest['season']['label'], 'a date range beats its month');
-        $this->assertSame('30000.00', $fest['net_price']);
-        $child = $pkg->priceForOccupancy('child_without_bed', $festival->copy()->addDay()->toDateString());
-        $this->assertSame('15000.00', $child['net_price'], 'child derived from the season adult price');
-        $offMonth = $festival->copy()->addDays(10)->toDateString();
-        $this->assertEqualsWithDelta($base - 1000, (float) $pkg->priceForOccupancy('adult_sharing', $offMonth)['sell_price'], 0.02);
-
-        // Quote and the booking both use the travel date's price.
-        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
-        Sanctum::actingAs($customer, ['*']);
-        $q1 = (float) $this->postJson("/api/packages/{$pkg->slug}/quote", ['travelers' => [['occupancy_type' => 'adult_sharing']]])->json('data.total_amount');
-        $q2 = $this->postJson("/api/packages/{$pkg->slug}/quote", ['travel_date' => $peakMonth->copy()->day(15)->toDateString(), 'travelers' => [['occupancy_type' => 'adult_sharing']]])->json('data');
-        $this->assertGreaterThan($q1, (float) $q2['total_amount']);
-        $this->assertSame('Peak', $q2['season']);
-        $hold = $this->postJson("/api/packages/{$pkg->slug}/bookings", ['travel_date' => $peakMonth->copy()->day(15)->toDateString(),
-            'travelers' => [['name' => 'Asha Rao', 'occupancy_type' => 'adult_sharing']]])->assertCreated();
-        $this->assertEqualsWithDelta((float) $q2['total_amount'], (float) $hold->json('data.total_amount'), 0.01);
-
-        $cal = $this->getJson("/api/packages/{$pkg->slug}/price-calendar")->assertOk()->json('data');
-        $this->assertCount(12, $cal['months']);
-        $this->assertNotNull($cal['cheapest_month']);
-
-        // Back to one fixed price: seasons are ignored.
-        Sanctum::actingAs($this->staff, ['*']);
-        $this->putJson("/api/holiday-packages/{$pkg->id}/rates", ['pricing_mode' => 'fixed', 'rates' => $res['rates']])->assertOk();
-        $this->assertEqualsWithDelta($base, (float) $pkg->fresh()->priceForOccupancy('adult_sharing', $peakMonth->copy()->day(15)->toDateString())['sell_price'], 0.01);
-    }
-
-    public function test_group_request_for_any_service_runs_request_quote_accept_confirm_on_the_desk(): void
+    public function test_group_desk_lists_group_requests_for_every_service_with_stages_and_scope(): void
     {
         $agent = $this->createUserForTenant($this->partner, User::ROLE_AGENT);
-        Sanctum::actingAs($agent, ['*']);
-        $this->postJson('/api/group-enquiries', ['module' => 'bus', 'travel_date' => now()->addDays(10)->toDateString(), 'adults' => 1, 'contact_name' => 'Solo'])->assertStatus(422);
-        $id = $this->postJson('/api/group-enquiries', [
-            'module' => 'visa', 'destination' => 'Dubai', 'travel_date' => now()->addDays(30)->toDateString(),
-            'adults' => 18, 'children' => 2, 'contact_name' => 'Kiran', 'contact_email' => 'kiran@sun.test',
-        ])->assertCreated()->json('data.id');
-        $this->postJson("/api/group-enquiries/{$id}/quote", ['quoted_per_person' => 5000, 'quote_valid_until' => now()->addDays(5)->toDateString()])->assertForbidden();
-
-        Sanctum::actingAs($this->otherAdmin, ['*']);
-        $this->getJson("/api/group-enquiries/{$id}")->assertForbidden();
+        $mk = fn (Tenant $t, User $u, array $over) => GroupBookingRequest::withoutTenantScope()->create(array_merge([
+            'tenant_id' => $t->id, 'requested_by_user_id' => $u->id, 'module' => 'flight', 'trip_type' => 'one_way', 'origin' => 'MAA', 'destination' => 'DEL',
+            'depart_date' => now()->addDays(30)->toDateString(), 'passenger_count' => 12, 'contact_name' => 'Kiran', 'contact_email' => 'kiran@sun.test', 'contact_phone' => '9800000000',
+        ], $over));
+        $visa = $mk($this->partner, $agent, ['module' => 'visa', 'origin' => null, 'destination' => 'Dubai', 'product_name' => 'UAE 30-day tourist visa', 'passenger_count' => 20]);
+        $bus = $mk($this->partner, $agent, ['module' => 'bus', 'origin' => 'Chennai', 'destination' => 'Madurai', 'contact_name' => 'Meena']);
+        $bus->forceFill(['status' => GroupBookingRequest::STATUS_QUOTED, 'quoted_total_fare' => '36000.00'])->save();
+        $mk($this->partner, $agent, ['status' => GroupBookingRequest::STATUS_FINALIZED]);
+        $mk($this->other, $this->otherAdmin, ['module' => 'cab', 'origin' => 'Delhi', 'destination' => 'Agra']);
 
         Sanctum::actingAs($this->partnerAdmin, ['*']);
-        $q = $this->postJson("/api/group-enquiries/{$id}/quote", ['quoted_per_person' => 5000, 'quote_valid_until' => now()->addDays(5)->toDateString()])->assertOk()->json('data');
-        $this->assertEquals(100000, $q['quoted_total']);
-
-        Sanctum::actingAs($agent, ['*']);
-        $this->postJson("/api/group-enquiries/{$id}/accept")->assertOk()->assertJsonPath('data.status', 'accepted');
-
-        Sanctum::actingAs($this->staff, ['*']);
-        $this->postJson("/api/group-enquiries/{$id}/confirm", ['booking_reference' => 'VISA-GRP-1'])->assertOk()->assertJsonPath('data.status', 'confirmed');
-        $this->assertCount(4, GroupEnquiry::find($id)->history);
-
         $desk = $this->getJson('/api/group-desk?range=last_30&per_page=25')->assertOk()->json();
-        $this->assertSame(1, $desk['meta']['total']);
-        $this->assertSame('confirmed', $desk['data'][0]['stage']);
-        $this->assertSame('Sun Travels', $desk['data'][0]['account']);
-        $this->assertSame(0, $this->getJson('/api/group-desk?module=flight')->json('meta.total'));
-        $this->assertSame(1, $this->getJson('/api/group-desk?q=kiran')->json('meta.total'));
-    }
+        $this->assertSame(3, $desk['meta']['total'], 'another partner\'s request stays hidden');
+        $this->assertEquals(['new' => 1, 'quoted' => 1, 'confirmed' => 1], $desk['meta_extra']['stages']);
+        $row = collect($desk['data'])->firstWhere('id', $visa->id);
+        $this->assertSame('visa', $row['module']);
+        $this->assertSame('Sun Travels', $row['account']);
+        $this->assertSame('/group-bookings/'.$visa->id, $row['link']);
+        $this->assertStringContainsString('UAE 30-day tourist visa', $row['title']);
+        $this->assertSame(1, $this->getJson('/api/group-desk?module=bus')->json('meta.total'));
+        $this->assertSame(1, $this->getJson('/api/group-desk?status=quoted')->json('meta.total'));
+        $this->assertSame(1, $this->getJson('/api/group-desk?q=meena')->json('meta.total'));
+        $this->assertSame(0, $this->getJson('/api/group-desk?module=hotel')->json('meta.total'));
 
-    public function test_automations_flag_risky_bookings_cancel_holds_once_and_stay_scoped(): void
-    {
-        $risky = $this->booking($this->partner, ['status' => Booking::STATUS_CONFIRMED, 'contact_email' => 'x@mailinator.com',
-            'travel_date_start' => now()->toDateString(), 'is_international' => true, 'passenger_count' => 8]);
-        $safe = $this->booking($this->partner);
-        $hold = $this->booking($this->partner, ['status' => Booking::STATUS_HELD, 'module' => 'bus', 'created_at' => now()->subHours(3)]);
+        // An agent sees only the requests they made.
+        $mk($this->partner, $this->partnerAdmin, ['module' => 'holiday', 'destination' => 'Bali']);
+        Sanctum::actingAs($agent, ['*']);
+        $this->assertSame(3, $this->getJson('/api/group-desk')->json('meta.total'));
 
+        // Global search finds a group request by its place, in scope.
         Sanctum::actingAs($this->partnerAdmin, ['*']);
-        $tpl = $this->getJson('/api/automations')->assertOk()->json('data');
-        $this->assertNotEmpty($tpl['templates']);
-        $this->assertNotEmpty($tpl['system']);
-        $this->postJson('/api/automations', ['name' => 'x', 'trigger' => 'booking_failed', 'action' => 'auto_cancel_hold'])->assertStatus(422);
-        $flag = $this->postJson('/api/automations', ['name' => 'Risk', 'trigger' => 'high_risk', 'conditions' => ['threshold' => 50], 'action' => 'flag_review'])->assertCreated()->json('data.id');
-        $cancel = $this->postJson('/api/automations', ['name' => 'Release', 'trigger' => 'hold_expiring', 'conditions' => ['minutes' => 60], 'action' => 'auto_cancel_hold'])->assertCreated()->json('data.id');
-
-        $preview = $this->postJson("/api/automations/{$flag}/preview")->assertOk()->json('data');
-        $this->assertSame(1, $preview['count']);
-        $this->assertSame($risky->id, $preview['matches'][0]['id']);
-        $this->assertSame(0, AutomationRun::count(), 'preview changes nothing');
-
-        $this->postJson('/api/automations/run')->assertOk()->assertJsonPath('data.actions', 2);
-        $this->assertTrue(FraudFlag::query()->where('subject_id', $risky->id)->exists());
-        $this->assertFalse(FraudFlag::query()->where('subject_id', $safe->id)->exists());
-        $this->assertSame(Booking::STATUS_CANCELLED, $hold->fresh()->status);
-        $this->postJson('/api/automations/run')->assertOk()->assertJsonPath('data.actions', 0);
-        $this->assertSame(2, $this->getJson('/api/automations/runs')->json('total'));
-
-        Sanctum::actingAs($this->otherAdmin, ['*']);
-        $this->putJson("/api/automations/{$flag}", ['is_active' => false])->assertForbidden();
-        $this->assertSame(0, $this->getJson('/api/automations/runs')->json('total'));
-        $customer = $this->createUserForTenant($this->partner, User::ROLE_CUSTOMER);
-        Sanctum::actingAs($customer, ['*']);
-        $this->getJson('/api/automations')->assertForbidden();
-        $this->assertTrue(AutomationRule::find($cancel)->is_active);
+        $g = collect($this->getJson('/api/admin/search?q=Madurai')->json('data.groups'))->firstWhere('type', 'groups');
+        $this->assertSame('/group-bookings/'.$bus->id, $g['items'][0]['link']);
+        $this->assertNull(collect($this->getJson('/api/admin/search?q=Agra')->json('data.groups'))->firstWhere('type', 'groups'));
     }
 
     public function test_forecast_and_anomaly_maths(): void

@@ -3,13 +3,13 @@
 //     date presets change the numbers and the URL; numbers match the API.
 //  2. Bookings desk: search, status chips, page size 25/50/100 with page
 //     count, booking drawer.
-//  3. Group desk: a new bus group request, quoted and accepted.
-//  4. Holiday pricing: seasonal month price changes the 12-month calendar
-//     and the price a customer is quoted.
-//  5. Automations: add a ready-made rule, preview it, run now.
-//  6. Global search (Ctrl+K) finds a booking and opens it.
-//  7. Template picker: full-screen preview, next template, choose.
-//  8. Phone layout: every page fits a 390 px screen without sideways scroll.
+//  3. Group desk: group requests for every service with stage counts,
+//     service tabs and search; a row opens that request's own page.
+//  4. Global search (Ctrl+K) finds a booking and opens it.
+//  5. Template picker: gallery Preview opens that template full screen
+//     (same iframe, no reload), next template, Choose marks it unsaved.
+//  6. Phone layout: every page fits a 390 px screen without sideways scroll.
+// Holiday & group pricing and AI & automation have their own tests.
 // Screenshots go to RESULTS_DIR/analytics-hub/. Env: API_URL, FE_URL, SF_URL.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -104,67 +104,24 @@ async function api(pathname, token, opts = {}) {
   {
     await p.goto(FE + '/group-desk'); await settle(p, 1000);
     check('group desk renders', await p.getByTestId('fa-group-desk').isVisible());
-    await p.getByTestId('fa-group-new').click();
-    const form = p.locator('.fa-form').first();
-    await form.locator('label:has-text("From") input').fill('Coimbatore');
-    await form.locator('label:has-text("To / destination") input').fill('Ooty');
-    await form.locator('label:has-text("Travel date") input').fill(new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10));
-    await form.locator('label:has-text("Adults") input').fill('25');
-    await p.getByTestId('fa-group-submit').click(); await settle(p, 1000);
-    const row = p.locator('.fa-t tbody tr', { hasText: 'Ooty' }).first();
-    check('new bus group request is listed', await row.count() === 1);
-    await row.click(); await settle(p, 800);
-    const dr = p.getByTestId('fa-group-drawer');
-    await dr.locator('label:has-text("Price per person") input').fill('1500');
-    await dr.locator('label:has-text("Valid until") input').fill(new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
-    await dr.getByRole('button', { name: 'Send quote' }).click(); await settle(p, 800);
-    check('quote total is per person × travellers', (await dr.innerText()).includes('37,500'), (await dr.innerText()).slice(0, 300));
-    await dr.getByRole('button', { name: 'Accept quote' }).click(); await settle(p, 800);
-    check('quote accepted', /Accepted/i.test(await dr.innerText()));
+    const rows = await p.locator('.fa-t tbody tr').allInnerTexts();
+    check('group desk lists requests for several services', rows.length === 6 && ['Visa', 'Buses', 'Cruises', 'Flights'].every((m) => rows.some((r) => r.includes(m))), rows.join(' | ').slice(0, 300));
+    const stages = await p.locator('.fa-stages').innerText();
+    check('stage counts: 3 new, 1 quoted, 1 accepted, 1 confirmed', /New\s*3/.test(stages) && /Quoted\s*1/.test(stages) && /Accepted\s*1/.test(stages) && /Confirmed\s*1/.test(stages), stages.replace(/\n/g, ' '));
+    await p.getByRole('tab', { name: /^Visa/ }).click(); await settle(p, 800);
+    check('service tab filters to visa', await p.locator('.fa-t tbody tr').count() === 1 && (await p.locator('.fa-t tbody').innerText()).includes('UAE 30-day tourist visa'));
+    await p.getByRole('tab', { name: /^All services/ }).click(); await settle(p, 600);
+    await p.getByPlaceholder('Search reference, destination, contact or account').fill('Madurai'); await settle(p, 1000);
+    check('search finds the bus group', await p.locator('.fa-t tbody tr').count() === 1);
     await p.screenshot({ path: path.join(OUT, 'group-desk.png') });
-    await p.keyboard.press('Escape');
+    await p.locator('.fa-t tbody tr').first().click(); await settle(p, 1000);
+    check('a row opens the request page', /\/group-bookings\/\d+/.test(p.url()), p.url());
+    await p.goto(FE + '/group-desk'); await settle(p, 800);
+    await p.getByTestId('fa-group-new').click(); await settle(p, 800);
+    check('New group request opens the request form', /\/group-bookings$/.test(p.url()), p.url());
   }
 
-  // ------------------------------------------------------- 4. holiday pricing
-  {
-    await p.goto(FE + '/holiday-pricing'); await settle(p, 1200);
-    check('holiday pricing renders', await p.getByTestId('fa-holiday-pricing').isVisible());
-    const before = await p.getByTestId('fa-price-cal').innerText();
-    await p.getByRole('button', { name: '+ Month price' }).click();
-    const rate = p.getByTestId('fa-rate').first();
-    await rate.getByRole('button', { name: 'Dec', exact: true }).click();
-    await rate.getByLabel('Percent').fill('25');
-    await p.getByTestId('fa-rates-save').click(); await settle(p, 1200);
-    const after = await p.getByTestId('fa-price-cal').innerText();
-    check('December price rises in the calendar', before !== after && /Prices saved/.test(await p.locator('.fa-msg').last().innerText()), `${before.slice(0, 40)} / ${after.slice(0, 40)}`);
-    const name = (await p.locator('[data-testid=fa-holiday-pricing] .fa-card-h h2').first().innerText()).trim();
-    const pkg = ((await api('/holiday-packages?per_page=100', tok)).data || []).find((x) => x.name === name);
-    check('edited package found', !!pkg, name);
-    if (pkg) {
-      const cal = (await api(`/packages/${pkg.slug}/price-calendar`, tok)).data || {};
-      const dec = (cal.months || []).find((m) => /-12$/.test(m.month));
-      const other = (cal.months || []).find((m) => !/-12$/.test(m.month));
-      check('public price calendar: December costs more', dec && other && Number(dec.sell_price) > Number(other.sell_price), JSON.stringify([dec, other]));
-    }
-    await p.screenshot({ path: path.join(OUT, 'holiday-pricing.png') });
-  }
-
-  // ---------------------------------------------------------- 5. automations
-  {
-    await p.goto(FE + '/automations'); await settle(p, 1000);
-    check('automations renders', await p.getByTestId('fa-automations').isVisible());
-    const tpl = p.locator('.fa-tpl').filter({ hasText: /high-risk/i });
-    if (await tpl.getByRole('button', { name: 'Add' }).count()) { await tpl.getByRole('button', { name: 'Add' }).click(); await settle(p, 900); }
-    check('ready-made rule added', await p.getByTestId('fa-rule').count() >= 1 && /Added/.test(await tpl.innerText()));
-    await p.getByTestId('fa-rule').first().getByRole('button', { name: 'Preview' }).click(); await settle(p, 900);
-    check('rule preview lists what it would act on', await p.getByTestId('fa-auto-preview').isVisible());
-    await p.screenshot({ path: path.join(OUT, 'automations-preview.png') });
-    await p.getByTestId('fa-auto-run').click(); await settle(p, 1500);
-    check('run now completes', !/error/i.test(await p.locator('.fa-msg').last().innerText().catch(() => '')));
-    await p.screenshot({ path: path.join(OUT, 'automations.png') });
-  }
-
-  // ------------------------------------------------------- 6. global search
+  // ------------------------------------------------------- 4. global search
   {
     await p.goto(FE + '/dashboard'); await settle(p, 800);
     const one = (await api('/reports/bookings?per_page=1&range=last_365', tok)).data[0];
@@ -178,33 +135,35 @@ async function api(pathname, token, opts = {}) {
     check('Enter opens it in the bookings desk', /bookings-desk/.test(p.url()) && await p.getByTestId('fa-bk-drawer').isVisible(), p.url());
   }
 
-  // --------------------------------------------------- 7. template preview
+  // --------------------------------------------------- 5. template preview
   {
     await p.goto(FE + '/platform-settings'); await settle(p, 1500);
     const picker = p.getByTestId('fmt-studio-picker');
     await picker.scrollIntoViewIfNeeded();
     check('template gallery lists templates', await picker.locator('.fmt-tpl-card').count() >= 50, await picker.locator('.fmt-tpl-card').count());
-    await picker.getByTestId('fmt-tpl-preview-2').click(); await p.waitForTimeout(800);
-    const full = p.getByTestId('fmt-studio-fullscreen');
-    check('Preview opens full screen', await full.isVisible() && (await full.locator('.fmt-studio-top').innerText()).includes('Sunrise Coral'));
-    const box = await full.boundingBox();
-    check('full screen covers the window', box && box.width >= 1400 && box.height >= 960, JSON.stringify(box));
-    const fr = p.frameLocator('[data-testid=fmt-studio-fullscreen] iframe');
-    check('studio loads inside full screen', await fr.locator('.st-item').first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false));
+    const frame = p.frameLocator('[data-testid=fmt-studio-picker] iframe');
+    await frame.locator('.st-item').first().waitFor({ timeout: 15000 }).catch(() => {});
+    const iframeBefore = await picker.locator('iframe').elementHandle();
+    await picker.getByTestId('fmt-tpl-preview-2').click(); await p.waitForTimeout(1000);
+    const box = await p.locator('.fmt-studio-frame.full').boundingBox().catch(() => null);
+    check('Preview opens full screen over the whole window', box && box.width >= 1400 && box.height >= 960, JSON.stringify(box));
+    check('studio shows that template, full-screen layout, same iframe', (await frame.locator('.st-meta h2').textContent()).includes('Sunrise Coral') && await frame.locator('html.st-focus').count() === 1 && await iframeBefore.evaluate((el) => el.isConnected));
     await p.screenshot({ path: path.join(OUT, 'template-fullscreen.png') });
-    await full.getByRole('button', { name: 'Next template' }).click(); await p.waitForTimeout(600);
-    check('Next template moves on', (await full.locator('.fmt-studio-top').innerText()).includes('Emerald Business'));
-    await full.getByRole('button', { name: 'Choose this template' }).click(); await p.waitForTimeout(500);
-    check('Choose closes full screen and marks it selected', !(await full.isVisible().catch(() => false)) && (await picker.locator('.fmt-tpl-card.on').innerText()).includes('Emerald Business'));
+    await frame.locator('#st-next').click(); await p.waitForTimeout(600);
+    check('Next template moves on', (await frame.locator('.st-meta h2').textContent()).includes('Emerald Business'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    check('Esc closes full screen', await p.locator('.fmt-studio-frame.full').count() === 0);
+    await picker.locator('.fmt-tpl-card', { hasText: 'Emerald Business' }).getByRole('button', { name: 'Choose' }).click(); await p.waitForTimeout(400);
+    check('Choose marks it selected and not yet saved', (await picker.locator('.fmt-tpl-card.on').innerText()).includes('Emerald Business') && /Chosen, not saved yet/.test(await picker.locator('.fmt-studio-bar').innerText()));
   }
   await ctx.close();
 
-  // ------------------------------------------------------------ 8. phone
+  // ------------------------------------------------------------ 6. phone
   {
     const pc = await context(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const pp = await pc.newPage(); pp.on('pageerror', (e) => errors.push('phone: ' + e.message));
     await login(pp);
-    for (const route of ['/analytics', '/bookings-desk', '/group-desk', '/holiday-pricing', '/automations']) {
+    for (const route of ['/analytics', '/bookings-desk', '/group-desk', '/platform-settings']) {
       await pp.goto(FE + route); await settle(pp, 1200);
       const over = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(`phone ${route}: no sideways scroll`, over <= 1, `${over}px wider`);

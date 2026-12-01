@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingPassenger;
-use App\Domains\Booking\Models\GroupEnquiry;
+use App\Domains\Booking\Models\GroupBookingRequest;
+use App\Domains\Booking\Models\HotelGroupBookingRequest;
 use App\Domains\Holiday\Models\HolidayPackage;
 use App\Domains\Support\Models\SupportTicket;
 use App\Domains\Tenancy\Models\Tenant;
@@ -63,12 +64,14 @@ class GlobalSearchController extends Controller
                 'id' => $t->id, 'title' => $t->name, 'subtitle' => str_replace('_', ' ', (string) $t->type).' · '.$t->status, 'link' => '/analytics?tenant_id='.$t->id,
             ])];
 
-            $groupReqs = GroupEnquiry::query()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))
-                ->where(fn ($w) => $w->where('reference', 'like', $like)->orWhere('title', 'like', $like)->orWhere('contact_name', 'like', $like)->orWhere('contact_email', 'like', $like))
-                ->limit(5)->get();
-            $groups[] = ['type' => 'groups', 'label' => 'Group requests', 'items' => $groupReqs->map(fn ($g) => [
-                'id' => $g->id, 'title' => $g->reference.' · '.$g->title, 'subtitle' => ucfirst($g->status).' · '.$g->paxCount().' travellers', 'link' => '/group-desk?open='.$g->id,
-            ])];
+            $groupReqs = GroupBookingRequest::withoutTenantScope()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))
+                ->where(fn ($w) => $w->where('destination', 'like', $like)->orWhere('origin', 'like', $like)->orWhere('product_name', 'like', $like)->orWhere('contact_name', 'like', $like)->orWhere('contact_email', 'like', $like)
+                    ->orWhere('id', ltrim(preg_replace('/^GB/i', '', $q), '0') ?: 0))
+                ->latest()->limit(5)->get()->map(fn ($g) => ['id' => $g->id, 'title' => 'GB'.$g->id.' · '.$g->summary(), 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->passenger_count.' travellers', 'link' => '/group-bookings/'.$g->id]);
+            $hotelReqs = HotelGroupBookingRequest::withoutTenantScope()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))
+                ->where(fn ($w) => $w->where('city', 'like', $like)->orWhere('contact_name', 'like', $like)->orWhere('contact_email', 'like', $like))
+                ->latest()->limit(3)->get()->map(fn ($g) => ['id' => 'h'.$g->id, 'title' => 'GH'.$g->id.' · Hotels: '.$g->city, 'subtitle' => ucfirst(str_replace('_', ' ', $g->status)).' · '.$g->rooms_requested.' rooms', 'link' => '/hotel-group-bookings/'.$g->id]);
+            $groups[] = ['type' => 'groups', 'label' => 'Group requests', 'items' => $groupReqs->concat($hotelReqs)->values()];
         }
 
         $packages = HolidayPackage::query()->when(! $user->isPlatformStaff(), fn ($w) => $w->where(fn ($s) => $s->whereNull('tenant_id')->orWhere('tenant_id', $user->tenant_id)))
@@ -76,7 +79,7 @@ class GlobalSearchController extends Controller
             ->limit(5)->get(['id', 'name', 'destination_city', 'destination_country', 'sell_price', 'currency']);
         $groups[] = ['type' => 'packages', 'label' => 'Holiday packages', 'items' => $packages->map(fn ($p) => [
             'id' => $p->id, 'title' => $p->name, 'subtitle' => trim($p->destination_city.', '.$p->destination_country, ', ').' · from '.$p->currency.' '.number_format((float) $p->sell_price, 0),
-            'link' => '/holiday-pricing?package='.$p->id,
+            'link' => '/admin/holiday-packages',
         ])];
 
         $tickets = SupportTicket::query()->when($ids !== null, fn ($w) => $w->whereIn('tenant_id', $ids))

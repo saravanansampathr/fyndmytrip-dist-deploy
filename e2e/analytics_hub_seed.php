@@ -1,10 +1,10 @@
 // Demo bookings for e2e/analytics_hub_e2e.js (run with php artisan tinker --execute):
 // ~240 bookings over the last 200 days across services, statuses, channels,
 // suppliers and accounts, flight routes to several countries, plus group
-// requests, so every chart, list and filter has something to show.
+// requests for several services, so every chart, list and filter has something to show.
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingSegment;
-use App\Domains\Booking\Models\GroupEnquiry;
+use App\Domains\Booking\Models\GroupBookingRequest;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Models\User;
 mt_srand(7);
@@ -33,7 +33,10 @@ for ($i = 0; $i < 240; $i++) {
     if ($m === 'flight') { [$o, $d] = $routes[mt_rand(0, count($routes) - 1)]; $b->forceFill(['is_international' => ! in_array($d, ['DEL', 'BOM', 'MAA', 'BLR', 'HYD', 'COK'], true)])->saveQuietly(); BookingSegment::create(['booking_id' => $b->id, 'sequence' => 1, 'origin' => $o, 'destination' => $d, 'departure_at' => $b->travel_date_start, 'carrier_or_provider' => ['6E', 'AI', 'EK', 'SQ'][mt_rand(0, 3)]]); }
 }
 $admin = User::where('email', 'admin@fyndmytrip.com')->first();
-foreach ([['bus', 'Chennai', 'Madurai', 32], ['holiday', 'Chennai', 'Bali', 18], ['visa', 'Mumbai', 'Dubai', 12], ['cab', 'Delhi', 'Agra', 14], ['cruise', 'Mumbai', 'Goa', 22]] as $k => [$mod, $o, $d, $n]) {
-    $g = GroupEnquiry::create(['tenant_id' => $admin->tenant_id, 'requested_by_user_id' => $admin->id, 'module' => $mod, 'title' => "$o to $d group", 'origin' => $o, 'destination' => $d, 'travel_date' => now()->addDays(20 + $k * 7)->toDateString(), 'adults' => $n, 'children' => 2, 'infants' => 0, 'contact_name' => 'Group lead ' . ($k + 1), 'contact_email' => "group{$k}@example.com", 'status' => ['new', 'quoted', 'accepted', 'new', 'confirmed'][$k], 'quoted_per_person' => $k ? 12000 + $k * 1500 : null, 'priority' => $k === 0 ? 'high' : 'normal']);
+foreach ([['bus', 'Chennai', 'Madurai', 32, 'pending_quote'], ['holiday', 'Chennai', 'Bali', 18, 'quoted'], ['visa', null, 'Dubai', 12, 'deposit_paid'], ['cab', 'Delhi', 'Agra', 14, 'pending_quote'], ['cruise', 'Mumbai', 'Goa', 22, 'finalized'], ['flight', 'MAA', 'DEL', 16, 'pending_quote']] as $k => [$mod, $o, $d, $n, $st]) {
+    GroupBookingRequest::withoutTenantScope()->create(['tenant_id' => $admin->tenant_id, 'requested_by_user_id' => $admin->id, 'module' => $mod, 'trip_type' => 'one_way', 'origin' => $o, 'destination' => $d,
+        'product_name' => $mod === 'visa' ? 'UAE 30-day tourist visa' : null, 'depart_date' => now()->addDays(20 + $k * 7)->toDateString(), 'passenger_count' => $n,
+        'contact_name' => 'Group lead ' . ($k + 1), 'contact_email' => "group{$k}@example.com", 'contact_phone' => '98000000' . str_pad((string) $k, 2, '0', STR_PAD_LEFT)])
+        ->forceFill(['status' => $st, 'quoted_total_fare' => $st === 'pending_quote' ? null : 1500 * $n])->save();
 }
 echo 'analytics seed: ' . Booking::withoutTenantScope()->count() . " bookings\n";

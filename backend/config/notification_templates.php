@@ -108,14 +108,6 @@ return [
                 'body' => "Dear {{customer_name}},\n\nYour {{service}} booking for {{trip}} is held but not paid yet. Pay before {{hold_expires}} to keep this fare.\n\nBooking ID: {{booking_code}}\nTravel date: {{travel_date}}\nAmount due: {{amount}}\n\nPay now: {{pay_url}}\n\nIf you have changed your plans, you can ignore this email and the hold will be released automatically.\n\n{{brand_name}}",
             ],
         ],
-        'automation_alert' => [
-            'label' => 'Automation alert to the team',
-            'audience' => 'staff',
-            'email' => [
-                'subject' => 'Automation: {{title}}',
-                'body' => "{{title}}\n\n{{subject}}\n{{message}}\n\nOpen Admin › Automations to see every alert.",
-            ],
-        ],
         'abandoned_search' => [
             'label' => 'Abandoned search (signed-in customers who agreed to offers)',
             'audience' => 'customer',
