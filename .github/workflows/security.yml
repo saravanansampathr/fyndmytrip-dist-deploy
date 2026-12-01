@@ -48,11 +48,9 @@ jobs:
         with: { php-version: '8.3', coverage: none }
       - name: PHP package advisories
         working-directory: backend
-        # Lists every advisory for an installed version. Reported but not
-        # blocking until the Laravel 11 -> 12 upgrade (SECURITY_REVIEW.md, H-1):
-        # the remaining Laravel advisories are only fixed in 12.x.
+        # Lists every advisory for an installed version. Blocking since the
+        # Laravel 12 upgrade (SECURITY_REVIEW.md, H-1) cleared the last ones.
         run: composer audit --locked --no-interaction
-        continue-on-error: true
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Mobile app npm advisories (high and critical)

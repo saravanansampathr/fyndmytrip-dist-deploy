@@ -7,7 +7,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Not served: nothing uses signed local URLs, and Laravel 12 would also
+            // add a public PUT upload route for this disk.
+            'serve' => false,
             'throw' => false,
         ],
 

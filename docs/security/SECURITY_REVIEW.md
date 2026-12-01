@@ -35,7 +35,7 @@ Already sound (checked, no change): bookings scoped to tenant hierarchy in repor
 |---|---|---|---|
 | N-1 | **Critical** | **Change the `password` password on staff@fyndmytrip.com (live demo) and every admin**; turn on *Require two-factor* for Super admin and Staff in Admin settings → Security & health. | The demo's staff@ login is known to work with "password" and sees admin settings. Run `php artisan security:check`; it lists such accounts. |
 | N-2 | **Critical** | Before going live set on the **live** server: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`, `SESSION_SECURE_COOKIE=true`, real Razorpay/Stripe keys **with webhook secrets** for every method you offer. On the **demo** server only, add `PAYMENTS_ALLOW_SIMULATED=true` to keep test payments working. | Otherwise C-1/C-2 protections are switched off, or the demo stops taking test payments. |
-| H-1 | High | **Upgrade Laravel 11 → 12** (separate PR + full e2e). | Laravel 11 security support has ended; 5 advisories (CRLF in email rule, signed URL path confusion, debug-page XSS…) are fixed only in 12.x. |
+| H-1 | High | ~~**Upgrade Laravel 11 → 12**~~ **Done 2026-12-01** (Laravel 12.71, full e2e passed). | Laravel 11 security support had ended; 5 advisories (CRLF in email rule, signed URL path confusion, debug-page XSS…) were fixed only in 12.x. `composer audit` now reports none and is blocking in CI. The private `local` disk is no longer served (`serve => false`), because Laravel 12 adds a public upload route for served disks. |
 | N-3 | High | Put the API and websites behind **Cloudflare** (free plan is fine): WAF managed rules, bot fight mode, DDoS, "Always use HTTPS". Then set `TRUSTED_PROXIES`. | A travel portal is a constant scraping/carding/DDoS target; shared cPanel has no WAF. |
 | N-4 | High | Choose a **bot check** (Cloudflare Turnstile recommended, free) and give the site key to the UI thread; set `CAPTCHA_PROVIDER` / `CAPTCHA_SECRET`. | Stops fake sign-ups, seat-blocking guest holds and enquiry spam. |
 | N-5 | High | **Off-site backups**: copy `storage/app/backups` daily to another provider (S3/Backblaze/Google Drive), encrypted; test a restore monthly. Back up `APP_KEY` separately (without it, encrypted supplier/payment keys and passports cannot be read). | Backups on the same cPanel account are lost with it (ransomware, account suspension). |
@@ -47,7 +47,7 @@ Already sound (checked, no change): bookings scoped to tenant hierarchy in repor
 ## 3. How it is tested
 
 - `backend/tests/Feature/SecurityHardeningTest.php` (27 tests): every fix above, plus two route-wide guards: every signed-in route needs a login, and every public write route needs its own request limit.
-- `.github/workflows/security.yml` on every PR, push to main and weekly: all backend tests, `composer audit`, `npm audit` (mobile, high+), **gitleaks** secret scan over the whole history, **Semgrep** (PHP/JS/OWASP/secrets). Dependency and Semgrep jobs report without blocking until H-1 is done and existing findings are triaged.
+- `.github/workflows/security.yml` on every PR, push to main and weekly: all backend tests, `composer audit`, `npm audit` (mobile, high+), **gitleaks** secret scan over the whole history, **Semgrep** (PHP/JS/OWASP/secrets). PHP and npm advisories block; Semgrep reports without blocking until existing findings are triaged.
 - `php artisan security:check` after every deploy (exit code 1 on failure); its warnings also show in Admin settings → Security & health.
 
 ## 4. Deploy notes
@@ -56,4 +56,4 @@ No database migration. Deploy API files, then `php artisan config:clear && php a
 
 ## 5. Next hardening steps (not in this change)
 
-1. Laravel 12 upgrade (H-1). 2. Gateway-funded wallet top-up (replaces C-1's interim block). 3. Per-tenant API usage dashboards and anomaly alerts. 4. Content-Security-Policy on the portal/storefront once the new UI lists its script sources (GA, GTM, Meta, Razorpay, Stripe). 5. Annual external penetration test before scaling white-label/API sales; consider a public `security.txt` and responsible-disclosure email.
+1. ~~Laravel 12 upgrade (H-1)~~ done. 2. Gateway-funded wallet top-up (replaces C-1's interim block). 3. Per-tenant API usage dashboards and anomaly alerts. 4. Content-Security-Policy on the portal/storefront once the new UI lists its script sources (GA, GTM, Meta, Razorpay, Stripe). 5. Annual external penetration test before scaling white-label/API sales; consider a public `security.txt` and responsible-disclosure email.
