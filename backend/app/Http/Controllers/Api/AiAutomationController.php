@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domains\Automation\Models\AutomationRule;
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRule;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Automation\Services\AiProvider;
 use App\Domains\Automation\Services\AskDataService;
-use App\Domains\Automation\Services\AutomationEngine;
+use App\Domains\Automation\Services\WorkflowEngine;
 use App\Domains\Automation\Services\AutoTicketingService;
 use App\Domains\Automation\Services\BriefingService;
 use App\Domains\Automation\Services\InsightsService;
@@ -24,7 +24,7 @@ use Illuminate\Validation\Rule;
  */
 class AiAutomationController extends Controller
 {
-    public function __construct(protected SettingsService $settings, protected AutomationEngine $engine) {}
+    public function __construct(protected SettingsService $settings, protected WorkflowEngine $engine) {}
 
     public function overview(Request $request, InsightsService $insights, BriefingService $briefing, AiProvider $ai)
     {
@@ -124,11 +124,11 @@ class AiAutomationController extends Controller
     {
         $this->staff($request->user());
 
-        return response()->json(['data' => AutomationRule::query()->orderByDesc('is_enabled')->orderBy('id')->get(), 'meta' => [
-            'triggers' => AutomationEngine::TRIGGERS,
-            'actions' => AutomationEngine::ACTIONS,
-            'recipes' => collect(AutomationEngine::recipes())->map(fn ($r) => ['recipe' => $r['recipe'], 'name' => $r['name'], 'trigger' => $r['trigger'],
-                'installed' => AutomationRule::query()->where('recipe', $r['recipe'])->exists()])->values(),
+        return response()->json(['data' => WorkflowRule::query()->orderByDesc('is_enabled')->orderBy('id')->get(), 'meta' => [
+            'triggers' => WorkflowEngine::TRIGGERS,
+            'actions' => WorkflowEngine::ACTIONS,
+            'recipes' => collect(WorkflowEngine::recipes())->map(fn ($r) => ['recipe' => $r['recipe'], 'name' => $r['name'], 'trigger' => $r['trigger'],
+                'installed' => WorkflowRule::query()->where('recipe', $r['recipe'])->exists()])->values(),
             'placeholders' => ['customer_name', 'booking_code', 'service', 'amount', 'currency', 'travel_date', 'manage_url', 'brand_name', 'support_phone'],
         ]]);
     }
@@ -137,13 +137,13 @@ class AiAutomationController extends Controller
     {
         $user = $this->staff($request->user());
         if ($request->filled('recipe')) {
-            $recipe = collect(AutomationEngine::recipes())->firstWhere('recipe', $request->input('recipe'));
+            $recipe = collect(WorkflowEngine::recipes())->firstWhere('recipe', $request->input('recipe'));
             abort_unless($recipe, 422, 'Unknown recipe.');
-            $rule = AutomationRule::query()->create($recipe + ['is_enabled' => (bool) $request->boolean('enable'), 'created_by' => $user->id]);
+            $rule = WorkflowRule::query()->create($recipe + ['is_enabled' => (bool) $request->boolean('enable'), 'created_by' => $user->id]);
 
             return response()->json(['data' => $rule], 201);
         }
-        $rule = AutomationRule::query()->create($this->validated($request) + ['created_by' => $user->id]);
+        $rule = WorkflowRule::query()->create($this->validated($request) + ['created_by' => $user->id]);
 
         return response()->json(['data' => $rule], 201);
     }
@@ -151,7 +151,7 @@ class AiAutomationController extends Controller
     public function updateRule(Request $request, int $rule)
     {
         $this->staff($request->user());
-        $model = AutomationRule::query()->findOrFail($rule);
+        $model = WorkflowRule::query()->findOrFail($rule);
         if ($request->keys() === ['is_enabled']) {
             $model->update(['is_enabled' => $request->boolean('is_enabled')]);
         } else {
@@ -164,7 +164,7 @@ class AiAutomationController extends Controller
     public function destroyRule(Request $request, int $rule)
     {
         $this->staff($request->user());
-        AutomationRule::query()->findOrFail($rule)->delete();
+        WorkflowRule::query()->findOrFail($rule)->delete();
 
         return response()->json(['ok' => true]);
     }
@@ -173,14 +173,14 @@ class AiAutomationController extends Controller
     {
         $this->staff($request->user());
 
-        return response()->json(['data' => $this->engine->preview(AutomationRule::query()->findOrFail($rule), (int) $request->input('days', 30))]);
+        return response()->json(['data' => $this->engine->preview(WorkflowRule::query()->findOrFail($rule), (int) $request->input('days', 30))]);
     }
 
     protected function validated(Request $request): array
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'trigger' => ['required', Rule::in(array_keys(AutomationEngine::TRIGGERS))],
+            'trigger' => ['required', Rule::in(array_keys(WorkflowEngine::TRIGGERS))],
             'is_enabled' => ['sometimes', 'boolean'],
             'conditions' => ['nullable', 'array'],
             'conditions.modules' => ['nullable', 'array'],
@@ -193,7 +193,7 @@ class AiAutomationController extends Controller
             'conditions.min_risk_score' => ['nullable', 'integer', 'min:0', 'max:100'],
             'conditions.wait' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'actions' => ['required', 'array', 'min:1', 'max:6'],
-            'actions.*.type' => ['required', Rule::in(array_keys(AutomationEngine::ACTIONS))],
+            'actions.*.type' => ['required', Rule::in(array_keys(WorkflowEngine::ACTIONS))],
             'actions.*.channels' => ['nullable', 'array'],
             'actions.*.channels.*' => [Rule::in(['email', 'sms', 'whatsapp'])],
             'actions.*.subject' => ['nullable', 'string', 'max:191'],
@@ -231,7 +231,7 @@ class AiAutomationController extends Controller
 
     protected function recentRuns(): array
     {
-        return AutomationRun::query()->latest('id')->limit(40)->get()->map(fn ($r) => [
+        return WorkflowRun::query()->latest('id')->limit(40)->get()->map(fn ($r) => [
             'id' => $r->id, 'kind' => $r->kind, 'outcome' => $r->outcome, 'summary' => $r->summary, 'booking_id' => $r->booking_id,
             'booking_code' => $r->booking_id ? Booking::withoutTenantScope()->whereKey($r->booking_id)->value('booking_code') : null,
             'at' => $r->created_at?->toIso8601String(),

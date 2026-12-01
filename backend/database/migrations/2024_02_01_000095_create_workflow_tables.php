@@ -12,7 +12,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('automation_rules', function (Blueprint $table) {
+        Schema::create('workflow_rules', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('tenant_id')->nullable()->index();
             $table->string('name', 120);
@@ -27,7 +27,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('automation_runs', function (Blueprint $table) {
+        Schema::create('workflow_runs', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('rule_id')->nullable()->index();
             $table->unsignedBigInteger('booking_id')->nullable()->index();
@@ -42,7 +42,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('automation_runs');
-        Schema::dropIfExists('automation_rules');
+        Schema::dropIfExists('workflow_runs');
+        Schema::dropIfExists('workflow_rules');
     }
 };

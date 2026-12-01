@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Automation\Services\BriefingService;
 use App\Domains\Settings\Services\SettingsService;
 use Illuminate\Console\Command;
@@ -21,11 +21,11 @@ class SendDailyBriefing extends Command
             return self::SUCCESS;
         }
         $key = 'briefing:'.now()->toDateString();
-        if (! $this->option('force') && AutomationRun::already($key)) {
+        if (! $this->option('force') && WorkflowRun::already($key)) {
             return self::SUCCESS;
         }
         $sent = $briefing->email();
-        AutomationRun::record('briefing', $sent ? 'done' : 'skipped', $sent ? "Morning briefing emailed to {$sent} people." : 'No alert emails set.', null, null, null, $this->option('force') ? null : $key);
+        WorkflowRun::record('briefing', $sent ? 'done' : 'skipped', $sent ? "Morning briefing emailed to {$sent} people." : 'No alert emails set.', null, null, null, $this->option('force') ? null : $key);
         $this->info("Briefing sent to {$sent}.");
 
         return self::SUCCESS;

@@ -2,7 +2,7 @@
 
 namespace App\Domains\Automation\Services;
 
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingSegment;
 use App\Domains\Marketing\Models\SearchEvent;
@@ -261,7 +261,7 @@ class InsightsService
     public function automationStats(Carbon $today): array
     {
         $since = $today->copy()->subDays(30);
-        $runs = AutomationRun::query()->where('created_at', '>=', $since)->get(['kind', 'outcome', 'summary']);
+        $runs = WorkflowRun::query()->where('created_at', '>=', $since)->get(['kind', 'outcome', 'summary']);
 
         return [
             'auto_ticketed' => $runs->where('kind', 'auto_ticketing')->where('outcome', 'done')->count(),

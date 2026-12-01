@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Domains\Automation\Models\AutomationRule;
-use App\Domains\Automation\Models\AutomationRun;
+use App\Domains\Automation\Models\WorkflowRule;
+use App\Domains\Automation\Models\WorkflowRun;
 use App\Domains\Automation\Services\AskDataService;
 use App\Domains\Automation\Services\AutoTicketingService;
-use App\Domains\Automation\Services\AutomationEngine;
+use App\Domains\Automation\Services\WorkflowEngine;
 use App\Domains\Automation\Services\Forecaster;
 use App\Domains\Automation\Services\InsightsService;
 use App\Domains\Automation\Services\SmartRankingService;
@@ -111,7 +111,7 @@ class AiAutomationTest extends TestCase
         $this->assertSame(Booking::STATUS_TICKETED, $fresh->status);
         $this->assertSame(['TKT-'.$b->supplier_booking_ref], $fresh->metadata['ticket_numbers']);
         $this->assertSame('done', $fresh->metadata['auto_ticketing']['state']);
-        $this->assertTrue(AutomationRun::query()->where('booking_id', $b->id)->where('outcome', 'done')->exists());
+        $this->assertTrue(WorkflowRun::query()->where('booking_id', $b->id)->where('outcome', 'done')->exists());
 
         // Done bookings are left alone.
         $this->assertSame(0, $robot->run(now()->addHour())['checked']);
@@ -146,7 +146,7 @@ class AiAutomationTest extends TestCase
         $this->assertSame(2, FlakyFlightSupplier::$confirmCalls);
         $this->assertSame('gave_up', $b->fresh()->metadata['auto_ticketing']['state']);
         $this->assertTrue(RefundTransaction::withoutGlobalScopes()->where('booking_id', $b->id)->exists());
-        $this->assertStringContainsString('refunded automatically', AutomationRun::query()->latest('id')->value('summary'));
+        $this->assertStringContainsString('refunded automatically', WorkflowRun::query()->latest('id')->value('summary'));
         $this->assertSame(0, $robot->run(now()->addHour())['checked']);
     }
 
@@ -161,14 +161,14 @@ class AiAutomationTest extends TestCase
 
     public function test_event_rule_runs_once_when_conditions_match(): void
     {
-        $rule = AutomationRule::query()->create(['name' => 'VIP', 'trigger' => 'booking_paid', 'is_enabled' => true,
+        $rule = WorkflowRule::query()->create(['name' => 'VIP', 'trigger' => 'booking_paid', 'is_enabled' => true,
             'conditions' => ['min_amount' => 100000, 'modules' => ['flight']],
             'actions' => [['type' => 'tag', 'tag' => 'VIP'], ['type' => 'create_ticket', 'subject' => 'Look after {{booking_code}}', 'priority' => 'high'], ['type' => 'alert_staff', 'text' => 'Big one']]]);
         $svc = app(BookingStatusService::class);
 
         $small = $this->booking();
         $svc->transition($small, Booking::STATUS_CONFIRMED);
-        $this->assertSame(0, AutomationRun::query()->where('rule_id', $rule->id)->count());
+        $this->assertSame(0, WorkflowRun::query()->where('rule_id', $rule->id)->count());
 
         $big = $this->booking(['total_amount' => '250000.00', 'gross_amount' => '250000.00']);
         $svc->transition($big, Booking::STATUS_CONFIRMED);
@@ -179,18 +179,18 @@ class AiAutomationTest extends TestCase
         $this->assertSame(1, $rule->fresh()->run_count);
 
         // Same trigger again: no second run.
-        app(AutomationEngine::class)->fire('booking_paid', $big->fresh());
+        app(WorkflowEngine::class)->fire('booking_paid', $big->fresh());
         $this->assertSame(1, SupportTicket::withoutGlobalScopes()->where('booking_id', $big->id)->count());
     }
 
     public function test_timed_rule_cancels_unpaid_holds_and_messages_customers(): void
     {
-        AutomationRule::query()->create(['name' => 'Nudge', 'trigger' => 'hold_unpaid', 'is_enabled' => true, 'conditions' => ['wait' => 20],
+        WorkflowRule::query()->create(['name' => 'Nudge', 'trigger' => 'hold_unpaid', 'is_enabled' => true, 'conditions' => ['wait' => 20],
             'actions' => [['type' => 'message_customer', 'channels' => ['email'], 'subject' => 'Pay for {{booking_code}}', 'body' => 'Hi {{customer_name}}, pay now.']]]);
-        AutomationRule::query()->create(['name' => 'Release', 'trigger' => 'hold_unpaid', 'is_enabled' => true, 'conditions' => ['wait' => 120], 'actions' => [['type' => 'cancel_hold']]]);
+        WorkflowRule::query()->create(['name' => 'Release', 'trigger' => 'hold_unpaid', 'is_enabled' => true, 'conditions' => ['wait' => 120], 'actions' => [['type' => 'cancel_hold']]]);
         $held = $this->booking();
         Booking::withoutTenantScope()->whereKey($held->id)->update(['created_at' => now()->subMinutes(30)]);
-        $engine = app(AutomationEngine::class);
+        $engine = app(WorkflowEngine::class);
 
         $this->assertSame(1, $engine->runTimed());
         $this->assertSame(Booking::STATUS_HELD, $held->fresh()->status);
@@ -209,9 +209,9 @@ class AiAutomationTest extends TestCase
         $this->assertGreaterThanOrEqual(6, count($meta['recipes']));
 
         $id = $this->postJson('/api/admin/ai/rules', ['recipe' => 'vip_alert'])->assertCreated()->json('data.id');
-        $this->assertFalse(AutomationRule::query()->find($id)->is_enabled, 'recipes start switched off');
+        $this->assertFalse(WorkflowRule::query()->find($id)->is_enabled, 'recipes start switched off');
         $this->putJson("/api/admin/ai/rules/{$id}", ['is_enabled' => true])->assertOk();
-        $this->assertTrue(AutomationRule::query()->find($id)->is_enabled);
+        $this->assertTrue(WorkflowRule::query()->find($id)->is_enabled);
 
         $big = $this->booking(['total_amount' => '300000.00']);
         app(BookingStatusService::class)->transition($big, Booking::STATUS_CONFIRMED);

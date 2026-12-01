@@ -43,5 +43,5 @@ Schedule::command(\App\Console\Commands\SendAbandonedSearchEmails::class)->hourl
 
 // AI & automation: auto-ticketing retries + time-based workflow rules, and
 // the optional morning briefing email (Admin → AI & automation).
-Schedule::command(\App\Console\Commands\RunAutomations::class)->everyMinute()->withoutOverlapping();
+Schedule::command(\App\Console\Commands\RunWorkflows::class)->everyMinute()->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->withoutOverlapping();

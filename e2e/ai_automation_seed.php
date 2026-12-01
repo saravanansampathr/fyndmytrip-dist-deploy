@@ -59,5 +59,5 @@ $pay($f1);
 $f2 = $make(['module' => 'flight', 'status' => 'failed', 'gross_amount' => 15200, 'total_amount' => 15200, 'supplier_net_amount' => 14300, 'markup_amount' => 900, 'contact_email' => 'arjun@example.com', 'travel_date_start' => now()->addDays(3)->toDateString(),
     'metadata' => ['auto_ticketing' => ['attempts' => 2, 'state' => 'retrying', 'next_at' => now()->addMinutes(14)->toIso8601String(), 'last_error' => 'Airline host timeout (ticketing queue busy)']]], now()->subMinutes(12));
 $pay($f2);
-App\Domains\Automation\Models\AutomationRun::record('auto_ticketing', 'done', 'Ticketed automatically on attempt 2.', $make(['module' => 'flight', 'status' => 'ticketed', 'gross_amount' => 5400, 'total_amount' => 5400, 'supplier_net_amount' => 5000, 'markup_amount' => 400, 'contact_email' => 'meera@example.com', 'travel_date_start' => now()->addDays(12)->toDateString()], now()->subHours(3))->id);
+App\Domains\Automation\Models\WorkflowRun::record('auto_ticketing', 'done', 'Ticketed automatically on attempt 2.', $make(['module' => 'flight', 'status' => 'ticketed', 'gross_amount' => 5400, 'total_amount' => 5400, 'supplier_net_amount' => 5000, 'markup_amount' => 400, 'contact_email' => 'meera@example.com', 'travel_date_start' => now()->addDays(12)->toDateString()], now()->subHours(3))->id);
 echo "seeded {$n} bookings\n";
