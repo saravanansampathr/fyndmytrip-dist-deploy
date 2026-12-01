@@ -48,6 +48,7 @@ class ReportSummaryService
                 COALESCE(SUM(markup_amount), 0) as markup_amount,
                 COALESCE(SUM(commission_amount), 0) as commission_amount,
                 COALESCE(SUM(discount_amount), 0) as discount_amount,
+                COALESCE(SUM(loyalty_discount), 0) as loyalty_discount,
                 COALESCE(SUM(supplier_net_amount), 0) as supplier_net_amount
             ')
             ->first();
@@ -63,6 +64,8 @@ class ReportSummaryService
         $netProfitAmount = BigDecimal::of((string) $totals->markup_amount)
             ->minus((string) $totals->commission_amount)
             ->minus((string) $totals->discount_amount)
+            // Loyalty points used at checkout cost the platform the same way.
+            ->minus((string) $totals->loyalty_discount)
             ->toScale(2, RoundingMode::HALF_UP);
 
         $profitMarginPct = ((float) $totals->total_amount) > 0
@@ -215,6 +218,7 @@ class ReportSummaryService
                 'markup_amount' => (string) $totals->markup_amount,
                 'commission_amount' => (string) $totals->commission_amount,
                 'discount_amount' => (string) $totals->discount_amount,
+                'loyalty_discount' => (string) $totals->loyalty_discount,
                 'supplier_net_amount' => (string) $totals->supplier_net_amount,
                 'net_profit_amount' => (string) $netProfitAmount,
                 'profit_margin_pct' => $profitMarginPct,
@@ -302,6 +306,7 @@ class ReportSummaryService
                     ['Markup', (float) $data['totals']['markup_amount']],
                     ['Commission paid', (float) $data['totals']['commission_amount']],
                     ['Discounts', (float) $data['totals']['discount_amount']],
+                    ['Loyalty points used', (float) ($data['totals']['loyalty_discount'] ?? 0)],
                     ['Net profit', (float) $data['totals']['net_profit_amount']],
                     ['Profit margin %', (float) $data['totals']['profit_margin_pct']],
                     ['Avg booking value', (float) $data['totals']['avg_booking_value']],

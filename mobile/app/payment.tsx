@@ -14,6 +14,7 @@ import { charging, fmtDate, fx, inr, money } from '../src/money';
 import { fareRows } from '../src/fare';
 import { Button, Card, Empty, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
 import { RazorpaySheet, RzpOptions } from '../src/components/RazorpaySheet';
+import { PointsCard, isCustomer } from '../src/components/Points';
 import { C, elevate } from '../src/theme';
 import { WEBSITE_URL } from '../src/config';
 
@@ -149,6 +150,7 @@ export default function Payment() {
             )}
           </Card>
         ) : null}
+        {isCustomer(user) ? <PointsCard booking={b} onBooking={(nb) => setB({ ...b, ...nb })} toast={toast} /> : null}
         <Card>
           <H2>Payment options</H2>
           {methods.map((m) => (

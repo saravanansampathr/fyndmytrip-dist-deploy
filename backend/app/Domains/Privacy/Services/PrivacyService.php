@@ -75,6 +75,8 @@ class PrivacyService
                 'entries' => WalletLedgerEntry::query()->where('wallet_id', $wallet->id)->orderBy('id')->get()
                     ->map(fn ($e) => ['date' => optional($e->created_at)->toIso8601String(), 'type' => $e->entry_type, 'amount' => $e->amount, 'balance_after' => $e->running_balance, 'note' => $e->remarks])->values(),
             ] : null,
+            'loyalty_points' => \App\Domains\Loyalty\Models\LoyaltyPoint::query()->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(fn ($p) => ['date' => optional($p->created_at)->toIso8601String(), 'points' => $p->points, 'type' => $p->reason, 'note' => $p->note, 'expires_at' => optional($p->expires_at)->toIso8601String()])->values(),
             'support_tickets' => SupportTicket::query()->where('raised_by_user_id', $user->id)->orderBy('id')->get()
                 ->map(fn ($t) => ['subject' => $t->subject, 'status' => $t->status, 'created_at' => optional($t->created_at)->toIso8601String()])->values(),
             'saved_travellers' => \App\Domains\Travellers\Models\SavedTraveller::query()->where('user_id', $user->id)->orderBy('id')->get()
