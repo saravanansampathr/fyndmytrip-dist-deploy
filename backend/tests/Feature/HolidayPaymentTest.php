@@ -59,7 +59,7 @@ class HolidayPaymentTest extends TestCase
         Sanctum::actingAs($customer, ['*']);
         $hold = $this->postJson("/api/visa/{$product['id']}/applications", [
             'travel_date' => now()->addDays(30)->toDateString(),
-            'applicants' => [['name' => 'Asha Rao', 'passport_number' => 'Z1234567'], ['name' => 'Ravi Rao', 'passport_number' => 'Y7654321']],
+            'applicants' => [['name' => 'Asha Rao', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()], ['name' => 'Ravi Rao', 'passport_number' => 'Y7654321', 'passport_expiry_date' => now()->addYears(5)->toDateString()]],
         ])->assertCreated()->assertJsonPath('data.status', Booking::STATUS_HELD)->assertJsonMissingPath('data.markup_amount');
 
         $this->assertEqualsWithDelta((float) $product['sell_price'] * 2, (float) $hold->json('data.total_amount'), 0.01);

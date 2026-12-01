@@ -86,8 +86,8 @@ class InsuranceBookingFlowTest extends TestCase
             'trip_start_date' => $tripStart,
             'trip_end_date' => $tripEnd,
             'passengers' => [
-                ['name' => 'Jane Traveller'],
-                ['name' => 'John Traveller'],
+                ['name' => 'Jane Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()],
+                ['name' => 'John Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()],
             ],
         ]);
 
@@ -144,7 +144,7 @@ class InsuranceBookingFlowTest extends TestCase
             'destination' => 'Thailand',
             'trip_start_date' => $tripStart,
             'trip_end_date' => $tripEnd,
-            'passengers' => [['name' => 'Broke Traveller']],
+            'passengers' => [['name' => 'Broke Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()]],
         ])->json('data.id');
 
         $this->confirmViaWallet("/api/insurance/bookings/{$bookingId}/confirm", $bookingId)->assertStatus(402);
@@ -196,7 +196,7 @@ class InsuranceBookingFlowTest extends TestCase
             'destination' => 'Thailand',
             'trip_start_date' => $tripStart,
             'trip_end_date' => $tripEnd,
-            'passengers' => [['name' => 'Own Inventory Traveller']],
+            'passengers' => [['name' => 'Own Inventory Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()]],
         ])->json('data.id');
 
         $booking = Booking::withoutTenantScope()->findOrFail($bookingId);

@@ -46,6 +46,8 @@ python3 "$ROOT/tools/mobile-apps/patch_mobile_apps.py" "$TMP/out"
 python3 "$ROOT/tools/loyalty/patch_loyalty.py" "$TMP/out"
 # Service pages: one menu, phone stepper, landing page per service, hotel/bus cards, holiday hero.
 python3 "$ROOT/tools/service-pages/patch_service_pages.py" "$TMP/out"
+# Traveller rules: DOB limits per adult/child/infant, 6-month passport validity.
+python3 "$ROOT/tools/pax-rules/patch_pax_rules.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"

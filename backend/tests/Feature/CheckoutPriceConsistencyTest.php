@@ -79,7 +79,7 @@ class CheckoutPriceConsistencyTest extends TestCase
             'passengers' => [
                 ['first_name' => 'Asha', 'last_name' => 'Rao', 'passenger_type' => 'adult'],
                 ['first_name' => 'Ravi', 'last_name' => 'Rao', 'passenger_type' => 'adult'],
-                ['first_name' => 'Tara', 'last_name' => 'Rao', 'passenger_type' => 'infant'],
+                ['first_name' => 'Tara', 'last_name' => 'Rao', 'passenger_type' => 'infant', 'dob' => now()->subMonths(8)->toDateString()],
             ],
         ])->assertCreated();
 
