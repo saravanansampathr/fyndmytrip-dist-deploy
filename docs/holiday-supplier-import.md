@@ -45,6 +45,9 @@ A JSON array (or `{"packages": [...]}`) of:
 | `inclusions`, `exclusions`, `terms` | lists (or `|`-separated text) |
 | `itinerary` | `[{"day": 1, "title": "...", "description": "..."}]` — **our own words** |
 | `images`, `images_licensed` | photo URLs are only used when licensed; otherwise our destination art |
-| `source_url`, `valid_from`, `valid_to`, `status` | |
+| `valid_from`, `valid_to` | travel period |
+| `book_from`, `book_until` | booking (sale) window; the package is not listed after `book_until` |
+| `booking_cutoff_days` | each travel date / departure closes this many days before it |
+| `source_url`, `status` | |
 
 A feed with any bad row writes nothing and lists every problem.

@@ -214,6 +214,9 @@ class HolidayCatalogImporter
             'is_fixed_departure' => $item['is_fixed_departure'],
             'valid_from' => $item['valid_from'],
             'valid_to' => $item['valid_to'],
+            'book_from' => $item['book_from'],
+            'book_until' => $item['book_until'],
+            'booking_cutoff_days' => $item['booking_cutoff_days'],
             'currency' => $item['currency'],
             'inclusions' => $item['inclusions'],
             'exclusions' => $item['exclusions'],
@@ -526,6 +529,15 @@ class HolidayCatalogImporter
         if ($validFrom && $validTo && $validTo < $validFrom) {
             throw new \InvalidArgumentException("Package {$ref}: valid_to is before valid_from.");
         }
+        $bookFrom = $date($get('book_from'), "Package {$ref}: book_from");
+        $bookUntil = $date($get('book_until'), "Package {$ref}: book_until");
+        if ($bookFrom && $bookUntil && $bookUntil < $bookFrom) {
+            throw new \InvalidArgumentException("Package {$ref}: book_until is before book_from.");
+        }
+        $cutoff = $get('booking_cutoff_days');
+        if ($cutoff !== null && $cutoff !== '' && (! is_numeric($cutoff) || (int) $cutoff < 0 || (int) $cutoff > 365)) {
+            throw new \InvalidArgumentException("Package {$ref}: booking_cutoff_days must be 0 to 365.");
+        }
         $sourceUrl = $text($get('source_url'), 500);
         if ($sourceUrl && ! preg_match('~^https?://~i', $sourceUrl)) {
             $sourceUrl = null;
@@ -554,6 +566,9 @@ class HolidayCatalogImporter
             'is_fixed_departure' => filter_var($get('is_fixed_departure', $departures !== []), FILTER_VALIDATE_BOOLEAN),
             'valid_from' => $validFrom,
             'valid_to' => $validTo,
+            'book_from' => $bookFrom,
+            'book_until' => $bookUntil,
+            'booking_cutoff_days' => $cutoff === null || $cutoff === '' ? null : (int) $cutoff,
             'inclusions' => $list($get('inclusions', [])),
             'exclusions' => $list($get('exclusions', [])),
             'terms' => $list($get('terms', [])),

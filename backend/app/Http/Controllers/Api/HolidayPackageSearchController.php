@@ -41,6 +41,25 @@ class HolidayPackageSearchController extends Controller
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
             ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->string('q').'%'))
             ->when($request->filled('fixed_departure'), fn ($q) => $q->where('is_fixed_departure', $request->boolean('fixed_departure')))
+            // Packages whose booking window has closed are no longer listed.
+            ->where(fn ($q) => $q->whereNull('book_until')->orWhereDate('book_until', '>=', now()->toDateString()))
+            ->when($this->travelWindow($request), function ($q, array $w) {
+                [$from, $to] = $w;
+                // Fixed departures: a departure on sale between the dates.
+                // Other packages: travel period overlapping the dates.
+                $q->where(function ($q) use ($from, $to) {
+                    $q->where(function ($d) use ($from, $to) {
+                        $d->where('pricing_mode', HolidayPackage::PRICING_DEPARTURES)
+                            ->whereHas('rates', fn ($r) => $r->where('rate_type', \App\Domains\Holiday\Models\HolidayPackageRate::TYPE_DEPARTURE)
+                                ->where('is_active', true)->where('stop_sale', false)
+                                ->whereDate('start_date', '>=', $from)->whereDate('start_date', '<=', $to));
+                    })->orWhere(function ($o) use ($from, $to) {
+                        $o->where('pricing_mode', '!=', HolidayPackage::PRICING_DEPARTURES)
+                            ->where(fn ($v) => $v->whereNull('valid_from')->orWhereDate('valid_from', '<=', $to))
+                            ->where(fn ($v) => $v->whereNull('valid_to')->orWhereDate('valid_to', '>=', $from));
+                    });
+                });
+            })
             ->when($request->string('sort') === 'price_low', fn ($q) => $q->orderBy('sell_price'))
             ->when($request->string('sort') === 'price_high', fn ($q) => $q->orderByDesc('sell_price'))
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
@@ -49,7 +68,7 @@ class HolidayPackageSearchController extends Controller
             ->paginate($request->integer('per_page', 12));
 
         $packages->getCollection()->each(function (HolidayPackage $p) use ($request) {
-            $this->presentPrices($request, $p, withTiers: false);
+            $this->presentPrices($request, $p, withTiers: false, listing: true);
             $this->hideCost($request, $p);
         });
 
@@ -290,7 +309,33 @@ class HolidayPackageSearchController extends Controller
         return $lines;
     }
 
-    public function presentPrices(Request $request, HolidayPackage $package, bool $withTiers, bool $detail = false): void
+    /**
+     * Travel dates asked for in the search bar: travel_from / travel_to
+     * (Y-m-d), or month=Y-m. Null when none (or not valid).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    protected function travelWindow(Request $request): ?array
+    {
+        $ok = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false;
+        $month = $request->input('month');
+        if (is_string($month) && preg_match('/^(\d{4})-(\d{2})$/', $month, $m) && checkdate((int) $m[2], 1, (int) $m[1])) {
+            $first = \Carbon\Carbon::create((int) $m[1], (int) $m[2], 1);
+
+            return [max($first->toDateString(), now()->toDateString()), $first->copy()->endOfMonth()->toDateString()];
+        }
+        $from = $request->input('travel_from');
+        $to = $request->input('travel_to');
+        if (! $ok($from) && ! $ok($to)) {
+            return null;
+        }
+        $from = $ok($from) ? $from : now()->toDateString();
+        $to = $ok($to) ? $to : \Carbon\Carbon::parse($from)->addYears(2)->toDateString();
+
+        return $from <= $to ? [$from, $to] : [$to, $from];
+    }
+
+    public function presentPrices(Request $request, HolidayPackage $package, bool $withTiers, bool $detail = false, bool $listing = false): void
     {
         $user = $request->user();
         $tenant = $user?->tenant ?? $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
@@ -358,7 +403,20 @@ class HolidayPackageSearchController extends Controller
         if ($detail) {
             $package->setAttribute('price_calendar', $hasRates ? $pricing->calendar($package, $sell) : []);
             $package->setAttribute('departures', $pricing->departures($package, $sell));
+        } elseif ($listing && $package->pricing_mode === HolidayPackage::PRICING_DEPARTURES) {
+            // Result cards show the next few departures, like DMC listings.
+            $all = $pricing->departures($package, $sell, 60);
+            $open = array_values(array_filter($all, fn ($d) => $d['available']));
+            $package->setAttribute('next_departures', array_slice($open ?: $all, 0, 4));
+            $package->setAttribute('departure_count', count($open));
         }
+        $package->setAttribute('booking_window', [
+            'book_from' => $package->book_from?->toDateString(),
+            'book_until' => $package->book_until?->toDateString(),
+            'travel_from' => $package->valid_from?->toDateString(),
+            'travel_until' => $package->valid_to?->toDateString(),
+            'cutoff_days' => $package->booking_cutoff_days,
+        ]);
         $package->setAttribute('sell_price', $shownSell);
         if ($shownTiers !== null) {
             $package->setRelation('priceTiers', $shownTiers);

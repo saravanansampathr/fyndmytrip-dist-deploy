@@ -191,4 +191,47 @@ class HolidaySupplierImportTest extends TestCase
         // 2 x 47,190 (supplier 42,900 + our 10%) = 94,380, + agent 5% = 99,099.
         $this->assertSame('99099.00', number_format((float) $quote['total_amount'] - (float) $quote['tcs_amount'], 2, '.', ''));
     }
+
+    public function test_fixed_departures_search_by_dates_listing_and_booking_window(): void
+    {
+        $d1 = now()->addDays(10)->toDateString();
+        $d2 = now()->addDays(40)->toDateString();
+        $d3 = now()->addDays(75)->toDateString();
+        $this->run_([
+            $this->feed(['ref' => 'FD-1', 'name' => 'KL Fixed Departure', 'status' => 'active', 'booking_cutoff_days' => 15,
+                'departures' => [['date' => $d1, 'price' => 40000, 'seats' => 10], ['date' => $d2, 'price' => 41000, 'seats' => 3], ['date' => $d3, 'price' => 45000]]]),
+            $this->feed(['ref' => 'FD-2', 'name' => 'Any Day Bali', 'status' => 'active', 'valid_from' => now()->addDays(60)->toDateString(), 'valid_to' => now()->addDays(120)->toDateString()]),
+            $this->feed(['ref' => 'FD-3', 'name' => 'Closed Sale', 'status' => 'active', 'book_until' => now()->subDay()->toDateString()]),
+        ], ['share_on_platform_site' => true]);
+
+        $names = fn ($q) => collect($this->getJson('/api/packages?'.http_build_query($q))->assertOk()->json('data'))->pluck('name')->all();
+        // Booking window closed: not listed at all.
+        $this->assertNotContains('Closed Sale', $names([]));
+        // Dates around the 2nd departure: the fixed departure matches, Bali (travel from day 60) does not.
+        $this->assertSame(['KL Fixed Departure'], $names(['travel_from' => now()->addDays(35)->toDateString(), 'travel_to' => now()->addDays(45)->toDateString()]));
+        $this->assertEqualsCanonicalizing(['KL Fixed Departure', 'Any Day Bali'], $names(['travel_from' => now()->addDays(70)->toDateString(), 'travel_to' => now()->addDays(80)->toDateString()]));
+        $this->assertSame(['Any Day Bali'], $names(['travel_from' => now()->addDays(90)->toDateString(), 'travel_to' => now()->addDays(100)->toDateString()]));
+        $this->assertContains('KL Fixed Departure', $names(['month' => substr($d2, 0, 7)]));
+
+        $card = collect($this->getJson('/api/packages?fixed_departure=1')->json('data'))->firstWhere('name', 'KL Fixed Departure');
+        // Day-10 departure is inside the 15-day cut-off: closed, so the open ones lead.
+        $this->assertSame([$d2, $d3], array_column($card['next_departures'], 'date'));
+        $this->assertSame(2, $card['departure_count']);
+        $this->assertSame('filling_fast', $card['next_departures'][0]['status']);
+        $this->assertSame(now()->addDays(25)->toDateString(), $card['next_departures'][0]['book_by']);
+        $this->assertSame('45100.00', number_format((float) $card['next_departures'][0]['price'], 2, '.', ''));
+        $this->assertSame(15, $card['booking_window']['cutoff_days']);
+
+        $p = HolidayPackage::query()->where('supplier_package_ref', 'FD-1')->firstOrFail();
+        $detail = $this->getJson("/api/packages/{$p->slug}")->json('data.departures');
+        $this->assertSame('closed', $detail[0]['status']);
+        $this->assertFalse($detail[0]['available']);
+
+        $q = fn ($date) => $this->postJson("/api/packages/{$p->slug}/quote", ['travel_date' => $date, 'travelers' => [['occupancy_type' => 'adult_sharing']]])->assertOk()->json('data');
+        $this->assertStringContainsString('at least 15 days', $q($d1)['unavailable_reason']);
+        $this->assertTrue($q($d2)['available']);
+        $this->assertStringContainsString('fixed departure dates only', $q(now()->addDays(50)->toDateString())['unavailable_reason']);
+        $bali = HolidayPackage::query()->where('supplier_package_ref', 'FD-2')->firstOrFail();
+        $this->assertStringContainsString('travelled from', $this->postJson("/api/packages/{$bali->slug}/quote", ['travel_date' => now()->addDays(30)->toDateString(), 'travelers' => [['occupancy_type' => 'adult_sharing']]])->json('data.unavailable_reason'));
+    }
 }
