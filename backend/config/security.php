@@ -61,6 +61,12 @@ return [
     'captcha' => [
         'provider' => env('CAPTCHA_PROVIDER'), // turnstile | recaptcha | hcaptcha
         'secret' => env('CAPTCHA_SECRET'),
+        'site_key' => env('CAPTCHA_SITE_KEY'), // public key shown by the website / app
+        // Only for automated tests: a stand-in for the provider's verify URL.
+        'verify_url' => env('CAPTCHA_VERIFY_URL'),
+        // A solved check gives a "human pass" for this many minutes and requests.
+        'pass_minutes' => (int) env('CAPTCHA_PASS_MINUTES', 30),
+        'pass_requests' => (int) env('CAPTCHA_PASS_REQUESTS', 120),
         'min_score' => (float) env('CAPTCHA_MIN_SCORE', 0.5), // reCAPTCHA v3 only
     ],
 

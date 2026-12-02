@@ -145,6 +145,8 @@ class ApiPartnerCredentialController extends Controller
         }
 
         abort_if($tenant->id !== $user->tenant_id, 403, 'You cannot manage another tenant\'s API credentials.');
+        // API keys book and pay from the account's wallet: account admins only.
+        abort_unless(in_array($user->role, [\App\Models\User::ROLE_PARTNER_ADMIN, \App\Models\User::ROLE_AGENT], true), 403, 'Only the account admin can manage API keys.');
     }
 
     /** Route-model-bound {credential} could belong to any tenant — confirm it's actually this {tenant}'s before acting on it. */

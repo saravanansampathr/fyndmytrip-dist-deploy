@@ -57,6 +57,21 @@ class RefundService
             throw new InvalidArgumentException('Refund amount cannot exceed the booking total.');
         }
 
+        // Money back to a wallet or card can never be more than was actually
+        // paid for this booking and not yet refunded. Without this, a hold
+        // that was never paid (then cancelled or failed) could be "refunded"
+        // in full to a wallet: free money.
+        if (in_array($method, [RefundTransaction::METHOD_WALLET, RefundTransaction::METHOD_GATEWAY], true)) {
+            $refundable = $this->refundableAmount($booking);
+            if (BigDecimal::of($amount)->isGreaterThan($refundable)) {
+                \App\Support\Security\SecurityEvents::record('refund_over_paid', ['booking_id' => $booking->id, 'amount' => $amount, 'refundable' => (string) $refundable], $actingUser->id, $booking->tenant_id);
+
+                throw new InvalidArgumentException($refundable->isZero()
+                    ? 'Nothing was paid for this booking (or it has already been refunded), so there is nothing to refund.'
+                    : "Refund amount cannot exceed what was paid for this booking and not yet refunded ({$booking->currency} {$refundable}).");
+            }
+        }
+
         // Holidays and visas finish at 'confirmed' (there is no ticket), so a
         // paid one is cancelled first, exactly as the traveller's own
         // cancellation does, and then refunded.
@@ -117,6 +132,29 @@ class RefundService
 
             return $refund->fresh();
         });
+    }
+
+    /**
+     * What was paid for the booking (wallet debits + successful card/UPI
+     * payments) less refunds already made or in progress.
+     */
+    public function refundableAmount(Booking $booking): BigDecimal
+    {
+        $walletPaid = (string) WalletLedgerEntry::query()
+            ->where('reference_type', WalletLedgerEntry::REF_BOOKING_PAYMENT)->where('reference_id', $booking->id)
+            ->where('entry_type', WalletLedgerEntry::DEBIT)->sum('amount');
+        $walletReturned = (string) WalletLedgerEntry::query()
+            ->where('reference_type', WalletLedgerEntry::REF_BOOKING_PAYMENT)->where('reference_id', $booking->id)
+            ->where('entry_type', WalletLedgerEntry::CREDIT)->sum('amount');
+        $cardPaid = (string) \App\Domains\Payments\Models\PaymentTransaction::withoutTenantScope()
+            ->where('booking_id', $booking->id)->where('status', \App\Domains\Payments\Models\PaymentTransaction::STATUS_SUCCESS)->sum('amount');
+        $refunded = (string) RefundTransaction::query()->withoutGlobalScopes()->where('booking_id', $booking->id)
+            ->whereIn('status', [RefundTransaction::STATUS_PROCESSING, RefundTransaction::STATUS_COMPLETED])
+            ->where('method', '!=', RefundTransaction::METHOD_BANK_TRANSFER)->sum('requested_amount');
+
+        $left = BigDecimal::of($walletPaid ?: '0')->minus($walletReturned ?: '0')->plus($cardPaid ?: '0')->minus($refunded ?: '0');
+
+        return $left->isNegative() ? BigDecimal::zero()->toScale(2) : $left->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
     }
 
     /**

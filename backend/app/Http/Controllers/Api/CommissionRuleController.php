@@ -43,6 +43,7 @@ class CommissionRuleController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        $this->authorizeWrite($user);
         $data = $this->validated($request, $user);
 
         $rule = CommissionRule::withoutTenantScope()->create($data);
@@ -53,6 +54,7 @@ class CommissionRuleController extends Controller
     public function update(Request $request, CommissionRule $commissionRule)
     {
         $user = $request->user();
+        $this->authorizeWrite($user);
         $this->authorizeAccess($user, $commissionRule);
 
         $data = $this->validated($request, $user, $commissionRule);
@@ -72,11 +74,23 @@ class CommissionRuleController extends Controller
     public function destroy(Request $request, CommissionRule $commissionRule)
     {
         $user = $request->user();
+        $this->authorizeWrite($user);
         $this->authorizeAccess($user, $commissionRule);
 
         $commissionRule->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Commission is credited to the agent's wallet as spendable money that
+     * FyndMyTrip funds (nothing is taken from the partner who set the rule),
+     * so only FyndMyTrip staff create, change or delete rules. A partner
+     * could otherwise pay its own agents 100% of every booking.
+     */
+    protected function authorizeWrite($user): void
+    {
+        abort_unless($user->isPlatformStaff(), 403, 'Commission rules are set by the FyndMyTrip team.');
     }
 
     protected function authorizeAccess($user, CommissionRule $rule): void

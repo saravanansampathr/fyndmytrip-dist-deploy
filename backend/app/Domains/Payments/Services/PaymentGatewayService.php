@@ -55,6 +55,17 @@ class PaymentGatewayService
             ->where('status', PaymentTransaction::STATUS_INITIATED)
             ->first();
 
+        if ($existing && $existing->gateway_order_id && ! $this->sameSplit($existing, $amount, $walletAmount)) {
+            // The gateway's payment page was already opened for a different
+            // amount. Keep that payment as it was (so a late payment on it
+            // still shows up for staff as "paid but not booked") and start
+            // a new one, so the old, smaller order can never pay this one.
+            $raw = $existing->raw_gateway_response ?? [];
+            $raw['superseded'] = ['at' => now()->toIso8601String(), 'new_amount' => $amount, 'new_wallet_amount' => $walletAmount];
+            $existing->update(['status' => PaymentTransaction::STATUS_FAILED, 'raw_gateway_response' => $raw]);
+            $existing = null;
+        }
+
         if ($existing) {
             $existing->update([
                 'amount' => $amount,
@@ -95,6 +106,12 @@ class PaymentGatewayService
         if ($current !== null && $current !== PaymentTransaction::STATUS_INITIATED) {
             throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('This payment has already been processed.');
         }
+
+        // The payment must still cover what the booking costs now. Add-ons,
+        // a coupon or loyalty points changed after the payment was set up
+        // (or a payment page opened for a smaller amount) would otherwise
+        // confirm the booking for less than its price.
+        $this->assertCoversBooking($transaction->fresh() ?? $transaction);
 
         $client = app(GatewayClient::class);
         $own = null;
@@ -265,6 +282,34 @@ class PaymentGatewayService
             'charge_currency' => $charge['currency'],
             'charge_amount' => $charge['amount'],
         ];
+    }
+
+    /** Same amounts as the pending payment (card part without markup, wallet part)? */
+    protected function sameSplit(PaymentTransaction $txn, string $amount, string $walletAmount): bool
+    {
+        return \Brick\Math\BigDecimal::of($this->baseAmount($txn))->isEqualTo(\Brick\Math\BigDecimal::of($amount)->toScale(2, \Brick\Math\RoundingMode::HALF_UP))
+            && \Brick\Math\BigDecimal::of((string) ($txn->wallet_amount ?? '0'))->isEqualTo(\Brick\Math\BigDecimal::of($walletAmount)->toScale(2, \Brick\Math\RoundingMode::HALF_UP));
+    }
+
+    /**
+     * Refuses to settle a payment whose card + wallet parts no longer add
+     * up to the booking's price (international card markup aside).
+     *
+     * @throws \App\Domains\Payments\Exceptions\PaymentNotVerifiedException
+     */
+    public function assertCoversBooking(PaymentTransaction $transaction): void
+    {
+        $booking = Booking::withoutTenantScope()->find($transaction->booking_id);
+        if (! $booking) {
+            return; // wallet top-up and other payments without a booking
+        }
+        $due = \Brick\Math\BigDecimal::of(CardFeeService::totalWithoutFee($booking))->minus((string) ($transaction->wallet_amount ?? '0'));
+        $paying = \Brick\Math\BigDecimal::of($this->baseAmount($transaction));
+        if ($paying->minus($due)->abs()->isGreaterThan('0.01')) {
+            \App\Support\Security\SecurityEvents::record('pay_amount_mismatch', ['booking_id' => $booking->id, 'due' => (string) $due, 'paying' => (string) $paying], request()?->user()?->id, $booking->tenant_id);
+
+            throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('The booking price changed after the payment was set up. Please go back to the booking and pay again; if your card was charged for the old amount it will be refunded.');
+        }
     }
 
     /** The pending payment's amount without any international card markup on it. */

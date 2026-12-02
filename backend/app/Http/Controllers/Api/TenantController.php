@@ -22,6 +22,9 @@ class TenantController extends Controller
     {
         $user = $request->user();
         $parentId = $request->integer('parent_id') ?: $user->tenant_id;
+        // Anyone but platform staff only browses their own branch.
+        abort_unless($user->isPlatformStaff() || in_array((int) $parentId, $this->ownBranch($user), true), 403, 'That account is outside your own.');
+        abort_if($user->role === \App\Models\User::ROLE_CUSTOMER, 403);
 
         // Tenant itself carries no BelongsToTenant/TenantScope (it's the
         // hierarchy root, not a scoped row), so there is no tenant scope to
@@ -36,7 +39,19 @@ class TenantController extends Controller
 
     public function show(Request $request, Tenant $tenant)
     {
+        $user = $request->user();
+        abort_unless($user->isPlatformStaff() || in_array((int) $tenant->id, $this->ownBranch($user), true), 403, 'That account is outside your own.');
+        abort_if($user->role === \App\Models\User::ROLE_CUSTOMER, 403);
+
         return new TenantResource($tenant);
+    }
+
+    /** @return int[] the user's own account and every account below it */
+    protected function ownBranch($user): array
+    {
+        $own = $user->tenant_id ? Tenant::query()->find($user->tenant_id) : null;
+
+        return $own ? array_map('intval', $this->tenantService->getDescendantIdsRobust($own)) : [];
     }
 
     /**

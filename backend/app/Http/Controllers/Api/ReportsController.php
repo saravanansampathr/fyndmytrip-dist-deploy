@@ -344,6 +344,15 @@ class ReportsController extends Controller
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
 
+        // Marking a paid booking cancelled here does not cancel it with the
+        // airline/hotel, and a cancelled booking can then be refunded: the
+        // traveller would keep the ticket and get the money back. Partners
+        // and agents cancel paid bookings through the normal cancellation
+        // (My Trips / partner API), which goes to the supplier first.
+        abort_if(! $user->isPlatformStaff() && $data['to_status'] !== Booking::STATUS_TICKETED
+            && in_array($bookingModel->status, [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED], true),
+            403, 'Paid bookings are cancelled through My Trips (which cancels with the supplier), or by the FyndMyTrip team.');
+
         if ($data['to_status'] === Booking::STATUS_TICKETED && ! empty($data['ticket_numbers'])) {
             $bookingModel->update([
                 'metadata' => array_merge($bookingModel->metadata ?? [], ['ticket_numbers' => $data['ticket_numbers']]),
@@ -425,6 +434,18 @@ class ReportsController extends Controller
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
+
+        // A wallet refund creates spendable money, and a card refund on our
+        // gateway pays out of FyndMyTrip's account: only FyndMyTrip staff
+        // make those. A partner may refund a card payment its own gateway
+        // took, or record a bank transfer it paid itself.
+        if (! $user->isPlatformStaff()) {
+            abort_if($data['method'] === RefundTransaction::METHOD_WALLET, 403, 'Wallet refunds are made by the FyndMyTrip team. Cancel the booking from My Trips, or raise a support ticket.');
+            abort_if($data['method'] === RefundTransaction::METHOD_GATEWAY && ! \App\Domains\Payments\Models\PaymentTransaction::withoutTenantScope()
+                ->where('booking_id', $bookingModel->id)->where('status', \App\Domains\Payments\Models\PaymentTransaction::STATUS_SUCCESS)
+                ->where('collected_by', \App\Domains\Payments\Services\GatewaySettlementService::BY_PARTNER)->exists(),
+                403, 'This booking was paid through the FyndMyTrip gateway, so the FyndMyTrip team makes the refund.');
+        }
 
         try {
             $this->refundService->initiate($bookingModel, $user, $data['method'], (string) $data['amount'], $data);

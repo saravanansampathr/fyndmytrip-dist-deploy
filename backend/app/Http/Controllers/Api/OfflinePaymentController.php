@@ -170,6 +170,15 @@ class OfflinePaymentController extends Controller
         $offlinePayment = OfflinePaymentRequest::withoutTenantScope()->findOrFail($id);
         $this->assertWithinReviewScope($request, $user, $offlinePayment);
 
+        // Approving puts real spending money in a wallet, and wallet money
+        // buys tickets that FyndMyTrip pays the airline/hotel for. So only
+        // FyndMyTrip's own finance team (who can see the money arrive in
+        // our bank) approves, and nobody ever approves their own request.
+        // A partner or agent with the review right could otherwise submit
+        // a deposit for itself (or its agents) and approve it: free money.
+        abort_if((int) $offlinePayment->requested_by_user_id === (int) $user->id, 403, 'You cannot review your own payment request.');
+        abort_unless($user->isPlatformStaff(), 403, 'Offline payments are verified and approved by the FyndMyTrip finance team.');
+
         return $offlinePayment;
     }
 

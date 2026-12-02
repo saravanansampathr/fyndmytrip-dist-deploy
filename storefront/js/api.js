@@ -33,11 +33,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(method, path, body, { raw = false } = {}) {
+// Bot check (js/bot-check.js): searches, sign-in, leads and guest bookings
+// carry a human pass; a 422 with bot_check asks for the check once more.
+const BOT = window.FMTBot;
+if (BOT && !PREVIEW) BOT.init(API_BASE);
+
+export async function api(method, path, body, opts = {}) {
   if (PREVIEW) { const r = previewApi(method, path); if (r !== undefined) return r; }
+  const { raw = false, retried = false } = opts;
   let url = API_BASE + path;
   const headers = { Accept: 'application/json', 'X-Storefront-Host': cfg.storefrontHost || location.host };
   if (auth.token && !PREVIEW) headers.Authorization = 'Bearer ' + auth.token;
+  if (BOT && !PREVIEW) Object.assign(headers, BOT.headers());
   const init = { method, headers };
   if (body && method === 'GET') {
     const qs = new URLSearchParams(Object.entries(body).filter(([, v]) => v !== '' && v != null)).toString();
@@ -53,6 +60,9 @@ export async function api(method, path, body, { raw = false } = {}) {
   try { json = text ? JSON.parse(text) : null; } catch { json = { message: text.slice(0, 200) }; }
   // An expired session, or a guest session used outside its booking.
   if (res.status === 401 && auth.token) auth.clear();
+  if (BOT && !retried && BOT.isBotCheck(res.status, json) && await BOT.refresh()) {
+    return api(method, path, body, { ...opts, retried: true });
+  }
   if (!res.ok) throw new ApiError(res.status, json);
   return json;
 }

@@ -388,7 +388,7 @@ class SecurityHardeningTest extends TestCase
         // API guard, or be on the short public list below. A new route that
         // forgets its guard fails here.
         $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
-            'api/partner/v1/openapi.json', 'api/partner/v1/docs'];
+            'api/partner/v1/openapi.json', 'api/partner/v1/docs', 'api/bot-check', 'api/bot-check/widget'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

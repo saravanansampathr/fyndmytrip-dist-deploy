@@ -26,6 +26,17 @@ class ResolveTenant
         $user = $request->user();
 
         if ($user) {
+            // A suspended or deactivated login stops working at once, even
+            // with a token issued before (or an API token that was missed).
+            if ($user->status !== User::STATUS_ACTIVE) {
+                $token = $user->currentAccessToken();
+                if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+                    $token->delete();
+                }
+
+                return response()->json(['message' => 'This account is not active.'], 401);
+            }
+
             $tenant = $user->tenant;
 
             // The phone app only works with its own brand's accounts (see

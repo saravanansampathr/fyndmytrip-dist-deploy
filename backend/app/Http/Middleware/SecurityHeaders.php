@@ -29,7 +29,8 @@ class SecurityHeaders
         }
 
         $type = (string) $h->get('Content-Type');
-        if ($type === '' || str_contains($type, 'json') || str_contains($type, 'text/html')) {
+        // A page that sets its own policy (the app's bot-check page) keeps it.
+        if (! $h->has('Content-Security-Policy') && ($type === '' || str_contains($type, 'json') || str_contains($type, 'text/html'))) {
             $h->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         }
 

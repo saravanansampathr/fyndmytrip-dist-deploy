@@ -167,7 +167,8 @@ class MarkupTargetingTest extends TestCase
         $this->rule($master, ['applies_to_role' => MarkupRule::ROLE_SUB_AGENT, 'value' => '6']);
         $this->rule($agent, ['applies_to_role' => MarkupRule::ROLE_SUB_AGENT, 'value' => '15', 'user_id' => $sub->id]);
 
-        $this->assertSame('60.00', $this->price($agent, $sub));
+        // The agent's 15% is capped at Master's 6%, plus Master's own 6%.
+        $this->assertSame('120.00', $this->price($agent, $sub));
     }
 
     public function test_a_tenants_own_specific_rule_may_exceed_its_own_general_rule(): void

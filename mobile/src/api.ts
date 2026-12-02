@@ -1,6 +1,7 @@
 // Thin client for the FyndMyTrip API, the same calls the website storefront
 // makes (storefront/js/api.js).
 import { API_BASE, STOREFRONT_HOST } from './config';
+import { botHeaders, isBotCheck, refreshPass } from './botPass';
 
 export type User = { id: number; name: string; email?: string | null; phone?: string | null; role?: string; is_guest?: boolean };
 
@@ -22,7 +23,7 @@ export class ApiError extends Error {
 export function apiHeaders(): Record<string, string> {
   const h: Record<string, string> = { Accept: 'application/json', 'X-Storefront-Host': STOREFRONT_HOST, 'X-Client': 'fyndmytrip-app' };
   if (token) h.Authorization = 'Bearer ' + token;
-  return h;
+  return { ...h, ...botHeaders() };
 }
 
 export function apiUrl(path: string, query?: Record<string, any>) {
@@ -34,7 +35,7 @@ export function apiUrl(path: string, query?: Record<string, any>) {
   return url;
 }
 
-export async function api<T = any>(method: string, path: string, body?: Record<string, any> | null): Promise<T> {
+export async function api<T = any>(method: string, path: string, body?: Record<string, any> | null, retried = false): Promise<T> {
   const headers = apiHeaders();
   const init: RequestInit = { method, headers };
   let url = API_BASE + path;
@@ -47,6 +48,8 @@ export async function api<T = any>(method: string, path: string, body?: Record<s
   try { json = text ? JSON.parse(text) : null; } catch { json = { message: text.slice(0, 200) }; }
   // An expired session, or a guest session used outside its own booking.
   if (res.status === 401 && token) onUnauthorized?.();
+  // The bot check (botPass.ts): show it once and try again.
+  if (!retried && isBotCheck(res.status, json) && await refreshPass()) return api<T>(method, path, body, true);
   if (!res.ok) throw new ApiError(res.status, json);
   return json as T;
 }

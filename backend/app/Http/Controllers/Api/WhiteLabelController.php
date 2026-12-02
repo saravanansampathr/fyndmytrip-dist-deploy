@@ -380,5 +380,8 @@ class WhiteLabelController extends Controller
         }
 
         abort_if($tenant->id !== $user->tenant_id, 403, 'You cannot manage another tenant\'s white-label profile.');
+        // Same account is not enough: the site's travellers and front-desk
+        // logins share it. Only the partner's admin changes domain/branding.
+        abort_unless($user->role === \App\Models\User::ROLE_PARTNER_ADMIN, 403, 'Only the partner admin can change the website profile.');
     }
 }
