@@ -13,8 +13,11 @@ use Symfony\Component\HttpFoundation\Response;
  * until CAPTCHA_PROVIDER and CAPTCHA_SECRET are set in .env; then the
  * website must send the widget's token as "captcha_token" (or the
  * X-Captcha-Token header). Supports Cloudflare Turnstile, Google
- * reCAPTCHA (v2/v3) and hCaptcha. Partner API and mobile-app calls with a
- * signed-in token are not challenged.
+ * reCAPTCHA (v2/v3) and hCaptcha. Only routes that carry this middleware
+ * are checked (public forms); the partner API does not. The phone app
+ * cannot show the widget, so once this is switched on the app's sign-up and
+ * forgot-password calls are refused too, until the app gets its own check
+ * (Play Integrity / App Attest). See docs/security/GO_LIVE_AUDIT_2026-12.md.
  */
 class VerifyCaptcha
 {

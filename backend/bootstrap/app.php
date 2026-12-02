@@ -36,7 +36,14 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RestrictGuestCheckoutSessions::class,
             // Customers only ever see and pay for their own bookings.
             \App\Http\Middleware\ProtectCustomerBookings::class,
+            // Traveller logins only reach traveller pages (deny by default).
+            \App\Http\Middleware\RestrictCustomerSessions::class,
         ]);
+        // Refuse guests and travellers before route limits and id lookups, so a
+        // back-office page answers 403 whether the record exists or not.
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\AuditForbiddenResponses::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictGuestCheckoutSessions::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictCustomerSessions::class);
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,

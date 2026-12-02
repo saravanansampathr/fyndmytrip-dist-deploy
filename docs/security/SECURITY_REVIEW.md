@@ -57,3 +57,7 @@ No database migration. Deploy API files, then `php artisan config:clear && php a
 ## 5. Next hardening steps (not in this change)
 
 1. ~~Laravel 12 upgrade (H-1)~~ done. 2. Gateway-funded wallet top-up (replaces C-1's interim block). 3. Per-tenant API usage dashboards and anomaly alerts. 4. Content-Security-Policy on the portal/storefront once the new UI lists its script sources (GA, GTM, Meta, Razorpay, Stripe). 5. Annual external penetration test before scaling white-label/API sales; consider a public `security.txt` and responsible-disclosure email.
+
+## 6. December 2026 go-live audit
+
+A second pass over money flows and page access (travellers reaching the back office, stale payment orders, self-approved offline deposits, refunds of unpaid bookings, self-set cashback/commission) is in [GO_LIVE_AUDIT_2026-12.md](GO_LIVE_AUDIT_2026-12.md).

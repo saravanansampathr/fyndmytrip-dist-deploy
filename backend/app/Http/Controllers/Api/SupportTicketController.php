@@ -41,6 +41,9 @@ class SupportTicketController extends Controller
 
         $query = SupportTicket::query()
             ->when($tenantIds !== null, fn ($q) => $q->whereIn('tenant_id', $tenantIds))
+            // A traveller shares the site's account with every other
+            // traveller: they only ever see the tickets they raised.
+            ->when($user->role === User::ROLE_CUSTOMER, fn ($q) => $q->where('raised_by_user_id', $user->id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
             ->when($request->filled('assigned_to_user_id'), fn ($q) => $q->where('assigned_to_user_id', $request->integer('assigned_to_user_id')))
@@ -81,6 +84,7 @@ class SupportTicketController extends Controller
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($booking->tenant_id, $tenantIds, true), 403, 'That booking is outside your scope.');
+        abort_if($user->role === User::ROLE_CUSTOMER && (int) $booking->created_by_user_id !== (int) $user->id, 403, 'That booking is not under your account.');
 
         $ticket = SupportTicket::create([
             'tenant_id' => $booking->tenant_id,
@@ -209,6 +213,7 @@ class SupportTicketController extends Controller
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($ticketModel->tenant_id, $tenantIds, true), 403, 'That ticket is outside your scope.');
+        abort_if($user->role === User::ROLE_CUSTOMER && (int) $ticketModel->raised_by_user_id !== (int) $user->id, 403, 'That ticket is not under your account.');
 
         return $ticketModel;
     }

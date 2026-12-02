@@ -38,6 +38,7 @@ class CashbackRuleController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        $this->authorizeWrite($user);
         $data = $this->validated($request, $user);
 
         $rule = CashbackRule::query()->create($data);
@@ -66,8 +67,19 @@ class CashbackRuleController extends Controller
         return response()->json(null, 204);
     }
 
+    /**
+     * Cashback is credited to wallets as spendable money that FyndMyTrip
+     * funds, so only FyndMyTrip staff create or change rules. (Any agent or
+     * partner login could otherwise give itself 100% back on its bookings.)
+     */
+    protected function authorizeWrite($user): void
+    {
+        abort_unless($user->isPlatformStaff(), 403, 'Cashback rules are set by the FyndMyTrip team.');
+    }
+
     protected function authorizeAccess($user, CashbackRule $rule): void
     {
+        $this->authorizeWrite($user);
         if ($user->isPlatformStaff()) {
             return;
         }
@@ -91,7 +103,7 @@ class CashbackRuleController extends Controller
             'min_duration_days' => ['nullable', 'integer', 'min:0'],
             'max_duration_days' => ['nullable', 'integer', 'min:0', 'gte:min_duration_days'],
             'calc_type' => ['required', 'in:flat,percentage'],
-            'value' => ['required', 'numeric', 'gt:0'],
+            'value' => ['required', 'numeric', 'gt:0', 'max:10000000', \Illuminate\Validation\Rule::when($request->input('calc_type') === 'percentage', ['max:100'])],
             'max_cashback_amount' => ['nullable', 'numeric', 'gt:0'],
             'priority' => ['nullable', 'integer', 'min:1', 'max:255'],
             'status' => ['nullable', 'in:draft,active,paused,expired'],

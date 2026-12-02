@@ -75,6 +75,12 @@ class OfflinePaymentService
         abort_unless($request->isPending(), 422, 'This request has already been reviewed.');
 
         return DB::transaction(function () use ($request, $reviewer) {
+            // Two approvals at the same moment (double click, two staff)
+            // must not credit the wallet twice: lock the request and check again.
+            $locked = OfflinePaymentRequest::withoutTenantScope()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->isPending(), 422, 'This request has already been reviewed.');
+            $request->setRawAttributes($locked->getAttributes(), true);
+
             $wallet = Wallet::withoutTenantScope()->lockForUpdate()->findOrFail($request->wallet_id);
 
             $entry = $this->walletService->credit(
@@ -100,6 +106,11 @@ class OfflinePaymentService
     public function reject(OfflinePaymentRequest $request, User $reviewer, string $reason): OfflinePaymentRequest
     {
         abort_unless($request->isPending(), 422, 'This request has already been reviewed.');
+
+        $updated = OfflinePaymentRequest::withoutTenantScope()->whereKey($request->id)
+            ->where('status', OfflinePaymentRequest::STATUS_PENDING)
+            ->update(['status' => OfflinePaymentRequest::STATUS_REJECTED]);
+        abort_unless($updated === 1, 422, 'This request has already been reviewed.');
 
         $request->update([
             'status' => OfflinePaymentRequest::STATUS_REJECTED,

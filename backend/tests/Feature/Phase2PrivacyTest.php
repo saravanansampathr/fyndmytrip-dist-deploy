@@ -76,6 +76,7 @@ class Phase2PrivacyTest extends TestCase
         $this->assertNull($booking->passengers()->first()->passport_number);
         $this->assertNotNull(Booking::withoutTenantScope()->find($booking->id), 'bookings are kept for tax records');
         $this->assertSame(0, $u->tokens()->count());
+        $this->app['auth']->forgetGuards(); // sign-in comes from a fresh browser, not the erased session
         $this->postJson('/api/auth/login', ['email' => 'c@example.com', 'password' => 'password'])->assertStatus(422);
     }
 

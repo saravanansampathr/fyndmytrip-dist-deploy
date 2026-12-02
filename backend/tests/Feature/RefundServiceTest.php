@@ -7,6 +7,8 @@ use App\Domains\Booking\Models\RefundTransaction;
 use App\Domains\Booking\Services\RefundService;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Wallet\Models\Wallet;
+use App\Domains\Wallet\Models\WalletLedgerEntry;
+use App\Domains\Wallet\Services\WalletService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
@@ -30,7 +32,7 @@ class RefundServiceTest extends TestCase
 
     protected function makeBooking(Tenant $tenant, User $customer, array $attributes = []): Booking
     {
-        return Booking::create(array_merge([
+        $booking = Booking::create(array_merge([
             'tenant_id' => $tenant->id,
             'created_by_user_id' => $customer->id,
             'module' => Booking::MODULE_FLIGHT,
@@ -40,6 +42,15 @@ class RefundServiceTest extends TestCase
             'status' => Booking::STATUS_TICKETED,
             'travel_date_start' => now()->addDays(10)->toDateString(),
         ], $attributes));
+
+        // The traveller paid for it from their wallet: a refund can never be
+        // more than was paid (RefundService::refundableAmount()).
+        $wallet = $this->walletFor($customer);
+        $wallets = app(WalletService::class);
+        $wallets->credit($wallet, '1000.00', WalletLedgerEntry::REF_TOPUP);
+        $wallets->debit($wallet, '1000.00', WalletLedgerEntry::REF_BOOKING_PAYMENT, $booking->id, 'test payment');
+
+        return $booking;
     }
 
     public function test_wallet_refund_completes_instantly_and_credits_the_customers_wallet(): void

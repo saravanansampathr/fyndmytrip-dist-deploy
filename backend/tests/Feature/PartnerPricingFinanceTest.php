@@ -107,15 +107,18 @@ class PartnerPricingFinanceTest extends TestCase
         $this->assertSame('11.50', $svc->computeAmount($svc->bestRuleFor($other, $agencyA), $other));
     }
 
-    public function test_commission_rule_can_only_target_an_account_below_its_owner(): void
+    public function test_partners_cannot_set_commission_rules_which_fyndmytrip_pays(): void
     {
         $wl = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL);
         $other = $this->createChildTenant($this->master, Tenant::TYPE_AGENT);
         $wlAdmin = $this->createUserForTenant($wl, User::ROLE_PARTNER_ADMIN);
         Sanctum::actingAs($wlAdmin, ['*']);
 
+        // Commission is paid out of FyndMyTrip's margin, so only FyndMyTrip
+        // staff set it (2026-12 go-live audit); before, a partner could
+        // only be stopped from targeting accounts outside its branch.
         $this->postJson('/api/commission-rules', ['rule_type' => 'percentage', 'percentage' => 2, 'applies_to_type' => 'agent', 'target_tenant_id' => $other->id])
-            ->assertStatus(422);
+            ->assertForbidden();
     }
 
     /* ---------------- partner's own markup ---------------- */
