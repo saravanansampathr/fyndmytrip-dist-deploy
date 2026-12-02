@@ -133,7 +133,8 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     const v = await reviewValues(box);
     check('insurance: PDF passport read', v.passport_number === uae.passport_number && v.dob === uae.dob, JSON.stringify(v));
     await box.locator('[data-fpp-confirm]').click(); await box.locator('[data-fpp-done]').waitFor();
-    const f = { dob: await p.inputValue('[data-testid=ins-dob-0]'), no: await p.inputValue('[data-testid=ins-passport_number-0]'), exp: await p.inputValue('[data-testid=ins-passport_expiry_date-0]'), name: await p.inputValue('#passenger-name-0') };
+    // The traveller-rules boxes (DOB, passport number, expiry) are the ones the upload fills.
+    const f = { dob: await p.inputValue('#ins-dob-0'), no: await p.inputValue('#ins-passport-0'), exp: await p.inputValue('#ins-passport-expiry-0'), name: await p.inputValue('#passenger-name-0') };
     check('insurance: details filled (name, DOB, passport, expiry)', f.dob === uae.dob && f.no === uae.passport_number && f.exp === uae.passport_expiry_date && f.name === `${uae.first_name} ${uae.last_name}`, JSON.stringify(f));
     await p.screenshot({ path: path.join(OUT, '04-insurance.png'), fullPage: true });
     const email = p.locator('#contact_email'); if (await email.count()) await email.fill('e2e@example.com');
@@ -158,7 +159,7 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     await box.locator('[data-fpp-confirm]').click(); await box.locator('[data-fpp-done]').waitFor();
     const name = await p.inputValue('input[placeholder="Full name (as on passport)"]'), no = await p.inputValue('input[placeholder="Passport no."]');
     check('visa: name and passport number filled', name === `${uk.first_name} ${uk.last_name}` && no === uk.passport_number, `${name} / ${no}`);
-    check('visa: passport validity shown', /Passport valid until/.test(await p.locator('[data-testid=visa-pp-0]').innerText().catch(() => '')));
+    check('visa: DOB and passport dates filled in the applicant boxes', (await p.inputValue('input[aria-label="Applicant 1 Date of birth"]')) === uk.dob && (await p.inputValue('input[aria-label="Applicant 1 Passport expiry *"]')) === uk.passport_expiry_date);
     await p.screenshot({ path: path.join(OUT, '05-visa.png'), fullPage: true });
     await click(p, /Continue to payment/);
     const a = apps.at(-1)?.applicants?.[0] || {};
