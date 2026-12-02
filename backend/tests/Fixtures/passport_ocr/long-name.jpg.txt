@@ -1,0 +1,26 @@
+
+REPUBLIC OF THE PHILIPPINES
+PASSPORT / PASSEPORT
+
+Type / Type Date of birth / Date de naissance
+P 29 FEB 1988
+
+Country code / Code du pays Sex / Sexe
+
+PHL BE
+
+Passport No. / No du passeport Place of birth / Lieu de naissance
+P1234567A CAPITAL CITY
+
+Surname / Nom Date of issue / Date de délivrance
+DELA CRUZ SANTOS 10 JAN 2025
+
+Given names / Prénoms Date of expiry / Date d'expiration
+MARIA ISABELLA ROSARIO CONCEPCION9 JAN 2035
+
+Nationality / Nationalité Authority / Autorité
+
+FILIPINO MINISTRY OF FOREIGN AFFAIRS
+
+P<PHLDELA<CRUZ<SANTOS<<MARIA<ISABELLA<ROSARI
+P1234567A1PHL8802299F3501092<<<<<<<<<<<<<<<6

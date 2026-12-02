@@ -254,7 +254,8 @@ class FlightBookingController extends Controller
                     'flight_number' => $item['flight_number'] ?? ($item['segments'][0]['flight_number'] ?? null),
                 ]);
 
-                return array_merge($item, $pricing);
+                // is_international lets the booking forms offer the passport upload.
+                return array_merge($item, $pricing, ['is_international' => $legIsInternational]);
             }, $offers);
 
             // Supplier routing: the same product from several suppliers is
@@ -424,6 +425,9 @@ class FlightBookingController extends Controller
             'passengers.*.passport_issue_date' => ['nullable', 'date'],
             'passengers.*.passport_expiry_date' => ['nullable', 'date'],
             'passengers.*.passport_country' => ['nullable', 'string', 'size:2'],
+            'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
+            // Optional passport upload (PassportScanController), linked below.
+            'passengers.*.passport_scan_id' => ['nullable', 'uuid'],
         ]);
 
         // International trips need each traveller's passport: number,
@@ -561,6 +565,7 @@ class FlightBookingController extends Controller
                 'passenger_type' => $passenger['passenger_type'] ?? BookingPassenger::TYPE_ADULT,
             ]);
         }
+        app(\App\Domains\Travellers\Services\PassportScanService::class)->attachToBooking($booking, $data['passengers'], $user);
 
         $sequence = 1;
         foreach ($data['legs'] as $legIndex => $leg) {

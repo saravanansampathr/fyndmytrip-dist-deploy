@@ -26,7 +26,23 @@ export type Service = {
   bookPath?: (o: any, guest: boolean) => string;
   hold: (o: any, q: any, pax: any[], extra: any) => Record<string, any>;
   perTraveller?: boolean;
+  /** Optional passport upload (international flights, insurance abroad, visas). */
+  passport?: PassportSpec;
 };
+export type PassportSpec = {
+  when: (o: any, q: any) => boolean;
+  date: (q: any) => string | undefined;
+  optional?: boolean;
+  fields: TravellerField[];
+  hidden: string[];
+  fill: (f: Record<string, string>, scan: any) => Record<string, string>;
+};
+
+/** Is this destination outside India? (insurance and other free-text destinations) */
+export const abroad = (dest?: string) => !!dest && !/^\s*(india|domestic|within india)\b/i.test(String(dest));
+// Drops empty values so optional traveller fields are simply left out.
+const clean = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, ['passport_number', 'document_number'].includes(k) ? String(v).toUpperCase() : v]));
+const nm = (f: Record<string, string>) => [f.first_name, f.last_name].filter(Boolean).join(' ');
 
 export const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const hm = (iso?: string) => (iso || '').slice(11, 16);
@@ -59,7 +75,13 @@ export const SERVICES: Record<string, Service> = {
     times: (o) => { const s = o.segments[0], e = o.segments[o.segments.length - 1]; return { from: s.origin, to: e.destination, dep: hm(s.departure_at), arr: hm(e.arrival_at), dur: dur(o.duration_minutes) }; },
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
     traveller: [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']]],
-    hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax }),
+    passport: {
+      when: (o) => !!o.is_international, date: (q) => q.departure_date,
+      fields: [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']],
+      hidden: ['document_type', 'passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
+      fill: (f, s) => ({ first_name: f.first_name, last_name: f.last_name, gender: f.gender, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
+    },
+    hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax.map(clean) }),
   },
   hotel: {
     ...common, key: 'hotel', label: 'Hotels', noun: 'stay', icon: 'bed', base: '/hotels/bookings', guest: '/hotels/guest-bookings',
@@ -191,7 +213,13 @@ export const SERVICES: Record<string, Service> = {
     subtitle: (o) => `Cover up to ${inrN(o.coverage_amount)}`,
     facts: (o) => [`${inrN(o.coverage_amount)} cover`, `${o.policy_term_days} day policy`, `${o.fare_basis} plan`],
     traveller: [['name', 'Insured person']],
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, passengers: pax.map((p) => ({ name: p.name })) }),
+    passport: {
+      when: (o, q) => abroad(q.destination), date: (q) => q.trip_start_date, optional: true,
+      fields: [['dob', 'Date of birth', 'date'], ['passport_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']],
+      hidden: ['passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
+      fill: (f, s) => ({ name: nm(f), dob: f.dob, passport_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
+    },
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, passengers: pax.map(clean) }),
   },
   visa: {
     key: 'visa', label: 'Visa', noun: 'visa', icon: 'document-text', method: 'GET', search: '/visa', guest: null, payBase: '/visa-bookings', perTraveller: true,
@@ -211,7 +239,13 @@ export const SERVICES: Record<string, Service> = {
     facts: (o) => [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`].filter(Boolean),
     traveller: [['name', 'Name as on passport'], ['passport_number', 'Passport number'], ['date_of_birth', 'Date of birth', 'date'], ['nationality', 'Nationality']],
     bookPath: (o) => `/visa/${o.id}/applications`,
-    hold: (o, q, pax) => ({ travel_date: q.travel_date, applicants: pax.map((p) => ({ name: p.name, passport_number: p.passport_number, date_of_birth: p.date_of_birth || undefined, nationality: p.nationality || undefined })) }),
+    passport: {
+      when: () => true, date: (q) => q.travel_date,
+      fields: [],
+      hidden: ['passport_issue_date', 'passport_expiry_date', 'passport_country', 'passport_scan_id'],
+      fill: (f, s) => ({ name: nm(f), passport_number: f.passport_number, date_of_birth: f.dob, nationality: f.nationality, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, passport_scan_id: s?.id }),
+    },
+    hold: (o, q, pax) => ({ travel_date: q.travel_date, applicants: pax.map(clean) }),
   },
 };
 

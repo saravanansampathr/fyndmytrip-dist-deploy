@@ -1,0 +1,80 @@
+{
+ "india-clean.png": {
+  "last_name": "SHARMA",
+  "first_name": "PRIYA ANIL",
+  "passport_number": "Z8812345",
+  "dob": "1990-04-12",
+  "passport_expiry_date": "2033-06-11",
+  "passport_issue_date": "2023-06-12",
+  "gender": "female",
+  "mrz": [
+   "P<INDSHARMA<<PRIYA<ANIL<<<<<<<<<<<<<<<<<<<<<",
+   "Z8812345<6IND9004126F3306116<<<<<<<<<<<<<<<6"
+  ]
+ },
+ "uk-photo.jpg": {
+  "last_name": "OCONNOR",
+  "first_name": "LIAM JAMES",
+  "passport_number": "533401827",
+  "dob": "1984-11-03",
+  "passport_expiry_date": "2034-02-18",
+  "passport_issue_date": "2024-02-19",
+  "gender": "male",
+  "mrz": [
+   "P<GBROCONNOR<<LIAM<JAMES<<<<<<<<<<<<<<<<<<<<",
+   "5334018275GBR8411039M3402188<<<<<<<<<<<<<<<8"
+  ]
+ },
+ "canada-upside.jpg": {
+  "last_name": "TREMBLAY",
+  "first_name": "MARIE CLAIRE",
+  "passport_number": "HP842391",
+  "dob": "1979-01-27",
+  "passport_expiry_date": "2032-09-07",
+  "passport_issue_date": "2022-09-08",
+  "gender": "female",
+  "mrz": [
+   "P<CANTREMBLAY<<MARIE<CLAIRE<<<<<<<<<<<<<<<<<",
+   "HP842391<5CAN7901276F3209077<<<<<<<<<<<<<<<6"
+  ]
+ },
+ "germany-sideways.jpg": {
+  "last_name": "MUELLER",
+  "first_name": "JONAS",
+  "passport_number": "C01X00T47",
+  "dob": "1995-07-01",
+  "passport_expiry_date": "2035-03-14",
+  "passport_issue_date": "2025-03-15",
+  "gender": "male",
+  "mrz": [
+   "P<D<<MUELLER<<JONAS<<<<<<<<<<<<<<<<<<<<<<<<<",
+   "C01X00T478D<<9507018M3503144<<<<<<<<<<<<<<<2"
+  ]
+ },
+ "uae-scan.pdf": {
+  "last_name": "AL MANSOORI",
+  "first_name": "FATIMA",
+  "passport_number": "P7731902",
+  "dob": "2001-12-30",
+  "passport_expiry_date": "2029-05-03",
+  "passport_issue_date": "2024-05-04",
+  "gender": "female",
+  "mrz": [
+   "P<AREAL<MANSOORI<<FATIMA<<<<<<<<<<<<<<<<<<<<",
+   "P7731902<2ARE0112307F2905039<<<<<<<<<<<<<<<2"
+  ]
+ },
+ "long-name.jpg": {
+  "last_name": "DELA CRUZ SANTOS",
+  "first_name": "MARIA ISABELLA ROSARI",
+  "passport_number": "P1234567A",
+  "dob": "1988-02-29",
+  "passport_expiry_date": "2035-01-09",
+  "passport_issue_date": "2025-01-10",
+  "gender": "female",
+  "mrz": [
+   "P<PHLDELA<CRUZ<SANTOS<<MARIA<ISABELLA<ROSARI",
+   "P1234567A1PHL8802299F3501092<<<<<<<<<<<<<<<6"
+  ]
+ }
+}

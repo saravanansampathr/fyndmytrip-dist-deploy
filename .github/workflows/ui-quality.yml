@@ -96,6 +96,10 @@ jobs:
         env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
         run: e2e/reset_db.sh > /dev/null && node e2e/service_pages_e2e.js
 
+      - name: Passport upload (portal, storefront, staff page, phone)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/ui_passport_e2e.js
+
       - name: Lighthouse budgets
         run: |
           LH_DIR="$RUNNER_TEMP/lh" bash e2e/ux/serve_local.sh

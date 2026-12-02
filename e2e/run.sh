@@ -26,6 +26,7 @@
 #  17. Loyalty points (admin per-service programme, points at checkout, my rewards, partner page, storefront)
 #  18. Service pages: one menu after login, landing page per service, hotel/bus cards, holiday photos, steppers
 #  19. International card markup: admin rules, fee shown before Stripe on portal + storefront, totals
+#  20. Passport upload: international flight / insurance / visa on the portal and storefront, staff page, phone
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -75,3 +76,4 @@ echo "== white-label mobile apps (partner branding, icon checks, store details, 
 echo "== loyalty points (admin per-service programme, points at checkout, my rewards, partner programme, storefront)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_loyalty_e2e.js"
 echo "== service pages (one menu, landing per service, hotel/bus cards, holiday photos, steppers desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/service_pages_e2e.js"
 echo "== international card markup (admin rules, portal fee dialog in USD, storefront fee note in EUR)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_card_fee_e2e.js"
+echo "== passport upload (portal flight, insurance, visa, staff page, storefront guest + member, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_passport_e2e.js"

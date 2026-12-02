@@ -223,3 +223,4 @@ fieldset{min-width:0}
 body:has(.svc-switch) .hdr:not(.hdr-rail) .svc-nav,body:has(.svc-switch) .hdr .svc-tabs{display:none!important}
 body:has(.svc-switch) .hdr:not(.hdr-rail) .wrap>:last-child{margin-left:auto}
 body:has(.hdr-rail) .svc-switch{display:none!important}
+.pp-slot{grid-column:1/-1}.pp-slot:empty{display:none}

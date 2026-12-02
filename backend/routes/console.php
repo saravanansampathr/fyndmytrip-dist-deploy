@@ -34,6 +34,8 @@ Schedule::command(\App\Console\Commands\KycExpiryReminders::class)->dailyAt('09:
 // Phase 3 jobs (same single cron entry).
 Schedule::command(\App\Console\Commands\CheckFareAlerts::class)->everySixHours()->withoutOverlapping();
 Schedule::command(\App\Console\Commands\CheckWishlistPrices::class)->dailyAt('07:30')->withoutOverlapping();
+// Uploaded passports are deleted when no longer needed (see config/passport.php).
+Schedule::command(\App\Console\Commands\PurgePassportScans::class)->hourlyAt(23)->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendReviewRequests::class)->dailyAt('10:00')->withoutOverlapping();
 Schedule::command(\App\Console\Commands\CreditLoyaltyPoints::class)->dailyAt('02:45')->withoutOverlapping();
 Schedule::call(fn () => app(\App\Domains\Loyalty\Services\LoyaltyService::class)->expire())->dailyAt('03:00')->name('loyalty-expire')->withoutOverlapping();

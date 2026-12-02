@@ -48,6 +48,8 @@ python3 "$ROOT/tools/loyalty/patch_loyalty.py" "$TMP/out"
 python3 "$ROOT/tools/service-pages/patch_service_pages.py" "$TMP/out"
 # International card markup: fee dialog before Stripe + admin rules page.
 python3 "$ROOT/tools/card-fees/patch_card_fees.py" "$TMP/out"
+# Passport upload with auto-check: flights, insurance abroad, visa applicants, staff page.
+python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
