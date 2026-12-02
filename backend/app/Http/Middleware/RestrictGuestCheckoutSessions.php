@@ -27,6 +27,7 @@ class RestrictGuestCheckoutSessions
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^payments/checkout$#'],
         [['GET'], '#^payments/checkout/[^/]+/status$#'],
+        [['GET'], '#^payments/quote$#'],
         [['GET'], '#^bookings/\d+/invoice\.pdf$#'],
     ];
 

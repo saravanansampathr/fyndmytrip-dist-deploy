@@ -29,6 +29,7 @@ class PaymentTransaction extends Model
         'gateway',
         'gateway_txn_id',
         'amount',
+        'card_fee',
         'currency',
         'charge_currency',
         'charge_amount',
@@ -45,6 +46,7 @@ class PaymentTransaction extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'card_fee' => 'decimal:2',
         'wallet_amount' => 'decimal:2',
         'raw_gateway_response' => 'array',
     ];

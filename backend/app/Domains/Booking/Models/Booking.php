@@ -260,7 +260,10 @@ class Booking extends Model
             ->minus((string) $this->discount_amount)
             ->minus((string) ($this->loyalty_discount ?? '0'))
             // TCS collected on overseas tour packages (see TaxService::tcsFor()).
-            ->plus((string) ($this->metadata['tcs_amount'] ?? '0'));
+            ->plus((string) ($this->metadata['tcs_amount'] ?? '0'))
+            // International card markup, added when the customer pays by a
+            // card issued abroad (see CardFeeService).
+            ->plus((string) ($this->metadata['card_fee'] ?? '0'));
 
         return (string) $total->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
     }

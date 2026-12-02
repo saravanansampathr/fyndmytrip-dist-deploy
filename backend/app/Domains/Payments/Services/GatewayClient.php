@@ -22,6 +22,8 @@ class GatewayClient
     /** Currencies charged in whole units (no paise/cents). */
     protected const ZERO_DECIMAL = ['JPY', 'KRW', 'VND'];
 
+    protected const THREE_DECIMAL = ['KWD', 'BHD', 'OMR', 'JOD', 'TND'];
+
     /** The active config with usable keys for this gateway, tenant's own first. */
     /**
      * @param  bool|null  $own  for a partner: true = its own keys, false = ours
@@ -95,7 +97,17 @@ class GatewayClient
 
     public static function minorUnits(float $amount, string $currency): int
     {
-        return in_array(strtoupper($currency), self::ZERO_DECIMAL, true) ? (int) round($amount) : (int) round($amount * 100);
+        $currency = strtoupper($currency);
+        if (in_array($currency, self::ZERO_DECIMAL, true)) {
+            return (int) round($amount);
+        }
+        // Kuwaiti dinar, Bahraini dinar, Omani rial: 3 decimals, and Stripe
+        // wants the last digit 0 (amount in fils, rounded to 10).
+        if (in_array($currency, self::THREE_DECIMAL, true)) {
+            return (int) (round($amount * 100) * 10);
+        }
+
+        return (int) round($amount * 100);
     }
 
     /**

@@ -58,6 +58,9 @@ class PaymentGatewayService
         if ($existing) {
             $existing->update([
                 'amount' => $amount,
+                // confirm() took any international card markup off; it is
+                // added again when the customer picks that method.
+                'card_fee' => '0.00',
                 'wallet_amount' => $walletAmount,
                 'wallet_id' => $wallet?->id,
             ]);
@@ -101,7 +104,7 @@ class PaymentGatewayService
             $config = $client->configForTransaction($transaction);
         } else {
             // Partner in own mode whose wallet can't cover this booking: ours.
-            $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+            $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, $this->baseAmount($transaction));
             $gateway = $this->resolveGatewayForMethod($tenant, $method, $own);
             $config = $client->configFor($gateway, $tenant, $own);
         }
@@ -136,11 +139,15 @@ class PaymentGatewayService
 
             throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Online payment is not set up for this method yet. Please choose another payment method or contact support.');
         }
-        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $chargeCurrency ?? request()->input('currency'));
         // Demo: pretend the partner's own gateway took it when the partner
         // chose its own and its wallet covers the booking (otherwise ours
         // took it), so settlement can be tried without real keys.
-        $own ??= app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+        $own ??= app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, $this->baseAmount($transaction));
+        $chargeCurrency ??= request()->input('currency');
+        // International card markup (or none, for any other method).
+        app(CardFeeService::class)->apply($transaction, $method, $chargeCurrency, $own);
+        $transaction->refresh();
+        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $chargeCurrency);
         $collectedBy = $own ? GatewaySettlementService::BY_PARTNER : GatewaySettlementService::BY_PLATFORM;
 
         $transaction->update([
@@ -167,10 +174,15 @@ class PaymentGatewayService
         $tenant = $booking->tenant;
         // A partner's own gateway is used only while its wallet can pay us
         // the booking price; otherwise this payment goes through ours.
-        $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, (string) $transaction->amount);
+        $own = app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, $this->baseAmount($transaction));
         $gateway = $this->resolveGatewayForMethod($tenant, $method, $own);
         $client = app(GatewayClient::class);
         $config = $client->configFor($gateway, $tenant, $own);
+        // International card markup, only when our gateway takes the money
+        // (a partner's own gateway keeps the partner's own pricing).
+        $ownCollects = $config ? $this->collectorOf($config) === GatewaySettlementService::BY_PARTNER : $own;
+        $cardFee = app(CardFeeService::class)->apply($transaction, $method, $currency, $ownCollects);
+        $transaction->refresh();
         if (! $config) {
             if (! config('security.allow_simulated_payments')) {
                 \App\Support\Security\SecurityEvents::record('simulated_pay_block', ['booking_id' => $booking->id, 'method' => $method], request()?->user()?->id, $booking->tenant_id);
@@ -178,7 +190,7 @@ class PaymentGatewayService
                 throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Online payment is not set up for this method yet. Please choose another payment method or contact support.');
             }
 
-            return ['mode' => 'simulated', 'gateway' => $gateway];
+            return ['mode' => 'simulated', 'gateway' => $gateway] + $this->priceInfo($transaction, $currency, $cardFee);
         }
 
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
@@ -198,7 +210,67 @@ class PaymentGatewayService
         $result = $client->openCheckout($config, $transaction->fresh(), $context);
         $transaction->update(['gateway_order_id' => $result['order_id']]);
 
-        return $result + ['gateway' => $gateway, 'live' => $client->isLive($config)];
+        return $result + ['gateway' => $gateway, 'live' => $client->isLive($config)] + $this->priceInfo($transaction->fresh(), $currency, $cardFee);
+    }
+
+    /**
+     * What the customer will be charged for a pending payment by $method,
+     * before opening the gateway: the card amount, the international card
+     * markup and the amount in the charge currency. Nothing is saved.
+     *
+     * @return array<string, mixed>
+     */
+    public function quote(Booking $booking, string $method, ?string $currency, ?PaymentTransaction $transaction = null): array
+    {
+        $tenant = $booking->tenant;
+        $base = $transaction ? $this->baseAmount($transaction) : CardFeeService::totalWithoutFee($booking);
+        $settlement = app(GatewaySettlementService::class);
+        $own = $tenant ? $settlement->useOwnGatewayFor($tenant, $base) : false;
+        $gateway = $tenant ? $this->resolveGatewayForMethod($tenant, $method, $own) : null;
+        $config = $tenant && $gateway ? app(GatewayClient::class)->configFor($gateway, $tenant, $own) : null;
+        $ownCollects = $config ? $this->collectorOf($config) === GatewaySettlementService::BY_PARTNER : $own;
+        $currencies = app(CurrencyService::class);
+        $chargeCurrency = $currencies->chargeFor($base, $currency)['currency'];
+        $fee = app(CardFeeService::class)->quote($booking, $method, $chargeCurrency, $base, $ownCollects);
+        $card = \Brick\Math\BigDecimal::of($base)->plus($fee['fee']);
+        $charge = $currencies->chargeFor((string) $card, $currency);
+        $walletPart = $transaction ? (string) $transaction->wallet_amount : '0.00';
+        $bookingTotal = \Brick\Math\BigDecimal::of(CardFeeService::totalWithoutFee($booking))->plus($fee['fee']);
+
+        return [
+            'method' => $method,
+            'gateway' => $gateway,
+            'test_mode' => $config ? ! app(GatewayClient::class)->isLive($config) : true,
+            'base_currency' => $currencies->base(),
+            'card_amount' => (string) $card->toScale(2),
+            'card_fee' => $fee['fee'],
+            'card_fee_percent' => $fee['percent'],
+            'card_fee_label' => (float) $fee['fee'] > 0 ? 'International card fee' : null,
+            'wallet_amount' => $walletPart,
+            'booking_total' => (string) $bookingTotal->toScale(2),
+            'charge_currency' => $charge['currency'],
+            'charge_amount' => $charge['amount'],
+            'fx_rate' => $charge['rate'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    protected function priceInfo(PaymentTransaction $transaction, ?string $currency, string $cardFee): array
+    {
+        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
+
+        return [
+            'card_fee' => $cardFee,
+            'card_amount' => (string) $transaction->amount,
+            'charge_currency' => $charge['currency'],
+            'charge_amount' => $charge['amount'],
+        ];
+    }
+
+    /** The pending payment's amount without any international card markup on it. */
+    protected function baseAmount(PaymentTransaction $transaction): string
+    {
+        return (string) \Brick\Math\BigDecimal::of((string) $transaction->amount)->minus((string) ($transaction->card_fee ?? '0'))->toScale(2);
     }
 
     /**
