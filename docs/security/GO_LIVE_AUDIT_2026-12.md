@@ -30,13 +30,15 @@ Each fix has a test in `backend/tests/Feature/GoLiveSecurityAuditTest.php`. Exis
 - Partner own-gateway collection: only allowed while the partner's wallet can cover what it owes FyndMyTrip; the rest is settled from the wallet.
 - Dependencies: `composer audit` reports no advisories (Laravel 12). The repository has no keys, passwords or `.env` files; `fyndmytrip-backend-deploy-full.tar.gz` at the root is an old source bundle with no secrets (can be deleted).
 
-## 3. Needs a decision from Saravanan
+## 3. Decided by Saravanan on 2 Dec 2026, now built
 
-| # | What | Options |
+| # | Decision | What it does now |
 |---|---|---|
-| D-1 | **Partner/agent markup can remove FyndMyTrip's margin.** The markup rule nearest to the booking wins and higher accounts' rules only act as a ceiling. A partner or agent can add their own 0% rule and buy at supplier net price. | (a) **Recommended:** FyndMyTrip's margin is a floor, the partner's markup is added on top. (b) Keep "nearest wins" but stop partners setting rules for their own account. |
-| D-2 | **Bot check versus the phone app.** Once `CAPTCHA_PROVIDER`/`CAPTCHA_SECRET` are set, the phone app (which cannot show the widget) is refused on sign-up and forgot-password. The `X-Client` header the app sends can be faked, so exempting it would switch the check off for bots too. | (a) **Recommended:** switch the website check on now and add Play Integrity / App Attest to the app before enforcing it there. (b) Leave the check off until the app has attestation. |
-| D-3 | **Who funds partner commissions, cashback and offline deposits for a partner's agents.** This change makes them FyndMyTrip-staff-only (safe). | (a) **Recommended for go-live:** keep staff-only. (b) Later: partners pay their agents' commission/cashback from the partner's own wallet, approved by the partner. |
+| D-1 | **FyndMyTrip's margin always stays; partner/agent markup goes on top.** | When a partner's or agent's own markup rule wins, FyndMyTrip's matching Master rule is added on top, so a 0% partner rule can no longer sell at supplier cost. Example: ₹5,000 fare, FyndMyTrip 4% = ₹200; agent sets 0% → ₹5,200; agent sets 2% → ₹5,300. The partner's own value is still capped at the rule above it, as before. |
+| D-2 | **No bot bookings, sign-ups, leads or searches anywhere.** | One bot check (Cloudflare Turnstile recommended; reCAPTCHA and hCaptcha also work) on every public way in: all searches and seat maps, sign-in, sign-up, forgot and reset password, enquiries, newsletter, agent sign-up, guest bookings, quote replies, passport uploads, the travel assistant and review votes. A person solves it once (usually invisibly) and gets a 30-minute "human pass" with a request budget (120 by default); scripts without one get 422. Signed-in accounts are not asked again. The website, portal and phone app (a small in-app sheet using the same check page served by the API) all handle it automatically. A test fails if a new public form or search is added without the check. |
+| D-3 | **Deposits, commissions and cashback are approved by FyndMyTrip finance staff only.** | As in G-3 and G-5 above. |
+
+**To switch the bot check on** (live and demo): create a Turnstile widget in Cloudflare (free), add the website, portal, every white-label domain and the API host as allowed hostnames, then set `CAPTCHA_PROVIDER=turnstile`, `CAPTCHA_SITE_KEY` and `CAPTCHA_SECRET` in the API's `.env`. Nothing changes until then. Later, Play Integrity / App Attest can be added to the app for an even stronger check.
 
 ## 4. Before going live (unchanged from November, still open)
 

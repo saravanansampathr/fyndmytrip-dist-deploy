@@ -33,6 +33,9 @@ use Illuminate\Support\Collection;
  *  4. Ceiling (§8.3, "a child can never out-configure its parent"): the
  *     value is capped at the most specific same-type rule of every tenant
  *     ABOVE the winning rule's owner.
+ *  5. Floor: when the winner is not FyndMyTrip's (Master's) own rule,
+ *     Master's most specific matching rule is added on top, so FyndMyTrip's
+ *     margin is never lost to a partner's or agent's lower rule.
  *
  * Audiences: rules for the acting user's own audience (see audienceFor())
  * and 'all' are used first. Only when the chain has none of those does it
@@ -95,6 +98,7 @@ class MarkupService
                 'audience' => $audience,
                 'value' => null,
                 'capped' => false,
+                'platform_markup' => '0.00',
             ];
         }
 
@@ -112,15 +116,21 @@ class MarkupService
             }
         }
 
-        $markup = match ($rule->rule_type) {
-            MarkupRule::TYPE_PERCENTAGE => $net->multipliedBy($value)->dividedBy(100, 4, RoundingMode::HALF_UP),
-            // 'share_booking_fee_over' => N: a per-person display price
-            // (flight results "per adult") carries 1/N of a once-per-booking
-            // amount, so N people add up to what the booking is charged.
-            MarkupRule::TYPE_FLAT_PER_PNR, MarkupRule::TYPE_FLAT_PER_DESTINATION => $value->dividedBy(max(1, (int) ($context['share_booking_fee_over'] ?? 1)), 4, RoundingMode::HALF_UP),
-            MarkupRule::TYPE_FLAT_PER_PAX => $value->multipliedBy($passengerCount),
-            default => BigDecimal::of('0.00'),
-        };
+        $markup = $this->amountFor($rule->rule_type, $value, $net, $passengerCount, $context);
+
+        // FyndMyTrip's own margin always stays (Saravanan, 2026-12-02): when
+        // a partner's or agent's rule wins, FyndMyTrip's (Master's) matching
+        // rule is added on top, so a 0% partner rule can no longer sell at
+        // supplier cost. The partner's markup is their own, added to it.
+        $platform = BigDecimal::zero();
+        $rootIndex = count($ancestorIds) - 1;
+        if ($ownerIndex < $rootIndex) {
+            $root = $this->mostSpecific($candidates->where('tenant_id', $ancestorIds[$rootIndex]), $audience);
+            if ($root) {
+                $platform = $this->amountFor($root->rule_type, BigDecimal::of($root->value()), $net, $passengerCount, $context);
+                $markup = $markup->plus($platform);
+            }
+        }
 
         // Group price (Admin → Group pricing): a group of N gets a saving
         // that comes out of this margin, never below the supplier's cost.
@@ -151,7 +161,21 @@ class MarkupService
             'audience' => $audience,
             'value' => (string) $value,
             'capped' => $capped,
+            'platform_markup' => (string) $platform->toScale(2, RoundingMode::HALF_UP),
         ];
+    }
+
+    protected function amountFor(string $type, BigDecimal $value, BigDecimal $net, int $passengerCount, array $context): BigDecimal
+    {
+        return match ($type) {
+            MarkupRule::TYPE_PERCENTAGE => $net->multipliedBy($value)->dividedBy(100, 4, RoundingMode::HALF_UP),
+            // 'share_booking_fee_over' => N: a per-person display price
+            // (flight results "per adult") carries 1/N of a once-per-booking
+            // amount, so N people add up to what the booking is charged.
+            MarkupRule::TYPE_FLAT_PER_PNR, MarkupRule::TYPE_FLAT_PER_DESTINATION => $value->dividedBy(max(1, (int) ($context['share_booking_fee_over'] ?? 1)), 4, RoundingMode::HALF_UP),
+            MarkupRule::TYPE_FLAT_PER_PAX => $value->multipliedBy($passengerCount),
+            default => BigDecimal::of('0.00'),
+        };
     }
 
     /**

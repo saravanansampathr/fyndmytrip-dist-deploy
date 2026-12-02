@@ -147,8 +147,35 @@ class MarkupServiceTest extends TestCase
 
         $result = $this->service()->applyMarkup($subAgent, Booking::MODULE_FLIGHT, 'b2c', '1000.00');
 
-        // Capped to Master's 10%, not the sub-agent's own configured 25%.
-        $this->assertSame('100.00', $result['markup_amount']);
+        // The sub-agent's own 25% is capped to Master's 10%, and Master's own
+        // 10% always stays on top (margin floor): 100 + 100.
+        $this->assertSame('200.00', $result['markup_amount']);
+    }
+
+    public function test_a_partner_or_agent_zero_percent_rule_never_removes_fyndmytrips_margin(): void
+    {
+        // Saravanan, 2026-12-02: FyndMyTrip's margin always stays and the
+        // agent's markup is added on top; 0% cannot sell at supplier cost.
+        $master = $this->createMasterTenant();
+        $wl = $this->createChildTenant($master, Tenant::TYPE_WHITE_LABEL);
+        $agent = $this->createChildTenant($wl, Tenant::TYPE_AGENT);
+        foreach ([[$master, '4'], [$agent, '0']] as [$t, $pct]) {
+            MarkupRule::withoutTenantScope()->create(['tenant_id' => $t->id, 'module' => Booking::MODULE_FLIGHT, 'rule_type' => MarkupRule::TYPE_PERCENTAGE,
+                'config' => ['percentage' => $pct], 'applies_to_role' => MarkupRule::ROLE_AGENT]);
+        }
+        $r = $this->service()->resolve($agent, Booking::MODULE_FLIGHT, 'agent', '5000.00');
+        $this->assertSame('200.00', $r['markup_amount']);
+        $this->assertSame('200.00', $r['platform_markup']);
+
+        // The agent's own 2% goes on top of FyndMyTrip's 4%.
+        MarkupRule::withoutTenantScope()->where('tenant_id', $agent->id)->update(['config' => json_encode(['percentage' => '2'])]);
+        $this->assertSame('300.00', $this->service()->applyMarkup($agent, Booking::MODULE_FLIGHT, 'agent', '5000.00')['markup_amount']);
+
+        // A partner's own 0% rule for its whole branch cannot remove it either.
+        MarkupRule::withoutTenantScope()->where('tenant_id', $agent->id)->delete();
+        MarkupRule::withoutTenantScope()->create(['tenant_id' => $wl->id, 'module' => MarkupRule::MODULE_ALL, 'rule_type' => MarkupRule::TYPE_PERCENTAGE,
+            'config' => ['percentage' => '0'], 'applies_to_role' => MarkupRule::ROLE_AGENT]);
+        $this->assertSame('200.00', $this->service()->applyMarkup($agent, Booking::MODULE_FLIGHT, 'agent', '5000.00')['markup_amount']);
     }
 
     public function test_inactive_rule_is_ignored(): void

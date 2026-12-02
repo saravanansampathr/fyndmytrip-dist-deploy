@@ -8,6 +8,7 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE, STOREFRONT_HOST } from '../config';
 import { getToken } from '../api';
+import { botHeaders } from '../botPass';
 import { C } from '../theme';
 
 export type PassportProps = {
@@ -19,14 +20,14 @@ export const OCR_BASE = API_BASE.replace(/\/api$/, '') + '/ocr/';
 
 /** The page the WebView shows; also used by the web build's tests. */
 export function passportHtml(module: string, travelDate?: string) {
-  const conf = JSON.stringify({ apiBase: API_BASE, assetBase: OCR_BASE, token: getToken(), host: STOREFRONT_HOST, module, travelDate: travelDate || null });
+  const conf = JSON.stringify({ apiBase: API_BASE, assetBase: OCR_BASE, token: getToken(), host: STOREFRONT_HOST, bot: botHeaders(), module, travelDate: travelDate || null });
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:14px;font-family:-apple-system,Roboto,sans-serif;background:#fff}</style></head><body><div id="pp"></div>
 <script>
   var c = ${conf};
   var post = function (m) { (window.ReactNativeWebView || window.parent).postMessage(JSON.stringify(m), '*'); };
   var s = document.createElement('script'); s.src = c.assetBase + 'fmt-passport.js';
   s.onload = function () {
-    FmtPassport.configure({ apiBase: c.apiBase, assetBase: c.assetBase, authToken: function () { return c.token; }, headers: { 'X-Storefront-Host': c.host, 'X-Client': 'fyndmytrip-app' } });
+    FmtPassport.configure({ apiBase: c.apiBase, assetBase: c.assetBase, authToken: function () { return c.token; }, headers: Object.assign({ 'X-Storefront-Host': c.host, 'X-Client': 'fyndmytrip-app' }, c.bot || {}) });
     FmtPassport.mount(document.getElementById('pp'), { module: c.module, travelDate: c.travelDate || undefined, title: 'Upload passport (optional)',
       hint: 'Take a photo of the photo page or choose a PDF. We read it, fill in the details and you check them.',
       onConfirm: function (f, scan) { post({ type: 'confirm', fields: f, scan: scan && { id: scan.id, status: scan.status } }); } });

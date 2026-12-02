@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '../src/store';
+import { BotCheck } from '../src/components/BotCheck';
 import { C } from '../src/theme';
 
 export default function RootLayout() {
@@ -11,6 +12,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
+        <BotCheck />
         <Stack screenOptions={{
           headerTintColor: C.ink, headerTitleStyle: { fontWeight: '700', fontSize: 17 }, headerShadowVisible: false,
           headerStyle: { backgroundColor: '#fff' }, contentStyle: { backgroundColor: C.bg }, headerBackButtonDisplayMode: 'minimal',

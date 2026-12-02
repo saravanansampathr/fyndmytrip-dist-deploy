@@ -73,6 +73,14 @@ Route::get('/health', function () {
     return response()->json($report, $report['status'] === 'down' ? 503 : 200);
 });
 
+// Bot check (Admin settings: CAPTCHA_PROVIDER / CAPTCHA_SITE_KEY / CAPTCHA_SECRET).
+// The website, portal and phone app solve one check (usually invisible) and
+// get a "human pass" for every search, sign-in, sign-up, lead and guest
+// booking for the next half hour. See App\Support\Security\BotGuard.
+Route::get('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'config']);
+Route::get('/bot-check/widget', [\App\Http\Controllers\Api\BotCheckController::class, 'widget']);
+Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'pass'])->middleware('throttle:20,1');
+
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 
@@ -80,9 +88,9 @@ Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('auth.register')->middleware('captcha');
     // Website pages edited in Admin settings → Pages (privacy, terms...).
     Route::get('/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'show']);
-    Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware('throttle:login');
+    Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware(['throttle:login', 'captcha']);
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password')->middleware('captcha');
-    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1')->name('auth.reset-password');
+    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware(['throttle:10,1', 'captcha'])->name('auth.reset-password');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
     // direct customer or an agent's own customer can look at (and an agent
@@ -99,7 +107,7 @@ Route::middleware('tenant')->group(function () {
     // Guest checkout — "direct customers can book by login/signup or as a
     // guest" — see HolidayBookingController::guestStore()'s docblock.
     Route::post('/packages/{slug}/guest-bookings', [HolidayBookingController::class, 'guestStore'])->middleware(['throttle:public-write', 'captcha']);
-    Route::post('/packages/{slug}/quote', [HolidayBookingController::class, 'quote'])->middleware('throttle:search');
+    Route::post('/packages/{slug}/quote', [HolidayBookingController::class, 'quote'])->middleware(['throttle:search', 'captcha']);
     // Group offers a visitor can get for a service / product (public).
     Route::get('/group-pricing/offers', [\App\Http\Controllers\Api\GroupPricingController::class, 'offers'])->middleware('throttle:search');
 
@@ -110,7 +118,7 @@ Route::middleware('tenant')->group(function () {
     // other module's search still require an account (see
     // FlightBookingController::search()'s docblock for how it prices a
     // guest the same as a signed-in B2C customer).
-    Route::post('/flights/search', [FlightBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':flight']);
+    Route::post('/flights/search', [FlightBookingController::class, 'search'])->middleware(['throttle:search', 'captcha', \App\Http\Middleware\RecordSearchActivity::class.':flight']);
     // Guest checkout — "from home page to till booking, only during the
     // payment page you may ask book as guest or login and book" — see
     // FlightBookingController::guestHold()'s docblock. Mirrors
@@ -120,7 +128,7 @@ Route::middleware('tenant')->group(function () {
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
     // above (see HotelBookingController::search()'s docblock).
-    Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
+    Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', 'captcha', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
     // Guest checkout — see HotelBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
     Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
@@ -129,8 +137,8 @@ Route::middleware('tenant')->group(function () {
     // /flights/* and /hotels/* above (see BusBookingController::search()'s
     // docblock). /bus/seatmap is public too: the seat picker is shown
     // inline on the search-results card, before any login.
-    Route::post('/bus/search', [BusBookingController::class, 'search'])->middleware(['throttle:search', \App\Http\Middleware\RecordSearchActivity::class.':bus']);
-    Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap'])->middleware('throttle:search');
+    Route::post('/bus/search', [BusBookingController::class, 'search'])->middleware(['throttle:search', 'captcha', \App\Http\Middleware\RecordSearchActivity::class.':bus']);
+    Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap'])->middleware(['throttle:search', 'captcha']);
     // Guest checkout — see BusBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
     Route::post('/bus/guest-bookings', [BusBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
@@ -145,10 +153,10 @@ Route::middleware('tenant')->group(function () {
     // built yet, same gap Flights/Hotels/Buses had until their own
     // guest-bookings routes above were added). See each controller's
     // search()/markupRoleFor() for the null-$user handling this needed.
-    Route::post('/cabs/search', [CabBookingController::class, 'search'])->middleware('throttle:search');
-    Route::post('/insurance/search', [InsuranceBookingController::class, 'search'])->middleware('throttle:search');
-    Route::post('/cruises/search', [CruiseBookingController::class, 'search'])->middleware('throttle:search');
-    Route::post('/activities/search', [ActivityBookingController::class, 'search'])->middleware('throttle:search');
+    Route::post('/cabs/search', [CabBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
+    Route::post('/insurance/search', [InsuranceBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
+    Route::post('/cruises/search', [CruiseBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
+    Route::post('/activities/search', [ActivityBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
 
     // Visa product browsing — same "guest-accessible catalog browsing"
     // convention as /packages above (see HolidayPackageSearchController's
@@ -160,7 +168,7 @@ Route::middleware('tenant')->group(function () {
     // guests too, so these sit outside auth; each scan is only visible to
     // its uploader (account or one-time X-Passport-Token) and staff. See
     // PassportScanController.
-    Route::post('/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'store'])->middleware('throttle:public-write');
+    Route::post('/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'store'])->middleware(['throttle:public-write', 'captcha']);
     Route::get('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1');
     Route::get('/passport-scans/{uuid}/file', [\App\Http\Controllers\Api\PassportScanController::class, 'file'])->whereUuid('uuid')->middleware('throttle:60,1');
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
@@ -186,7 +194,7 @@ Route::middleware('tenant')->group(function () {
     // slice of the configured Gemini key's free quota; status() is cheap
     // and unthrottled so the widget can check it on every page load.
     Route::get('/assistant/status', [AssistantController::class, 'status']);
-    Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware('throttle:20,1');
+    Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware(['throttle:20,1', 'captcha']);
 
     // Storefront footer's app badges + certification logos — see
     // PlatformSettingsController::publicSettings()'s docblock for why this
@@ -195,10 +203,10 @@ Route::middleware('tenant')->group(function () {
     // Quotation link a travel agent shares with a client (no sign-in).
     Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1');
     Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1');
-    Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:public-write');
+    Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware(['throttle:public-write', 'captcha']);
     // Verified traveller reviews (approved only) for a package, hotel, airline or bus operator.
     Route::get('/public/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'publicIndex'])->middleware('throttle:60,1');
-    Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware('throttle:10,1');
+    Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware(['throttle:10,1', 'captcha']);
 
     // The resolved tenant's own name/logo/theme for every pre-login or
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-

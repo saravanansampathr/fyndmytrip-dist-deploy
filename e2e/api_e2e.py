@@ -147,7 +147,9 @@ for email, aud in people:
             seeded_b2c = {'flight': 6, 'hotel': 12, 'bus': 8, 'cab': 10, 'cruise': 11, 'activity': 18, 'insurance': 15}
             if email == 'agent@fyndmytrip.com' and mod == 'hotel': exp = D('250.00')
             elif aud == 'b2c': exp = (net * seeded_b2c[mod] / 100).quantize(D('0.01'))
-            elif email.startswith('desk@') and mod == 'flight': exp = (net * D('1.5') / 100).quantize(D('0.01'))
+            # Acme's own 1.5% for its desk login, plus FyndMyTrip's staff margin
+            # that always stays (margin floor, 2026-12-02).
+            elif email.startswith('desk@') and mod == 'flight': exp = (net * D('1.5') / 100).quantize(D('0.01')) + (net * pct['staff'] / 100).quantize(D('0.01'))
             else: exp = (net * pct[aud] / 100).quantize(D('0.01'))
             ok_margin = abs(mk - exp) <= D('0.02') * max(1, 1)
             check(name + f' -> {status}', c == 200 and status == 'ticketed', (c, j))

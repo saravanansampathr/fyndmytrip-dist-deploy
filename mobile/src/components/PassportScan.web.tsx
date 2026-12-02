@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { API_BASE, STOREFRONT_HOST } from '../config';
 import { getToken } from '../api';
+import { botHeaders } from '../botPass';
 import { C } from '../theme';
 import type { PassportProps } from './PassportScan';
 
@@ -26,7 +27,7 @@ export function PassportScan({ module, travelDate, onConfirm, onRemove, testID }
     let off = false; let h: any = null;
     load().then((P) => {
       if (off || !ref.current) return;
-      P.configure({ apiBase: API_BASE, assetBase: OCR_BASE, authToken: getToken, headers: { 'X-Storefront-Host': STOREFRONT_HOST, 'X-Client': 'fyndmytrip-app' } });
+      P.configure({ apiBase: API_BASE, assetBase: OCR_BASE, authToken: getToken, headers: { 'X-Storefront-Host': STOREFRONT_HOST, 'X-Client': 'fyndmytrip-app', ...botHeaders() } });
       h = P.mount(ref.current, { module, travelDate, title: 'Upload passport (optional)', hint: 'Photo or PDF of the photo page. We read it, fill in the details below and you check them.',
         onConfirm: (f: any, s: any) => cb.current.onConfirm(f, s), onRemove: () => cb.current.onRemove() });
     }).catch((e) => { if (!off) setErr(e.message); });

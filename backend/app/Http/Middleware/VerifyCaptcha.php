@@ -2,68 +2,60 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\Security\BotGuard;
 use App\Support\Security\SecurityEvents;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Bot check for public forms (route middleware 'captcha'). Does nothing
- * until CAPTCHA_PROVIDER and CAPTCHA_SECRET are set in .env; then the
- * website must send the widget's token as "captcha_token" (or the
- * X-Captcha-Token header). Supports Cloudflare Turnstile, Google
- * reCAPTCHA (v2/v3) and hCaptcha. Only routes that carry this middleware
- * are checked (public forms); the partner API does not. The phone app
- * cannot show the widget, so once this is switched on the app's sign-up and
- * forgot-password calls are refused too, until the app gets its own check
- * (Play Integrity / App Attest). See docs/security/GO_LIVE_AUDIT_2026-12.md.
+ * Bot check for public entry points (route middleware 'captcha'): searches,
+ * sign-in, sign-up, password reset, enquiries/leads, guest bookings,
+ * newsletter, passport scans, the travel assistant. Does nothing until
+ * CAPTCHA_PROVIDER and CAPTCHA_SECRET are set.
+ *
+ * A request passes with a valid human pass (X-Human-Pass, from POST
+ * /api/bot-check, see BotGuard) or a fresh provider token ("captcha_token"
+ * field or X-Captcha-Token header). The website, portal and phone app get
+ * the pass automatically; the app shows the same check in a small web view.
+ * Signed-in accounts (not guest sessions) are not challenged: they passed
+ * the check when they signed in and keep their own per-user limits.
  */
 class VerifyCaptcha
 {
-    protected const VERIFY_URLS = [
-        'turnstile' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-        'recaptcha' => 'https://www.google.com/recaptcha/api/siteverify',
-        'hcaptcha' => 'https://api.hcaptcha.com/siteverify',
-    ];
+    public function __construct(protected BotGuard $guard) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        $provider = strtolower((string) config('security.captcha.provider'));
-        $secret = (string) config('security.captcha.secret');
-        if ($provider === '' || $secret === '' || ! isset(self::VERIFY_URLS[$provider])) {
+        if (! $this->guard->enabled()) {
             return $next($request);
         }
 
-        $token = (string) ($request->input('captcha_token') ?: $request->header('X-Captcha-Token'));
-        if ($token === '' || ! $this->passes($provider, $secret, $token, (string) $request->ip())) {
-            SecurityEvents::record('captcha_failed', ['path' => $request->path()]);
-
-            return response()->json([
-                'message' => 'Please complete the "I am not a robot" check and try again.',
-                'errors' => ['captcha_token' => ['Please complete the "I am not a robot" check.']],
-            ], 422);
+        $user = $request->bearerToken() ? $request->user('sanctum') : null;
+        if ($user instanceof User && ! $user->is_guest && $user->status === User::STATUS_ACTIVE) {
+            return $next($request);
         }
 
-        return $next($request);
-    }
-
-    protected function passes(string $provider, string $secret, string $token, string $ip): bool
-    {
-        try {
-            $res = Http::asForm()->timeout(5)->post(self::VERIFY_URLS[$provider], [
-                'secret' => $secret, 'response' => $token, 'remoteip' => $ip,
-            ]);
-            if (! $res->successful() || $res->json('success') !== true) {
-                return false;
+        $passId = $this->guard->checkPass($request->header('X-Human-Pass'), $request);
+        if ($passId !== null) {
+            if ($this->guard->spend($passId)) {
+                return $next($request);
             }
-            $score = $res->json('score');
-
-            return $score === null || (float) $score >= (float) config('security.captcha.min_score', 0.5);
-        } catch (\Throwable $e) {
-            report($e);
-
-            return false;
+            SecurityEvents::record('bot_pass_overused', ['path' => $request->path()]);
+        } else {
+            $token = (string) ($request->input('captcha_token') ?: $request->header('X-Captcha-Token'));
+            if ($token !== '' && $this->guard->verifyCaptcha($token, (string) $request->ip())) {
+                return $next($request);
+            }
         }
+
+        SecurityEvents::record('captcha_failed', ['path' => $request->path()]);
+
+        return response()->json([
+            'message' => 'Please complete the "I am not a robot" check and try again.',
+            'bot_check' => true,
+            'errors' => ['captcha_token' => ['Please complete the "I am not a robot" check.']],
+        ], 422);
     }
 }

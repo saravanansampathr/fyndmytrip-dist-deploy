@@ -189,8 +189,10 @@ class MarginCommissionMatrixTest extends TestCase
         foreach (self::SERVICES as $service) {
             $b = $this->searchAndHold($service, $sub)['booking'];
             $base = $this->base($b);
-            $this->assertEqualsWithDelta(round($base * 0.08, 2), round((float) $b->gross_amount - $base, 2), 0.011, "ceiling · {$service}");
-            $this->record('ceiling', "parent ceiling · {$service} · sub-agent", ['charged' => (string) $b->gross_amount, 'capped_at' => '8%']);
+            // FyndMyTrip's 8% always stays, the agency's own 12% is capped at
+            // 8% and added on top (margin floor, 2026-12-02): 16% in all.
+            $this->assertEqualsWithDelta(round($base * 0.08, 2) + round($base * 0.08, 2), round((float) $b->gross_amount - $base, 2), 0.021, "ceiling · {$service}");
+            $this->record('ceiling', "parent ceiling · {$service} · sub-agent", ['charged' => (string) $b->gross_amount, 'capped_at' => '8% + FyndMyTrip 8%']);
         }
 
         // The partner's own markup on their customer (10% here) is on the
