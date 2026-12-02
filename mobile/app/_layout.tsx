@@ -6,10 +6,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '../src/store';
 import { BotCheck } from '../src/components/BotCheck';
 import { C } from '../src/theme';
+import { UpdateGate } from '../src/UpdateGate';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <UpdateGate>
       <AppProvider>
         <StatusBar style="dark" />
         <BotCheck />
@@ -30,6 +32,7 @@ export default function RootLayout() {
           <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
         </Stack>
       </AppProvider>
+      </UpdateGate>
     </SafeAreaProvider>
   );
 }

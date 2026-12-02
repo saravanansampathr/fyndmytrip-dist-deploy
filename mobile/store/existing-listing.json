@@ -1,0 +1,14 @@
+{
+  "_about": "FyndMyTrip's apps already in Google Play and the App Store (built by the earlier white-label vendor). Our app is published as an UPDATE of those listings, so installed users get it automatically and keep the reviews and ranking. Fill in from Play Console (App bundle explorer / Releases) and App Store Connect (App information, TestFlight / builds). Empty = not known yet: the build then uses app.json's in.fyndmytrip.app. See mobile/STORE_TAKEOVER.md.",
+  "android": {
+    "package": "com.fyndmytrip",
+    "lastVersionCode": 49,
+    "lastVersionName": "1.0.49"
+  },
+  "ios": {
+    "bundleId": "com.fyndmytrip",
+    "appleId": "6756659982",
+    "lastBuildNumber": 8,
+    "lastVersion": "1.0.7"
+  }
+}

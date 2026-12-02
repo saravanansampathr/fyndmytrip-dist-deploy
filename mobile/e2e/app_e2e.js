@@ -378,6 +378,51 @@ async function payAndConfirm(page, method) {
     return { shown: ['flight', 'hotel'] };
   });
 
+  // A customer brought over from the old app (php artisan customers:import)
+  // has no password here yet: Forgot password -> emailed code -> new
+  // password -> signed in, all inside the app. Needs BACKEND_DIR and E2E_DB
+  // (as in the README) and MAIL_MAILER=log on the API, to read the code.
+  if (process.env.BACKEND_DIR && process.env.E2E_DB) await run('customer from the old app sets a password with the emailed code', async (page) => {
+    const { execFileSync } = require('child_process');
+    const email = `oldapp${Date.now()}@example.test`;
+    const csv = path.join(OUT, 'old_app_customers.csv');
+    fs.writeFileSync(csv, `email,name,phone\n${email},Old App User,\n`);
+    const env = { ...process.env, DB_CONNECTION: 'sqlite', DB_DATABASE: process.env.E2E_DB };
+    const out = execFileSync('php', ['artisan', 'customers:import', csv], { cwd: process.env.BACKEND_DIR, env }).toString();
+    if (!/Created 1 customers/.test(out)) throw new Error('import: ' + out);
+    const log = path.join(process.env.BACKEND_DIR, 'storage/logs/laravel.log');
+    const before = fs.existsSync(log) ? fs.statSync(log).size : 0;
+
+    await page.goto(APP + '/login');
+    await page.locator(tid('a-email')).waitFor();
+    // The note for people from the old app shows when store/existing-listing.json names the old app.
+    const L = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'store', 'existing-listing.json'), 'utf8'));
+    const wantNote = !!((L.android || {}).package || (L.ios || {}).bundleId);
+    const note = (await page.locator(tid('old-app-note')).count()) > 0;
+    if (note !== wantNote) throw new Error(`old-app note shown=${note}, expected ${wantNote}`);
+    await click(page, 'a-forgot');
+    await page.locator(tid('a-email')).fill(email);
+    await click(page, 'a-submit');
+    await page.locator(tid('a-reset-code')).waitFor({ timeout: 15000 });
+    let code = null;
+    for (let i = 0; i < 20 && !code; i++) {
+      await page.waitForTimeout(300);
+      const m = fs.existsSync(log) && fs.readFileSync(log).subarray(before).toString().match(/password reset code is: ([A-Za-z0-9]{8})/);
+      code = m && m[1];
+    }
+    if (!code) throw new Error('no reset code in the API log (MAIL_MAILER=log?)');
+    await page.locator(tid('a-reset-code')).fill(code.toLowerCase()); // typed in lower case still works
+    await page.locator(tid('a-password')).fill('newpass123');
+    await page.screenshot({ path: path.join(OUT, 'reset-code.png') });
+    await click(page, 'a-submit');
+    await page.waitForURL((u) => !u.pathname.includes('login'), { timeout: 15000 });
+    await page.goto(APP + '/account');
+    await page.locator(tid('acct-name')).waitFor({ timeout: 15000 });
+    const name = await page.locator(tid('acct-name')).innerText();
+    if (!/Old App User/.test(name)) throw new Error('signed in as ' + name);
+    return { email, signedInAs: name, oldAppNote: note };
+  });
+
   fs.writeFileSync(path.join(OUT, 'app_results.json'), JSON.stringify(results, null, 2));
   const bad = results.filter((r) => !r.ok);
   console.log(`\n${results.length - bad.length}/${results.length} passed`);

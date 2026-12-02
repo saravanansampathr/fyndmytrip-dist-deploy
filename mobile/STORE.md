@@ -41,3 +41,7 @@ The build number goes up by itself (the workflow's run number). Android lands as
 ## White-label partner apps
 
 Each partner app is published from the partner's **own** Apple Developer and Google Play accounts (Apple guideline 4.2.6 rejects template apps published from one account). The partner fills in the **Mobile app** page in the portal, staff run this workflow with the `partner` input, and the branding comes from the portal. The full steps, the approval checklist and the reviewer pack are in [WHITE_LABEL.md](WHITE_LABEL.md).
+
+## Replacing the old FyndMyTrip apps
+
+FyndMyTrip already has store listings from an earlier vendor. Our app is published as an update of those listings, not a new app: see [STORE_TAKEOVER.md](STORE_TAKEOVER.md) (ownership, removing the vendor, upload key reset, build numbers, customer import, forced update).

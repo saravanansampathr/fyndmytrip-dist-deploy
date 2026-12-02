@@ -35,8 +35,23 @@ function png(w, h, alpha) {
 async function main() {
   console.log('app.config.js');
   let c = config({});
-  assert.strictEqual(c.name, 'FyndMyTrip'); assert.strictEqual(c.ios.bundleIdentifier, 'in.fyndmytrip.app'); assert.strictEqual(c.extra.whiteLabel, false);
-  ok('FyndMyTrip app by default');
+  // FyndMyTrip's own app goes out under the existing store listings' IDs (store/existing-listing.json).
+  const listing = JSON.parse(fs.readFileSync(path.join(ROOT, 'store', 'existing-listing.json'), 'utf8'));
+  assert.strictEqual(c.name, 'FyndMyTrip'); assert.strictEqual(c.ios.bundleIdentifier, listing.ios.bundleId || 'in.fyndmytrip.app');
+  assert.strictEqual(c.android.package, listing.android.package || 'in.fyndmytrip.app'); assert.strictEqual(c.extra.whiteLabel, false);
+  ok('FyndMyTrip app by default, under the existing store listing IDs');
+  // A store build lands above the old app's last build numbers and needs a higher iOS version.
+  c = config({ APP_BUILD_NUMBER: '3', APP_VERSION: '9.0.0' });
+  assert.strictEqual(c.android.versionCode, 3 + (listing.android.lastVersionCode || 0));
+  assert.strictEqual(c.ios.buildNumber, String(3 + (listing.ios.lastBuildNumber || 0)));
+  if (listing.ios.lastVersion) assert.throws(() => config({ APP_BUILD_NUMBER: '3', APP_VERSION: listing.ios.lastVersion }), /must be higher/);
+  c = config({ APP_PARTNER: 'demo-acme', APP_BUILD_NUMBER: '3' });
+  assert.strictEqual(c.android.versionCode, 3, 'partner builds are not offset');
+  assert.strictEqual(c.extra.iosAppStoreId, null, "a partner app never links to FyndMyTrip's App Store page");
+  assert.strictEqual(config({}).extra.iosAppStoreId, listing.ios.appleId || null, 'update page falls back to the old listing on iOS');
+  c = config({ APP_ID: listing.android.package || 'in.fyndmytrip.app' });
+  assert.strictEqual(c.extra.whiteLabel, false, "our own app ID is never a white-label build");
+  ok('store builds go above the old app; partner builds unaffected');
   c = config({ EXPO_PUBLIC_STOREFRONT_HOST: 'fyndmytrip.com', EXPO_PUBLIC_WEBSITE_URL: 'https://fyndmytrip.com' });
   assert.strictEqual(c.extra.whiteLabel, false, 'our own app on the live domain is not a white-label app');
   assert.strictEqual(c.extra.storefrontHost, 'fyndmytrip.com');
