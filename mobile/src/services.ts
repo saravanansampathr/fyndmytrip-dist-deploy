@@ -1,3 +1,4 @@
+import { overseas, PaxRules } from './paxRules';
 // Every bookable service: its search form, how to read the API's offers and
 // how to build the hold request. A port of storefront/js/services.js so the
 // app books exactly the way the website does.
@@ -5,7 +6,7 @@ export type Field = {
   name: string; label: string; type?: 'text' | 'date' | 'number' | 'select'; placeholder?: string;
   value: any; kind?: 'place' | 'airport'; min?: number; max?: number; options?: [string, string][];
 };
-export type TravellerField = [name: string, label: string, type?: 'select' | 'number' | 'date' | 'text', options?: string[]];
+export type TravellerField = [name: string, label: string, type?: 'select' | 'number' | 'date' | 'text', options?: string[] | null, optional?: boolean];
 export type Service = {
   key: string; label: string; noun: string; icon: string; method?: 'GET' | 'POST';
   search: string; base?: string | null; guest?: string | boolean | null; payBase?: string; seats?: boolean;
@@ -21,7 +22,8 @@ export type Service = {
   subtitle: (o: any) => string;
   times?: (o: any) => { from: string; to: string; dep: string; arr: string; dur: string };
   facts: (o: any) => string[];
-  traveller: TravellerField[];
+  traveller: TravellerField[] | ((o: any, q: any) => TravellerField[]);
+  paxRules?: (o: any, q: any) => PaxRules;
   seatmapBody?: (o: any, q: any) => Record<string, any>;
   bookPath?: (o: any, guest: boolean) => string;
   hold: (o: any, q: any, pax: any[], extra: any) => Record<string, any>;
@@ -68,20 +70,24 @@ export const SERVICES: Record<string, Service> = {
       { name: 'cabin_class', label: 'Class', type: 'select', value: 'economy', options: [['economy', 'Economy'], ['premium_economy', 'Premium economy'], ['business', 'Business'], ['first', 'First']] },
     ],
     body: (q) => ({ origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date, adults: +q.adults || 1, cabin_class: q.cabin_class }),
-    offers: (r) => (r.data.legs && r.data.legs[0] ? r.data.legs[0].offers : []),
+    offers: (r) => (r.data.legs && r.data.legs[0] ? r.data.legs[0].offers.map((o: any) => ({ ...o, is_international: !!r.data.legs[0].is_international })) : []),
     pax: (q) => +q.adults || 1,
     title: (o) => o.carrier_or_provider,
     subtitle: (o) => [o.flight_number, o.aircraft_type].filter(Boolean).join(' · '),
     times: (o) => { const s = o.segments[0], e = o.segments[o.segments.length - 1]; return { from: s.origin, to: e.destination, dep: hm(s.departure_at), arr: hm(e.arrival_at), dur: dur(o.duration_minutes) }; },
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
-    traveller: [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']]],
+    // International flights ask for date of birth and passport up front; the
+    // optional passport upload fills those same fields.
+    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
+      ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] as TravellerField[] : [['dob', 'Date of birth (optional)', 'date', null, true]] as TravellerField[])],
+    paxRules: (o, q) => ({ passport: !!(o && o.is_international), dobRequired: !!(o && o.is_international), last: q.departure_date, who: 'Passenger' }),
     passport: {
       when: (o) => !!o.is_international, date: (q) => q.departure_date,
-      fields: [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']],
+      fields: [],
       hidden: ['document_type', 'passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
       fill: (f, s) => ({ first_name: f.first_name, last_name: f.last_name, gender: f.gender, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
     },
-    hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax.map(clean) }),
+    hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax.map((p) => { const x: Record<string, any> = { ...clean(p), passenger_type: 'adult' }; if (x.document_number) x.document_type = 'passport'; return x; }) }),
   },
   hotel: {
     ...common, key: 'hotel', label: 'Hotels', noun: 'stay', icon: 'bed', base: '/hotels/bookings', guest: '/hotels/guest-bookings',
@@ -212,10 +218,13 @@ export const SERVICES: Record<string, Service> = {
     title: (o) => `${o.carrier_or_provider} ${o.fare_basis}`,
     subtitle: (o) => `Cover up to ${inrN(o.coverage_amount)}`,
     facts: (o) => [`${inrN(o.coverage_amount)} cover`, `${o.policy_term_days} day policy`, `${o.fare_basis} plan`],
-    traveller: [['name', 'Insured person']],
+    // Overseas cover: date of birth + passport valid 6 months after the trip;
+    // the optional passport upload fills those same fields.
+    traveller: (o, q) => (q && overseas(q.destination) ? [['name', 'Insured person (as on passport)'], ['dob', 'Date of birth', 'date'], ['passport_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] : [['name', 'Insured person'], ['dob', 'Date of birth (optional)', 'date', null, true]]),
+    paxRules: (o, q) => ({ passport: overseas(q.destination), dobRequired: overseas(q.destination), last: q.trip_end_date }),
     passport: {
-      when: (o, q) => abroad(q.destination), date: (q) => q.trip_start_date, optional: true,
-      fields: [['dob', 'Date of birth', 'date'], ['passport_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']],
+      when: (o, q) => overseas(q.destination), date: (q) => q.trip_end_date,
+      fields: [],
       hidden: ['passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
       fill: (f, s) => ({ name: nm(f), dob: f.dob, passport_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
     },
@@ -237,12 +246,13 @@ export const SERVICES: Record<string, Service> = {
     title: (o) => `${o.destination_country_name} ${o.visa_type}`,
     subtitle: (o) => `Processed ${o.processing_time_label}`,
     facts: (o) => [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`].filter(Boolean),
-    traveller: [['name', 'Name as on passport'], ['passport_number', 'Passport number'], ['date_of_birth', 'Date of birth', 'date'], ['nationality', 'Nationality']],
+    traveller: [['name', 'Name as on passport'], ['passport_number', 'Passport number'], ['date_of_birth', 'Date of birth', 'date', null, true], ['nationality', 'Nationality', 'text', null, true], ['passport_issue_date', 'Passport issued (optional)', 'date', null, true], ['passport_expiry_date', 'Passport expiry', 'date']],
+    paxRules: (o, q) => ({ passport: true, last: q.travel_date, who: 'Applicant' }),
     bookPath: (o) => `/visa/${o.id}/applications`,
     passport: {
       when: () => true, date: (q) => q.travel_date,
       fields: [],
-      hidden: ['passport_issue_date', 'passport_expiry_date', 'passport_country', 'passport_scan_id'],
+      hidden: ['passport_country', 'passport_scan_id'],
       fill: (f, s) => ({ name: nm(f), passport_number: f.passport_number, date_of_birth: f.dob, nationality: f.nationality, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, passport_scan_id: s?.id }),
     },
     hold: (o, q, pax) => ({ travel_date: q.travel_date, applicants: pax.map(clean) }),

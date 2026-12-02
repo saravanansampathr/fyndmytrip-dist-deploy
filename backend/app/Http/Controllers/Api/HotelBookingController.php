@@ -427,7 +427,8 @@ class HotelBookingController extends Controller
             'special_requests' => ['nullable', 'string', 'max:1000'],
             'guests' => ['required', 'array', 'min:1', "max:{$maxGuests}"],
             'guests.*.name' => ['required', 'string', 'max:191'],
-            'guests.*.age' => ['required', 'integer', 'min:1', 'max:120'],
+            // 0 = a baby under 1 (hotels list children 0-17).
+            'guests.*.age' => ['required', 'integer', 'min:0', 'max:120'],
         ]);
 
         $tenant = $user->tenant;

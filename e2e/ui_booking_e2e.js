@@ -142,6 +142,10 @@ for (const [svc, path, btn, extra] of [
       if (!(await page.locator(`#passenger-name-${i}`).count())) break;
       await page.fill(`#passenger-name-${i}`, `Traveller ${i + 1}`);
       await fillIf(page, `#passenger-age-${i}`, '35');
+      // Overseas insurance: date of birth + passport valid 6 months after the trip.
+      await fillIf(page, `#ins-dob-${i}`, '1990-04-12');
+      await fillIf(page, `#ins-passport-${i}`, 'Z123456' + i);
+      await fillIf(page, `#ins-passport-expiry-${i}`, new Date(Date.now() + 900 * 864e5).toISOString().slice(0, 10));
     }
     await click(page, /^Continue to review$/);
     const r = await payAndConfirm(page);
@@ -244,6 +248,8 @@ async function run(browser, email, svc, opts = {}) {
     await click(page, /Add traveler/); await page.locator('input[placeholder="Full name"]').nth(2).fill('Baby Rao');
     await page.locator('select').filter({ has: page.locator('option[value=infant]') }).nth(2).selectOption('infant');
     await page.waitForTimeout(1200);
+    // Children and infants give a date of birth (checked on the travel date).
+    await page.fill('input[aria-label="Traveller 3 date of birth"]', new Date(Date.now() - 300 * 864e5).toISOString().slice(0, 10));
     const est = money(await page.locator('[data-testid=package-total]').innerText());
     check(`holiday: infant adds ₹${(est - twoAdults).toFixed(2)}, not an adult fare (2 adults ₹${twoAdults})`, est > twoAdults && est - twoAdults < twoAdults / 2 * 0.2, `${twoAdults} -> ${est}`);
     check('holiday: pricing table lists infant price', /Infant/.test(await bodyText(page)));
@@ -269,6 +275,8 @@ async function run(browser, email, svc, opts = {}) {
     await page.fill('input[placeholder="Full name (as on passport)"]', 'Asha Rao'); await page.fill('input[placeholder="Passport no."]', 'Z1234567');
     await click(page, /Add applicant/);
     await page.locator('input[placeholder="Full name (as on passport)"]').nth(1).fill('Ravi Rao'); await page.locator('input[placeholder="Passport no."]').nth(1).fill('Y7654321');
+    // Passport expiry is required and must be 6 months past the travel date.
+    for (const n of [1, 2]) await page.fill(`input[aria-label="Applicant ${n} Passport expiry *"]`, new Date(Date.now() + 900 * 864e5).toISOString().slice(0, 10));
     await click(page, /Continue to payment/);
     await click(page, /^Pay ₹/);
     const t = await bodyText(page);

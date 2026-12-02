@@ -47,23 +47,25 @@ def main():
     s = sub_once(s, "passport_expiry_date:e.passport_expiry_date||void 0}))",
                  "passport_expiry_date:e.passport_expiry_date||void 0,passport_country:e.passport_country||void 0,nationality:e.nationality||void 0,passport_scan_id:e.passport_scan_id||void 0}))")
 
-    # Insurance (function wie): optional passport per traveller when the cover is for abroad.
-    ins_row = ("w.map((e,t)=>(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 first:border-none first:pt-0`,"
-               "children:(0,U.jsx)(Y,{id:`passenger-name-${t}`,label:`Traveller ${t+1} · Name`,value:e.name,onChange:e=>N(t,{name:e.target.value})})},t))")
-    s = sub_in(s, 'function wie(){', ins_row,
-               "w.map((e,t)=>(0,U.jsxs)(`div`,{className:`grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 first:border-none first:pt-0`,"
-               "children:[(0,U.jsx)(Y,{id:`passenger-name-${t}`,label:`Traveller ${t+1} · Name (as on passport)`,value:e.name,onChange:e=>N(t,{name:e.target.value})}),"
-               "fmtPpIntl(ie)?(0,U.jsx)(FmtInsPassport,{value:e,index:t,travelDate:B,onChange:p=>N(t,p)},`ip-${t}`):null]},t))")
-    s = sub_in(s, 'function wie(){', "let e=w.map(e=>({name:e.name.trim()}));", "let e=w.map(e=>fmtPpInsPax(e));")
+    # Insurance abroad: the traveller-rules patch (runs first) draws each
+    # traveller's DOB / passport boxes in FmtInsTraveller; add the optional
+    # upload above them and send the scan id with the booking.
+    s = sub_once(s, "overseas&&i===0&&(0,U.jsx)(`div`,{className:`sm:col-span-2`,children:(0,U.jsx)(FmtPaxPassportNote,{last:end,what:`trip end date`})})]})}",
+                 "overseas&&i===0&&(0,U.jsx)(`div`,{className:`sm:col-span-2`,children:(0,U.jsx)(FmtPaxPassportNote,{last:end,what:`trip end date`})}),"
+                 "overseas&&(0,U.jsx)(FmtPassportBox,{module:`insurance`,travelDate:end,className:`sm:col-span-2`,title:`Upload passport (optional)`,"
+                 "hint:`Cover abroad is issued against your passport. Upload the photo page or PDF and we fill these in for you to check.`,"
+                 "onConfirm:(f,s)=>set(i,fmtPpPerson(f,s)),onRemove:()=>set(i,{passport_scan_id:void 0})},`ip-${i}`)]})}")
+    s = sub_once(s, "if(p.passport_issue_date)o.passport_issue_date=p.passport_issue_date}return o}",
+                 "if(p.passport_issue_date)o.passport_issue_date=p.passport_issue_date;for(let k of[`passport_country`,`nationality`,`passport_scan_id`])p[k]&&(o[k]=p[k])}return o}")
 
-    # Visa applicants: upload per applicant under the name / number row.
-    s = sub_once(s, "apps.map((a,i)=>(0,U.jsxs)(`div`,{className:`flex gap-1`,children:[",
-                 "apps.map((a,i)=>(0,U.jsxs)(`div`,{className:`space-y-1`,children:[(0,U.jsxs)(`div`,{className:`flex gap-1`,children:[")
-    s = sub_once(s, "children:`✕`})]},i)),",
-                 "children:`✕`})]}),(0,U.jsx)(FmtPassportBox,{module:`visa`,travelDate:date,className:`w-full`,title:`Upload passport (optional)`,"
+    # Visa applicants: upload per applicant under the name / number row. The
+    # applicant card (space-y-1) and its date of birth / issue / expiry boxes
+    # come from the traveller-rules patch in holiday_pay.src.js; the upload
+    # fills those same boxes.
+    s = sub_once(s, "className:`text-xs text-red-600`,children:`✕`})]}),\n(0,U.jsxs)(`div`,{className:`grid grid-cols-3 gap-1`,",
+                 "className:`text-xs text-red-600`,children:`✕`})]}),(0,U.jsx)(FmtPassportBox,{module:`visa`,travelDate:date,className:`w-full`,title:`Upload passport (optional)`,"
                  "hint:`We read applicant ${i+1}'s passport and fill in the details for you to check.`,"
-                 "onConfirm:(f,s)=>setApps(x2=>x2.map((r,j)=>j===i?{...r,...fmtPpVisa(f,s)}:r)),onRemove:()=>setApps(x2=>x2.map((r,j)=>j===i?{...r,passport_scan_id:void 0}:r))},`vp-${i}`),"
-                 "a.passport_expiry_date?(0,U.jsx)(`p`,{className:`text-xs text-slate-500`,\"data-testid\":`visa-pp-${i}`,children:`Passport valid until ${a.passport_expiry_date}${a.date_of_birth?` · born ${a.date_of_birth}`:``}`}):null]},i)),")
+                 "onConfirm:(f,s)=>setApps(x2=>x2.map((r,j)=>j===i?{...r,...fmtPpVisa(f,s)}:r)),onRemove:()=>setApps(x2=>x2.map((r,j)=>j===i?{...r,passport_scan_id:void 0}:r))},`vp-${i}`),\n(0,U.jsxs)(`div`,{className:`grid grid-cols-3 gap-1`,")
 
     # Staff page.
     s = sub_once(s, 'function Use(){', (HERE / 'passport_portal.src.js').read_text(encoding='utf-8').strip() + '\nfunction Use(){')

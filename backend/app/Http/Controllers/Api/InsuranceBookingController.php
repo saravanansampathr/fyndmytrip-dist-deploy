@@ -246,16 +246,31 @@ class InsuranceBookingController extends Controller
             'contact_phone' => ['nullable', 'string', 'max:30'],
             'passengers' => ['required', 'array', 'min:1', 'max:20'],
             'passengers.*.name' => ['required', 'string', 'max:191'],
+            'passengers.*.dob' => \App\Support\TravellerRules::dobRule(),
             // Optional passport details for overseas cover, typed or filled
             // from a passport upload (PassportScanController).
-            'passengers.*.dob' => ['nullable', 'date', 'before:today'],
             'passengers.*.passport_number' => ['nullable', 'string', 'max:20'],
-            'passengers.*.passport_issue_date' => ['nullable', 'date'],
+            'passengers.*.passport_issue_date' => \App\Support\TravellerRules::issueRule(),
             'passengers.*.passport_expiry_date' => ['nullable', 'date'],
             'passengers.*.passport_country' => ['nullable', 'string', 'size:2'],
             'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
             'passengers.*.passport_scan_id' => ['nullable', 'uuid'],
         ]);
+
+        // Overseas cover: every insured person needs a date of birth and a
+        // passport valid 6 months past the trip end date.
+        if (\App\Support\TravellerRules::isOverseas($data['destination'])) {
+            $errors = [];
+            foreach ($data['passengers'] as $i => $p) {
+                if (empty($p['dob'])) {
+                    $errors["passengers.$i.dob"] = 'Traveller '.($i + 1).': date of birth is required for overseas travel insurance.';
+                }
+                foreach (\App\Support\TravellerRules::passportProblems($p['passport_number'] ?? null, $p['passport_issue_date'] ?? null, $p['passport_expiry_date'] ?? null, $p['dob'] ?? null, $data['trip_end_date'], 'trip end') as $field => $msg) {
+                    $errors["passengers.$i.passport_".($field === 'number' ? 'number' : ($field === 'issue' ? 'issue_date' : 'expiry_date'))] = 'Traveller '.($i + 1).': '.$msg;
+                }
+            }
+            \App\Support\TravellerRules::throwIf($errors);
+        }
 
         $user = $request->user();
         $tenant = $user->tenant;

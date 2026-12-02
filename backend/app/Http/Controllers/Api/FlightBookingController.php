@@ -290,6 +290,8 @@ class FlightBookingController extends Controller
                 'origin' => $leg['origin'],
                 'destination' => $leg['destination'],
                 'departure_date' => $leg['departure_date'],
+                // Lets every checkout ask for passports up front.
+                'is_international' => $legIsInternational,
                 'offers' => $offers,
             ];
         }
@@ -418,11 +420,11 @@ class FlightBookingController extends Controller
             'passengers.*.first_name' => ['required', 'string', 'max:100'],
             'passengers.*.last_name' => ['required', 'string', 'max:100'],
             'passengers.*.passenger_type' => ['nullable', 'in:adult,child,infant'],
-            'passengers.*.dob' => ['nullable', 'date'],
+            'passengers.*.dob' => \App\Support\TravellerRules::dobRule(),
             'passengers.*.gender' => ['nullable', 'in:male,female,other,unspecified'],
             'passengers.*.document_type' => ['nullable', 'in:passport,aadhaar,pan,voter_id,driving_license,other'],
             'passengers.*.document_number' => ['nullable', 'string', 'max:60'],
-            'passengers.*.passport_issue_date' => ['nullable', 'date'],
+            'passengers.*.passport_issue_date' => \App\Support\TravellerRules::issueRule(),
             'passengers.*.passport_expiry_date' => ['nullable', 'date'],
             'passengers.*.passport_country' => ['nullable', 'string', 'size:2'],
             'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
@@ -434,19 +436,35 @@ class FlightBookingController extends Controller
         // date of birth, and an expiry after the last travel date.
         $international = collect($data['legs'])->flatMap(fn ($leg) => $leg['segments'] ?? [])
             ->contains(fn ($seg) => is_array($seg) && $this->routeClassificationService->isInternationalCode($seg['origin'] ?? null, $seg['destination'] ?? null));
+        // Age rules per passenger type (adult 12+, child 2-11, infant under
+        // 2 for the whole journey) and, on international trips, a passport
+        // valid 6 months past the LAST travel date (return / last leg).
+        $lastDate = max($data['travel_date_end'] ?? $data['travel_date'], $data['travel_date']);
+        $paxErrors = [];
+        foreach ($data['passengers'] as $i => $p) {
+            $problem = \App\Support\TravellerRules::flightTypeProblem($p['passenger_type'] ?? 'adult', $p['dob'] ?? null, $data['travel_date'], $lastDate);
+            if ($problem) {
+                $paxErrors["passengers.$i.dob"] = 'Passenger '.($i + 1).': '.$problem;
+            }
+        }
         if ($international) {
-            $lastDate = $data['travel_date_end'] ?? $data['travel_date'];
             $request->validate([
                 'passengers.*.document_number' => ['required', 'string', 'min:5', 'max:20'],
                 'passengers.*.dob' => ['required', 'date', 'before:today'],
-                'passengers.*.passport_expiry_date' => ['required', 'date', 'after:'.$lastDate],
+                'passengers.*.passport_expiry_date' => ['required', 'date'],
             ], [
                 'passengers.*.document_number.required' => 'Passport number is required for international travel.',
                 'passengers.*.dob.required' => 'Date of birth is required for international travel.',
                 'passengers.*.passport_expiry_date.required' => 'Passport expiry date is required for international travel.',
-                'passengers.*.passport_expiry_date.after' => 'The passport must be valid beyond the travel date.',
             ]);
+            foreach ($data['passengers'] as $i => $p) {
+                foreach (\App\Support\TravellerRules::passportProblems($p['document_number'] ?? null, $p['passport_issue_date'] ?? null, $p['passport_expiry_date'] ?? null, $p['dob'] ?? null, $lastDate, $lastDate !== $data['travel_date'] ? 'return' : 'travel') as $field => $msg) {
+                    $key = ['number' => 'document_number', 'issue' => 'passport_issue_date', 'expiry' => 'passport_expiry_date'][$field];
+                    $paxErrors["passengers.$i.$key"] = 'Passenger '.($i + 1).': '.$msg;
+                }
+            }
         }
+        \App\Support\TravellerRules::throwIf($paxErrors);
 
         $tenant = $user->tenant;
         $role = $this->markupRoleFor($user);
@@ -602,8 +620,10 @@ class FlightBookingController extends Controller
         // passport fails fast without spending a supplier hold on a
         // booking that could never be confirmed anyway.
         if ($this->routeClassificationService->isInternational($booking->fresh('segments'))) {
-            $travelDate = \Carbon\Carbon::parse($data['travel_date']);
-            $minExpiry = $travelDate->copy()->addMonths(6);
+            // Last travel date: the return date on round trips, the last
+            // leg on multi-city.
+            $travelDate = \Carbon\Carbon::parse(max($data['travel_date_end'] ?? $data['travel_date'], $data['travel_date']));
+            $minExpiry = \App\Support\TravellerRules::minPassportExpiry($travelDate->toDateString());
 
             foreach ($data['passengers'] as $index => $passenger) {
                 $expiry = $passenger['passport_expiry_date'] ?? null;
@@ -613,7 +633,7 @@ class FlightBookingController extends Controller
                 $problem = match (true) {
                     $documentType !== 'passport' || ! $documentNumber => 'needs a passport number',
                     ! $expiry => 'needs a passport expiry date',
-                    \Carbon\Carbon::parse($expiry)->lt($minExpiry) => "'s passport must be valid for at least 6 months after the travel date (".$travelDate->toDateString().'), not just past the booking date',
+                    \Carbon\Carbon::parse($expiry)->lt($minExpiry) => "'s passport must be valid for at least 6 months after the last travel date (".$travelDate->toDateString().'), not just past the booking date',
                     default => null,
                 };
 
