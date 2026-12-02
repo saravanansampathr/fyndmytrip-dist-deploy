@@ -54,6 +54,15 @@ return [
     'password_reset_max_attempts' => (int) env('SECURITY_RESET_MAX_ATTEMPTS', 5),
     'password_reset_minutes' => (int) env('SECURITY_RESET_MINUTES', 30),
 
+    // Sign in with a one-time code (email / SMS) instead of the password.
+    'otp_login' => [
+        'enabled' => (bool) env('OTP_LOGIN_ENABLED', true),
+        'minutes' => (int) env('OTP_LOGIN_MINUTES', 10),          // a code works this long
+        'max_attempts' => (int) env('OTP_LOGIN_MAX_ATTEMPTS', 5), // wrong tries before it is thrown away
+        'resend_seconds' => (int) env('OTP_LOGIN_RESEND_SECONDS', 60),
+        'per_hour' => (int) env('OTP_LOGIN_PER_HOUR', 5),         // codes per account / number per hour
+    ],
+
     // Bot check on public forms (sign-up, guest checkout, enquiries,
     // newsletter, agent sign-up, forgot password). Off until a provider
     // and secret are set AND the website sends the token in the

@@ -81,8 +81,43 @@ is no supplier hold behind them to pay for.
   past trips keep names, not passport numbers (`--keep-past-passports`
   overrides).
 - Passwords: a bcrypt hash (`$2y$`, `$2a$`, `$2b$`) keeps the old password
-  working. Anything else gets an unusable random password, and the person uses
-  "Forgot password?". No email is sent by the import.
+  working. Anything else gets an unusable random password, and the person
+  signs in with "Login with OTP" or sets a password with "Forgot password?"
+  (see below). No email is sent by the import.
+
+## How moved-over people sign in
+
+Every sign-in screen (website, white-label sites, portal, phone app) offers
+three ways in, so nobody is stuck after the move:
+
+1. **Password**: works straight away when the old portal's password hash came
+   over in bcrypt form.
+2. **Login with OTP**: type the email or mobile number on the account, get a
+   6-digit code, enter it. No password needed, so it works on day one for
+   every moved-over agent, staff user and customer.
+3. **Forgot password?**: a reset code by email, then a new password.
+
+How the one-time code works (`POST /api/auth/otp/request`, then
+`POST /api/auth/otp/verify`):
+
+- Email typed: the code goes to that email. Mobile typed: by SMS once an SMS
+  provider is connected, and always to the email on the account too. Mobile
+  numbers match however they were saved (98765 43210, 09876543210,
+  +919876543210 ...).
+- The code works once, for 10 minutes; 5 wrong tries throw it away, and wrong
+  codes count towards the same sign-in lock as wrong passwords.
+- One code per minute and 5 per hour for each email or number, 5 requests a
+  minute from one network, and the bot check on both steps.
+- The answer is the same whether or not an account exists, and nothing is
+  sent for unknown, suspended or guest accounts.
+- Accounts with an authenticator app (2FA) still have to enter that code.
+- Each brand only signs in its own accounts, same as passwords.
+- Only a keyed hash of the code is stored (`login_otps`); every request,
+  sign-in and failure is in the security log.
+- Admin settings -> Messages has the "Sign-in code" email and SMS text. For
+  SMS in India, register the text as a DLT template and add its ID for
+  `login_otp` on the SMS gateway. `OTP_LOGIN_ENABLED=false` turns the
+  feature off; the other limits are under `otp_login` in config/security.php.
 
 ## People and accounts
 

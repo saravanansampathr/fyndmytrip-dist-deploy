@@ -91,6 +91,9 @@ Route::middleware('tenant')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware(['throttle:login', 'captcha']);
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password')->middleware('captcha');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware(['throttle:10,1', 'captcha'])->name('auth.reset-password');
+    // Login with OTP: a one-time code by email / SMS instead of the password.
+    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1', 'captcha'])->name('auth.otp.request');
+    Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware(['throttle:login', 'captcha'])->name('auth.otp.verify');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
     // direct customer or an agent's own customer can look at (and an agent

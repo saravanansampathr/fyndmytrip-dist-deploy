@@ -535,12 +535,81 @@ export async function done(root, ctx) {
 }
 
 // ---------------------------------------------------------------- login
+// Sign in with the password, or with a one-time code (OTP) sent to the
+// email or mobile on the account, or reset a forgotten password. Customers
+// moved over from the old website sign in with OTP or "Forgot password".
 export async function login(root, ctx) {
-  root.innerHTML = `<section class="wrap narrow"><form class="card login" data-login-form><h2>Sign in</h2><label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="username"></label><label class="fld"><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label><button class="btn btn-primary btn-lg" type="submit">Sign in</button><p class="muted small">Booking as a guest? Just start a search. You only need an account for cabs, cruises, activities and insurance.</p></form></section>`;
-  root.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault(); const f = e.currentTarget; const btn = f.querySelector('button'); busy(btn, true, 'Signing in…');
-    try { const r = await api('POST', '/auth/login', { email: f.email.value, password: f.password.value }); auth.save(r.token, r.user); ctx.refreshChrome?.(); history.length > 1 ? history.back() : go('#/'); }
-    catch (err) { toast(err.message); busy(btn, false); }
+  const tfaField = '<label class="fld" data-tfa hidden><span>Code from your authenticator app</span><input name="two_factor_code" inputmode="numeric" autocomplete="one-time-code" maxlength="11"></label>';
+  root.innerHTML = `<section class="wrap narrow"><div class="card login">
+    <form data-pane="password" class="login-pane"><h2>Sign in</h2><label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="username"></label><label class="fld"><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label>${tfaField}<button class="btn btn-primary btn-lg" type="submit">Sign in</button><button class="btn btn-ghost" type="button" data-go="otp">Login with OTP instead</button><p class="small"><button class="link" type="button" data-go="forgot">Forgot password?</button></p></form>
+    <form data-pane="otp" class="login-pane" hidden><h2>Sign in with a code</h2><p class="muted small" data-otp-note>No password needed. Enter the email or mobile number on your account and we will send you a one-time code.</p><label class="fld"><span>Email or mobile number</span><input name="login" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld" data-code hidden><span>6-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>${tfaField}<button class="btn btn-primary btn-lg" type="submit" data-otp-btn>Send code</button><p class="small"><button class="link" type="button" data-resend hidden>Send a new code</button></p><p class="small"><button class="link" type="button" data-go="password">Sign in with password instead</button></p></form>
+    <form data-pane="forgot" class="login-pane" hidden><h2>Reset your password</h2><p class="muted small" data-reset-note>Enter your email and we will send you a code to set a new password.</p><label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="username"></label><label class="fld" data-reset hidden><span>Reset code from the email</span><input name="token" autocapitalize="characters" autocomplete="one-time-code" maxlength="12"></label><label class="fld" data-reset hidden><span>New password (8+ characters)</span><input name="password" type="password" minlength="8" autocomplete="new-password"></label><button class="btn btn-primary btn-lg" type="submit" data-reset-btn>Send reset code</button><p class="small"><button class="link" type="button" data-go="password">Back to sign in</button></p></form>
+    <p class="muted small">Used our earlier website or app? Your trips and wallet are here: sign in with the same email or mobile using "Login with OTP", or set a new password. Booking as a guest? Just start a search. You only need an account for cabs, cruises, activities and insurance.</p>
+  </div></section>`;
+  const panes = Object.fromEntries([...root.querySelectorAll('[data-pane]')].map((f) => [f.dataset.pane, f]));
+  const show = (name) => {
+    const from = Object.values(panes).find((f) => !f.hidden);
+    const typed = from?.email?.value || from?.login?.value || '';
+    Object.entries(panes).forEach(([k, f]) => { f.hidden = k !== name; });
+    const to = panes[name];
+    if (typed && /@/.test(typed) && to.email && !to.email.value) to.email.value = typed;
+    if (typed && to.login && !to.login.value) to.login.value = typed;
+    (to.querySelector('input:not([hidden])') || to).focus?.();
+  };
+  root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+  // Back to the page that sent them here; home when sign-in was the first page opened.
+  const signedIn = (r) => { auth.save(r.token, r.user); ctx.refreshChrome?.(); (window.__fmtPages || 0) > 1 ? history.back() : go('#/'); };
+  const needTfa = (f, err) => { if (err?.body?.two_factor_required) { f.querySelector('[data-tfa]').hidden = false; f.two_factor_code.focus(); return true; } return false; };
+
+  panes.password.addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.currentTarget; const btn = f.querySelector('[type=submit]'); busy(btn, true, 'Signing in…');
+    try { signedIn(await api('POST', '/auth/login', { email: f.email.value, password: f.password.value, two_factor_code: f.two_factor_code.value.trim() || undefined })); }
+    catch (err) { if (!needTfa(f, err)) toast(err.message); busy(btn, false); }
+  });
+
+  // Login with OTP: ask for a code, then verify it.
+  const o = panes.otp; const oBtn = o.querySelector('[data-otp-btn]'); const resendBtn = o.querySelector('[data-resend]');
+  let sent = false; let timer = 0;
+  const countdown = (secs) => {
+    clearInterval(timer); let left = Math.max(0, Number(secs) || 0); resendBtn.hidden = false;
+    const tick = () => { resendBtn.disabled = left > 0; resendBtn.textContent = left > 0 ? `Send a new code in ${left}s` : 'Send a new code'; left--; if (left < -1) clearInterval(timer); };
+    tick(); timer = setInterval(tick, 1000);
+  };
+  const ask = async () => {
+    const r = await api('POST', '/auth/otp/request', { login: o.login.value.trim() });
+    sent = true; o.querySelector('[data-code]').hidden = false; o.code.required = true; o.code.value = ''; o.code.focus();
+    o.querySelector('[data-otp-note]').textContent = (r?.message || 'We have sent you a 6-digit code.') + ' It works once and expires in 10 minutes.';
+    oBtn.textContent = 'Verify and sign in'; oBtn.dataset.label = oBtn.innerHTML; countdown(r?.resend_after ?? 60);
+  };
+  o.login.addEventListener('input', () => { if (!sent) return; sent = false; o.querySelector('[data-code]').hidden = true; o.code.required = false; oBtn.textContent = 'Send code'; oBtn.dataset.label = oBtn.innerHTML; resendBtn.hidden = true; clearInterval(timer); });
+  o.addEventListener('submit', async (e) => {
+    e.preventDefault(); busy(oBtn, true, sent ? 'Signing in…' : 'Sending…');
+    try {
+      if (!sent) { await ask(); busy(oBtn, false); return; }
+      signedIn(await api('POST', '/auth/otp/verify', { login: o.login.value.trim(), code: o.code.value.trim(), two_factor_code: o.two_factor_code.value.trim() || undefined }));
+    } catch (err) { if (typeof err.body?.resend_after === 'number') countdown(err.body.resend_after); if (!needTfa(o, err)) toast(err.message); busy(oBtn, false); }
+  });
+  resendBtn.addEventListener('click', async () => {
+    resendBtn.disabled = true;
+    try { await ask(); toast('New code sent.'); } catch (err) { if (typeof err.body?.resend_after === 'number') countdown(err.body.resend_after); else resendBtn.disabled = false; toast(err.message); }
+  });
+
+  // Forgot password: code by email, then a new password and straight in.
+  const fp = panes.forgot; const fBtn = fp.querySelector('[data-reset-btn]'); let resetSent = false;
+  fp.addEventListener('submit', async (e) => {
+    e.preventDefault(); busy(fBtn, true, 'Please wait…');
+    try {
+      if (!resetSent) {
+        const r = await api('POST', '/auth/forgot-password', { email: fp.email.value.trim() });
+        resetSent = true; fp.querySelectorAll('[data-reset]').forEach((el) => { el.hidden = false; el.querySelector('input').required = true; });
+        fp.querySelector('[data-reset-note]').textContent = (r?.message || 'If that email has an account, we have sent a reset code.') + ' Enter it with your new password.';
+        fBtn.dataset.label = 'Set password and sign in'; busy(fBtn, false); fp.token.focus(); return;
+      }
+      await api('POST', '/auth/reset-password', { email: fp.email.value.trim(), token: fp.token.value.trim().toUpperCase(), password: fp.password.value, password_confirmation: fp.password.value });
+      toast('Password changed. Signing you in.');
+      try { signedIn(await api('POST', '/auth/login', { email: fp.email.value.trim(), password: fp.password.value })); }
+      catch (err) { show('password'); panes.password.email.value = fp.email.value.trim(); if (!needTfa(panes.password, err)) toast(err.message); }
+    } catch (err) { toast(err.message); busy(fBtn, false); }
   });
 }
 
