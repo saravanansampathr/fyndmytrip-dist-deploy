@@ -9,7 +9,7 @@ import { api } from '../src/api';
 import * as WebBrowser from 'expo-web-browser';
 import { useApp } from '../src/store';
 import { isPartner, ROLE_LABEL } from '../src/roles';
-import { WEBSITE_URL, WHITE_LABEL } from '../src/config';
+import { REPLACES_OLD_APP, WEBSITE_URL, WHITE_LABEL } from '../src/config';
 import { Button, Card, H2, Input, Muted, Segmented } from '../src/components/ui';
 import { C } from '../src/theme';
 
@@ -17,7 +17,7 @@ export default function Login() {
   const { mode: m0, who: w0 } = useLocalSearchParams<{ mode?: string; who?: string }>();
   const [who, setWho] = useState<'customer' | 'partner'>(w0 === 'partner' ? 'partner' : 'customer');
   const { signIn, toast, brand } = useApp();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>((m0 as any) || 'login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>((m0 as any) || 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,10 +44,17 @@ export default function Login() {
       } else if (mode === 'register') {
         const r = await api('POST', '/auth/register', { name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, password, password_confirmation: password });
         await done(r);
-      } else {
+      } else if (mode === 'forgot') {
         const r = await api('POST', '/auth/forgot-password', { email: email.trim() });
-        toast(r?.message || 'If that email has an account, we have sent a reset link.');
-        setMode('login');
+        toast(r?.message || 'If that email has an account, we have sent a reset code.');
+        setPassword(''); setCode(''); setMode('reset');
+      } else {
+        // The code from the email, then straight in with the new password.
+        await api('POST', '/auth/reset-password', { email: email.trim(), token: code.trim(), password, password_confirmation: password });
+        toast('Password changed. Signing you in.');
+        const r = await api('POST', '/auth/login', { email: email.trim(), password });
+        setCode('');
+        await done(r);
       }
     } catch (e: any) {
       if (e.body?.two_factor_required) { setNeed2fa(true); toast('Enter the 6-digit code from your authenticator app.'); }
@@ -71,7 +78,7 @@ export default function Login() {
             </View>
             <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} testID="login-close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color="#fff" /></Pressable>
           </View>
-          <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 22, letterSpacing: -0.4 }} accessibilityRole="header">{mode === 'login' ? (P ? 'Partner sign in' : 'Welcome back') : mode === 'register' ? 'Create your account' : 'Reset your password'}</Text>
+          <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 22, letterSpacing: -0.4 }} accessibilityRole="header">{mode === 'login' ? (P ? 'Partner sign in' : 'Welcome back') : mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Set a new password' : 'Reset your password'}</Text>
           <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{P ? 'Agents, sub-agents, white-label and API partners and their staff. Same login as the partner portal.' : mode === 'register' ? 'Book faster, keep all your trips in one place and earn refunds to your wallet.' : `Sign in to ${brand.name} to see your trips and wallet.`}</Text>
           <View style={{ marginTop: 18 }}>
             <Segmented dark value={who} options={[['customer', 'Customer'], ['partner', 'Partner / Agent']]} onChange={(v) => { setWho(v as any); if (v === 'partner' && mode === 'register') setMode('login'); }} testID="auth-who" />
@@ -79,17 +86,28 @@ export default function Login() {
         </View>
         <View style={{ paddingHorizontal: 16, marginTop: -34 }}>
         <Card>
-          {who === 'customer' && mode !== 'forgot' ? <View style={{ marginBottom: 14 }}><Segmented value={mode} options={[['login', 'Sign in'], ['register', 'Create account']]} onChange={(v) => setMode(v as any)} testID="auth-mode" /></View> : null}
-          {mode === 'forgot' ? <Muted style={{ marginBottom: 12 }}>Enter your email and we will send you a link to set a new password.</Muted> : null}
+          {who === 'customer' && (mode === 'login' || mode === 'register') ? <View style={{ marginBottom: 14 }}><Segmented value={mode} options={[['login', 'Sign in'], ['register', 'Create account']]} onChange={(v) => setMode(v as any)} testID="auth-mode" /></View> : null}
+          {mode === 'forgot' ? <Muted style={{ marginBottom: 12 }}>Enter your email and we will send you a code to set a new password.</Muted> : null}
+          {mode === 'reset' ? <Muted style={{ marginBottom: 12 }}>We have emailed a reset code to {email.trim() || 'you'} if it has an account. Enter it with your new password.</Muted> : null}
           {mode === 'register' ? <Input label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" testID="a-name" /> : null}
           <Input label="Email" icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="a-email" />
           {mode === 'register' ? <Input label="Mobile (optional)" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" testID="a-phone" /> : null}
-          {mode !== 'forgot' ? <Input label={mode === 'register' ? 'Choose a password (8+ characters)' : 'Password'} icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} testID="a-password" /> : null}
+          {mode === 'reset' ? <Input label="Reset code from the email" icon="keypad-outline" value={code} onChangeText={setCode} autoCapitalize="characters" autoComplete="one-time-code" maxLength={12} testID="a-reset-code" /> : null}
+          {mode !== 'forgot' ? <Input label={mode === 'register' || mode === 'reset' ? 'Choose a password (8+ characters)' : 'Password'} icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'login' ? 'current-password' : 'new-password'} testID="a-password" /> : null}
           {need2fa && mode === 'login' ? <Input label="6-digit code" icon="keypad-outline" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} testID="a-2fa" /> : null}
-          <Button kind={P ? 'dark' : 'primary'} title={mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset link'} busy={busy} onPress={submit} testID="a-submit" />
+          <Button kind={P ? 'dark' : 'primary'} title={mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'reset' ? 'Set password and sign in' : 'Send reset code'} busy={busy} onPress={submit} testID="a-submit" />
           {mode === 'login' ? <Button kind="link" title="Forgot password?" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} /> : null}
-          {mode === 'forgot' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 8, alignSelf: 'center' }} /> : null}
+          {mode === 'reset' ? <Button kind="link" title="Send a new code" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} testID="a-resend" /> : null}
+          {mode === 'forgot' || mode === 'reset' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 4, alignSelf: 'center' }} /> : null}
         </Card>
+        {REPLACES_OLD_APP && !P && mode === 'login' ? (
+          // FyndMyTrip's own app replaced an older one in the same store
+          // listing: customers who come from it sign in with the same email.
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 4, marginBottom: 6 }} testID="old-app-note">
+            <Ionicons name="sparkles-outline" size={18} color={C.muted} />
+            <Muted style={{ flex: 1 }}>Used the earlier FyndMyTrip app? Sign in with the same email. If your old password doesn't work, tap "Forgot password?" to set a new one.</Muted>
+          </View>
+        ) : null}
         {P ? (
           <Card>
             <H2>Not a partner yet?</H2>

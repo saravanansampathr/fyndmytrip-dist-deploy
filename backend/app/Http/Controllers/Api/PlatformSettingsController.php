@@ -138,6 +138,13 @@ class PlatformSettingsController extends Controller
                 'social_links' => $tenant->config['social_links'] ?? null,
                 'app_links' => $tenant->config['app_links'] ?? null,
                 'certifications' => $tenant->config['certifications'] ?? null,
+                // Forced update for the FyndMyTrip store app (see
+                // config/services.php mobile_app). Store links come from
+                // app_links so the update page opens the right listing.
+                'mobile_app' => [
+                    'android_min_build' => (int) config('services.mobile_app.min_build_android', 0),
+                    'ios_min_build' => (int) config('services.mobile_app.min_build_ios', 0),
+                ],
             ],
         ]);
     }

@@ -21,6 +21,23 @@ const path = require('path');
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
+/** store/existing-listing.json: the old app's IDs and last build numbers (see STORE_TAKEOVER.md). */
+function loadListing() {
+  const file = path.join(__dirname, 'store', 'existing-listing.json');
+  const l = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  return { android: l.android || {}, ios: l.ios || {} };
+}
+
+/** "4.10.2" > "4.9" ? Compares dot-separated numbers. */
+function versionGreater(a, b) {
+  const x = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const y = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  }
+  return false;
+}
+
 /** partners/<slug>/brand.json written by scripts/partner-brand.js, or {}. */
 function loadPartner(slug) {
   if (!slug) return {};
@@ -38,31 +55,51 @@ module.exports = ({ config }) => {
   const pick = (envKey, brandKey, fallback) => (e.APP_PARTNER ? p[brandKey] || e[envKey] : e[envKey] || p[brandKey]) || fallback;
 
   const host = pick('EXPO_PUBLIC_STOREFRONT_HOST', 'storefront_host', config.extra.storefrontHost);
-  const id = pick('APP_ID', 'app_id', config.ios && config.ios.bundleIdentifier);
-  // A partner's app: built for a partner, or with its own app ID. (FyndMyTrip's
-  // own store app on the live domain keeps in.fyndmytrip.app and is not one.)
-  const wl = !!e.APP_PARTNER || id !== config.ios.bundleIdentifier;
-  if (e.APP_PARTNER && id && id.startsWith('in.fyndmytrip')) throw new Error('A partner app needs its own app ID (not in.fyndmytrip.*)');
+  // FyndMyTrip's own app goes out under the IDs of the old store listings
+  // when they are known (store/existing-listing.json), else app.json's.
+  // Android and iOS IDs may differ there; a partner always has one ID.
+  const L = loadListing();
+  const ownAndroid = L.android.package || config.android.package;
+  const ownIos = L.ios.bundleId || config.ios.bundleIdentifier;
+  const own = [config.ios.bundleIdentifier, config.android.package, L.android.package, L.ios.bundleId].filter(Boolean);
+  const id = pick('APP_ID', 'app_id', null);
+  // A partner's app: built for a partner, or with an app ID that isn't ours.
+  const wl = !!e.APP_PARTNER || (!!id && !own.includes(id));
+  if (e.APP_PARTNER && !id) throw new Error('A partner app needs its own app ID (Mobile app page in the portal)');
+  if (e.APP_PARTNER && id && (id.startsWith('in.fyndmytrip') || own.includes(id))) throw new Error("A partner app needs its own app ID (not FyndMyTrip's)");
+  const androidId = wl ? id : ownAndroid;
+  const iosId = wl ? id : ownIos;
   const icon = pick('APP_ICON', 'icon', config.icon);
   const primary = pick('APP_PRIMARY_COLOR', 'primary_color', config.extra.primaryColor);
   const splashBg = pick('APP_SPLASH_COLOR', 'splash_color', config.splash.backgroundColor);
   // Store builds: APP_VERSION is the version people see (1.0.0), APP_BUILD_NUMBER
   // must go up on every upload (the release workflow uses its run number).
   const build = e.APP_BUILD_NUMBER ? parseInt(e.APP_BUILD_NUMBER, 10) : null;
+  // Our app replaces the old one in the same listings, so the stores only
+  // take it with a higher build number than the old app's last upload (and,
+  // on iOS, a higher version). The workflow's run number starts at 1, so it
+  // is added on top of the old app's last build number.
+  const takeover = !wl;
+  const androidBuild = build && takeover ? build + (parseInt(L.android.lastVersionCode, 10) || 0) : build;
+  const iosBuild = build && takeover ? build + (parseInt(L.ios.lastBuildNumber, 10) || 0) : build;
+  const version = pick('APP_VERSION', 'version', config.version);
+  if (build && takeover && L.ios.lastVersion && !versionGreater(version, L.ios.lastVersion)) {
+    throw new Error(`Version ${version} must be higher than the old app's ${L.ios.lastVersion} in the App Store (store/existing-listing.json). Enter e.g. a higher major version in the workflow.`);
+  }
   const name = pick('APP_NAME', 'app_name', config.name);
   return {
     ...config,
-    version: pick('APP_VERSION', 'version', config.version),
+    version,
     name,
     slug: pick('APP_SLUG', 'slug', config.slug),
     scheme: pick('APP_SCHEME', 'scheme', config.scheme),
     icon,
     splash: { ...config.splash, image: pick('APP_SPLASH', 'splash', wl ? icon : config.splash.image), backgroundColor: splashBg },
-    ios: { ...config.ios, bundleIdentifier: id, ...(build ? { buildNumber: String(build) } : {}) },
+    ios: { ...config.ios, bundleIdentifier: iosId, ...(iosBuild ? { buildNumber: String(iosBuild) } : {}) },
     android: {
       ...config.android,
-      package: id,
-      ...(build ? { versionCode: build } : {}),
+      package: androidId,
+      ...(androidBuild ? { versionCode: androidBuild } : {}),
       adaptiveIcon: {
         ...config.android.adaptiveIcon,
         foregroundImage: e.APP_ADAPTIVE_ICON || (wl ? icon : config.android.adaptiveIcon.foregroundImage),
@@ -80,6 +117,8 @@ module.exports = ({ config }) => {
       appName: name,
       partner: e.APP_PARTNER || null,
       whiteLabel: wl || config.extra.whiteLabel || false,
+      // The sign-in page's note for people coming from the old app.
+      replacesOldApp: !wl && !!(L.android.package || L.ios.bundleId),
     },
   };
 };

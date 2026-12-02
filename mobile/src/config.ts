@@ -17,3 +17,8 @@ export const WHITE_LABEL = !!(extra as any).whiteLabel;
 // The app's own name from the build (the partner's brand in their app), shown
 // until /whitelabel/current answers, and when the phone is offline.
 export const APP_NAME = String(Constants.expoConfig?.name || (WHITE_LABEL ? '' : 'FyndMyTrip')) || 'FyndMyTrip';
+
+// FyndMyTrip's own store app published over the older vendor-built app in
+// the same store listing (mobile/store/existing-listing.json). The sign-in
+// page then tells people from the old app how to get in.
+export const REPLACES_OLD_APP = !WHITE_LABEL && !!(extra as any).replacesOldApp;

@@ -5,10 +5,12 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '../src/store';
 import { C } from '../src/theme';
+import { UpdateGate } from '../src/UpdateGate';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <UpdateGate>
       <AppProvider>
         <StatusBar style="dark" />
         <Stack screenOptions={{
@@ -28,6 +30,7 @@ export default function RootLayout() {
           <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
         </Stack>
       </AppProvider>
+      </UpdateGate>
     </SafeAreaProvider>
   );
 }
