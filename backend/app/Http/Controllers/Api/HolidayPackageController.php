@@ -356,9 +356,7 @@ class HolidayPackageController extends Controller
             'tenant_id' => ['nullable', 'integer', 'exists:tenants,id'],
             'share_on_platform_site' => ['nullable', 'boolean'],
             'share_with_network' => ['nullable', 'boolean'],
-            'supplier_code' => ['nullable', 'in:'.implode(',', [
-                HolidayPackage::SUPPLIER_AKBAR, HolidayPackage::SUPPLIER_TRIPJACK, HolidayPackage::SUPPLIER_MANUAL,
-            ])],
+            'supplier_code' => ['nullable', 'in:'.implode(',', HolidayPackage::SUPPLIERS)],
             'supplier_package_ref' => ['nullable', 'string', 'max:191'],
             'slug' => ['nullable', 'string', 'max:191', 'unique:holiday_packages,slug'.($existing ? ','.$existing->id : '')],
             'name' => ['required', 'string', 'max:191'],

@@ -24,6 +24,11 @@ class HolidayPackage extends Model
 
     public const SUPPLIER_MANUAL = 'manual';
 
+    public const SUPPLIER_JOURNEYMEISTER = 'journeymeister';
+
+    /** Suppliers a package may come from (supplier_code). */
+    public const SUPPLIERS = [self::SUPPLIER_AKBAR, self::SUPPLIER_TRIPJACK, self::SUPPLIER_JOURNEYMEISTER, self::SUPPLIER_MANUAL];
+
     public const TYPE_TOUR = 'tour';
 
     public const TYPE_ACTIVITY = 'activity';
@@ -59,6 +64,10 @@ class HolidayPackage extends Model
         'share_with_network',
         'supplier_code',
         'supplier_package_ref',
+        'source_price',
+        'source_currency',
+        'source_url',
+        'source_checked_at',
         'slug',
         'name',
         'package_type',
@@ -100,6 +109,8 @@ class HolidayPackage extends Model
         'exclusions' => 'array',
         'terms' => 'array',
         'synced_at' => 'datetime',
+        'source_price' => 'decimal:2',
+        'source_checked_at' => 'datetime',
     ];
 
     /**

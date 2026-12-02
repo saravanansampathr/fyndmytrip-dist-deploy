@@ -1,0 +1,44 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Packages imported from a supplier's holiday catalogue (Akbar Travels,
+ * Journeymeister, ...) keep the supplier's own price and reference, so our
+ * selling price (supplier price + our margin) can be recalculated any time
+ * the supplier's price or our margin changes.
+ *
+ *  - supplier_code becomes a plain string: new suppliers no longer need a
+ *    schema change (it was an enum of akbar/tripjack/manual).
+ *  - source_price / source_currency: the supplier's price per adult
+ *    (twin sharing) as last read, before our margin.
+ *  - source_url: the supplier's page or feed record the package came from.
+ *  - source_checked_at: when that price was last read.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('holiday_packages', function (Blueprint $table) {
+            $table->string('supplier_code', 30)->default('manual')->change();
+        });
+
+        Schema::table('holiday_packages', function (Blueprint $table) {
+            if (! Schema::hasColumn('holiday_packages', 'source_price')) {
+                $table->decimal('source_price', 12, 2)->nullable()->after('supplier_package_ref');
+                $table->char('source_currency', 3)->nullable()->after('source_price');
+                $table->string('source_url', 500)->nullable()->after('source_currency');
+                $table->timestamp('source_checked_at')->nullable()->after('source_url');
+            }
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('holiday_packages', function (Blueprint $table) {
+            $table->dropColumn(['source_price', 'source_currency', 'source_url', 'source_checked_at']);
+        });
+    }
+};
