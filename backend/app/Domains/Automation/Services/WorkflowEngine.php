@@ -149,7 +149,7 @@ class WorkflowEngine
     public function dueBookings(WorkflowRule $rule, Carbon $now): \Illuminate\Support\Collection
     {
         $n = max(0, (int) (($rule->conditions ?? [])['wait'] ?? 0));
-        $q = Booking::withoutTenantScope()->with(['tenant', 'createdBy']);
+        $q = Booking::withoutTenantScope()->notImported()->with(['tenant', 'createdBy']);
         $q = match ($rule->trigger) {
             'hold_unpaid' => $q->where('status', Booking::STATUS_HELD)
                 ->where('created_at', '<=', $now->copy()->subMinutes($n))->where('created_at', '>=', $now->copy()->subMinutes($n)->subDay()),
@@ -293,7 +293,7 @@ class WorkflowEngine
     public function preview(WorkflowRule $rule, int $days = 30): array
     {
         $trigger = $rule->trigger;
-        $q = Booking::withoutTenantScope()->where('created_at', '>=', now()->subDays($days));
+        $q = Booking::withoutTenantScope()->notImported()->where('created_at', '>=', now()->subDays($days));
         $statusFor = array_flip(self::STATUS_TRIGGERS);
         if (isset($statusFor[$trigger])) {
             $q->whereHas('statusHistory', fn ($h) => $h->where('to_status', $statusFor[$trigger]));

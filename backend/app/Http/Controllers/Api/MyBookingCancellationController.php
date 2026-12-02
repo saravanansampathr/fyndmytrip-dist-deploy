@@ -55,6 +55,10 @@ class MyBookingCancellationController extends Controller
         if (! in_array($booking->status, self::CANCELLABLE, true)) {
             return false;
         }
+        // Made and paid on the old website: support cancels it by hand.
+        if ($booking->isImported()) {
+            return false;
+        }
 
         // Once the trip has started it can no longer be cancelled online.
         return $booking->travel_date_start === null || ! $booking->travel_date_start->isBefore(now()->startOfDay());
@@ -158,6 +162,7 @@ class MyBookingCancellationController extends Controller
     protected function whyNot(Booking $booking): string
     {
         return match (true) {
+            $booking->isImported() => 'This booking was made on our old website. Please raise a support ticket and our team will cancel it for you.',
             in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true) => 'This booking is already cancelled.',
             $booking->status === Booking::STATUS_FAILED => 'This booking did not go through, so there is nothing to cancel.',
             in_array($booking->status, self::CANCELLABLE, true) => 'This trip has already started, so it can no longer be cancelled online. Please raise a support ticket.',
