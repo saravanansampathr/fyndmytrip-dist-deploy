@@ -47,6 +47,8 @@ async function main() {
   if (listing.ios.lastVersion) assert.throws(() => config({ APP_BUILD_NUMBER: '3', APP_VERSION: listing.ios.lastVersion }), /must be higher/);
   c = config({ APP_PARTNER: 'demo-acme', APP_BUILD_NUMBER: '3' });
   assert.strictEqual(c.android.versionCode, 3, 'partner builds are not offset');
+  assert.strictEqual(c.extra.iosAppStoreId, null, "a partner app never links to FyndMyTrip's App Store page");
+  assert.strictEqual(config({}).extra.iosAppStoreId, listing.ios.appleId || null, 'update page falls back to the old listing on iOS');
   c = config({ APP_ID: listing.android.package || 'in.fyndmytrip.app' });
   assert.strictEqual(c.extra.whiteLabel, false, "our own app ID is never a white-label build");
   ok('store builds go above the old app; partner builds unaffected');

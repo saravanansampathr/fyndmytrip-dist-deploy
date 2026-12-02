@@ -4,7 +4,7 @@
 // app" page with a button to the store listing. Never blocks when the API
 // can't be reached, on the web, or in a white-label partner's app.
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
@@ -27,7 +27,10 @@ export function storeUrl(links: any): string | null {
     const id = c.android?.package;
     return links?.play_store_url || (id ? `https://play.google.com/store/apps/details?id=${id}` : null);
   }
-  if (Platform.OS === 'ios') return links?.app_store_url || null;
+  if (Platform.OS === 'ios') {
+    const appleId = c.extra?.iosAppStoreId;
+    return links?.app_store_url || (appleId ? `https://apps.apple.com/app/id${appleId}` : null);
+  }
   return null;
 }
 
@@ -44,13 +47,20 @@ export function UpdateGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (WHITE_LABEL || Platform.OS === 'web') return;
     let live = true;
-    api('GET', '/platform-settings/public')
+    const check = () => api('GET', '/platform-settings/public')
       .then((r: any) => {
         const d = r?.data || {};
         if (live && needsUpdate(d, Platform.OS, installedBuild())) { setUrl(storeUrl(d.app_links)); setBlocked(true); }
       })
       .catch(() => { /* offline or API down: let people in */ });
-    return () => { live = false; };
+    check();
+    // Phones keep apps open in the background for days: check again when
+    // the app comes back to the front, at most every 6 hours.
+    let last = Date.now();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && Date.now() - last > 6 * 3600e3) { last = Date.now(); check(); }
+    });
+    return () => { live = false; sub.remove(); };
   }, []);
 
   if (!blocked) return <>{children}</>;

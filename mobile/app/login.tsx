@@ -50,10 +50,13 @@ export default function Login() {
         setPassword(''); setCode(''); setMode('reset');
       } else {
         // The code from the email, then straight in with the new password.
-        await api('POST', '/auth/reset-password', { email: email.trim(), token: code.trim(), password, password_confirmation: password });
+        // Codes are upper case; people often paste or type them in lower case.
+        await api('POST', '/auth/reset-password', { email: email.trim(), token: code.trim().toUpperCase(), password, password_confirmation: password });
+        // The code is used up now: anything that goes wrong from here (2FA
+        // asked, network) continues on the sign-in form with the new password.
+        setCode(''); setMode('login');
         toast('Password changed. Signing you in.');
         const r = await api('POST', '/auth/login', { email: email.trim(), password });
-        setCode('');
         await done(r);
       }
     } catch (e: any) {

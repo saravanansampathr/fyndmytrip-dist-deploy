@@ -130,6 +130,9 @@ module.exports = ({ config }) => {
       whiteLabel: wl || config.extra.whiteLabel || false,
       // The sign-in page's note for people coming from the old app.
       replacesOldApp: !wl && !!(L.android.package || L.ios.bundleId),
+      // The App Store page the "Update now" button opens when the admin has
+      // not set an App Store link (Admin settings → Platform → app links).
+      iosAppStoreId: wl ? null : L.ios.appleId || null,
     },
   };
 };

@@ -411,7 +411,7 @@ async function payAndConfirm(page, method) {
       code = m && m[1];
     }
     if (!code) throw new Error('no reset code in the API log (MAIL_MAILER=log?)');
-    await page.locator(tid('a-reset-code')).fill(code);
+    await page.locator(tid('a-reset-code')).fill(code.toLowerCase()); // typed in lower case still works
     await page.locator(tid('a-password')).fill('newpass123');
     await page.screenshot({ path: path.join(OUT, 'reset-code.png') });
     await click(page, 'a-submit');
