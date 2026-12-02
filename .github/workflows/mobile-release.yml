@@ -77,6 +77,7 @@ jobs:
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
+      APP_PLATFORM: android
       KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
@@ -142,6 +143,7 @@ jobs:
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
+      APP_PLATFORM: ios
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

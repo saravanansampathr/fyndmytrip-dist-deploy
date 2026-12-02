@@ -395,8 +395,12 @@ async function payAndConfirm(page, method) {
 
     await page.goto(APP + '/login');
     await page.locator(tid('a-email')).waitFor();
-    if (await page.locator(tid('old-app-note')).count()) throw new Error('old-app note shown although no old listing is set');
-    await page.getByText('Forgot password?').click();
+    // The note for people from the old app shows when store/existing-listing.json names the old app.
+    const L = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'store', 'existing-listing.json'), 'utf8'));
+    const wantNote = !!((L.android || {}).package || (L.ios || {}).bundleId);
+    const note = (await page.locator(tid('old-app-note')).count()) > 0;
+    if (note !== wantNote) throw new Error(`old-app note shown=${note}, expected ${wantNote}`);
+    await click(page, 'a-forgot');
     await page.locator(tid('a-email')).fill(email);
     await click(page, 'a-submit');
     await page.locator(tid('a-reset-code')).waitFor({ timeout: 15000 });
@@ -416,7 +420,7 @@ async function payAndConfirm(page, method) {
     await page.locator(tid('acct-name')).waitFor({ timeout: 15000 });
     const name = await page.locator(tid('acct-name')).innerText();
     if (!/Old App User/.test(name)) throw new Error('signed in as ' + name);
-    return { email, signedInAs: name };
+    return { email, signedInAs: name, oldAppNote: note };
   });
 
   fs.writeFileSync(path.join(OUT, 'app_results.json'), JSON.stringify(results, null, 2));

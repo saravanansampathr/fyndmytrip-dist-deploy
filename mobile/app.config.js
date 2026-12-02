@@ -83,6 +83,17 @@ module.exports = ({ config }) => {
   const androidBuild = build && takeover ? build + (parseInt(L.android.lastVersionCode, 10) || 0) : build;
   const iosBuild = build && takeover ? build + (parseInt(L.ios.lastBuildNumber, 10) || 0) : build;
   const version = pick('APP_VERSION', 'version', config.version);
+  // A store build over the old listing without knowing its last build
+  // number would be refused by the store (or, worse, look like a downgrade).
+  if (build && takeover && e.APP_PLATFORM !== 'ios' && L.android.package && !(parseInt(L.android.lastVersionCode, 10) > 0)) {
+    throw new Error(`Set android.lastVersionCode in store/existing-listing.json (highest versionCode of ${L.android.package} in Play Console → App bundle explorer) before a store build.`);
+  }
+  if (build && takeover && e.APP_PLATFORM === 'ios' && L.ios.appleId && !L.ios.bundleId) {
+    throw new Error(`Set ios.bundleId in store/existing-listing.json (App Store Connect → app ${L.ios.appleId} → App Information) before an iOS store build, or it would not update the old App Store app.`);
+  }
+  if (build && takeover && L.ios.bundleId && !L.ios.lastVersion) {
+    throw new Error(`Set ios.lastVersion and ios.lastBuildNumber in store/existing-listing.json (App Store Connect) before a store build.`);
+  }
   if (build && takeover && L.ios.lastVersion && !versionGreater(version, L.ios.lastVersion)) {
     throw new Error(`Version ${version} must be higher than the old app's ${L.ios.lastVersion} in the App Store (store/existing-listing.json). Enter e.g. a higher major version in the workflow.`);
   }

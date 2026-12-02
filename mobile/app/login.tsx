@@ -96,7 +96,7 @@ export default function Login() {
           {mode !== 'forgot' ? <Input label={mode === 'register' || mode === 'reset' ? 'Choose a password (8+ characters)' : 'Password'} icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'login' ? 'current-password' : 'new-password'} testID="a-password" /> : null}
           {need2fa && mode === 'login' ? <Input label="6-digit code" icon="keypad-outline" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} testID="a-2fa" /> : null}
           <Button kind={P ? 'dark' : 'primary'} title={mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'reset' ? 'Set password and sign in' : 'Send reset code'} busy={busy} onPress={submit} testID="a-submit" />
-          {mode === 'login' ? <Button kind="link" title="Forgot password?" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} /> : null}
+          {mode === 'login' ? <Button kind="link" title="Forgot password?" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} testID="a-forgot" /> : null}
           {mode === 'reset' ? <Button kind="link" title="Send a new code" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} testID="a-resend" /> : null}
           {mode === 'forgot' || mode === 'reset' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 4, alignSelf: 'center' }} /> : null}
         </Card>
