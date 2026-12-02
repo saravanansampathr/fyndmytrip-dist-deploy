@@ -54,13 +54,17 @@ def main():
     if MARK in s:
         print('pax rules patch already applied')
         return
-    src = (HERE / 'pax_rules.src.js').read_text(encoding='utf-8').strip()
+    src = (HERE / 'pax_rules.src.js').read_text(encoding='utf-8').strip() + '\n' + (HERE / 'bus_return.src.js').read_text(encoding='utf-8').strip()
     s = sub_once(s, '\nfunction Use(){', '\n' + src + '\nfunction Use(){')
 
     # 1. Every portal input: DOB never today/future, passport issue not future,
     #    inline message when a typed date is out of range.
     s = sub_once(s, 'function Y({label:e,id:t,...n}){return(0,U.jsxs)(`div`,{className:`space-y-1`,children:[',
                  'function Y(p){return(0,U.jsx)(FmtPaxInput,p)}function Yold({label:e,id:t,...n}){return(0,U.jsxs)(`div`,{className:`space-y-1`,children:[')
+
+    # 1b. Child and infant flight passengers start as "Master" (adults "Mr").
+    s = sub_once(s, 'function E7(e=`adult`){let t=e===`infant`?`Master`:`Mr`;',
+                 'function E7(e=`adult`){let t=e===`adult`?`Mr`:`Master`;')
 
     # 2. Flight passengers: DOB window per adult/child/infant, expiry min =
     #    last travel date + 6 months, checked before the fare is held.
@@ -89,6 +93,20 @@ def main():
     n = s.count('travelers:i.filter(e=>e.name.trim())}')
     assert n == 2, f'holiday payloads: {n}'
     s = s.replace('travelers:i.filter(e=>e.name.trim())}', 'travelers:i.filter(e=>e.name.trim()).map(e=>/^child|infant/.test(e.occupancy_type)?e:{...e,dob:void 0})}')
+
+    # 5. Bus round trip: return date, onward/return tabs, return step after paying.
+    s = sub_once(s, 'function _7(p){return(0,U.jsx)(FmtStepper,p)}', 'function _7(p){return(0,U.jsxs)(U.Fragment,{children:[(0,U.jsx)(FmtStepper,p),(0,U.jsx)(FmtBusReturnCta,p)]})}')
+    s = sub_once(s, '[o,s]=(0,x.useState)(()=>B7(3)),[c,l]=(0,x.useState)(null),',
+                 '[o,s]=(0,x.useState)(()=>B7(3)),[fmtRet,fmtRetS]=(0,x.useState)(()=>fmtBusLeg0()===`return`?fmtBusRet()?.departure_date||``:``),[fmtLeg,fmtLegS]=(0,x.useState)(fmtBusLeg0),[c,l]=(0,x.useState)(null),')
+    s = sub_once(s, 'function O(e){e.preventDefault(),D({origin:n,destination:i,departure_date:o})}',
+                 'function O(e){e.preventDefault();if(fmtRet&&fmtRet<o){h(`Return date must be on or after the travel date.`);return}fmtBusPlan(n,i,o,fmtRet),fmtLegS(`onward`),D({origin:n,destination:i,departure_date:o})}'
+                 'function fmtOnLeg(k,a){fmtLegS(k);try{sessionStorage.setItem(`fmt.bus.leg`,k)}catch{}y(null),D({origin:a.origin,destination:a.destination,departure_date:a.departure_date})}')
+    s = sub_once(s, '(0,U.jsx)(Y,{id:`bus-departure-date`,label:`Travel date`,type:`date`,value:o,onChange:e=>s(e.target.value)})]})',
+                 '(0,U.jsx)(Y,{id:`bus-departure-date`,label:`Travel date`,type:`date`,value:o,onChange:e=>s(e.target.value)}),(0,U.jsx)(`div`,{className:`mt-2`,children:(0,U.jsx)(Y,{id:`bus-return-date`,label:`Return date (optional)`,type:`date`,min:o,value:fmtRet,onChange:e=>fmtRetS(e.target.value)})})]})')
+    s = sub_once(s, '(0,U.jsxs)(`div`,{className:`space-y-3`,children:[(0,U.jsxs)(`div`,{className:`flex items-center justify-between`,children:[(0,U.jsxs)(`p`,{className:`text-sm text-slate-500`,children:[A.length,` of `,c.offers.length,` bus`',
+                 '(0,U.jsxs)(`div`,{className:`space-y-3`,children:[(0,U.jsx)(FmtBusLegs,{leg:fmtLeg,onLeg:fmtOnLeg,busy:T.isPending}),(0,U.jsxs)(`div`,{className:`flex items-center justify-between`,children:[(0,U.jsxs)(`p`,{className:`text-sm text-slate-500`,children:[A.length,` of `,c.offers.length,` bus`')
+    s = sub_once(s, "sessionStorage.setItem(`fmt.bus.checkout.offer`,JSON.stringify(n)),e(`/buses/checkout`,{state:n})",
+                 "sessionStorage.setItem(`fmt.bus.checkout.offer`,JSON.stringify(n)),sessionStorage.setItem(`fmt.bus.leg`,fmtBusRet()?fmtLeg:`onward`),e(`/buses/checkout`,{state:n})")
 
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):
