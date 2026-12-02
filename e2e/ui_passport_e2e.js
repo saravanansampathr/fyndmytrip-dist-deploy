@@ -209,6 +209,8 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     await p.locator('[data-continue]').first().click(); await p.waitForSelector('form[data-trav]');
     if (!guest) { await p.fill('[name=login_email]', 'customer@fyndmytrip.com'); await p.fill('[name=login_password]', 'password'); await p.click('[data-login]'); await p.waitForSelector('.signed'); }
     const tag = guest ? 'storefront guest' : 'storefront signed in';
+    // The upload box mounts just after the form renders: wait for it before counting.
+    await p.waitForSelector('[data-pp-slot] [data-fpp]', { timeout: 10000 }).catch(() => null);
     check(`${tag}: international flight offers the upload`, (await p.locator('[data-pp-slot] [data-fpp]').count()) === 1);
     const box = await upload(p, 'india-clean.png');
     await box.locator('[data-fpp-confirm]').click(); await box.locator('[data-fpp-done]').waitFor();
