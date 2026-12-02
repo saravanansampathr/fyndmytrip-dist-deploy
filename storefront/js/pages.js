@@ -10,6 +10,8 @@ import { progress, trust, consent, confirmExtras, bindConfirm } from './ota.js';
 import { TEMPLATES, AXES } from './templates.js';
 import { remember, recentHtml, bindRecent, dateStrip } from './recent.js';
 import * as kit from './kit.js';
+import { mountPassport, fillBlock } from './passport.js';
+import * as paxr from './pax.js';
 
 export const go = (hash) => { location.hash = hash; };
 const qs = (o) => new URLSearchParams(o).toString();
@@ -268,13 +270,20 @@ async function loadSeats(root, svc, o, q, pax, extra) {
 
 // ---------------------------------------------------------------- travellers
 const nice = (v) => { const t = String(v).replace(/_/g, ' '); return t.length <= 4 && t === t.toLowerCase() && /^(mr|mrs|ms|mstr|miss|dr)$/.test(t) ? t[0].toUpperCase() + t.slice(1) : t[0] ? t[0].toUpperCase() + t.slice(1) : t; };
-function travellerFields(svc, i, prefill = {}) {
-  return svc.traveller.map(([name, label, type, opts]) => {
+const travellerList = (svc, pick) => (typeof svc.traveller === 'function' ? svc.traveller(pick?.offer, pick?.query) : svc.traveller);
+const lastDate = (q) => (q ? q.return_date || q.trip_end_date || q.departure_date || q.travel_date || q.check_out_date || q.sail_date || q.activity_date : undefined);
+function travellerFields(svc, i, prefill = {}, pick = null, pp = null) {
+  const list = pp ? [...travellerList(svc, pick), ...pp.fields] : travellerList(svc, pick);
+  const fields = list.map(([name, label, type, opts, optional]) => {
     const id = `p${i}-${name}`;
     const val = prefill[name] ?? '';
     if (type === 'select') return `<label class="fld" for="${id}"><span>${label}</span><select id="${id}" name="${name}">${opts.map((o) => `<option value="${o}" ${o === val ? 'selected' : ''}>${nice(o)}</option>`).join('')}</select></label>`;
-    return `<label class="fld" for="${id}"><span>${label}</span><input id="${id}" name="${name}" type="${type || 'text'}" value="${esc(val)}" required ${type === 'number' ? 'min="0" max="120"' : ''}></label>`;
+    const lim = type === 'date' ? paxr.limits(name, lastDate(pick?.query)) : {};
+    const range = Object.entries(lim).map(([k, v]) => `${k}="${v}"`).join(' ');
+    return `<label class="fld" for="${id}"><span>${label}</span><input id="${id}" name="${name}" type="${type || 'text'}" value="${esc(val)}" ${optional ? 'data-optional' : 'required'} ${type === 'number' ? 'min="0" max="120"' : ''} ${range}></label>`;
   }).join('');
+  // Passport upload (optional) and the passport fields it fills that have no box of their own.
+  return fields + (pp ? `${pp.hidden.map((n) => `<input type="hidden" name="${n}" value="">`).join('')}<div class="pp-slot" data-pp-slot="${i}"></div>` : '');
 }
 
 export async function travellers(root, ctx) {
@@ -284,7 +293,10 @@ export async function travellers(root, ctx) {
   const pax = svc.pax(pick.query);
   const u = auth.member;
   const people = Array.from({ length: pax }, (_, i) => i);
-  const block = (i) => `<div class="pax" data-pax="${i}">${travellerFields(svc, i, i === 0 && u ? { name: u.name, first_name: u.name.split(' ')[0], last_name: u.name.split(' ').slice(1).join(' ') } : {})}</div>`;
+  const pp = svc.passport && svc.passport.when(pick.offer, pick.query) ? svc.passport : null;
+  const block = (i) => `<div class="pax" data-pax="${i}">${travellerFields(svc, i, i === 0 && u ? { name: u.name, first_name: u.name.split(' ')[0], last_name: u.name.split(' ').slice(1).join(' ') } : {}, pick, pp)}</div>`;
+  const rules = svc.paxRules ? svc.paxRules(pick.offer, pick.query) : { last: lastDate(pick.query) };
+  const note = rules.passport ? `<p class="muted small" data-pax-note>${paxr.passportNote(rules.last)}</p>` : '';
   const contact = `<div class="grid-2"><label class="fld" for="c-email"><span>Email</span><input id="c-email" name="contact_email" type="email" required value="${esc(u?.email || '')}"></label><label class="fld" for="c-phone"><span>Mobile</span><input id="c-phone" name="contact_phone" type="tel" value="${esc(u?.phone || '')}" placeholder="+91"></label></div>`;
   const who = u ? `<div class="signed">${icon('user', 18)} Booking as <b>${esc(u.name)}</b> (${esc(u.email)})</div>`
     : `<div class="who"><div class="who-opt"><h4>Have an account?</h4><p class="muted">Sign in to use your wallet and see this booking in My bookings.</p><div class="grid-2"><label class="fld"><span>Email</span><input name="login_email" type="email" autocomplete="username"></label><label class="fld"><span>Password</span><input name="login_password" type="password" autocomplete="current-password"></label></div><button type="button" class="btn btn-ghost" data-login>Sign in</button></div>${svc.guest ? `<div class="who-opt"><h4>Or continue as a guest</h4><p class="muted">No account or password needed. We'll send your booking to the email and mobile below.</p><label class="fld"><span>Your full name</span><input name="guest_name" value=""></label></div>` : `<div class="who-opt"><h4>New here?</h4><p class="muted">${svc.label} need an account. Create one in seconds.</p><div class="grid-2"><label class="fld"><span>Full name</span><input name="reg_name"></label><label class="fld"><span>Choose a password</span><input name="reg_password" type="password" minlength="8"></label></div><button type="button" class="btn btn-ghost" data-register>Create account</button></div>`}</div>`;
@@ -304,15 +316,25 @@ export async function travellers(root, ctx) {
     case 'cards':
       form = `<div class="pax-cards">${people.map((i) => `<div class="card pax-card"><span class="badge">${i + 1}</span><h4>${label(i)}</h4>${block(i)}</div>`).join('')}</div><div class="card">${who}<h3>Contact details</h3>${contact}</div>${go_}`; break;
     case 'inline':
-      form = `<div class="pax-inline"><div class="pax-inline-head">${svc.traveller.map(([, l]) => `<span>${l}</span>`).join('')}</div>${people.map((i) => block(i)).join('')}</div><h3>Contact</h3>${contact}${who}${go_}`; break;
+      form = `<div class="pax-inline"><div class="pax-inline-head">${travellerList(svc, pick).map(([, l]) => `<span>${l}</span>`).join('')}</div>${people.map((i) => block(i)).join('')}</div><h3>Contact</h3>${contact}${who}${go_}`; break;
     default:
       form = `${people.map((i) => `<h3>${label(i)}</h3>${block(i)}`).join('')}<h3>Contact details</h3>${contact}${who}${go_}`;
   }
-  root.innerHTML = `${progress(1)}<section class="wrap trav trav-${v}"><form class="card trav-form" data-trav novalidate><h2>Who's travelling?</h2>${form}</form>${summary}</section>`;
+  root.innerHTML = `${progress(1)}<section class="wrap trav trav-${v}"><form class="card trav-form" data-trav novalidate><h2>Who's travelling?</h2>${note}${form}</form>${summary}</section>`;
   const f = root.querySelector('[data-trav]');
-  const showStep = (n) => { f.querySelectorAll('[data-step]').forEach((s) => { s.hidden = s.dataset.step !== String(n); }); f.querySelectorAll('[data-step-dot]').forEach((d) => d.classList.toggle('on', +d.dataset.stepDot <= n)); if (n === 2) { const pp = collect(); f.querySelector('[data-review]').innerHTML = `<ul>${pp.map((p) => `<li>${esc(Object.values(p).join(' · '))}</li>`).join('')}</ul><p>${esc(f.contact_email.value)} ${esc(f.contact_phone.value)}</p>`; } };
+  const showStep = (n) => { f.querySelectorAll('[data-step]').forEach((s) => { s.hidden = s.dataset.step !== String(n); }); f.querySelectorAll('[data-step-dot]').forEach((d) => d.classList.toggle('on', +d.dataset.stepDot <= n)); if (n === 2) { const pp = collect(); f.querySelector('[data-review]').innerHTML = `<ul>${pp.map((p) => `<li>${esc(Object.entries(p).filter(([k, v]) => v && !['passport_scan_id', 'document_type'].includes(k)).map(([, v]) => v).join(' · '))}</li>`).join('')}</ul><p>${esc(f.contact_email.value)} ${esc(f.contact_phone.value)}</p>`; } };
   f.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => showStep(+b.dataset.next)));
-  const collect = () => [...f.querySelectorAll('[data-pax]')].map((el) => Object.fromEntries([...el.querySelectorAll('input,select')].map((i) => [i.name, i.value.trim()])));
+  const collect = () => [...f.querySelectorAll('[data-pax]')].map((el) => Object.fromEntries([...el.querySelectorAll('input[name],select[name]')].filter((i) => !i.closest('[data-fpp]')).map((i) => [i.name, i.value.trim()])));
+  if (pp) {
+    f.querySelectorAll('[data-pp-slot]').forEach((slot) => {
+      const paxEl = slot.closest('[data-pax]');
+      mountPassport(slot, {
+        module: svc.key, travelDate: pp.date(pick.query),
+        onConfirm: (fields, scan) => fillBlock(paxEl, pp.fill(fields, scan)),
+        onRemove: () => fillBlock(paxEl, { passport_scan_id: '' }),
+      });
+    });
+  }
   f.querySelector('[data-login]')?.addEventListener('click', async (e) => {
     busy(e.currentTarget, true, 'Signing in…');
     try { const r = await api('POST', '/auth/login', { email: f.login_email.value, password: f.login_password.value }); auth.save(r.token, r.user); travellers(root, ctx); ctx.refreshChrome?.(); }
@@ -326,7 +348,7 @@ export async function travellers(root, ctx) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const pp = collect();
-    const empty = [...f.querySelectorAll('[data-pax] input, [name=contact_email]')].find((i) => !i.value.trim());
+    const empty = [...f.querySelectorAll('[data-pax] input[name]:not([type=hidden]):not([data-optional]), [name=contact_email]')].find((i) => !i.closest('[data-fpp]') && !i.value.trim());
     if (empty) {
       // reveal the field wherever the layout keeps it (closed accordion, other step)
       const step = empty.closest('[data-step]'); if (step) showStep(+step.dataset.step);
@@ -335,6 +357,8 @@ export async function travellers(root, ctx) {
       toast(empty.name === 'contact_email' ? 'Please enter a contact email.' : 'Please fill in every traveller\'s details.');
       return;
     }
+    const bad = paxr.problem(pp, rules);
+    if (bad) { toast(bad); return; }
     const guest = !auth.member;
     if (guest && !svc.guest) { toast(`Please sign in or create an account to book ${svc.label.toLowerCase()}.`); return; }
     const btn = f.querySelector('button[type=submit]');
@@ -390,7 +414,7 @@ export async function payment(root, ctx) {
   const payBtn = `<button class="btn btn-primary btn-lg btn-pay ota-cta" data-pay disabled>${icon('lock', 18)} Pay ${money(total, booking.currency)}</button>`;
   // Guests have no wallet: offer sign-in instead (a new hold is made under the account).
   const walletLogin = auth.member ? '' : `<p class="wallet-login">${icon('wallet', 18)} <span>Have an account? <button type="button" class="link" data-wallet-login>Sign in to use your wallet balance</button></span></p>`;
-  const secure = walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
+  const secure = `<p class="card-fee" data-card-fee hidden role="status" aria-live="polite"></p>` + walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
   const v = ctx.t.layout.payment;
   let html;
   switch (v) {
@@ -404,7 +428,35 @@ export async function payment(root, ctx) {
   root.innerHTML = `${progress(2)}<section class="wrap pay pay-${v}">${html}</section>`;
   let chosen = '';
   const payBtnEl = root.querySelector('[data-pay]');
-  const choose = (m) => { chosen = m; root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; };
+  // International card (Stripe): show the extra card markup and the amount
+  // in the customer's currency before they pay (GET /payments/quote).
+  let quoted = null;
+  const feeEl = root.querySelector('[data-card-fee]');
+  const payLabel = (amt) => { root.querySelectorAll('[data-pay], [data-pay-now]').forEach((b) => { if (!b.dataset.busy) b.innerHTML = `${icon('lock', 18)} Pay ${money(amt, booking.currency)}`; }); };
+  async function quoteFor(m) {
+    quoted = null;
+    const chargeNote = root.querySelector('[data-charge-note]');
+    if (chargeNote) chargeNote.hidden = m === 'international_card'; // the card note below gives the real amount
+    if (feeEl) { feeEl.hidden = true; feeEl.innerHTML = ''; }
+    if (m !== 'international_card') { payLabel(total); return null; }
+    try {
+      const q = (await api('GET', `/payments/quote?booking_id=${Number(ctx.id)}&method=${m}&currency=${encodeURIComponent(charging())}`)).data;
+      if (chosen !== m) return null;
+      quoted = q;
+      const fee = Number(q.card_fee || 0);
+      const all = Number(q.booking_total || total);
+      const inCur = q.charge_currency && q.charge_currency !== q.base_currency ? ` Your card is charged <b>${esc(q.charge_currency)} ${Number(q.charge_amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</b>.` : '';
+      if (feeEl) {
+        feeEl.innerHTML = fee > 0
+          ? `${icon('globe', 16)} <span>International card fee <b>${money(fee, booking.currency)}</b> is added for cards issued outside India. Total <b>${money(all, booking.currency)}</b>.${inCur}</span>`
+          : `${icon('globe', 16)} <span>Pay with a card issued outside India.${inCur}</span>`;
+        feeEl.hidden = false;
+      }
+      payLabel(all);
+      return q;
+    } catch (e) { toast(e.message); return null; }
+  }
+  const choose = (m) => { chosen = m; root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; quoteFor(m); };
   root.querySelectorAll('[data-pm]').forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pm); if (b.hasAttribute('data-pay-now')) pay(b); }));
   root.querySelectorAll('input[name=pm]').forEach((r) => r.addEventListener('change', () => choose(r.value)));
   root.querySelector('[data-pm-select]')?.addEventListener('change', (e) => choose(e.target.value));
@@ -413,6 +465,8 @@ export async function payment(root, ctx) {
   root.querySelector('[data-wallet-login]')?.addEventListener('click', () => { toast('Sign in below, then continue to pay with your wallet.'); go(`#/travellers/${ctx.svc}`); });
   async function pay(btn) {
     if (!chosen) return;
+    // The international card fee must be on screen before taking the money.
+    if (chosen === 'international_card' && !quoted) { const q = await quoteFor(chosen); if (q && Number(q.card_fee) > 0) { toast('An international card fee applies. Check the new total, then tap Pay again.'); return; } }
     busy(btn, true, 'Processing payment…');
     try {
       let r;

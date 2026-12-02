@@ -93,7 +93,7 @@ export function Counter({ label, hint, value, onChange, min = 1, max = 9, testID
 }
 
 /** Date of birth and other non-travel dates: the phone's own date picker. */
-export function DateField({ label, value, onChange, testID, min }: { label: string; value: string; onChange: (v: string) => void; testID?: string; min?: string }) {
+export function DateField({ label, value, onChange, testID, min, max }: { label: string; value: string; onChange: (v: string) => void; testID?: string; min?: string; max?: string }) {
   const [open, setOpen] = useState(false);
   if (Platform.OS === 'web') return <Input label={label} value={value} onChangeText={onChange} testID={testID} placeholder="YYYY-MM-DD" icon="calendar-outline" />;
   return (
@@ -102,7 +102,7 @@ export function DateField({ label, value, onChange, testID, min }: { label: stri
         <Ionicons name="calendar-outline" size={18} color={C.faint} style={{ marginRight: 10 }} />
         <View style={{ flex: 1 }}><Text style={s.inLabel}>{label}</Text><Text style={[s.inText, !value && { color: C.faint }]}>{value ? fmtDate(value) : 'Choose a date'}</Text></View>
       </Pressable>
-      {open ? <DatePicker value={value} min={min} onClose={() => setOpen(false)} onChange={(v) => { setOpen(false); if (v) onChange(v); }} /> : null}
+      {open ? <DatePicker value={value} min={min} max={max} onClose={() => setOpen(false)} onChange={(v) => { setOpen(false); if (v) onChange(v); }} /> : null}
     </View>
   );
 }

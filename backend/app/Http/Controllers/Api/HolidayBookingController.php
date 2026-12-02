@@ -98,6 +98,13 @@ class HolidayBookingController extends Controller
     {
         $package = $this->findBookable($slug, $asGuest ? null : $user);
         $data = $request->validate(self::bookingRules());
+        $errors = [];
+        foreach ($data['travelers'] as $i => $t) {
+            if ($problem = \App\Support\TravellerRules::holidayTypeProblem($t['occupancy_type'], $t['dob'] ?? null, $data['travel_date'])) {
+                $errors["travelers.$i.dob"] = 'Traveller '.($i + 1).': '.$problem;
+            }
+        }
+        \App\Support\TravellerRules::throwIf($errors);
 
         $this->assertAvailable($package, $data['travel_date'], $data['travelers']);
         $priced = $this->priceTravelers($package, $data['travelers'], $user->tenant, $user, $data['travel_date']);
@@ -177,6 +184,7 @@ class HolidayBookingController extends Controller
             'travelers' => ['required', 'array', 'min:1', 'max:'.self::MAX_TRAVELLERS],
             'travelers.*.name' => ['required', 'string', 'max:191'],
             'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
+            'travelers.*.dob' => \App\Support\TravellerRules::dobRule(),
             // PAN of the buyer, for TCS on overseas packages.
             'pan' => ['nullable', 'string', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'],
         ];
@@ -302,6 +310,7 @@ class HolidayBookingController extends Controller
             $travelers[] = [
                 'name' => $traveler['name'] ?? null,
                 'occupancy_type' => $traveler['occupancy_type'],
+                'dob' => $traveler['dob'] ?? null,
                 'price' => $price['sell_price'],
             ];
         }

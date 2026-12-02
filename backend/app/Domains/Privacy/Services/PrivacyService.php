@@ -81,6 +81,9 @@ class PrivacyService
                 ->map(fn ($t) => ['subject' => $t->subject, 'status' => $t->status, 'created_at' => optional($t->created_at)->toIso8601String()])->values(),
             'saved_travellers' => \App\Domains\Travellers\Models\SavedTraveller::query()->where('user_id', $user->id)->orderBy('id')->get()
                 ->map(fn ($t) => $t->toApi(true))->values(),
+            // Passport uploads: what was read and confirmed (the image itself is downloadable from the trip).
+            'passport_uploads' => \App\Domains\Travellers\Models\PassportScan::query()->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(fn ($s) => ['uploaded_at' => optional($s->created_at)->toIso8601String(), 'status' => $s->status, 'details' => $s->confirmed ?: ($s->extracted['fields'] ?? []), 'delete_after' => optional($s->delete_after)->toIso8601String()])->values(),
             'reviews' => \App\Domains\Reviews\Models\Review::query()->where('user_id', $user->id)->orderBy('id')->get()
                 ->map(fn ($r) => ['about' => $r->subject_name, 'rating' => $r->rating, 'title' => $r->title, 'text' => $r->body, 'status' => $r->status, 'written_at' => optional($r->created_at)->toIso8601String()])->values(),
             'wishlist' => \App\Domains\Reviews\Models\WishlistItem::query()->where('user_id', $user->id)->orderBy('id')->get()
@@ -119,6 +122,9 @@ class PrivacyService
             });
             // Saved co-traveller passports and the wishlist go; reviews stay (other travellers rely on them) without the name.
             \App\Domains\Travellers\Models\SavedTraveller::query()->where('user_id', $user->id)->delete();
+            // Uploaded passport files and what was read from them.
+            $scans = app(\App\Domains\Travellers\Services\PassportScanService::class);
+            \App\Domains\Travellers\Models\PassportScan::query()->where('user_id', $user->id)->get()->each(fn ($s) => $scans->delete($s));
             \App\Domains\Reviews\Models\WishlistItem::query()->where('user_id', $user->id)->delete();
             \App\Domains\Reviews\Models\Review::query()->where('user_id', $user->id)->update(['display_name' => 'Former traveller']);
             $user->tokens()->delete();

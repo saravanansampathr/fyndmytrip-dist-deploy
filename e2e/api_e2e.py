@@ -115,7 +115,7 @@ def activity(t):
 def insurance(t):
     c, j = call('POST', '/insurance/search', t, {'destination': 'Thailand', 'trip_start_date': d(15), 'trip_end_date': d(20), 'travellers': 1})
     o = j['data']['offers'][0]
-    return '/insurance/bookings', {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'segment': o['segments'][0], 'destination': 'Thailand', 'trip_start_date': d(15), 'trip_end_date': d(20), 'passengers': [{'name': 'Jane Doe'}]}
+    return '/insurance/bookings', {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'segment': o['segments'][0], 'destination': 'Thailand', 'trip_start_date': d(15), 'trip_end_date': d(20), 'passengers': [{'name': 'Jane Doe', 'dob': '1990-04-12', 'passport_number': 'Z1234567', 'passport_expiry_date': d(900)}]}
 modules = {'flight': flight, 'hotel': hotel, 'bus': bus, 'cab': cab, 'cruise': cruise, 'activity': activity, 'insurance': insurance}
 
 people = [

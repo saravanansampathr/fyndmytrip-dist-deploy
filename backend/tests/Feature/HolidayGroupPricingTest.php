@@ -295,7 +295,7 @@ class HolidayGroupPricingTest extends TestCase
         $this->assertSame('Visa group', $product['group_offers'][0]['name']);
         $hold = $this->postJson("/api/visa/{$product['id']}/applications", [
             'travel_date' => $this->day(30),
-            'applicants' => array_map(fn ($i) => ['name' => "A{$i}", 'passport_number' => "Z{$i}000000"], range(1, 10)),
+            'applicants' => array_map(fn ($i) => ['name' => "A{$i}", 'passport_number' => "Z{$i}000000", 'passport_expiry_date' => now()->addYears(5)->toDateString()], range(1, 10)),
         ])->assertCreated();
         $this->assertSame('1000.00', $hold->json('data.metadata.group_pricing.saving'));
 

@@ -64,7 +64,9 @@ class MultiCurrencyPaymentTest extends TestCase
         $txn = PaymentTransaction::withoutGlobalScopes()->where('booking_id', $id)->firstOrFail();
         $this->assertSame('INR', $txn->currency);
         $this->assertSame('USD', $txn->charge_currency);
-        $this->assertEqualsWithDelta((float) $total * 0.012, (float) $txn->charge_amount, 0.01);
+        // International card: the default 3.5% international card markup is added.
+        $this->assertEqualsWithDelta(round((float) $total * 0.035, 2), (float) $txn->card_fee, 0.01);
+        $this->assertEqualsWithDelta(((float) $total + (float) $txn->card_fee) * 0.012, (float) $txn->charge_amount, 0.01);
 
         $payments = $this->getJson('/api/my-payments')->assertOk()->json();
         $row = collect($payments['data'] ?? $payments)->firstWhere('booking_id', $id) ?? collect($payments['data'] ?? $payments)->first();
@@ -79,7 +81,7 @@ class MultiCurrencyPaymentTest extends TestCase
         });
         $this->get("/api/bookings/{$id}/invoice.pdf")->assertOk();
         $this->assertStringContainsString('Charged to card in USD', (string) $html);
-        $this->assertStringContainsString('USD '.number_format(round((float) $total * 0.012, 2), 2), (string) $html);
+        $this->assertStringContainsString('USD '.number_format((float) $txn->charge_amount, 2), (string) $html);
     }
 
     public function test_an_unsupported_or_missing_currency_is_charged_in_inr(): void

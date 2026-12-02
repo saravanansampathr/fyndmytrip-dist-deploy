@@ -55,7 +55,7 @@ class CatalogBookingPaymentController extends Controller
             'wallet_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $payable = BigDecimal::of($booking->recalculateTotal());
+        $payable = BigDecimal::of(app(\App\Domains\Payments\Services\CardFeeService::class)->clear($booking)->recalculateTotal());
         $requested = BigDecimal::of((string) ($data['wallet_amount'] ?? '0'));
 
         if ($requested->isGreaterThan($payable)) {
@@ -142,7 +142,7 @@ class CatalogBookingPaymentController extends Controller
                 }
 
                 $this->paymentGatewayService->settle($transaction, $booking->tenant, $method);
-                $booking->total_amount = $payable;
+                $booking->total_amount = app(\App\Domains\Payments\Services\CardFeeService::class)->totalWithFee($booking, (string) $payable);
                 $booking->save();
             });
         } catch (InsufficientBalanceException $e) {

@@ -51,6 +51,8 @@ class BookingResource extends JsonResource
                 $request->user() && (int) $request->user()->id === (int) $this->created_by_user_id && $request->user()->role === \App\Models\User::ROLE_CUSTOMER,
                 fn () => rescue(fn () => app(\App\Domains\Loyalty\Services\LoyaltyService::class)->quote($this->resource, $request->user()), null, false)
             ),
+            // International card markup, when paid by a card issued abroad.
+            'card_fee' => (string) \App\Domains\Payments\Services\CardFeeService::feeOf($this->resource),
             'total_amount' => (string) ($this->total_amount && (float) $this->total_amount > 0 ? $this->total_amount : $this->recalculateTotal()),
             'currency' => $this->currency,
             'travel_date_start' => $this->travel_date_start?->toDateString(),

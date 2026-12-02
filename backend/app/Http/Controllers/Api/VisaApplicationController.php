@@ -42,9 +42,25 @@ class VisaApplicationController extends Controller
             'applicants' => ['required', 'array', 'min:1', 'max:60'],
             'applicants.*.name' => ['required', 'string', 'max:191'],
             'applicants.*.passport_number' => ['required', 'string', 'max:20'],
-            'applicants.*.date_of_birth' => ['nullable', 'date', 'before:today'],
+            'applicants.*.date_of_birth' => \App\Support\TravellerRules::dobRule(),
             'applicants.*.nationality' => ['nullable', 'string', 'max:60'],
+            // Typed or filled from a passport upload (PassportScanController).
+            'applicants.*.passport_issue_date' => \App\Support\TravellerRules::issueRule(),
+            'applicants.*.passport_expiry_date' => ['required', 'date'],
+            'applicants.*.passport_country' => ['nullable', 'string', 'size:2'],
+            'applicants.*.passport_scan_id' => ['nullable', 'uuid'],
+        ], [
+            'applicants.*.passport_expiry_date.required' => 'Passport expiry date is required for a visa application.',
         ]);
+
+        // Embassies need the passport valid 6 months past the travel date.
+        $errors = [];
+        foreach ($data['applicants'] as $i => $a) {
+            foreach (\App\Support\TravellerRules::passportProblems($a['passport_number'] ?? null, $a['passport_issue_date'] ?? null, $a['passport_expiry_date'] ?? null, $a['date_of_birth'] ?? null, $data['travel_date']) as $field => $msg) {
+                $errors["applicants.$i.passport_".($field === 'number' ? 'number' : ($field === 'issue' ? 'issue_date' : 'expiry_date'))] = 'Applicant '.($i + 1).': '.$msg;
+            }
+        }
+        \App\Support\TravellerRules::throwIf($errors);
 
         $count = count($data['applicants']);
         $catalog = BigDecimal::of((string) $visaProduct->sell_price)->multipliedBy($count);
@@ -111,8 +127,14 @@ class VisaApplicationController extends Controller
                 'passenger_type' => 'adult',
                 'passport_number' => $applicant['passport_number'],
                 'dob' => $applicant['date_of_birth'] ?? null,
+                'document_type' => 'passport',
+                'passport_issue_date' => $applicant['passport_issue_date'] ?? null,
+                'passport_expiry_date' => $applicant['passport_expiry_date'] ?? null,
+                'passport_country' => isset($applicant['passport_country']) ? strtoupper($applicant['passport_country']) : null,
+                'nationality' => isset($applicant['nationality']) && strlen($applicant['nationality']) === 2 ? strtoupper($applicant['nationality']) : null,
             ]);
         }
+        app(\App\Domains\Travellers\Services\PassportScanService::class)->attachToBooking($booking, $data['applicants'], $user);
 
         return response()->json(['data' => new BookingResource($booking->fresh(['passengers']))], 201);
     }

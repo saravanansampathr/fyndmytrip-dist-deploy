@@ -8,7 +8,9 @@ const ORDER = [TAX_GROUPS.K3, TAX_GROUPS.YQ, OTHER];
 
 export function fareRows(b: any, partner = false): { label: string; amount: number }[] {
   if (b.gross_amount == null) return [];
-  const gross = Number(b.gross_amount) || 0;
+  // An international card markup (paid by a card issued abroad) is our
+  // margin: inside the Base Fare for customers, in the convenience fee for partners.
+  const gross = (Number(b.gross_amount) || 0) + (Number(b.card_fee) || 0);
   const taxes: Record<string, number> = {};
   for (const [code, amt] of Object.entries((b.metadata && b.metadata.airline_taxes) || {})) {
     const label = TAX_GROUPS[String(code).toUpperCase()] || OTHER;

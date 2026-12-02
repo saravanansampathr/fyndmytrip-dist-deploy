@@ -79,13 +79,18 @@ class CustomerFare
         return $booking->channel !== null && $booking->channel !== Booking::CHANNEL_DIRECT;
     }
 
-    /** Our markup on the booking (GST-inclusive). */
+    /**
+     * Our markup on the booking (GST-inclusive), including the
+     * international card markup when the customer paid by a card issued
+     * abroad (CardFeeService): hidden in the Base Fare for direct
+     * customers, part of the convenience fee for partners.
+     */
     public static function markup(Booking $booking): float
     {
         $gross = (float) $booking->gross_amount;
         $markup = $gross > 0 ? $gross - (float) $booking->supplier_net_amount : (float) $booking->markup_amount;
 
-        return round(max(0.0, $markup), 2);
+        return round(max(0.0, $markup) + \App\Domains\Payments\Services\CardFeeService::feeOf($booking), 2);
     }
 
     /**

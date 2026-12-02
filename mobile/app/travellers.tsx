@@ -6,11 +6,13 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES } from '../src/services';
+import { SERVICES, TravellerField } from '../src/services';
+import * as paxr from '../src/paxRules';
 import { flow, useApp } from '../src/store';
 import { money } from '../src/money';
 import { Button, Card, Choice, DateField, Empty, H2, Input, Muted, StickyBar, Steps, Trust } from '../src/components/ui';
 import { C, SVC_COLOR } from '../src/theme';
+import { PassportScan } from '../src/components/PassportScan';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
@@ -20,9 +22,18 @@ export default function Travellers() {
   const { user, partner, signIn, toast } = useApp();
   const pick = flow.pick;
   const count = pick ? svc.pax(pick.query) : 1;
+  const base: TravellerField[] = typeof svc.traveller === 'function' ? svc.traveller(pick?.offer, pick?.query) : svc.traveller;
+  // International flights, insurance abroad and visas: optional passport upload
+  // that fills the traveller's own fields (rules below still apply).
+  const pp = pick && svc.passport && svc.passport.when(pick.offer, pick.query) ? svc.passport : null;
+  const fields: TravellerField[] = pp ? [...base, ...pp.fields] : base;
+  const q = pick?.query || {};
+  const rules: paxr.PaxRules = svc.paxRules && pick ? svc.paxRules(pick.offer, q) : {};
+  const last = rules.last || q.trip_end_date || q.departure_date || q.travel_date || q.check_out_date;
   const [people, setPeople] = useState<Record<string, string>[]>(() => Array.from({ length: count }, (_, i) => {
     const p: Record<string, string> = {};
-    for (const [name, , type, opts] of svc.traveller) p[name] = type === 'select' && opts ? opts[0] : '';
+    for (const [name, , type, opts] of fields) p[name] = type === 'select' && opts ? opts[0] : '';
+    for (const name of pp?.hidden || []) if (!(name in p)) p[name] = '';
     if (i === 0 && user && !partner) { p.name = user.name; p.first_name = user.name.split(' ')[0]; p.last_name = user.name.split(' ').slice(1).join(' '); }
     return p;
   }));
@@ -37,15 +48,17 @@ export default function Travellers() {
   const canGuest = !!svc.guest;
 
   const submit = async () => {
-    const required = svc.traveller.filter(([n, , t]) => t !== 'select' && !['date_of_birth', 'nationality'].includes(n)).map(([n]) => n);
+    const required = fields.filter(([n, , t, , optional]) => t !== 'select' && !optional && !['date_of_birth', 'nationality'].includes(n)).map(([n]) => n);
     if (people.some((p) => required.some((n) => !String(p[n] || '').trim()))) { toast("Please fill in every traveller's details."); return; }
+    const bad = paxr.problem(people, rules);
+    if (bad) { toast(bad); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast('Please enter a valid contact email.'); return; }
     const guest = !user;
     if (guest && !canGuest) { toast(`Please sign in or create an account to book ${svc.label.toLowerCase()}.`); return; }
     setBusy(true);
-    const pp = people.map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, String(v).trim()])));
-    const payload: Record<string, any> = { ...svc.hold(pick.offer, pick.query, pp, pick.extra || {}), contact_email: email.trim(), contact_phone: phone.trim() || undefined };
-    if (guest) Object.assign(payload, { guest_name: (pp[0].name || `${pp[0].first_name || ''} ${pp[0].last_name || ''}`).trim(), guest_email: email.trim(), guest_phone: phone.trim() || undefined });
+    const rows = people.map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, String(v).trim()])));
+    const payload: Record<string, any> = { ...svc.hold(pick.offer, pick.query, rows, pick.extra || {}), contact_email: email.trim(), contact_phone: phone.trim() || undefined };
+    if (guest) Object.assign(payload, { guest_name: (rows[0].name || `${rows[0].first_name || ''} ${rows[0].last_name || ''}`).trim(), guest_email: email.trim(), guest_phone: phone.trim() || undefined });
     const path = svc.bookPath ? svc.bookPath(pick.offer, guest) : (guest ? (svc.guest as string) : (svc.base as string));
     try {
       const r = await api('POST', path, payload);
@@ -84,11 +97,15 @@ export default function Travellers() {
               <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={16} color={C.primaryDark} /></View>
               <H2 style={{ marginBottom: 0 }}>{svc.key === 'hotel' ? 'Guest' : svc.key === 'visa' ? 'Applicant' : 'Traveller'} {i + 1}{i === 0 ? ' (lead)' : ''}</H2>
             </View>
-            {svc.traveller.map(([name, label, type, opts]) => type === 'select' && opts
+            {i === 0 && rules.passport ? <Muted style={{ marginBottom: 10, color: '#92400e' }}>{paxr.passportNote(last)}</Muted> : null}
+            {pp ? <PassportScan module={svc.key} travelDate={pp.date(pick.query)} testID={`p${i}-passport`}
+              onConfirm={(f, scan) => setPeople((all) => all.map((x, j) => (j === i ? { ...x, ...Object.fromEntries(Object.entries(pp.fill(f, scan)).filter(([k, v]) => v != null && k in x).map(([k, v]) => [k, String(v)])) } : x)))}
+              onRemove={() => set(i, 'passport_scan_id', '')} /> : null}
+            {fields.map(([name, label, type, opts]) => type === 'select' && opts
               ? <Choice key={name} label={label} value={p[name]} options={opts.map((o) => [o, pretty(o)])} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
               : type === 'date'
-                ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
-                : <Input key={name} label={label} value={p[name]} onChangeText={(v) => set(i, name, v)} testID={`p${i}-${name}`} keyboardType={type === 'number' ? 'number-pad' : 'default'} autoCapitalize={name.includes('passport') ? 'characters' : 'words'} />)}
+                ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} {...paxr.limits(name, last)} />
+                : <Input key={name} label={label} value={p[name]} onChangeText={(v) => set(i, name, v)} testID={`p${i}-${name}`} keyboardType={type === 'number' ? 'number-pad' : 'default'} autoCapitalize={name.includes('passport') || name === 'document_number' ? 'characters' : 'words'} />)}
           </Card>
         ))}
 

@@ -156,6 +156,15 @@ Route::middleware('tenant')->group(function () {
     // account, same gap as Cabs/Insurance/Cruises/Activities above.
     // Exchange rates for the storefront currency switcher — not sensitive,
     // and guests use the switcher too (it 401'd for every signed-out visitor).
+    // Optional passport upload with auto-check (flights, insurance, visa) —
+    // guests too, so these sit outside auth; each scan is only visible to
+    // its uploader (account or one-time X-Passport-Token) and staff. See
+    // PassportScanController.
+    Route::post('/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'store'])->middleware('throttle:public-write');
+    Route::get('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1');
+    Route::get('/passport-scans/{uuid}/file', [\App\Http\Controllers\Api\PassportScanController::class, 'file'])->whereUuid('uuid')->middleware('throttle:60,1');
+    Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
+    Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
@@ -228,6 +237,7 @@ Route::middleware('tenant')->group(function () {
 
         // Real card/UPI payments (Razorpay / Stripe).
         Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'create'])->middleware('throttle:payment');
+        Route::get('/payments/quote', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'quote']);
         Route::get('/payments/checkout/{transaction}/status', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'status']);
 
         // Admin settings (Phase 1): tax, security, monitoring, messages,
@@ -478,6 +488,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings/{booking}/manage', [\App\Http\Controllers\Api\ManageTripController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1');
         // Saved travellers (co-travellers) for one-tap checkout.
+        Route::get('/admin/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'index']);
         Route::get('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'index']);
         Route::post('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'store'])->middleware('throttle:60,1');
         Route::put('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'update'])->whereNumber('id');
@@ -570,6 +581,12 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSettlements']);
         Route::post('/admin/gateway-settlements/{settlement}/mark-paid', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminMarkSettled'])->whereNumber('settlement');
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
+        // International card markup (Stripe): extra margin per service / currency.
+        Route::post('/admin/card-fee-rules/preview', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'preview']);
+        Route::get('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'index']);
+        Route::post('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'store']);
+        Route::put('/admin/card-fee-rules/{cardFeeRule}', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'update'])->whereNumber('cardFeeRule');
+        Route::delete('/admin/card-fee-rules/{cardFeeRule}', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'destroy'])->whereNumber('cardFeeRule');
         Route::apiResource('payment-method-routes', PaymentMethodRouteController::class)->only(['index', 'store', 'update', 'destroy']);
         // Supplier routing: which supplier serves which service, priority,
         // airline rules, lowest-price merging, live price comparison.

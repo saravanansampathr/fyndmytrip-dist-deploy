@@ -144,7 +144,7 @@ trait BooksEveryService
             case 'cruise':
                 $offer = $this->choose($this->postJson('/api/cruises/search', ['departure_port' => 'Chennai', 'arrival_port' => 'Colombo', 'sail_date' => $d(20), 'travellers' => self::PAX])->assertOk()->json('data.offers'));
                 $shown = (float) $offer['gross_amount'];
-                $hold = $this->postJson('/api/cruises/bookings', ['supplier_code' => $offer['supplier_code'], 'external_id' => $offer['external_id'], 'segment' => $offer['segments'][0], 'sail_date' => $d(20), 'passengers' => [['name' => 'Jane Traveller'], ['name' => 'John Traveller']]]);
+                $hold = $this->postJson('/api/cruises/bookings', ['supplier_code' => $offer['supplier_code'], 'external_id' => $offer['external_id'], 'segment' => $offer['segments'][0], 'sail_date' => $d(20), 'passengers' => [['name' => 'Jane Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()], ['name' => 'John Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()]]]);
                 break;
             case 'activity':
                 $offer = $this->choose($this->postJson('/api/activities/search', ['city' => 'Goa', 'activity_date' => $d(8), 'travellers' => self::PAX])->assertOk()->json('data.offers'));
@@ -154,7 +154,7 @@ trait BooksEveryService
             case 'insurance':
                 $offer = $this->choose($this->postJson('/api/insurance/search', ['destination' => 'Thailand', 'trip_start_date' => $d(10), 'trip_end_date' => $d(17), 'travellers' => self::PAX])->assertOk()->json('data.offers'));
                 $shown = (float) $offer['gross_amount'];
-                $hold = $this->postJson('/api/insurance/bookings', ['supplier_code' => $offer['supplier_code'], 'external_id' => $offer['external_id'], 'segment' => $offer['segments'][0], 'destination' => 'Thailand', 'trip_start_date' => $d(10), 'trip_end_date' => $d(17), 'passengers' => [['name' => 'Jane Traveller'], ['name' => 'John Traveller']]]);
+                $hold = $this->postJson('/api/insurance/bookings', ['supplier_code' => $offer['supplier_code'], 'external_id' => $offer['external_id'], 'segment' => $offer['segments'][0], 'destination' => 'Thailand', 'trip_start_date' => $d(10), 'trip_end_date' => $d(17), 'passengers' => [['name' => 'Jane Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()], ['name' => 'John Traveller', 'dob' => '1990-04-12', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()]]]);
                 break;
             case 'holiday':
                 $slug = 'goa-beach-escape-north-south-goa';
@@ -168,7 +168,7 @@ trait BooksEveryService
             case 'visa':
                 $offer = $this->getJson('/api/visa?q=Thailand')->assertOk()->json('data.0');
                 $shown = (float) $offer['sell_price'] * self::PAX;
-                $hold = $this->postJson("/api/visa/{$offer['id']}/applications", ['travel_date' => $d(30), 'applicants' => [['name' => 'Asha Rao', 'passport_number' => 'Z1234567'], ['name' => 'Ravi Rao', 'passport_number' => 'Y7654321']]]);
+                $hold = $this->postJson("/api/visa/{$offer['id']}/applications", ['travel_date' => $d(30), 'applicants' => [['name' => 'Asha Rao', 'passport_number' => 'Z1234567', 'passport_expiry_date' => now()->addYears(5)->toDateString()], ['name' => 'Ravi Rao', 'passport_number' => 'Y7654321', 'passport_expiry_date' => now()->addYears(5)->toDateString()]]]);
                 break;
             default:
                 throw new \InvalidArgumentException($service);

@@ -1,0 +1,15 @@
+# Passport reader files (tesseract.js, pdf.js, language data). Public open-source
+# libraries, loaded by the portal, every white-label storefront and the app, so
+# any origin may fetch them. Nothing private lives in this folder.
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+    Header set Cache-Control "public, max-age=2592000, immutable"
+    Header set Cross-Origin-Resource-Policy "cross-origin"
+</IfModule>
+<IfModule mod_mime.c>
+    AddType text/javascript .mjs
+    AddType application/wasm .wasm
+    # The language file is gunzipped by tesseract.js itself.
+    RemoveEncoding .gz
+    AddType application/octet-stream .gz
+</IfModule>

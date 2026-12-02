@@ -34,6 +34,7 @@ class BookingPassenger extends Model
         'passport_issue_date',
         'passport_expiry_date',
         'passport_country',
+        'nationality',
         'document_type',
         'document_number',
         'seat_number',
