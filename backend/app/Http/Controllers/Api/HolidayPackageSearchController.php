@@ -437,7 +437,7 @@ class HolidayPackageSearchController extends Controller
         }
 
         // The supplier's own price and page are ours to know, not the public's.
-        $package->makeHidden(['net_price', 'markup_percent', 'source_price', 'source_currency', 'source_url', 'source_checked_at', 'supplier_package_ref']);
+        $package->makeHidden(['net_price', 'markup_percent', 'source_price', 'source_currency', 'source_url', 'source_checked_at', 'supplier_package_ref', 'supplier_code', 'synced_at']);
         if ($package->relationLoaded('priceTiers')) {
             $package->priceTiers->each->makeHidden(['net_price', 'markup_percent']);
         }

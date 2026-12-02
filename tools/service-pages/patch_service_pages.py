@@ -89,6 +89,17 @@ def main():
     s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:v.data?.data.map(e=>(0,U.jsxs)(X,{className:`flex flex-col overflow-hidden !p-0`',
                     'children:`View details`})]})]})]},e.id))})',
                     '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+
+    # Holiday search: travel dates / month chips (fixed departures, DMC style).
+    s = sub_once(s, ',[p,m]=(0,x.useState)([]);(0,x.useEffect)(()=>{H5().then(m)',
+                 ',[p,m]=(0,x.useState)([]),[hdW,setHdW]=(0,x.useState)(()=>({travel_from:e.get(`travel_from`)||``,travel_to:e.get(`travel_to`)||``,month:e.get(`month`)||``}));(0,x.useEffect)(()=>{H5().then(m)',
+                 'holiday dates state')
+    s = sub_once(s, 'fixed_departure:s?`1`:void 0,sort:l||void 0,q:d||void 0}',
+                 'fixed_departure:s?`1`:void 0,sort:l||void 0,q:d||void 0,travel_from:!hdW.month&&hdW.travel_from||void 0,travel_to:!hdW.month&&hdW.travel_to||void 0,month:hdW.month||void 0}',
+                 'holiday dates params')
+    s = sub_once(s, '(0,U.jsxs)(`label`,{className:`flex w-fit items-center gap-2 text-sm text-slate-600`,children:[(0,U.jsx)(`input`,{type:`checkbox`,checked:s,onChange:e=>c(e.target.checked),className:`rounded border-slate-300 text-brand-teal focus:ring-brand-teal`}),`Fixed departures only`]})',
+                 '(0,U.jsx)(FmtHdDates,{w:hdW,set:setHdW,fixed:s,setFixed:c})',
+                 'holiday dates bar')
     s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:i.data?.data.map(e=>(0,U.jsxs)(X,{className:`space-y-2`',
                     'n===e.id&&(0,U.jsx)(Zse,{product:e})]})]},e.id))})',
                     '(0,U.jsx)(FmtResultList,{k:`visa`,n:i.data?.data.length||0,children:i.data?.data.map(e=>(0,U.jsx)(FmtVisaCard,{p:e,open:n===e.id,onDetails:()=>r(n===e.id?null:e.id),applying:fmtVa===e.id,onApply:()=>fmtVaS(fmtVa===e.id?null:e.id),Apply:FmtVisaApply},e.id))})', 'visa list')
