@@ -13,7 +13,7 @@ function load() {
   if (window.FmtPassport) return Promise.resolve(window.FmtPassport);
   return loading || (loading = new Promise((ok, no) => {
     const s = document.createElement('script');
-    s.src = OCR + 'fmt-passport.js'; s.async = true;
+    s.src = OCR + 'fmt-passport.js?v=20261202'; s.async = true;
     s.onload = () => ok(window.FmtPassport);
     s.onerror = () => { loading = null; no(new Error('Could not load the passport reader. Check your connection and try again.')); };
     document.head.appendChild(s);

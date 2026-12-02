@@ -283,15 +283,21 @@
   function headers(extra) {
     var h = { Accept: 'application/json' }, k;
     for (k in cfg.headers) h[k] = cfg.headers[k];
+    // Bot check pass from the page (website/portal: bot-check.js).
+    var bot = window.FMTBot ? window.FMTBot.headers() : {};
+    for (k in bot) h[k] = bot[k];
     var t = typeof cfg.authToken === 'function' ? cfg.authToken() : cfg.authToken;
     if (t) h.Authorization = 'Bearer ' + t;
     for (k in extra || {}) if (extra[k]) h[k] = extra[k];
     return h;
   }
-  function api(method, path, body, extra) {
+  function api(method, path, body, extra, retried) {
     return fetch(cfg.apiBase.replace(/\/$/, '') + path, { method: method, headers: headers(extra), body: body, credentials: 'omit' }).then(function (r) {
       if (r.status === 204) return null;
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!retried && window.FMTBot && window.FMTBot.isBotCheck(r.status, j)) {
+          return window.FMTBot.refresh().then(function (p) { if (!p) throw new Error((j && j.message) || 'Please try again.'); return api(method, path, body, extra, true); });
+        }
         if (!r.ok) {
           var msg = (j && (j.message || (j.errors && Object.values(j.errors)[0][0]))) || 'Upload failed. Please try again.';
           throw new Error(msg);
