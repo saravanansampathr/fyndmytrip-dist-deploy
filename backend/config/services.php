@@ -76,4 +76,13 @@ return [
     'mobile_build' => [
         'token' => env('MOBILE_BUILD_TOKEN', ''),
     ],
+    // The FyndMyTrip store app asks GET /api/platform-settings/public on
+    // start. A phone whose build number (Android versionCode / iOS build)
+    // is below these sees a full-screen "Update the app" page with a link
+    // to the store. 0 = no forced update. Raise only after the new build
+    // is live in that store, or people are sent to an update they can't get.
+    'mobile_app' => [
+        'min_build_android' => (int) env('MOBILE_MIN_BUILD_ANDROID', 0),
+        'min_build_ios' => (int) env('MOBILE_MIN_BUILD_IOS', 0),
+    ],
 ];

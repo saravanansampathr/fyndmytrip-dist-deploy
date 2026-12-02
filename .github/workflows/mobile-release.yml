@@ -64,7 +64,9 @@ env:
   APP_ID: ${{ inputs.app_id }}
   APP_PRIMARY_COLOR: ${{ inputs.primary_color }}
   APP_VERSION: ${{ inputs.version }}
-  # Every upload needs a higher build number than the last one.
+  # Every upload needs a higher build number than the last one. For the
+  # FyndMyTrip app, app.config.js adds the old store app's last build number
+  # (store/existing-listing.json) so ours is always above it.
   APP_BUILD_NUMBER: ${{ github.run_number }}
   MOBILE_BUILD_API: ${{ inputs.api_base }}
 
@@ -75,6 +77,7 @@ jobs:
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
+      APP_PLATFORM: android
       KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
@@ -106,7 +109,9 @@ jobs:
             echo "::error::Enter the website domain and URL (or a partner slug)."; exit 1
           fi
           npx expo config --type public --json > "$RUNNER_TEMP/app-config.json"
-          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.ios.bundleIdentifier,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
+          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.android.package,'versionCode',c.android.versionCode,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
+          # The package Play gets: the old listing's (store/existing-listing.json) or the partner's.
+          echo "ANDROID_PACKAGE=$(node -p "require(process.argv[1]).android.package" "$RUNNER_TEMP/app-config.json")" >> "$GITHUB_ENV"
       - run: npx expo prebuild --platform android --no-install
       - name: Build the signed app bundle
         working-directory: mobile/android
@@ -127,7 +132,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: ${{ env.APP_PARTNER_ID || inputs.app_id || 'in.fyndmytrip.app' }}
+          packageName: ${{ env.ANDROID_PACKAGE }}
           releaseFiles: mobile/android/app/build/outputs/bundle/release/*.aab
           track: internal
           status: draft
@@ -138,6 +143,7 @@ jobs:
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
     env:
+      APP_PLATFORM: ios
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -165,7 +171,7 @@ jobs:
             echo "::error::Enter the website domain and URL (or a partner slug)."; exit 1
           fi
           npx expo config --type public --json > "$RUNNER_TEMP/app-config.json"
-          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.ios.bundleIdentifier,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
+          node -e "const c=require(process.argv[1]);console.log('Building',c.name,c.ios.bundleIdentifier,'build',c.ios.buildNumber,c.version,'for',c.extra.storefrontHost)" "$RUNNER_TEMP/app-config.json"
       - run: npx expo prebuild --platform ios
       - name: Archive, sign and upload to App Store Connect
         working-directory: mobile/ios
