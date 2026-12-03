@@ -116,13 +116,23 @@ allowed website domains.
    cPanel AutoSSL did not issue for these hosts, so both records are proxied
    (orange) in Cloudflare; the zone's SSL mode is Full, which accepts the
    server's own certificate.
-3. Demo API `.env` as above (keep `https://demo.fyndmytrip.in` in `CORS_ALLOWED_ORIGINS` for the overlap).
+3. Demo API `.env` as above (the .in origin was kept in `CORS_ALLOWED_ORIGINS` until the redirect).
 4. Deploy the portal/storefront retargeted with `--profile demo`.
 5. Check; then turn the .in hosts into redirects to the .com ones, and later remove them.
+   Done 2026-12-03: in cPanel both `demo.fyndmytrip.in` and `api-demo.fyndmytrip.in`
+   now use the folder `~/fyndmytrip-in-redirect`, whose `.htaccess` sends
+   the website with a 301 to `https://demo.fyndmytrip.com` (same path and query) and
+   the API with a 308 to `https://api-demo.fyndmytrip.com` (POST bodies kept).
+   `CORS_ALLOWED_ORIGINS` is now only `https://demo.fyndmytrip.com`.
+   Rollback: set the two docroots back to `~/demo.fyndmytrip.in` and
+   `~/api-demo.fyndmytrip.in/public`. **Website deploys go to `~/demo.fyndmytrip.com`
+   only**; `~/demo.fyndmytrip.in` is no longer served. The API code still lives in
+   `~/api-demo.fyndmytrip.in` (the .com API host uses its `public/`).
 6. Switch the repo's own defaults to the .com demo: `storefront/config.js`,
    `mobile/app.json` (`extra`), `mobile/partners/demo-acme/brand.json`,
    `.github/workflows/mobile-apps.yml`, `SITE_URL`/`API_BASE` defaults in
    `tools/build_portal.sh` and `tools/seo/build_seo.py`, `e2e/` and `docs/`.
+   Done 2026-12-03, and the committed `frontend/` build is retargeted to the .com demo.
 
 ## Go-live on fyndmytrip.com (plan)
 
@@ -175,6 +185,6 @@ Bookings made on the new site in between stay in the new database.
 - Move the white-label partners' subdomains to `*.fyndmytrip.com` (wildcard in
   cPanel on the live website folder) and tell partners with their own domain
   to point it at `103.86.176.168`.
-- Turn `demo.fyndmytrip.in` / `api-demo.fyndmytrip.in` into redirects to the
-  .com demo, then remove them; fyndmytrip.in is then free.
+- Remove the `demo.fyndmytrip.in` / `api-demo.fyndmytrip.in` redirects (in place
+  since 2026-12-03); fyndmytrip.in is then free.
 - Raise DMARC from `p=none` to `p=quarantine` after two weeks of clean reports.
