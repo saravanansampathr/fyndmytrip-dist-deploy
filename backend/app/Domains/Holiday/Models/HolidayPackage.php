@@ -183,6 +183,9 @@ class HolidayPackage extends Model
      * The "+10% from that" markup rule, applied consistently everywhere a
      * net (supplier) price becomes a sell (customer-facing) price — here,
      * on price tiers, and on visa products.
+     *
+     * The result is rounded UP to the whole rupee (Saravanan, 2026-12-03:
+     * show ₹74,105, not ₹74,104.80), so our margin is never below the %.
      */
     public static function priceWithMarkup(string|float $netPrice, string|float $markupPercent): string
     {
@@ -190,7 +193,10 @@ class HolidayPackage extends Model
         $markup = \Brick\Math\BigDecimal::of((string) $markupPercent);
         $multiplier = \Brick\Math\BigDecimal::of('100')->plus($markup)->dividedBy('100', 6, \Brick\Math\RoundingMode::HALF_UP);
 
-        return (string) $net->multipliedBy($multiplier)->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
+        return (string) $net->multipliedBy($multiplier)
+            ->toScale(2, \Brick\Math\RoundingMode::HALF_UP)
+            ->toScale(0, \Brick\Math\RoundingMode::CEILING)
+            ->toScale(2);
     }
 
     /**
