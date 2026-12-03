@@ -109,7 +109,10 @@ allowed website domains.
 ## Moving the demo off fyndmytrip.in
 
 1. Create `demo.fyndmytrip.com` and `api-demo.fyndmytrip.com` (A 103.86.176.168).
-2. Add both in cPanel (same folders as the .in hosts) and get certificates.
+2. Add both in cPanel and get certificates. `api-demo.fyndmytrip.com` uses the
+   same `public/` folder as the .in API; `demo.fyndmytrip.com` gets its own
+   folder `~/demo.fyndmytrip.com` (a copy of the .in website, retargeted), since
+   the compiled site has its API address inside it. Done 2026-12-03.
 3. Demo API `.env` as above (keep `https://demo.fyndmytrip.in` in `CORS_ALLOWED_ORIGINS` for the overlap).
 4. Deploy the portal/storefront retargeted with `--profile demo`.
 5. Check; then turn the .in hosts into redirects to the .com ones, and later remove them.
@@ -118,13 +121,57 @@ allowed website domains.
    `.github/workflows/mobile-apps.yml`, `SITE_URL`/`API_BASE` defaults in
    `tools/build_portal.sh` and `tools/seo/build_seo.py`, `e2e/` and `docs/`.
 
-## Cut-over day (go-live)
+## Go-live on fyndmytrip.com (plan)
 
-1. Old portal data imported (`legacy:import`, docs/migration/OLD_PORTAL_IMPORT.md).
-2. Live folders + database + `.env` ready; `fyndmytrip.com` / `api.fyndmytrip.com` added in cPanel.
-3. In Cloudflare repoint `fyndmytrip.com`, `www`, `api`, `partner` to 103.86.176.168
-   (keep MX, SPF, DKIM, Google and Facebook verification TXT records as they are).
-4. Redirects: `www` → apex, `partner` → `https://fyndmytrip.com/login`.
-5. Payment webhooks to the live API; release the store app with the live inputs.
-   The old app (1.0.x) most likely talks to the old portal's API, so release our app
-   (2.0.0+) to the stores before this day; old installs stop working once `api` moves.
+Nothing here starts without Saravanan's go. Until then `fyndmytrip.com`, `www`,
+`api` and `partner` keep pointing at the old portal.
+
+### Before the day (can be done any time, nothing visible changes)
+
+1. **App**: release our app 2.0.0+ to the stores as an update of the old
+   listings, built with the live inputs (see App). Old installs (1.0.x) talk to
+   the old portal and stop working once `api` moves.
+2. **Live server folders** in cPanel: `~/fyndmytrip.com` is today the addon
+   domain's folder (unused, the domain points elsewhere). Put the live website
+   there, retargeted with `--profile live`, and create `~/api.fyndmytrip.com`
+   with the API (its own database, not the demo one).
+3. **Live API `.env`** as in "API `.env`" (live), with the real payment keys,
+   `PAYMENTS_ALLOW_SIMULATED=false`, the same `CAPTCHA_*` keys as the demo,
+   `migrate --force` + `RolePermissionSeeder`, the `schedule:run` cron.
+4. **Old portal data**: dry run of `legacy:import` on the live database
+   (docs/migration/OLD_PORTAL_IMPORT.md); fix anything it reports.
+5. **Payment gateways**: add the live webhook URLs and `fyndmytrip.com` as an
+   allowed website in Razorpay / Stripe (they only fire after the switch).
+6. **Test the live stack before DNS**: from a computer, point the hosts file at
+   `103.86.176.168` for `fyndmytrip.com` and `api.fyndmytrip.com` and run the
+   booking checks (B2C, agent, white-label, partner API) with a small real payment.
+
+### The day (about 1 hour; pick a quiet hour, e.g. early morning IST)
+
+1. Freeze the old portal (no new bookings) and run the final `legacy:import`.
+2. Certificates can only be issued once DNS points at the server, so: in
+   Cloudflare set the four records to `A 103.86.176.168` **DNS only (grey)**: `fyndmytrip.com`, `www`,
+   `api`, `partner`. Keep MX, SPF, DKIM, DMARC and the Google/Facebook TXT records.
+3. Run AutoSSL in cPanel (about 5 to 20 minutes for Let's Encrypt), then check
+   `https://fyndmytrip.com` and `https://api.fyndmytrip.com` open with a valid lock.
+4. Redirects: `www` to `https://fyndmytrip.com`, `partner` to
+   `https://fyndmytrip.com/login` (.htaccess in their folders).
+5. Smoke test: sign in as customer, agent, partner and staff; one search and
+   booking per service; one real small payment and its webhook; emails arrive.
+6. Optional afterwards: turn the records orange (proxied), SSL mode Full
+   (strict), and set `TRUSTED_PROXIES` to Cloudflare's ranges.
+
+### Rollback
+
+Put the four Cloudflare records back to their old values (write them down
+before step 2; with a 5-minute TTL the old portal is back within minutes).
+Bookings made on the new site in between stay in the new database.
+
+### After
+
+- Move the white-label partners' subdomains to `*.fyndmytrip.com` (wildcard in
+  cPanel on the live website folder) and tell partners with their own domain
+  to point it at `103.86.176.168`.
+- Turn `demo.fyndmytrip.in` / `api-demo.fyndmytrip.in` into redirects to the
+  .com demo, then remove them; fyndmytrip.in is then free.
+- Raise DMARC from `p=none` to `p=quarantine` after two weeks of clean reports.
