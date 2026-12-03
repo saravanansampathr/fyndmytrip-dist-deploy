@@ -234,4 +234,12 @@ class HolidaySupplierImportTest extends TestCase
         $bali = HolidayPackage::query()->where('supplier_package_ref', 'FD-2')->firstOrFail();
         $this->assertStringContainsString('travelled from', $this->postJson("/api/packages/{$bali->slug}/quote", ['travel_date' => now()->addDays(30)->toDateString(), 'travelers' => [['occupancy_type' => 'adult_sharing']]])->json('data.unavailable_reason'));
     }
+
+    public function test_selling_price_rounds_up_to_whole_rupee(): void
+    {
+        $this->assertSame('74105.00', HolidayPackage::priceWithMarkup('67368', '10'));   // 74104.80
+        $this->assertSame('32865.00', HolidayPackage::priceWithMarkup('29877', '10'));   // 32864.70
+        $this->assertSame('11000.00', HolidayPackage::priceWithMarkup('10000', '10'));   // already whole
+        $this->assertSame('101.00', HolidayPackage::priceWithMarkup('100.01', '0'));     // never below cost
+    }
 }
