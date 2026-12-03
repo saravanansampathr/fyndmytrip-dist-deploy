@@ -196,7 +196,7 @@ function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.n
    fmtH(`li`,{},fmtH(`small`,{},`Duration`),fmtH(`strong`,{},`${p.duration_nights} nights · ${p.duration_days} days`)),
    (p.destination_city||p.destination_country)&&fmtH(`li`,{},fmtH(`small`,{},`Destination`),fmtH(`strong`,{},[p.destination_city,p.destination_country].filter(Boolean).join(`, `))),
    p.hotel_category&&fmtH(`li`,{},fmtH(`small`,{},`Hotels`),fmtH(`strong`,{},p.hotel_category)),
-   p.is_fixed_departure&&p.valid_from&&fmtH(`li`,{},fmtH(`small`,{},`Departures`),fmtH(`strong`,{},`${p.valid_from} – ${p.valid_to||``}`))),
+   ...fmtHdFacts(p).map(([k,v])=>fmtH(`li`,{key:k},fmtH(`small`,{},k),fmtH(`strong`,{},v)))),
   inc.length>0&&fmtH(`div`,{className:`fsp-ph-inc`},fmtH(`span`,{className:`fsp-ph-inc-h`},`Included`),inc.map(([,i,t])=>fmtH(`span`,{key:t,className:`fsp-ph-inc-i`},fmtH(`span`,{"aria-hidden":`true`},i),t))),
   media.length>0&&G&&fmtH(G,{coverImageUrl:null,media}))}
 
@@ -254,7 +254,40 @@ function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name
    p.category&&fmtH(`span`,{className:`fsp-pc-cat`},p.category),
    fmtH(`h3`,{className:`fsp-pc-name`},p.name),
    stops.length>0&&fmtH(`p`,{className:`fsp-pc-route`},stops.join(` → `)),
+   fmtH(FmtHdCardDeps,{p}),
    inc.length>0&&fmtH(`ul`,{className:`fsp-pc-inc`},inc.map(([,i,t])=>fmtH(`li`,{key:t},fmtH(`span`,{"aria-hidden":`true`},i),t))),
    (p.inclusions||[]).length>0&&fmtH(`ul`,{className:`fsp-pc-list`},p.inclusions.slice(0,3).map((t,i)=>fmtH(`li`,{key:i},t)))),
   fmtH(`div`,{className:`fsp-pc-price`},fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`),
    fmtH(L,{to:`/packages/${p.slug}`,className:`fsp-btn`},`View details`)))}
+
+// ---- Fixed departures (DMC style): travel-date search, next departures on
+// result cards, booking window / book-by / travel period on the package page.
+function fmtHdD(d,y){if(!d)return ``;let t=new Date(`${String(d).slice(0,10)}T00:00:00`);return isNaN(t)?String(d):t.toLocaleDateString(`en-IN`,y?{day:`numeric`,month:`short`,year:`numeric`}:{day:`numeric`,month:`short`})}
+function fmtHdRs(v){return `₹${Math.round(Number(v||0)).toLocaleString(`en-IN`)}`}
+function fmtHdFacts(p){let w=p.booking_window||{},out=[],deps=(p.departures||[]).filter(d=>d.available);
+ if(deps.length)out.push([`Next departure`,`${fmtHdD(deps[0].date,1)}${deps.length>1?` · ${deps.length} dates`:``}`]);
+ else if(p.is_fixed_departure&&p.valid_from)out.push([`Departures`,`${fmtHdD(p.valid_from,1)} – ${fmtHdD(p.valid_to,1)}`]);
+ if(!p.is_fixed_departure&&(w.travel_from||w.travel_until))out.push([`Travel between`,`${w.travel_from?fmtHdD(w.travel_from,1):`Now`} – ${w.travel_until?fmtHdD(w.travel_until,1):`any time`}`]);
+ if(w.book_until)out.push([`Book by`,fmtHdD(w.book_until,1)]);else if(w.book_from)out.push([`Bookings open`,fmtHdD(w.book_from,1)]);
+ if(w.cutoff_days)out.push([`Book ahead`,`At least ${w.cutoff_days} days before travel`]);
+ return out}
+function FmtHdCardDeps({p:p}){let deps=p.next_departures||[],w=p.booking_window||{};
+ if(!deps.length&&!w.book_until)return null;
+ return fmtH(`div`,{className:`fsp-hd`,"data-testid":`fsp-pc-departures`},
+  deps.length>0&&fmtH(`div`,{className:`fsp-hd-row`},fmtH(`span`,{className:`fsp-hd-h`},`Departures`),
+   deps.map(d=>fmtH(`span`,{key:d.date,className:`fsp-hd-chip is-${d.status||`available`}`,title:d.book_by?`Book by ${fmtHdD(d.book_by,1)}`:``},fmtH(`strong`,{},fmtHdD(d.date)),
+    d.status===`filling_fast`&&d.seats_left!=null?fmtH(`small`,{},`${d.seats_left} left`):d.status===`sold_out`?fmtH(`small`,{},`Sold out`):d.status===`closed`?fmtH(`small`,{},`Closed`):null)),
+   p.departure_count>deps.length&&fmtH(`span`,{className:`fsp-hd-more`},`+${p.departure_count-deps.length} more`)),
+  w.book_until&&fmtH(`p`,{className:`fsp-hd-by`},`Book by ${fmtHdD(w.book_until,1)}`))}
+function fmtHdMonths(){let out=[],d=new Date();d.setDate(1);for(let i=0;i<12;i++){out.push([`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,`0`)}`,d.toLocaleDateString(`en-IN`,{month:`short`,year:`2-digit`})]);d.setMonth(d.getMonth()+1)}return out}
+function FmtHdDates({w:w,set:set,fixed:fixed,setFixed:setFixed}){let today=new Date().toISOString().slice(0,10),months=fmtHdMonths(),
+ pick=m=>set(w.month===m?{travel_from:``,travel_to:``,month:``}:{travel_from:``,travel_to:``,month:m}),
+ date=(k,v)=>set({...w,month:``,[k]:v});
+ return fmtH(`div`,{className:`fsp-hd-search`,"data-testid":`fsp-holiday-dates`},
+  fmtH(`div`,{className:`fsp-hd-fields`},
+   fmtH(`label`,{},fmtH(`span`,{},`Travel from`),fmtH(`input`,{type:`date`,min:today,value:w.travel_from||``,onChange:e=>date(`travel_from`,e.target.value),"data-testid":`hd-travel-from`})),
+   fmtH(`label`,{},fmtH(`span`,{},`Travel to`),fmtH(`input`,{type:`date`,min:w.travel_from||today,value:w.travel_to||``,onChange:e=>date(`travel_to`,e.target.value),"data-testid":`hd-travel-to`})),
+   (w.travel_from||w.travel_to||w.month)&&fmtH(`button`,{type:`button`,className:`fsp-hd-clear`,onClick:()=>set({travel_from:``,travel_to:``,month:``})},`Any dates`)),
+  fmtH(`div`,{className:`fsp-hd-months`,role:`group`,"aria-label":`Travel month`},
+   fmtH(`button`,{type:`button`,"aria-pressed":!!fixed,className:`fsp-hd-m is-fd${fixed?` is-on`:``}`,onClick:()=>setFixed(!fixed),"data-testid":`hd-fixed`},`Fixed departures`),
+   months.map(([m,l])=>fmtH(`button`,{key:m,type:`button`,"aria-pressed":w.month===m,className:`fsp-hd-m${w.month===m?` is-on`:``}`,onClick:()=>pick(m)},l))))}

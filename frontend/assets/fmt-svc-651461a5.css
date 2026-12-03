@@ -261,3 +261,26 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-rl-items.is-list .fsp-visa-media{aspect-ratio:auto;min-height:170px}
 .fsp-rl-items.is-list .fsp-visa-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:700px){.fsp-rl-items.is-list .fsp-visa:not(.is-open){grid-template-columns:1fr}.fsp-rl-items.is-list .fsp-visa-media{min-height:0;aspect-ratio:16/8}.fsp-rl-items.is-list .fsp-visa-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* fixed departures */
+.fsp-hd{margin:0 0 10px}
+.fsp-hd-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fsp-hd-h{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-right:2px}
+.fsp-hd-chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;border:1px solid var(--fsp-line);border-radius:8px;padding:3px 8px;background:#fff;font-size:12.5px}
+.fsp-hd-chip strong{color:var(--fsp-ink);font-weight:700}
+.fsp-hd-chip small{font-size:10.5px;color:#b45309}
+.fsp-hd-chip.is-filling_fast{border-color:#f59e0b;background:#fffbeb}
+.fsp-hd-chip.is-sold_out,.fsp-hd-chip.is-closed{opacity:.55}
+.fsp-hd-chip.is-sold_out small,.fsp-hd-chip.is-closed small{color:#64748b}
+.fsp-hd-more{font-size:12px;color:var(--fsp-muted)}
+.fsp-hd-by{margin:6px 0 0;font-size:12.5px;color:#b45309;font-weight:600}
+.fsp-hd-search{display:flex;flex-direction:column;gap:10px}
+.fsp-hd-fields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.fsp-hd-fields label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569;min-width:150px;flex:1 1 150px;max-width:220px}
+.fsp-hd-fields input{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;background:#fff;color:var(--fsp-ink)}
+.fsp-hd-clear{border:0;background:none;color:var(--fsp-muted);text-decoration:underline;font-size:13px;padding:8px 4px;cursor:pointer}
+.fsp-hd-months{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.fsp-hd-m{flex:0 0 auto;border:1px solid #cbd5e1;border-radius:999px;background:#fff;padding:6px 12px;font-size:13px;color:#334155;cursor:pointer;white-space:nowrap}
+.fsp-hd-m.is-on{background:var(--fsp-ink,#0f2a44);border-color:var(--fsp-ink,#0f2a44);color:#fff}
+.fsp-hd-m.is-fd{border-color:#d97706;color:#92400e}
+.fsp-hd-m.is-fd.is-on{background:#d97706;color:#fff}
