@@ -41,14 +41,33 @@ class HolidayImageMirror
     {
         $path = $this->existing($supplier, $url);
         if (! $path) {
+            // Download to a temp file and stop early when a file is too big,
+            // so one huge source photo can't exhaust memory.
+            $tmp = tempnam(sys_get_temp_dir(), 'hm');
             try {
-                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync'])->get($url);
+                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync'])->withOptions([
+                    'sink' => $tmp,
+                    'on_headers' => function ($r) {
+                        if ((int) $r->getHeaderLine('Content-Length') > self::MAX_BYTES) {
+                            throw new \RuntimeException('too big');
+                        }
+                    },
+                    'progress' => function ($total, $done) {
+                        if ($done > self::MAX_BYTES) {
+                            throw new \RuntimeException('too big');
+                        }
+                    },
+                ])->get($url);
+                $type = strtolower(trim(explode(';', (string) $res->header('Content-Type'))[0]));
+                $size = (int) @filesize($tmp);
+                $ok = $res->successful() && isset(self::TYPES[$type]) && $size >= 2048 && $size <= self::MAX_BYTES;
+                $body = $ok ? (string) file_get_contents($tmp) : '';
             } catch (\Throwable) {
                 return null;
+            } finally {
+                @unlink($tmp);
             }
-            $type = strtolower(trim(explode(';', (string) $res->header('Content-Type'))[0]));
-            $body = $res->body();
-            if (! $res->successful() || ! isset(self::TYPES[$type]) || strlen($body) < 2048 || strlen($body) > self::MAX_BYTES || @getimagesizefromstring($body) === false) {
+            if (! $ok || @getimagesizefromstring($body) === false) {
                 return null;
             }
             $path = $this->base($supplier, $url).'.'.self::TYPES[$type];
