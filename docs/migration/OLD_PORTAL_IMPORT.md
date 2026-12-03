@@ -158,3 +158,33 @@ Booking statuses understood: confirmed/booked/success, ticketed/issued/
 completed, cancelled, refunded, failed/rejected, held/pending/blocked (come
 over as cancelled). Old booking codes are kept when they do not clash;
 otherwise `OLD-<legacy id>`.
+
+## Bonton Holidays (old white-label)
+
+FyndMyTrip's old white-label ran on Bonton Holidays (partner.bontonholidays.com).
+Its data was read read-only from the partner portal's own list and ledger
+screens on 2026-12-03: partners, B2C customers, flight, bus, hotel and
+insurance bookings, receipts and every partner's wallet ledger from the first
+entry. The raw copy is kept in the project's private backup folder, never in
+this repository.
+
+`tools/legacy/bonton_to_staging.py <raw_dir> <staging_dir> [--balance=shown|ledger]`
+turns that copy into the staging CSVs above:
+
+- FyndMyTrip's own Bonton account (agent 21053) is the white-label owner. Its
+  bookings become FyndMyTrip customer bookings (matched to a customer by phone,
+  otherwise guest bookings). Its Bonton wallet is our supplier account and is
+  not imported.
+- Every other Bonton agent becomes an agent with code `BT<bonton id>`, keeps
+  its full ledger as wallet history, and signs in with forgot password or OTP.
+  Bonton's "Inactive" only means no recent activity, so those agents come over
+  active; blocked ones come over suspended.
+- Booking amount is Bonton's purchase price; when that is 0 it falls back to
+  the ledger debit, then the confirmed receipts. Partially cancelled bookings
+  stay confirmed, with the Bonton status kept in the notes.
+- `--balance=shown` (default) checks each wallet against the balance Bonton
+  displays; `--balance=ledger` uses the ledger's own closing. Bonton's display
+  differs from its ledger by a few paise for three partners, so the shown
+  balance needs `--allow-balance-adjustment`, which posts a labelled correction.
+- Visa bookings are not in Bonton's booking lists; they remain visible in the
+  partners' wallet history.
