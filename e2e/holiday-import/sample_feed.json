@@ -1,0 +1,114 @@
+[
+ {
+  "ref": "E2E-FD-1",
+  "name": "Kuala Lumpur & Genting Fixed Departure",
+  "price": 42900,
+  "destination_country": "MY",
+  "destination_city": "Kuala Lumpur",
+  "route_summary": "Kochi \u2013 Kuala Lumpur \u2013 Genting \u2013 Kochi",
+  "duration_nights": 3,
+  "duration_days": 4,
+  "category": "City break",
+  "hotel_category": "3 star",
+  "status": "active",
+  "booking_cutoff_days": 15,
+  "tiers": {
+   "adult_single": 46400,
+   "child_without_bed": {
+    "price": 38900,
+    "age_label": "3-11 years"
+   },
+   "infant": 5000
+  },
+  "departures": [
+   {
+    "date": "2026-12-12",
+    "price": 40000,
+    "seats": 10
+   },
+   {
+    "date": "2027-01-11",
+    "price": 42900,
+    "seats": 3
+   },
+   {
+    "date": "2027-01-26",
+    "price": 42900,
+    "seats": 20
+   },
+   {
+    "date": "2027-02-15",
+    "price": 44500,
+    "seats": 20
+   },
+   {
+    "date": "2027-03-07",
+    "price": 44500
+   }
+  ],
+  "inclusions": [
+   "Return flights",
+   "3 nights hotel with breakfast",
+   "Airport transfers",
+   "KL city tour"
+  ],
+  "exclusions": [
+   "Visa",
+   "Lunch and dinner"
+  ],
+  "itinerary": [
+   {
+    "day": 1,
+    "title": "Arrive in Kuala Lumpur",
+    "description": "Airport pick-up, a stop at Putrajaya, then check in and explore Chinatown at your own pace."
+   },
+   {
+    "day": 2,
+    "title": "Genting Highlands and Batu Caves"
+   },
+   {
+    "day": 3,
+    "title": "Kuala Lumpur city tour"
+   },
+   {
+    "day": 4,
+    "title": "Shopping and flight home"
+   }
+  ]
+ },
+ {
+  "ref": "E2E-FD-2",
+  "name": "Bali Beach Escape",
+  "price": 13613,
+  "destination_country": "ID",
+  "destination_city": "Bali",
+  "duration_nights": 3,
+  "duration_days": 4,
+  "category": "Beach",
+  "status": "active",
+  "valid_from": "2027-01-31",
+  "valid_to": "2027-04-01",
+  "book_until": "2027-03-12",
+  "inclusions": [
+   "3 nights hotel",
+   "Breakfast",
+   "Airport transfers"
+  ],
+  "itinerary": [
+   {
+    "day": 1,
+    "title": "Arrive in Bali"
+   }
+  ]
+ },
+ {
+  "ref": "E2E-FD-3",
+  "name": "Old Sale Closed",
+  "price": 20000,
+  "destination_country": "TH",
+  "duration_nights": 2,
+  "duration_days": 3,
+  "status": "active",
+  "book_until": "2026-12-01"
+ }
+]
