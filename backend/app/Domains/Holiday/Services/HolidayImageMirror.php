@@ -18,6 +18,9 @@ class HolidayImageMirror
 
     public const MAX_BYTES = 8 * 1024 * 1024;
 
+    /** Widest photo we keep; bigger ones are scaled down (pages never show more). */
+    public const MAX_WIDTH = 1600;
+
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
     /** Path on the public disk for a source address (any extension we know). */
@@ -71,7 +74,7 @@ class HolidayImageMirror
                 return null;
             }
             $path = $this->base($supplier, $url).'.'.self::TYPES[$type];
-            Storage::disk('public')->put($path, $body);
+            Storage::disk('public')->put($path, self::shrink($body, $type));
         }
 
         return Storage::disk('public')->url($path);
@@ -82,5 +85,40 @@ class HolidayImageMirror
         $supplier = preg_replace('/[^a-z0-9_-]/', '', strtolower($supplier)) ?: 'other';
 
         return self::DIR."/{$supplier}/".substr(hash('sha256', $url), 0, 32);
+    }
+
+    /**
+     * Scale a photo down to MAX_WIDTH and re-save it at good web quality, so
+     * pages load fast. Returns the original bytes when it is already small,
+     * when GD is missing, or when the result would not be smaller.
+     */
+    public static function shrink(string $body, string $type): string
+    {
+        if (! function_exists('imagecreatefromstring') || strlen($body) < 300 * 1024) {
+            return $body;
+        }
+        $img = @imagecreatefromstring($body);
+        if (! $img) {
+            return $body;
+        }
+        $w = imagesx($img);
+        if ($w > self::MAX_WIDTH) {
+            $scaled = imagescale($img, self::MAX_WIDTH);
+            imagedestroy($img);
+            if (! $scaled) {
+                return $body;
+            }
+            $img = $scaled;
+        }
+        ob_start();
+        $ok = match ($type) {
+            'image/png' => imagepng($img, null, 8),
+            'image/webp' => function_exists('imagewebp') && imagewebp($img, null, 80),
+            default => imagejpeg($img, null, 82),
+        };
+        $out = (string) ob_get_clean();
+        imagedestroy($img);
+
+        return $ok && $out !== '' && strlen($out) < strlen($body) ? $out : $body;
     }
 }

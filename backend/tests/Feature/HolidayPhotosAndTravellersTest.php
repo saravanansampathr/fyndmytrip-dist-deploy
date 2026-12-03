@@ -105,4 +105,22 @@ class HolidayPhotosAndTravellersTest extends TestCase
             'travelers' => [['name' => 'X Y', 'title' => 'Sir', 'gender' => 'robot', 'occupancy_type' => 'adult_sharing']],
         ])->assertStatus(422)->assertJsonValidationErrors(['travelers.0.title', 'travelers.0.gender']);
     }
+
+    public function test_big_photos_are_scaled_down_for_the_web(): void
+    {
+        $img = imagecreatetruecolor(2400, 1600);
+        mt_srand(7);
+        for ($i = 0; $i < 60000; $i++) {
+            imagesetpixel($img, mt_rand(0, 2399), mt_rand(0, 1599), mt_rand(0, 0xFFFFFF));
+        }
+        ob_start();
+        imagejpeg($img, null, 98);
+        $big = (string) ob_get_clean();
+        $this->assertGreaterThan(300 * 1024, strlen($big));
+
+        $small = \App\Domains\Holiday\Services\HolidayImageMirror::shrink($big, 'image/jpeg');
+        $this->assertLessThan(strlen($big), strlen($small));
+        $this->assertSame(1600, getimagesizefromstring($small)[0]);
+        $this->assertSame('tiny', \App\Domains\Holiday\Services\HolidayImageMirror::shrink('tiny', 'image/jpeg'));
+    }
 }
