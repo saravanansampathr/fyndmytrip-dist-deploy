@@ -37,7 +37,22 @@ export function header(ctx) {
 
 export function footer(ctx) {
   const strip = `<div class="k-ftr-pay"><div class="wrap"><small>${icon('lock', 14)} Secure payments with</small>${payMarks()}</div></div>`;
-  return footerInner(ctx).replace(/<\/footer>$/, strip + '</footer>');
+  return footerInner(ctx).replace(/<\/footer>$/, linksRow(ctx.brand) + strip + '</footer>');
+}
+
+// The partner's app-store and social links (set in their storefront
+// settings; the API only returns https URLs). Nothing shows when none are set.
+const SOCIAL = { facebook: 'Facebook', instagram: 'Instagram', twitter: 'X', linkedin: 'LinkedIn', youtube: 'YouTube' };
+const httpsUrl = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
+function linksRow(b) {
+  const app = b.app_links || {};
+  const stores = [['play_store_url', 'Google Play', 'Get it on'], ['app_store_url', 'App Store', 'Download on the']]
+    .filter(([k]) => httpsUrl(app[k]))
+    .map(([k, label, pre]) => `<a class="k-store" href="${esc(app[k])}" target="_blank" rel="noopener"><small>${pre}</small><b>${label}</b></a>`).join('');
+  const social = Object.entries(SOCIAL).filter(([k]) => httpsUrl((b.social_links || {})[k]))
+    .map(([k, label]) => `<a class="k-soc" href="${esc(b.social_links[k])}" target="_blank" rel="noopener" aria-label="${label}">${label}</a>`).join('');
+  if (!stores && !social) return '';
+  return `<div class="k-ftr-links"><div class="wrap">${stores ? `<div><small>Get the app</small><span>${stores}</span></div>` : ''}${social ? `<div><small>Follow us</small><span>${social}</span></div>` : ''}</div></div>`;
 }
 
 function footerInner(ctx) {
