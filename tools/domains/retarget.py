@@ -19,6 +19,8 @@ mail is on fyndmytrip.com). When the target is not on fyndmytrip.in, the
 run fails if any "fyndmytrip.in" is left anywhere in the output, so nothing
 shipped can depend on that domain.
 
+Runs on Python 3.6+ (the cPanel server has 3.6).
+
 Note: browsers cache the bundle file forever by its name, so only retarget a
 build for a host that has never served a differently-targeted copy of it, or
 rebuild with tools/build_portal.sh (a new bundle name).
@@ -36,13 +38,13 @@ TEXT = {'.js', '.mjs', '.html', '.htm', '.xml', '.txt', '.json', '.css', '.webma
 URL_RE = re.compile(r'^https://[a-z0-9.-]+(:\d+)?$')
 
 
-def text_files(root: Path):
+def text_files(root):
     for p in sorted(root.rglob('*')):
         if p.is_file() and (p.suffix.lower() in TEXT or p.name == '.htaccess'):
             yield p
 
 
-def current_api(portal: Path) -> str | None:
+def current_api(portal):
     for js in sorted((portal / 'assets').glob('index-*.js')):
         m = re.search(r'baseURL:`(https://[^`]+?)`', js.read_text(encoding='utf-8', errors='replace'))
         if m:
@@ -50,7 +52,7 @@ def current_api(portal: Path) -> str | None:
     return None
 
 
-def current_site(portal: Path) -> str | None:
+def current_site(portal):
     robots = portal / 'robots.txt'
     if robots.exists():
         m = re.search(r'^Sitemap:\s*(https://[^/\s]+)/sitemap\.xml', robots.read_text(encoding='utf-8'), re.M)
@@ -59,11 +61,11 @@ def current_site(portal: Path) -> str | None:
     return None
 
 
-def host_of(url: str) -> str:
+def host_of(url):
     return url.split('//', 1)[1].split('/', 1)[0]
 
 
-def rewrite(path: Path, hosts) -> int:
+def rewrite(path, hosts):
     """Swaps whole host names only (not "api.x" inside "x", not "@x" emails)."""
     raw = path.read_text(encoding='utf-8', errors='surrogateescape')
     new, n = raw, 0
@@ -82,7 +84,7 @@ def rewrite(path: Path, hosts) -> int:
     return n
 
 
-def main() -> int:
+def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('portal', type=Path, help='built portal/website folder (has assets/index-*.js)')
     ap.add_argument('--storefront', type=Path, help='storefront folder (has config.js)')
@@ -96,7 +98,7 @@ def main() -> int:
     api = (a.api or api or '').rstrip('/')
     if not site or not api:
         ap.error('give --profile, or both --site and --api')
-    if not URL_RE.match(site) or not URL_RE.match(api.removesuffix('/api')) or not api.endswith('/api'):
+    if not URL_RE.match(site) or not URL_RE.match(api[:-4] if api.endswith('/api') else api) or not api.endswith('/api'):
         ap.error('--site must be https://host and --api must be https://host/api')
 
     old_api, old_site = current_api(a.portal), current_site(a.portal)
