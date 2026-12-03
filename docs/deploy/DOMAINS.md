@@ -113,6 +113,9 @@ allowed website domains.
    same `public/` folder as the .in API; `demo.fyndmytrip.com` gets its own
    folder `~/demo.fyndmytrip.com` (a copy of the .in website, retargeted), since
    the compiled site has its API address inside it. Done 2026-12-03.
+   cPanel AutoSSL did not issue for these hosts, so both records are proxied
+   (orange) in Cloudflare; the zone's SSL mode is Full, which accepts the
+   server's own certificate.
 3. Demo API `.env` as above (keep `https://demo.fyndmytrip.in` in `CORS_ALLOWED_ORIGINS` for the overlap).
 4. Deploy the portal/storefront retargeted with `--profile demo`.
 5. Check; then turn the .in hosts into redirects to the .com ones, and later remove them.
