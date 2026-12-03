@@ -38,13 +38,15 @@ class HolidayPhotosAndTravellersTest extends TestCase
         Storage::fake('public');
         Http::fake([
             'supplier.example.com/good.jpg' => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg']),
+            // Some supplier storage sends photos as a generic download.
+            'supplier.example.com/octet.jpg' => Http::response($this->jpeg(), 200, ['Content-Type' => 'application/octet-stream']),
             'supplier.example.com/page.jpg' => Http::response('<html>not an image</html>', 200, ['Content-Type' => 'text/html']),
             'supplier.example.com/gone.jpg' => Http::response('', 404),
         ]);
         $row = [
             'ref' => 'JM-7', 'name' => 'Bali Escape', 'price' => '50000', 'currency' => 'INR', 'destination_country' => 'ID',
             'duration_nights' => 4, 'duration_days' => 5, 'images_licensed' => true,
-            'images' => ['https://supplier.example.com/good.jpg', 'https://supplier.example.com/page.jpg', 'https://supplier.example.com/gone.jpg'],
+            'images' => ['https://supplier.example.com/good.jpg', 'https://supplier.example.com/octet.jpg', 'https://supplier.example.com/page.jpg', 'https://supplier.example.com/gone.jpg'],
         ];
         $importer = app(HolidayCatalogImporter::class);
         // A dry run downloads nothing.
@@ -53,10 +55,13 @@ class HolidayPhotosAndTravellersTest extends TestCase
 
         $importer->import([$row], ['supplier' => 'journeymeister', 'mirror_images' => true, 'commit' => true]);
         $p = HolidayPackage::query()->where('supplier_package_ref', 'JM-7')->with('media')->firstOrFail();
-        $this->assertCount(1, $p->media);
+        $this->assertCount(2, $p->media);
         $this->assertStringNotContainsString('supplier.example.com', $p->cover_image_url);
-        $this->assertStringContainsString('/storage/holiday-media/journeymeister/', $p->cover_image_url);
-        $this->assertCount(1, Storage::disk('public')->allFiles('holiday-media/journeymeister'));
+        // Our address doesn't name the supplier.
+        $folder = \App\Domains\Holiday\Services\HolidayImageMirror::folder('journeymeister');
+        $this->assertStringContainsString("/storage/holiday-media/{$folder}/", $p->cover_image_url);
+        $this->assertStringNotContainsString('journeymeister', $p->cover_image_url);
+        $this->assertCount(2, Storage::disk('public')->allFiles("holiday-media/{$folder}"));
 
         // Re-import: same file reused, nothing downloaded again, nothing changes.
         Http::fake(fn () => throw new \RuntimeException('should not download again'));

@@ -61,16 +61,18 @@ class HolidayImageMirror
                         }
                     },
                 ])->get($url);
-                $type = strtolower(trim(explode(';', (string) $res->header('Content-Type'))[0]));
                 $size = (int) @filesize($tmp);
-                $ok = $res->successful() && isset(self::TYPES[$type]) && $size >= 2048 && $size <= self::MAX_BYTES;
-                $body = $ok ? (string) file_get_contents($tmp) : '';
+                $body = $res->successful() && $size >= 2048 && $size <= self::MAX_BYTES ? (string) file_get_contents($tmp) : '';
             } catch (\Throwable) {
                 return null;
             } finally {
                 @unlink($tmp);
             }
-            if (! $ok || @getimagesizefromstring($body) === false) {
+            // Go by the file itself: some supplier storage sends photos as
+            // application/octet-stream.
+            $info = $body !== '' ? @getimagesizefromstring($body) : false;
+            $type = $info['mime'] ?? '';
+            if (! isset(self::TYPES[$type])) {
                 return null;
             }
             $path = $this->base($supplier, $url).'.'.self::TYPES[$type];
@@ -82,9 +84,13 @@ class HolidayImageMirror
 
     private function base(string $supplier, string $url): string
     {
-        $supplier = preg_replace('/[^a-z0-9_-]/', '', strtolower($supplier)) ?: 'other';
+        return self::DIR.'/'.self::folder($supplier).'/'.substr(hash('sha256', $url), 0, 32);
+    }
 
-        return self::DIR."/{$supplier}/".substr(hash('sha256', $url), 0, 32);
+    /** Folder for a supplier's photos: a short code, so addresses don't name the supplier. */
+    public static function folder(string $supplier): string
+    {
+        return 's'.substr(hash('sha256', 'holiday-media:'.strtolower(trim($supplier))), 0, 8);
     }
 
     /**
