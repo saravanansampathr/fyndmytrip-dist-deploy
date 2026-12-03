@@ -109,6 +109,9 @@ class HolidayPricing
     /** Why a date cannot be booked for this many travellers, or null when it can. */
     public function unavailableReason(HolidayPackage $package, string $date, int $travellers): ?string
     {
+        if ($reason = $this->windowReason($package, $date)) {
+            return $reason;
+        }
         $rate = $this->rateFor($package, $date);
         if ($rate && $rate->stop_sale) {
             return 'This package is not available on the chosen date. Please pick another date.';
@@ -129,6 +132,54 @@ class HolidayPricing
     }
 
     /**
+     * Booking window and travel period, as DMCs sell fixed departures:
+     * book_from / book_until is when the package can be booked, valid_from /
+     * valid_to when it can be travelled, and booking_cutoff_days closes a
+     * travel date that many days before it. Null when the date can be booked today.
+     */
+    public function windowReason(HolidayPackage $package, string $date): ?string
+    {
+        $today = now()->startOfDay();
+        $travel = Carbon::parse($date)->startOfDay();
+        $fmt = fn (CarbonInterface $d) => $d->format('j M Y');
+        if ($travel->lt($today)) {
+            return 'This travel date has passed. Please pick a later date.';
+        }
+        if ($package->book_from && $today->lt($package->book_from->copy()->startOfDay())) {
+            return 'Bookings for this package open on '.$fmt($package->book_from).'.';
+        }
+        if ($package->book_until && $today->gt($package->book_until->copy()->startOfDay())) {
+            return 'Bookings for this package closed on '.$fmt($package->book_until).'.';
+        }
+        if ($package->valid_from && $travel->lt($package->valid_from->copy()->startOfDay())) {
+            return 'This package can be travelled from '.$fmt($package->valid_from).'. Please pick a later date.';
+        }
+        if ($package->valid_to && $travel->gt($package->valid_to->copy()->startOfDay())) {
+            return 'This package can be travelled until '.$fmt($package->valid_to).'. Please pick an earlier date.';
+        }
+        $cutoff = (int) ($package->booking_cutoff_days ?? 0);
+        if ($cutoff > 0 && $today->copy()->addDays($cutoff)->gt($travel)) {
+            return "Please book at least {$cutoff} days before travel. This date closed on ".$fmt($travel->copy()->subDays($cutoff)).'.';
+        }
+
+        return null;
+    }
+
+    /** Last day a travel date can be booked (cut-off and booking window). */
+    public function bookBy(HolidayPackage $package, CarbonInterface $travel): ?string
+    {
+        $dates = array_filter([
+            $package->booking_cutoff_days ? $travel->copy()->subDays((int) $package->booking_cutoff_days) : null,
+            $package->book_until?->copy(),
+        ]);
+        if (! $dates) {
+            return null;
+        }
+
+        return collect($dates)->sortBy(fn ($d) => $d->timestamp)->first()->toDateString();
+    }
+
+    /**
      * Upcoming departures (date, adult price, seats left) for the package page.
      *
      * @param  callable(string): string  $sell  turns a catalog price into the viewer's price
@@ -143,13 +194,17 @@ class HolidayPricing
             ->sortBy('start_date')->take($limit)
             ->map(function (HolidayPackageRate $r) use ($package, $sell) {
                 $left = $r->seats !== null ? max(0, $r->seats - $this->seatsTaken($package, $r->start_date)) : null;
+                $closed = $this->windowReason($package, $r->start_date->toDateString());
 
                 return [
                     'date' => $r->start_date->toDateString(),
+                    'return_date' => $r->start_date->copy()->addDays(max(0, (int) $package->duration_days - 1))->toDateString(),
                     'label' => $r->label,
                     'price' => $sell($this->priceFor($package, HolidayPackagePriceTier::OCC_ADULT_SHARING, $r->start_date)['sell_price']),
                     'seats_left' => $left,
-                    'available' => ! $r->stop_sale && ($left === null || $left > 0),
+                    'book_by' => $this->bookBy($package, $r->start_date),
+                    'available' => ! $r->stop_sale && ($left === null || $left > 0) && $closed === null,
+                    'status' => $r->stop_sale || ($left !== null && $left <= 0) ? 'sold_out' : ($closed ? 'closed' : ($left !== null && $left <= 5 ? 'filling_fast' : 'available')),
                 ];
             })->values()->all();
     }
