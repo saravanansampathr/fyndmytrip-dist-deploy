@@ -185,6 +185,11 @@ class HolidayBookingController extends Controller
             'travelers.*.name' => ['required', 'string', 'max:191'],
             'travelers.*.occupancy_type' => ['required', 'in:adult_sharing,adult_single,child_with_bed,child_without_bed,infant'],
             'travelers.*.dob' => \App\Support\TravellerRules::dobRule(),
+            'travelers.*.title' => ['nullable', 'in:Mr,Mrs,Ms,Miss,Master,Dr'],
+            'travelers.*.first_name' => ['nullable', 'string', 'max:80'],
+            'travelers.*.last_name' => ['nullable', 'string', 'max:80'],
+            'travelers.*.gender' => ['nullable', 'in:male,female,other'],
+            'travelers.*.nationality' => ['nullable', 'string', 'size:2'],
             // PAN of the buyer, for TCS on overseas packages.
             'pan' => ['nullable', 'string', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'],
         ];
@@ -309,6 +314,11 @@ class HolidayBookingController extends Controller
 
             $travelers[] = [
                 'name' => $traveler['name'] ?? null,
+                'title' => $traveler['title'] ?? null,
+                'first_name' => $traveler['first_name'] ?? null,
+                'last_name' => $traveler['last_name'] ?? null,
+                'gender' => $traveler['gender'] ?? null,
+                'nationality' => isset($traveler['nationality']) ? strtoupper($traveler['nationality']) : null,
                 'occupancy_type' => $traveler['occupancy_type'],
                 'dob' => $traveler['dob'] ?? null,
                 'price' => $price['sell_price'],
