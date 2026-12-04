@@ -112,6 +112,9 @@ def main():
     art.mkdir(parents=True, exist_ok=True)
     for f in (HERE / 'art').glob('*.svg'):
         shutil.copy(f, art / f.name)
+    # City landmark drawings (tools/home-polish/make_landmarks.py) as lm-<city>.
+    for f in (HERE.parent / 'home-polish' / 'landmarks').glob('*.svg'):
+        shutil.copy(f, art / f'lm-{f.name}')
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):
         if chunk.name == main_name:

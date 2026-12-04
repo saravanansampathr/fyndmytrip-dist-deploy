@@ -13,7 +13,7 @@ class StorefrontTemplatesTest extends TestCase
 {
     use InteractsWithTenants, RefreshDatabase;
 
-    private const AXES = ['header', 'hero', 'results', 'details', 'travellers', 'payment', 'footer'];
+    private const AXES = ['header', 'hero', 'results', 'details', 'travellers', 'payment', 'footer', 'sections'];
 
     public function test_the_catalog_has_fifty_plus_distinct_full_flow_templates(): void
     {

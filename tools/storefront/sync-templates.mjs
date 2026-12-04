@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TEMPLATES } from '../../storefront/js/templates.js';
+import { TEMPLATES, AXES } from '../../storefront/js/templates.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = path.join(root, 'backend/config/whitelabel_templates.php');
@@ -33,7 +33,7 @@ const rows = TEMPLATES.map((t, i) => {
   const L = t.layout;
   const parts = `${WORDS.header[L.header]}, ${WORDS.hero[L.hero]}, ${WORDS.results[L.results]}, ${WORDS.details[L.details]}, ${WORDS.travellers[L.travellers]} and ${WORDS.payment[L.payment]}`;
   const desc = `${t.audience}. ${parts[0].toUpperCase()}${parts.slice(1)}.`;
-  const layout = Object.entries(L).map(([k, v]) => `${q(k)} => ${q(v)}`).join(', ');
+  const layout = Object.keys(AXES).map((k) => `${q(k)} => ${q(L[k])}`).join(', ');
   return `    ['id' => ${t.id}, 'name' => ${q(t.name)}, 'description' => ${q(desc)}, 'accent_color' => ${q(t.colors.primary)}, 'homepage_hero' => ${q(hero)}, 'homepage_flow' => ${q(flow)}, 'homepage_search_widget' => ${q(widget)}, 'storefront_layout' => [${layout}]],`;
 });
 const php = `<?php
