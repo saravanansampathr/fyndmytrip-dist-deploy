@@ -54,6 +54,8 @@ python3 "$ROOT/tools/card-fees/patch_card_fees.py" "$TMP/out"
 python3 "$ROOT/tools/pax-rules/patch_pax_rules.py" "$TMP/out"
 # Passport upload with auto-check (after traveller rules: fills the boxes they draw).
 python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
+# Sign-up chooser (traveller / travel agent), business verification, Customer journeys admin.
+python3 "$ROOT/tools/engagement/patch_engagement.py" "$TMP/out"
 # Bot check: every API call carries the human pass; a refused call renews it once.
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
