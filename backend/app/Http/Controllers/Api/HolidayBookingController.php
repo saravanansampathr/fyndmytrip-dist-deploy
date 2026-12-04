@@ -111,7 +111,7 @@ class HolidayBookingController extends Controller
         ['catalog' => $catalogAmount, 'net' => $netAmount, 'travelers' => $travelers, 'reseller' => $resellerPricing] = $priced;
 
         $grossAmount = \Brick\Math\BigDecimal::of($resellerPricing['gross_amount']);
-        $tcs = $this->tcsFor($package, (float) $resellerPricing['gross_amount'], $data['pan'] ?? null, $data['contact_email'] ?? $user->email);
+        $tcs = $this->taxesFor($package, (float) $resellerPricing['gross_amount'], $data['pan'] ?? null, $data['contact_email'] ?? $user->email);
 
         $booking = DB::transaction(function () use ($package, $data, $user, $grossAmount, $netAmount, $catalogAmount, $resellerPricing, $travelers, $tcs, $priced) {
             // Departure seats: lock the rate row and re-check, so two
@@ -128,6 +128,8 @@ class HolidayBookingController extends Controller
                 'module' => Booking::MODULE_HOLIDAY,
                 'supplier_code' => $package->supplier_code,
                 'gross_amount' => (string) $grossAmount->toScale(2, \Brick\Math\RoundingMode::HALF_UP),
+                // Package price + GST + TCS, collected before the booking is confirmed.
+                'total_amount' => number_format($tcs['total'], 2, '.', ''),
                 'supplier_net_amount' => (string) $netAmount->toScale(2, \Brick\Math\RoundingMode::HALF_UP),
                 // Total markup over true supplier cost = the DMC/admin's
                 // own catalog markup PLUS this tenant's reseller markup,
@@ -164,9 +166,12 @@ class HolidayBookingController extends Controller
                     'pricing_mode' => $package->pricing_mode,
                     'rate' => $priced['rate'],
                     'group_pricing' => $priced['group'],
-                ] + ($tcs['amount'] > 0 ? [
-                    'tcs_amount' => number_format($tcs['amount'], 2, '.', ''),
-                    'tcs_rate' => $tcs['rate'],
+                ] + ($tcs['gst_amount'] > 0 ? [
+                    'package_gst_amount' => number_format($tcs['gst_amount'], 2, '.', ''),
+                    'package_gst_rate' => $tcs['gst_rate'],
+                ] : []) + ($tcs['tcs_amount'] > 0 ? [
+                    'tcs_amount' => number_format($tcs['tcs_amount'], 2, '.', ''),
+                    'tcs_rate' => $tcs['tcs_rate'],
                     'tcs_pan' => $tcs['pan'],
                 ] : []),
             ]);
@@ -196,22 +201,19 @@ class HolidayBookingController extends Controller
     }
 
     /**
-     * TCS on an overseas package when it's switched on in Tax settings.
-     * Without a PAN the higher rate applies.
+     * GST and TCS added on top of the package price, as Tax settings say:
+     * GST on every package, TCS on overseas ones (on the total with GST).
      *
-     * @return array{amount: float, rate: float, pan: ?string}
+     * @return array{price: float, gst_rate: float, gst_amount: float, tcs_rate: float, tcs_amount: float, total: float, pan: ?string}
      */
-    protected function tcsFor(HolidayPackage $package, float $amount, ?string $pan, ?string $email): array
+    protected function taxesFor(HolidayPackage $package, float $amount, ?string $pan, ?string $email): array
     {
-        if ($package->booking_scope !== HolidayPackage::SCOPE_INTERNATIONAL) {
-            return ['amount' => 0.0, 'rate' => 0.0, 'pan' => null];
-        }
         $tax = app(\App\Domains\Settings\Services\TaxService::class);
+        $international = $package->booking_scope === HolidayPackage::SCOPE_INTERNATIONAL;
         $pan = $pan ? strtoupper($pan) : null;
-        $already = $pan ? $tax->overseasPackageSpendThisYear($pan, $email) : PHP_FLOAT_MAX / 4;
-        $result = $tax->tcsFor($amount, $already);
+        $already = $international && $pan ? $tax->overseasPackageSpendThisYear($pan, $email) : ($international ? PHP_FLOAT_MAX / 4 : 0.0);
 
-        return ['amount' => $result['amount'], 'rate' => $result['rate'], 'pan' => $pan];
+        return $tax->holidayTaxes($amount, $international, $already) + ['pan' => $international ? $pan : null];
     }
 
     protected function findBookable(string $slug, ?User $user): HolidayPackage
@@ -246,11 +248,16 @@ class HolidayBookingController extends Controller
         $priced = $this->priceTravelers($package, $data['travelers'], $tenant, $user, $date);
         $unavailable = $date ? app(HolidayPricing::class)->unavailableReason($package, $date, $this->countTravellers($data['travelers'])) : null;
 
-        $tcs = $this->tcsFor($package, (float) $priced['reseller']['gross_amount'], $request->input('pan'), $user?->email);
+        $tcs = $this->taxesFor($package, (float) $priced['reseller']['gross_amount'], $request->input('pan'), $user?->email);
 
         return response()->json(['data' => [
-            'total_amount' => number_format((float) $priced['reseller']['gross_amount'] + $tcs['amount'], 2, '.', ''),
-            'tcs_amount' => number_format($tcs['amount'], 2, '.', ''),
+            // Package price, then GST and TCS on top (shown line by line).
+            'price_amount' => number_format($tcs['price'], 2, '.', ''),
+            'gst_rate' => $tcs['gst_rate'],
+            'gst_amount' => number_format($tcs['gst_amount'], 2, '.', ''),
+            'tcs_rate' => $tcs['tcs_rate'],
+            'tcs_amount' => number_format($tcs['tcs_amount'], 2, '.', ''),
+            'total_amount' => number_format($tcs['total'], 2, '.', ''),
             'currency' => $package->currency,
             'travelers' => array_map(fn ($t) => ['occupancy_type' => $t['occupancy_type'], 'price' => $t['price']], $priced['travelers']),
             'travel_date' => $date,

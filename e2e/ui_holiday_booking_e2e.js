@@ -94,12 +94,39 @@ const settle = async p => { await p.waitForLoadState('networkidle').catch(() => 
     const held = await page.locator('text=/held successfully/').count();
     check(`${label}: booking held`, held > 0, await page.locator('main').innerText().then(x => x.slice(-400)).catch(() => ''));
     const total = await page.locator('[data-testid=package-total]').innerText();
-    check(`${label}: total without paise`, /^₹[\d,]+$/.test(total.trim()), total);
+    check(`${label}: total in rupees (no trailing .00)`, /^₹[\d,]+(\.\d{1,2})?$/.test(total.trim()) && !/\.00$/.test(total.trim()), total);
+    // Taxes on top, like the suppliers: "+ 5% GST" by the price, GST line before the total.
+    const rs = x => Number(String(x).split('₹').pop().replace(/[^\d.]/g, ''));
+    check(`${label}: price says + 5% GST`, /per person \+ 5% GST/.test(await page.locator('[data-testid=package-tax-note]').innerText()));
+    const sub = rs(await page.locator('[data-testid=package-subtotal]').innerText()), gst = rs(await page.locator('[data-testid=package-gst]').innerText());
+    check(`${label}: GST line is 5% of the package price (₹${sub} → ₹${gst})`, sub > 0 && Math.abs(sub * 0.05 - gst) < 0.02);
+    check(`${label}: domestic package has no TCS`, await page.locator('[data-testid=package-tcs]').count() === 0);
+    check(`${label}: total = package price + GST`, Math.abs(sub + gst - rs(total)) < 0.02, `${sub} + ${gst} vs ${total}`);
+    check(`${label}: payment step lists the GST`, await page.locator('[data-testid=pay-gst]').count() === 1);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`${label}: no sideways scroll`, wide <= 1, wide);
     await page.locator('[data-testid=hol-traveller]').first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${OUT}/holiday-booking-${label}.png` });
     check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+  // Overseas package: TCS on top of the total with GST.
+  {
+    const list = (await (await fetch(`${API}/api/packages?per_page=50`)).json()).data;
+    const intl = list.find(p => p.booking_scope === 'international');
+    const { ctx, page, errors } = await session(browser, {});
+    await page.goto(`${FE}/packages/${intl.slug}`); await settle(page);
+    check('overseas: price says + 5% GST + 2% TCS', /\+ 5% GST \+ 2% TCS/.test(await page.locator('[data-testid=package-tax-note]').innerText()));
+    await page.locator('input[type=date]').first().fill(day(45));
+    await page.getByPlaceholder('First name').first().fill('Asha'); await page.getByPlaceholder('Last name').first().fill('Rao');
+    await settle(page); await page.waitForTimeout(1200);
+    const rs = x => Number(String(x).split('₹').pop().replace(/[^\d.]/g, ''));
+    const sub = rs(await page.locator('[data-testid=package-subtotal]').innerText()), gst = rs(await page.locator('[data-testid=package-gst]').innerText()), tcs = rs(await page.locator('[data-testid=package-tcs]').innerText());
+    check(`overseas: TCS is 2% of price + GST (₹${tcs})`, Math.abs((sub + gst) * 0.02 - tcs) < 0.02);
+    check('overseas: total = price + GST + TCS', Math.abs(sub + gst + tcs - rs(await page.locator('[data-testid=package-total]').innerText())) < 0.02);
+    await page.goto(`${FE}/packages`); await settle(page);
+    check('package cards show the tax note', await page.locator('[data-testid=card-tax-note]').count() > 0);
+    check('overseas: no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
   await browser.close();

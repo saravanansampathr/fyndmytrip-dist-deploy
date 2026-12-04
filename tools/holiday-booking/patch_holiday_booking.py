@@ -54,6 +54,19 @@ def main():
     s = sub_once(s, "children:[`₹`,(fmtQ.data&&i.some(t=>t.name.trim())?Number(fmtQ.data.total_amount):oe).toFixed(2)]",
                  "children:[`₹`,fmtHolInr(fmtQ.data&&i.some(t=>t.name.trim())?Number(fmtQ.data.total_amount):oe)]")
 
+    # Taxes on top, like the suppliers: "+ 5% GST + 2% TCS" by the price, lines before the total.
+    s = sub_once(s, "(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,children:`per person, GST excluded`})",
+                 "(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,\"data-testid\":`package-tax-note`,children:fmtHolTaxLabel(B)})")
+    s = sub_once(s, "(0,U.jsxs)(`div`,{className:`flex items-center justify-between border-t border-slate-100 pt-3`,children:[(0,U.jsx)(`span`,{className:`text-sm text-slate-500`,children:fmtQ.data?`Total payable`:`Estimated total`}),(0,U.jsxs)(`span`,{className:`text-lg font-bold text-brand-navy`,\"data-testid\":`package-total`,children:[`₹`,fmtHolInr(fmtQ.data&&i.some(t=>t.name.trim())?Number(fmtQ.data.total_amount):oe)]})]})",
+                 "(0,U.jsx)(FmtHolTaxLines,{pkg:B,q:fmtQ.data&&i.some(t=>t.name.trim())?fmtQ.data:null,est:oe})")
+
+    # Package cards: same "+ 5% GST + 2% TCS" note under the starting price.
+    s = sub_once(s, "children:`Starts from`}),(0,U.jsxs)(`div`,{className:`text-lg font-bold text-brand-navy`,children:[`₹`,e.sell_price]})]})",
+                 "children:`Starts from`}),(0,U.jsxs)(`div`,{className:`text-lg font-bold text-brand-navy`,children:[`₹`,fmtHolInr(e.sell_price)]}),(0,U.jsx)(`div`,{className:`text-[11px] text-slate-400`,\"data-testid\":`card-tax-note`,children:fmtHolTaxLabel(e)})]})")
+
+    s = sub_once(s, "fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`)",
+                 "fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{\"data-testid\":`card-tax-note`},fmtHolTaxLabel(p))")
+
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):
         if chunk.name == main_name:

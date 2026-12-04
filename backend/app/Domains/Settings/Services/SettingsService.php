@@ -44,8 +44,16 @@ class SettingsService
                 ],
                 'invoice_prefix' => 'FMT',
                 'credit_note_prefix' => 'FCN',
-                // Tax collected at source on overseas tour packages
-                // (Income Tax Act s.206C(1G)). Off until the CA confirms.
+                // GST on holiday packages, added on top of the package
+                // price like the suppliers do ("+ 5% GST"): 5% on the whole
+                // package (tour operator rate, no input credit).
+                'holiday_gst' => [
+                    'enabled' => true,
+                    'rate' => 5,
+                ],
+                // Tax collected at source on overseas tour packages, on the
+                // total including GST: a flat 2% from 1 April 2026 (Finance
+                // Act 2026 removed the ₹10 lakh threshold and the 5%/20% slabs).
                 // TDS deducted from commission paid to agents
                 // (Income Tax Act s.194H). Off until the CA confirms.
                 'tds' => [
@@ -58,10 +66,10 @@ class SettingsService
                     'threshold' => 20000,
                 ],
                 'tcs' => [
-                    'enabled' => false,
-                    'threshold' => 1000000,
-                    'rate_below' => 5,
-                    'rate_above' => 20,
+                    'enabled' => true,
+                    'threshold' => 0,
+                    'rate_below' => 2,
+                    'rate_above' => 2,
                     'require_pan' => true,
                 ],
             ],
