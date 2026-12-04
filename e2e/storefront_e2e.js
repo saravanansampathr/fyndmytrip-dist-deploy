@@ -36,7 +36,7 @@ async function apiGet(p, token) {
     minDiff = Math.min(minDiff, d);
   }
   check(`${TEMPLATES.length} templates (50+)`, TEMPLATES.length >= 50, TEMPLATES.length);
-  check(`every pair of templates differs on at least 4 of 7 page layouts (min ${minDiff})`, minDiff >= 4, minDiff);
+  check(`every pair of templates differs on at least 4 of ${Object.keys(AXES).length} page layouts (min ${minDiff})`, minDiff >= 4, minDiff);
   for (const axis in AXES) {
     const used = new Set(TEMPLATES.map((t) => t.layout[axis]));
     check(`every ${axis} layout is used by some template`, used.size === AXES[axis].length, [...used].join());

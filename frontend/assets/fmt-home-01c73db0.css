@@ -1,0 +1,74 @@
+/* fyndmytrip home polish layer (see home_polish.src.js). Brand colours come
+   from the portal's CSS variables / Tailwind brand classes' values. */
+:root{--fhp-ink:#1b2559;--fhp-muted:#64748b;--fhp-line:#e2e8f0;--fhp-accent:var(--fmt-brand,#e11d48)}
+
+/* chat button steps aside while a search form is on screen */
+button[title="Chat with our assistant"]{transition:opacity .2s,transform .2s}
+html.fhp-fab-away button[title="Chat with our assistant"][aria-expanded="false"]{opacity:0;pointer-events:none;transform:scale(.6)}
+@media (max-width:639px){button[title="Chat with our assistant"]{width:48px!important;height:48px!important;bottom:14px!important;left:14px!important}}
+
+/* travellers & class pop-over: never wider than the screen */
+.fixed.z-50.rounded-lg.border.bg-white.p-4.shadow-lg{max-width:calc(100vw - 24px)}
+
+/* section heads */
+.fhp-head{margin-bottom:14px}
+.fhp-head h2{font-size:1.25rem;font-weight:700;color:var(--fhp-ink);margin:0}
+.fhp-head p{font-size:.875rem;color:var(--fhp-muted);margin:2px 0 0}
+
+/* rails: grid on desktop, swipe row on a phone */
+.fhp-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:1023px){.fhp-rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:767px){.fhp-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:6px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+ .fhp-rail::-webkit-scrollbar{display:none}.fhp-rail>*{flex:0 0 72%;scroll-snap-align:start}}
+
+/* route cards */
+.fhp-routes{background:#fff;border:1px solid var(--fhp-line);border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.fhp-route{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--fhp-line);text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+.fhp-route:hover{transform:translateY(-3px);box-shadow:0 12px 24px -12px rgba(15,23,42,.35)}
+.fhp-route img{display:block;width:100%;aspect-ratio:400/220;object-fit:cover}
+.fhp-route-b{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px}
+.fhp-route-r{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.fhp-route-r>span{display:flex;flex-direction:column;min-width:0}
+.fhp-route-r>span:last-child{text-align:right}
+.fhp-route-r b{font-size:1.2rem;font-weight:800;color:var(--fhp-ink);letter-spacing:.02em;line-height:1.1}
+.fhp-route-r small{font-size:.75rem;color:var(--fhp-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fhp-route-r i{font-style:normal;color:var(--fhp-accent);font-size:1rem}
+.fhp-go{font-size:.8rem;font-weight:600;color:var(--fhp-accent)}
+
+/* hotel rows */
+.fhp-live{margin-top:8px}
+.fhp-hotel{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--fhp-line);text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+.fhp-hotel:hover{transform:translateY(-3px);box-shadow:0 12px 24px -12px rgba(15,23,42,.35)}
+.fhp-hotel-img{position:relative;display:block}
+.fhp-hotel-img img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.fhp-hotel-img em{position:absolute;top:10px;left:10px;font-style:normal;font-size:.7rem;font-weight:700;background:var(--fhp-accent);color:#fff;padding:3px 8px;border-radius:999px}
+.fhp-hotel-b{display:flex;flex-direction:column;gap:5px;padding:12px 14px 14px}
+.fhp-hotel-b strong{color:var(--fhp-ink);font-size:.95rem;line-height:1.25}
+.fhp-hotel-b small{color:var(--fhp-muted);font-size:.78rem}
+.fhp-stars{color:#f59e0b;letter-spacing:1px}
+.fhp-hotel-tags{display:flex;flex-wrap:wrap;gap:4px}
+.fhp-hotel-tags span{font-size:.7rem;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#475569}
+.fhp-hotel-tags .is-ok{background:#dcfce7;color:#166534}
+.fhp-deal{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--fhp-accent) 45%,#fff);background:color-mix(in srgb,var(--fhp-accent) 6%,#fff)}
+.fhp-deal strong{font-size:1.2rem;color:var(--fhp-ink)}
+.fhp-deal small{color:var(--fhp-muted);font-size:.8rem}
+.fhp-deal code{align-self:flex-start;margin-top:4px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:6px;background:#fff;border:1px solid var(--fhp-line);color:var(--fhp-ink)}
+
+/* footer: live explore links */
+.fhp-flive{border-bottom:1px solid #f1f5f9;padding-bottom:28px;margin-bottom:28px}
+.fhp-flive>h2{margin:0 0 12px;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+.fhp-fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.fhp-fcol summary{list-style:none;font-size:.8rem;font-weight:600;color:#475569;margin-bottom:6px;cursor:default}
+.fhp-fcol summary::-webkit-details-marker{display:none}
+.fhp-fcol ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fhp-fcol a{font-size:.78rem;color:#64748b;text-decoration:none}
+.fhp-fcol a:hover{color:var(--fhp-ink);text-decoration:underline}
+@media (max-width:1023px){.fhp-fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:639px){.fhp-fgrid{grid-template-columns:1fr;gap:0}
+ .fhp-fcol{border-top:1px solid #f1f5f9}.fhp-fcol summary{cursor:pointer;padding:12px 0;margin:0;display:flex;justify-content:space-between;font-size:.9rem}
+ .fhp-fcol summary::after{content:"+";color:#64748b;font-weight:700}.fhp-fcol[open] summary::after{content:"−"}
+ .fhp-fcol ul{padding-bottom:12px}.fhp-fcol a{font-size:.85rem;padding:3px 0;display:inline-block}}
+
+/* rails inside grid/flex sections must not stretch the page on a phone */
+.fsp-ls,.fhp-live,.fhp-routes,.fhp-rail,.fsp-tiles{min-width:0;max-width:100%}
+@media (max-width:767px){.fhp-rail,.fsp-tiles{max-width:calc(100% + 32px)}}
