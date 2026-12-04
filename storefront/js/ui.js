@@ -84,6 +84,7 @@ export function applyTheme(t) {
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.dark = dark ? '1' : '0';
   root.dataset.template = t.slug;
+  root.dataset.fullhome = t.fullHome ? '1' : '0';
   for (const [axis, v] of Object.entries(t.layout)) root.dataset[axis] = v;
   const fams = [...new Set([t.fonts.head, t.fonts.body])].map((f) => 'family=' + f.replace(/ /g, '+') + ':wght@400;600;700').join('&');
   let link = document.getElementById('tpl-fonts');

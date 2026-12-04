@@ -43,12 +43,34 @@ const booking = (status) => ({
 });
 const USER = { id: 0, name: 'Asha Verma', email: 'asha.verma@example.com', phone: '+91 98450 12345', is_guest: false };
 
+const SAMPLE_CONTENT = {
+  testimonial: [
+    { title: 'Asha V.', body: 'Booked our Kerala holiday and flights together. Every voucher reached us by email the same day, and the team called to check on our hotel.', data: { place: 'Chennai', rating: 5 } },
+    { title: 'Rahul M.', body: 'The fare shown was the fare I paid. Changing my return date later took one phone call.', data: { place: 'Pune', rating: 5 } },
+    { title: 'Fatima K.', body: 'Our Dubai visa came through in three days. They checked the documents before applying, which saved us a rejection.', data: { place: 'Hyderabad', rating: 4 } },
+    { title: 'George T.', body: 'Good bus seat map and clear boarding points. The refund for a cancelled trip came back to the card in a week.', data: { place: 'Kochi', rating: 4 } },
+  ],
+  award: [
+    { title: 'Sample award: Best travel agency', data: { year: '2025' } },
+    { title: 'Sample award: Customer service excellence', data: { year: '2024' } },
+    { title: 'Sample award: Top holiday partner', data: { year: '2024' } },
+    { title: 'Sample award: Fastest growing agency', data: { year: '2023' } },
+  ],
+  blog: [
+    { title: 'Five days in Bali on a budget', body: 'Where to stay in Ubud and Seminyak, which temples to see early, and how to get around without a car.', data: { date: day(-6) } },
+    { title: 'When to book flights for Diwali', body: 'Fares for festival weeks rise steadily from six weeks out. Here is how far ahead to book on the busiest routes.', data: { date: day(-14) } },
+    { title: 'Kashmir in winter: what to pack', body: 'Layers, snow boots and the documents you need at the airport. Plus the best days for Gulmarg.', data: { date: day(-25) } },
+  ],
+};
+
 /** Answers the API call from sample data, or returns undefined to use the real API (GETs only). */
 export function previewApi(method, path) {
   if (method === 'POST' && path === '/flights/search') return { data: { legs: [{ offers: OFFERS }] } };
   if (method === 'GET' && path === '/flights/bookings/PV-HELD') return { data: booking('held') };
   if (method === 'GET' && path === '/flights/bookings/PV-DONE') return { data: booking('ticketed') };
   if (method === 'GET' && path === '/wallet') return { data: { balance: '25000.00' } };
+  // Sample home-page content so the studio shows every section; a live site shows the partner's own.
+  if (method === 'GET' && path === '/content') return { data: SAMPLE_CONTENT };
   if (method === 'GET' && /^\/(flights|hotels|bus|cabs)\/bookings\//.test(path)) return { data: booking('ticketed') };
   if (method !== 'GET' && !/\/search$|\/seatmap$/.test(path)) {
     const e = new Error('This is a theme preview. Bookings and payments are switched off here.'); e.status = 0; throw e;
@@ -67,7 +89,13 @@ export function seedPreview(store) {
 /** Brand shown in the preview: ?brand=Name&logo=URL override the site's own. */
 export function previewBrand(brand) {
   const name = params.get('brand'); const logo = params.get('logo');
-  return { ...brand, ...(name ? { name } : {}), ...(logo ? { logo_url: logo } : {}) };
+  // Show where the app and social links sit; a partner's own links replace these.
+  const sample = {
+    app_links: { play_store_url: 'https://play.google.com/store', app_store_url: 'https://www.apple.com/app-store/' },
+    social_links: { facebook: 'https://www.facebook.com/', instagram: 'https://www.instagram.com/', youtube: 'https://www.youtube.com/' },
+  };
+  const has = (o) => o && Object.keys(o).length;
+  return { ...brand, ...(has(brand.app_links) ? {} : { app_links: sample.app_links }), ...(has(brand.social_links) ? {} : { social_links: sample.social_links }), ...(name ? { name } : {}), ...(logo ? { logo_url: logo } : {}) };
 }
 
 export const PAGES = {

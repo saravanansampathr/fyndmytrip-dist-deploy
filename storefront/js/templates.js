@@ -1,4 +1,4 @@
-// The 54 storefront templates. A template is a full design for the whole
+// The 69 storefront templates. A template is a full design for the whole
 // customer journey: brand palette + type + shape, and a layout choice for
 // every page of the flow (header, home/search, results, details, traveller
 // form, payment, footer). No two templates share the same set of page
@@ -16,6 +16,8 @@ export const AXES = {
   travellers: ['single', 'stepper', 'accordion', 'cards', 'inline'],
   payment: ['tabs', 'radios', 'tiles', 'split', 'accordion', 'minimal'],
   footer: ['columns', 'minimal', 'band', 'centered'],
+  // Card style of the home page sections (js/home.js, css/home.css).
+  sections: ['cards', 'overlay', 'rounded', 'framed', 'minimal'],
 };
 
 // name, primary, accent, background, dark?, heading font, body font, radius(px), shadow, audience
@@ -78,7 +80,7 @@ const ROWS = [
 
 // Spreads layouts so any two templates differ on at least 4 of the 7 page
 // layouts (searched offline; checked again by the storefront e2e run).
-const SPREAD = [[2, 5, 7], [5, 2, 10], [2, 11, 0], [4, 4, 10], [12, 1, 2], [10, 1, 1], [7, 4, 6]];
+const SPREAD = [[2, 5, 7], [5, 2, 10], [2, 11, 0], [4, 4, 10], [12, 1, 2], [10, 1, 1], [7, 4, 6], [3, 7, 1]];
 
 const pick = (list, n) => list[((n % list.length) + list.length) % list.length];
 
@@ -99,3 +101,35 @@ export const TEMPLATES = ROWS.map((r, i) => {
 });
 
 export const byId = (id) => TEMPLATES.find((t) => t.id === +id) || TEMPLATES[0];
+
+// 15 full-home-page templates (ids 55-69): a big picture hero with the
+// search card, then offers, popular flights / hotels / holidays / visas,
+// about us, testimonials, contact, newsletter and a full footer. Layouts were
+// picked so each differs from every other template on at least 4 axes.
+// name, primary, accent, background, heading font, body font, radius, shadow, audience, layout
+const FULL_HOME = [
+  ['Horizon Blue', '#1f5fbf', '#f5a623', '#f5f8fc', 'Poppins', 'Inter', 12, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'cards', results: 'compact', details: 'columns', travellers: 'accordion', payment: 'minimal', footer: 'band' }],
+  ['Coral Bay', '#e8743b', '#1f2d3d', '#fff8f3', 'Poppins', 'Nunito', 10, 'soft', { header: 'bar', hero: 'tabs-card', sections: 'cards', results: 'ticket', details: 'panel', travellers: 'cards', payment: 'tiles', footer: 'columns' }],
+  ['Azure Light', '#2f80ed', '#56ccf2', '#f3f8ff', 'Inter', 'Inter', 10, 'soft', { header: 'bar', hero: 'tabs-card', sections: 'minimal', results: 'grid', details: 'tabs', travellers: 'stepper', payment: 'accordion', footer: 'band' }],
+  ['Harbour Navy', '#233b7a', '#f2994a', '#f6f7fb', 'Montserrat', 'Open Sans', 8, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'overlay', results: 'grid', details: 'banner', travellers: 'inline', payment: 'tiles', footer: 'band' }],
+  ['Golden Hour', '#c98a2b', '#1b1b1b', '#fbf7ef', 'Playfair Display', 'Lato', 8, 'soft', { header: 'bar', hero: 'split', sections: 'cards', results: 'table', details: 'panel', travellers: 'stepper', payment: 'split', footer: 'band' }],
+  ['Olive Trail', '#5b6b4c', '#c9a66b', '#f6f7f2', 'DM Sans', 'DM Sans', 14, 'line', { header: 'bar', hero: 'tabs-card', sections: 'framed', results: 'masonry', details: 'columns', travellers: 'inline', payment: 'minimal', footer: 'columns' }],
+  ['Teal Lagoon', '#22809a', '#f2c14e', '#f2fafb', 'Poppins', 'Poppins', 12, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'cards', results: 'ticket', details: 'tabs', travellers: 'single', payment: 'tabs', footer: 'columns' }],
+  ['Green Valley', '#3f8a25', '#1f3b2d', '#f4f9f1', 'Lexend', 'Inter', 10, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'overlay', results: 'masonry', details: 'columns', travellers: 'cards', payment: 'accordion', footer: 'columns' }],
+  ['Royal Air', '#1e5fd0', '#ffb020', '#f5f8ff', 'Roboto', 'Roboto', 10, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'rounded', results: 'timeline', details: 'banner', travellers: 'accordion', payment: 'radios', footer: 'columns' }],
+  ['Amber Sky', '#c77d0a', '#1f2a44', '#fffaf0', 'Raleway', 'Lato', 6, 'soft', { header: 'bar', hero: 'split', sections: 'minimal', results: 'list', details: 'sheet', travellers: 'cards', payment: 'tabs', footer: 'columns' }],
+  ['Mauve Rose', '#9a4b63', '#e7b8c4', '#fdf6f8', 'Josefin Sans', 'Nunito', 22, 'soft', { header: 'centered', hero: 'stack', sections: 'cards', results: 'compact', details: 'tabs', travellers: 'cards', payment: 'radios', footer: 'columns' }],
+  ['Sunset Orange', '#e8890c', '#263238', '#fffaf2', 'Nunito Sans', 'Nunito Sans', 14, 'soft', { header: 'glass', hero: 'fullbleed', sections: 'rounded', results: 'masonry', details: 'panel', travellers: 'stepper', payment: 'minimal', footer: 'columns' }],
+  ['Sea Green', '#23806b', '#f4b942', '#f3faf8', 'Plus Jakarta Sans', 'Plus Jakarta Sans', 16, 'soft', { header: 'bar', hero: 'split', sections: 'overlay', results: 'ticket', details: 'tabs', travellers: 'cards', payment: 'split', footer: 'columns' }],
+  ['Scarlet Route', '#d63c31', '#22223b', '#fff7f6', 'Rubik', 'Rubik', 12, 'soft', { header: 'ribbon', hero: 'split', sections: 'cards', results: 'timeline', details: 'columns', travellers: 'single', payment: 'radios', footer: 'columns' }],
+  ['Bronze Luxe', '#a07c32', '#1a1a1a', '#faf7f0', 'Cormorant Garamond', 'Lato', 4, 'line', { header: 'glass', hero: 'fullbleed', sections: 'framed', results: 'table', details: 'panel', travellers: 'single', payment: 'accordion', footer: 'band' }],
+];
+FULL_HOME.forEach(([name, primary, accent, bg, head, body, radius, shadow, layout], i) => {
+  TEMPLATES.push({
+    id: 55 + i,
+    slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''),
+    name, audience: 'Full travel-agency home page', dark: false, fullHome: true,
+    colors: { primary, accent, bg }, fonts: { head, body }, radius, shadow,
+    layout: { ...layout },
+  });
+});

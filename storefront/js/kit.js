@@ -77,6 +77,9 @@ const PLACES = [
   ['Manali', 'Snow lines and apple orchards', 'peaks'], ['Kerala', 'Backwaters and tea hills', 'hills'],
   ['Dubai', 'Skyline, desert and shopping', 'city'], ['Bali', 'Temples, rice terraces and surf', 'sea'],
 ];
+/** One silhouette band by name (sky, hills, city, sea, peaks, globe, path, road). */
+export const scene = (k) => H[k] || H.hills;
+
 export function postcards(hrefFor) {
   return `<div class="k-cards">${PLACES.map(([name, line, scene], i) => `<a class="k-card k-tone${i % 3}" href="${hrefFor(name)}"><div class="k-art" aria-hidden="true"><svg viewBox="0 0 1440 200" preserveAspectRatio="xMidYMax slice" fill="currentColor">${H[scene]}</svg></div><div class="k-card-body"><h3>${esc(name)}</h3><p>${esc(line)}</p><span class="k-card-go">Hotels &amp; holidays ${icon('arrow', 16)}</span></div></a>`).join('')}</div>`;
 }

@@ -126,6 +126,10 @@ class WhiteLabelController extends Controller
                 'storefront_layout' => $template['storefront_layout'] ?? null,
                 // The partner's own app, once live, for "Get the app" links.
                 'mobile_app' => $this->liveApp($tenant),
+                // Footer links on the storefront: the partner's social pages and
+                // the store links it set for its app (both public URLs).
+                'social_links' => (object) array_filter((array) ($tenant?->config['social_links'] ?? []), fn ($u) => is_string($u) && preg_match('#^https://#', $u)),
+                'app_links' => (object) array_filter((array) ($tenant?->config['app_links'] ?? []), fn ($u) => is_string($u) && preg_match('#^https://#', $u)),
             ],
         ]);
     }
