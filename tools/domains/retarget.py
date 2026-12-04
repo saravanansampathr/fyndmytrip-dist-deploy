@@ -44,21 +44,30 @@ def text_files(root):
             yield p
 
 
-def current_api(portal):
+def current_apis(portal):
+    """Every API base baked into the bundle (a build can hold more than one client)."""
+    found = []
     for js in sorted((portal / 'assets').glob('index-*.js')):
-        m = re.search(r'baseURL:`(https://[^`]+?)`', js.read_text(encoding='utf-8', errors='replace'))
-        if m:
-            return m.group(1)
-    return None
+        for m in re.finditer(r'baseURL:`(https://[^`]+?)`', js.read_text(encoding='utf-8', errors='replace')):
+            if m.group(1) not in found:
+                found.append(m.group(1))
+    return found
 
 
-def current_site(portal):
+def current_sites(portal):
+    """The site from robots.txt and from the sitemap (they can disagree after a merge)."""
+    found = []
     robots = portal / 'robots.txt'
     if robots.exists():
         m = re.search(r'^Sitemap:\s*(https://[^/\s]+)/sitemap\.xml', robots.read_text(encoding='utf-8'), re.M)
         if m:
-            return m.group(1)
-    return None
+            found.append(m.group(1))
+    sitemap = portal / 'sitemap.xml'
+    if sitemap.exists():
+        for m in re.finditer(r'<loc>(https://[^/<\s]+)', sitemap.read_text(encoding='utf-8', errors='replace')):
+            if m.group(1) not in found:
+                found.append(m.group(1))
+    return found
 
 
 def host_of(url):
@@ -101,14 +110,20 @@ def main():
     if not URL_RE.match(site) or not URL_RE.match(api[:-4] if api.endswith('/api') else api) or not api.endswith('/api'):
         ap.error('--site must be https://host and --api must be https://host/api')
 
-    old_api, old_site = current_api(a.portal), current_site(a.portal)
-    if not old_api:
+    old_apis, old_sites = current_apis(a.portal), current_sites(a.portal)
+    if not old_apis:
         print(f'error: no API base found in {a.portal}/assets/index-*.js', file=sys.stderr)
         return 1
-    # API host first: the old demo API host contains the old site host.
-    pairs = [(host_of(old_api), host_of(api))]
-    if old_site:
-        pairs.append((host_of(old_site), host_of(site)))
+    old_api = ', '.join(old_apis)
+    old_site = ', '.join(old_sites) or None
+    # API hosts first: the old demo API host contains the old site host.
+    pairs = []
+    for u in old_apis:
+        if host_of(u) != host_of(api) and (host_of(u), host_of(api)) not in pairs:
+            pairs.append((host_of(u), host_of(api)))
+    for u in old_sites:
+        if host_of(u) != host_of(site) and (host_of(u), host_of(site)) not in pairs:
+            pairs.append((host_of(u), host_of(site)))
 
     total = 0
     for p in text_files(a.portal):
