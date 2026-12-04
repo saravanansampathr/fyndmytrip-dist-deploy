@@ -10,6 +10,7 @@ import { progress, trust, consent, confirmExtras, bindConfirm } from './ota.js';
 import { TEMPLATES, AXES } from './templates.js';
 import { remember, recentHtml, bindRecent, dateStrip } from './recent.js';
 import * as kit from './kit.js';
+import * as home2 from './home.js';
 import { mountPassport, fillBlock } from './passport.js';
 import * as paxr from './pax.js';
 
@@ -65,25 +66,26 @@ export async function home(root, ctx) {
     p.forEach((val, i) => { if (placeFields[i]) q[placeFields[i].name] = val; });
     return `#/results/${ctx.svc}?${qs(q)}`;
   };
-  const cityHref = (city) => `#/results/hotel?${qs({ ...defaults(SERVICES.hotel), city })}`;
   hero = hero.replace(/^<section class="hero ([^"]*)">/, (m, c) => `<section class="hero ${c} k-hero">${kit.heroScene(ctx.svc)}`);
+  // Phones: an app-style grid of round service icons above the search card.
+  const appGrid = `<nav class="h-appgrid" aria-label="Services">${ORDER.map((k) => `<a href="#/?s=${k}" class="${ctx.svc === k ? 'on' : ''}"><span class="h-ai">${icon(SERVICES[k].icon, 22)}</span><span>${SERVICES[k].label}</span></a>`).join('')}</nav>`;
+  hero = hero.replace('<div class="wrap">', `<div class="wrap">${appGrid}`);
+  // Popular searches for the chosen service (flights get their own section below).
+  const board = ctx.svc === 'flight' ? '' : `<section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Popular ${svc.label.toLowerCase()} searches</h2><p class="muted">One tap runs the search with today's dates.</p></div>${kit.routesBoard(svc, POPULAR[ctx.svc], routeHref)}</div></section>`;
   root.innerHTML = `${hero}${kit.promises()}${recentHtml(ctx.svc)}
-    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Offers you can use today</h2><p class="muted">Copy a code and apply it at payment.</p></div><div class="k-coupons" id="offers"><p class="muted">Loading offers…</p></div></div></section>
-    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Popular ${svc.label.toLowerCase()} searches</h2><p class="muted">One tap runs the search with today's dates.</p></div>${kit.routesBoard(svc, POPULAR[ctx.svc], routeHref)}</div></section>
-    <section class="sec sec-alt k-sec"><div class="wrap"><div class="k-head"><h2>Where people are going</h2><p class="muted">Stays and packages for this season's favourite places.</p></div>${kit.postcards(cityHref)}</div></section>
-    <section class="sec k-sec"><div class="wrap"><div class="k-head"><h2>Holiday packages</h2><p class="muted">Stays, transfers and sightseeing in one booking.</p></div><div class="pkg-row" id="pkgs"><p class="muted">Loading packages…</p></div></div></section>`;
+    <section class="sec k-sec h-sec"><div class="wrap"><div class="h-head"><div><h2>Offers for you</h2><p class="muted">Copy a code and apply it at payment.</p></div></div><div id="offers"><p class="muted">Loading offers…</p></div></div></section>
+    ${board}${home2.sectionsHtml(ctx)}`;
   bindSearch(root, ctx);
   bindRecent(root);
-  api('GET', '/packages', { per_page: 4 }).then((r) => {
-    const el = root.querySelector('#pkgs'); if (!el) return;
-    el.innerHTML = (r.data || []).slice(0, 4).map((p) => `<a class="pkg" href="#/details/holiday/${encodeURIComponent(p.slug)}?${qs({ q: '', travel_date: defaults(SERVICES.holiday).travel_date, travellers: 2 })}" data-pkg="${esc(p.slug)}"><div class="pkg-img"${p.cover_image_url ? ` style="--img:url('${esc(p.cover_image_url)}')"` : ''}><span class="pkg-dur">${p.duration_nights}N / ${p.duration_days}D</span></div><div class="pkg-body"><b>${esc(p.name)}</b><span>${p.duration_nights}N/${p.duration_days}D · ${esc(p.destination_city || '')}</span><strong>${money(p.sell_price, p.currency)}</strong></div></a>`).join('') || '<p class="muted">No packages yet.</p>';
-    store.set('offers:holiday', r.data || []);
-  }).catch(() => { const el = root.querySelector('#pkgs'); if (el) el.innerHTML = '<p class="muted">Packages are unavailable right now.</p>'; });
+  home2.bindSections(root, ctx);
   api('GET', '/coupons/active').then((r) => {
     const el = root.querySelector('#offers'); if (!el) return;
-    el.innerHTML = kit.couponTickets(r.data || []); kit.bindCoupons(el);
-  }).catch(() => { const el = root.querySelector('#offers'); if (el) { el.innerHTML = kit.couponTickets([]); kit.bindCoupons(el); } });
+    el.innerHTML = couponRail(r.data || []); kit.bindCoupons(el); el.querySelectorAll('.h-rail').forEach(home2.bindRail);
+  }).catch(() => { const el = root.querySelector('#offers'); if (el) { el.innerHTML = couponRail([]); kit.bindCoupons(el); el.querySelectorAll('.h-rail').forEach(home2.bindRail); } });
 }
+
+// Coupon tickets as a slider with arrows and dots.
+const couponRail = (list) => `<div class="h-rail h-rail-coupons"><div class="h-track" tabindex="0">${kit.couponTickets(list)}</div><div class="h-arrows"><button type="button" class="h-arrow" data-dir="-1" aria-label="Previous offers">${icon('arrow', 18)}</button><button type="button" class="h-arrow" data-dir="1" aria-label="More offers">${icon('arrow', 18)}</button></div><div class="h-dots" aria-hidden="true"></div></div>`;
 
 function bindSearch(root, ctx) {
   kit.bindSwap(root);

@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Website content admins edit without a release: home banners, offers,
- * FAQ, SEO title/description per page and popular routes. A white-label
+ * FAQ, SEO title/description per page, popular routes, and the storefront
+ * home page's testimonials, awards and travel blog posts. A white-label
  * partner's own items replace the platform's for that type on its site.
  */
 class ContentController extends Controller
@@ -30,7 +31,12 @@ class ContentController extends Controller
         foreach ($types as $type) {
             $items = collect();
             // Nearest account that has items of this type wins, then the platform's.
-            foreach (array_merge($chain, [null]) as $tid) {
+            // Testimonials, awards and blog posts speak for one business, so a
+            // partner's site shows only its own (the main site only the platform's).
+            $lookup = in_array($type, ContentItem::OWN_ONLY, true)
+                ? [($tenant && $tenant->type !== Tenant::TYPE_MASTER) ? $tenant->id : null]
+                : array_merge($chain, [null]);
+            foreach ($lookup as $tid) {
                 $items = ContentItem::query()->live()->where('type', $type)->where('tenant_id', $tid)
                     ->when($request->query('module'), fn ($q, $m) => $q->where(fn ($q) => $q->whereNull('module')->orWhere('module', $m)))
                     ->orderBy('sort_order')->orderByDesc('id')->get();
@@ -123,6 +129,12 @@ class ContentController extends Controller
             'data.origin' => ['nullable', 'string', 'max:10'],
             'data.destination' => ['nullable', 'string', 'max:10'],
             'data.price_from' => ['nullable', 'numeric', 'min:0'],
+            // testimonial: where the traveller is from and their star rating;
+            // award: the year; blog: the date shown on the post card.
+            'data.place' => ['nullable', 'string', 'max:80'],
+            'data.rating' => ['nullable', 'integer', 'between:1,5'],
+            'data.year' => ['nullable', 'string', 'max:20'],
+            'data.date' => ['nullable', 'date'],
             'sort_order' => ['nullable', 'integer'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
