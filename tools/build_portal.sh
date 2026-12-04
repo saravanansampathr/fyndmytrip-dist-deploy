@@ -56,6 +56,8 @@ python3 "$ROOT/tools/pax-rules/patch_pax_rules.py" "$TMP/out"
 python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
 # Bot check: every API call carries the human pass; a refused call renews it once.
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
+# SEO in the app: live titles per page, destination and visa-country routes.
+python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
