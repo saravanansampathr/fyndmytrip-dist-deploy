@@ -246,7 +246,8 @@ class HolidayPackage extends Model
         return [
             'occupancy_type' => $occupancy,
             'age_label' => self::OCCUPANCY_FALLBACK_AGE_LABELS[$occupancy] ?? null,
-            'sell_price' => $scale($adult->sell_price ?? $this->sell_price),
+            // Selling prices are whole rupees, rounded up (see priceWithMarkup).
+            'sell_price' => (string) \Brick\Math\BigDecimal::of($scale($adult->sell_price ?? $this->sell_price))->toScale(0, \Brick\Math\RoundingMode::CEILING)->toScale(2),
             'net_price' => $scale($adult->net_price ?? $this->net_price),
             'derived' => true,
         ];

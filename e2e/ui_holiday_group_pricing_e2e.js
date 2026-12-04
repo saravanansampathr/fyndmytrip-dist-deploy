@@ -134,13 +134,13 @@ const text = page => page.locator('body').innerText();
   check('package page shows group offer', (await page.locator('[data-testid=hp-group-offers]').innerText().catch(() => '')).includes('5% off'));
   check('package page lists the departure', await page.locator('[data-testid=hp-departures] button').count() >= 1);
   await page.fill('main input[type=date]', day(25)); await settle(page);
-  await page.fill('input[placeholder="Full name"]', 'Traveller 1'); await settle(page);
+  await page.fill('input[placeholder="First name"]', 'Traveller'); await page.fill('input[placeholder="Last name"]', 'One'); await settle(page);
   check('season date shows the peak rate', /Christmas peak/.test(await page.locator('[data-testid=hp-rate]').innerText().catch(() => '')));
   const peakSell = money(await page.locator('[data-testid=package-price]').innerText());
   check(`peak date price is the season price (₹${peakSell})`, Math.abs(peakSell - peakAfter * (1 + mk / 100)) <= 1, `${peakSell} vs ${peakAfter * (1 + mk / 100)}`);
   for (let i = 1; i < 10; i++) {
-    await page.locator('button').filter({ hasText: /Add traveler/ }).first().click();
-    await page.locator('input[placeholder="Full name"]').nth(i).fill('Traveller ' + (i + 1));
+    await page.locator('button').filter({ hasText: /Add travell?er/ }).first().click();
+    await page.locator('input[placeholder="First name"]').nth(i).fill('Traveller'); await page.locator('input[placeholder="Last name"]').nth(i).fill('No' + (i + 1));
   }
   await settle(page); await page.waitForTimeout(800);
   const saving = await page.locator('[data-testid=hp-group-saving]').innerText().catch(() => '');
