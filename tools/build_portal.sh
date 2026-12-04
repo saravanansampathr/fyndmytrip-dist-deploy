@@ -46,6 +46,8 @@ python3 "$ROOT/tools/mobile-apps/patch_mobile_apps.py" "$TMP/out"
 python3 "$ROOT/tools/loyalty/patch_loyalty.py" "$TMP/out"
 # Service pages: one menu, phone stepper, landing page per service, hotel/bus cards, holiday hero.
 python3 "$ROOT/tools/service-pages/patch_service_pages.py" "$TMP/out"
+# Home polish: landmark route cards, live hotel rows, live SEO footer, chat button out of the way.
+python3 "$ROOT/tools/home-polish/patch_home_polish.py" "$TMP/out"
 # International card markup: fee dialog before Stripe + admin rules page.
 python3 "$ROOT/tools/card-fees/patch_card_fees.py" "$TMP/out"
 # Traveller rules: DOB limits per adult/child/infant, 6-month passport validity.

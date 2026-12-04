@@ -57,6 +57,38 @@ class Phase2ContentKycTest extends TestCase
         $this->assertCount(1, $this->getJson('/api/admin/content')->json('data'));
     }
 
+    public function test_testimonials_awards_and_blog_show_only_on_their_own_site(): void
+    {
+        $master = $this->createMasterTenant();
+        $partner = $this->createChildTenant($master, Tenant::TYPE_WHITE_LABEL);
+
+        Sanctum::actingAs($this->createUserForTenant($master, User::ROLE_SUPER_ADMIN));
+        $this->postJson('/api/admin/content', ['type' => 'testimonial', 'title' => 'Asha', 'body' => 'Smooth trip.', 'data' => ['place' => 'Chennai', 'rating' => 5]])->assertCreated();
+        $this->postJson('/api/admin/content', ['type' => 'award', 'title' => 'Best OTA', 'data' => ['year' => '2025']])->assertCreated();
+        $this->postJson('/api/admin/content', ['type' => 'testimonial', 'title' => 'Bad', 'data' => ['rating' => 9]])->assertUnprocessable();
+        // Banners still fall back to the platform's on a partner site.
+        $this->postJson('/api/admin/content', ['type' => 'banner', 'title' => 'Platform banner'])->assertCreated();
+
+        $main = $this->getJson('/api/content?type=testimonial,award,blog')->assertOk();
+        $this->assertSame('Asha', $main->json('data.testimonial.0.title'));
+        $this->assertSame(5, $main->json('data.testimonial.0.data.rating'));
+        $this->assertSame('Best OTA', $main->json('data.award.0.title'));
+        $this->assertCount(0, $main->json('data.blog'));
+
+        // The partner's site never shows the platform's testimonials or awards.
+        Sanctum::actingAs($this->createUserForTenant($partner, User::ROLE_PARTNER_ADMIN));
+        $site = $this->getJson('/api/content?type=testimonial,award,banner')->assertOk();
+        $this->assertCount(0, $site->json('data.testimonial'));
+        $this->assertCount(0, $site->json('data.award'));
+        $this->assertSame('Platform banner', $site->json('data.banner.0.title'));
+
+        $this->postJson('/api/admin/content', ['type' => 'blog', 'title' => '5 days in Bali', 'body' => '<p>Temples and rice terraces.</p>', 'data' => ['date' => '2026-11-20']])->assertCreated();
+        $this->postJson('/api/admin/content', ['type' => 'testimonial', 'title' => 'Ravi', 'body' => 'Great service', 'data' => ['place' => 'Pune', 'rating' => 4]])->assertCreated();
+        $site = $this->getJson('/api/content?type=testimonial,blog')->assertOk();
+        $this->assertSame(['Ravi'], array_column($site->json('data.testimonial'), 'title'));
+        $this->assertSame('5 days in Bali', $site->json('data.blog.0.title'));
+    }
+
     public function test_image_uploads_are_public_but_only_images(): void
     {
         $master = $this->createMasterTenant();

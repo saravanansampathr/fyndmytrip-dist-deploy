@@ -7,7 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class ContentItem extends Model
 {
-    public const TYPES = ['banner', 'offer', 'faq', 'seo', 'popular_route'];
+    // testimonial / award / blog fill the storefront home page sections of the same name.
+    public const TYPES = ['banner', 'offer', 'faq', 'seo', 'popular_route', 'testimonial', 'award', 'blog'];
+
+    /** Types never inherited from a parent account or the platform. */
+    public const OWN_ONLY = ['testimonial', 'award', 'blog'];
 
     protected $fillable = ['tenant_id', 'type', 'module', 'title', 'body', 'image_url', 'link_url', 'data', 'sort_order', 'starts_at', 'ends_at', 'is_active', 'updated_by'];
 

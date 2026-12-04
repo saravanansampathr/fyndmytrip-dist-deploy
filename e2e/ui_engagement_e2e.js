@@ -248,8 +248,14 @@ fs.writeFileSync(pdf, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     const tokens = [...log.matchAll(/\/api\/e\/c\/([A-Za-z0-9]{32})/g)].map((m) => m[1]);
     check('emails carry tracked links', tokens.length > 0);
     if (tokens.length) {
-      const r = await fetch(API + '/api/e/c/' + tokens[0], { redirect: 'manual' });
-      const loc = r.headers.get('location') || '';
+      // A test send is deleted after sending, and the log keeps older runs' links,
+      // so follow the newest link that is still stored (a real journey email).
+      let r, loc = '';
+      for (const t of tokens.reverse()) {
+        r = await fetch(API + '/api/e/c/' + t, { redirect: 'manual' });
+        loc = r.headers.get('location') || '';
+        if (/utm_source=/.test(loc)) break;
+      }
       check('tracked link redirects with utm tags', r.status === 302 && /utm_source=email/.test(loc), r.status + ' ' + loc);
     }
     const bad = await fetch(API + '/api/e/c/' + 'x'.repeat(32), { redirect: 'manual' });

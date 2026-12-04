@@ -128,6 +128,8 @@ Route::middleware('tenant')->group(function () {
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
     // above (see HotelBookingController::search()'s docblock).
+    // Hotel landing page rows (own inventory, no prices).
+    Route::get('/hotels/featured', [HotelBookingController::class, 'featured'])->middleware('throttle:search');
     Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', 'captcha', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
     // Guest checkout — see HotelBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.

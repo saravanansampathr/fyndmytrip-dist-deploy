@@ -330,6 +330,47 @@ class HotelBookingController extends Controller
     }
 
     /**
+     * Public: the hotels this storefront sells from its own inventory, for
+     * the hotel landing page's "Top hotels" and "Newly added" rows. Same
+     * sharing rules as search (scopeOwnInventory). No prices here: a price
+     * is only shown after a real search with dates, markup and taxes.
+     */
+    public function featured(Request $request)
+    {
+        $tenant = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
+
+        $items = HotelInventoryItem::query()
+            ->where('status', HotelInventoryItem::STATUS_ACTIVE)
+            ->whereDate('check_in_date', '>=', now()->toDateString())
+            ->tap(fn ($q) => app(\App\Domains\Tenancy\Services\InventoryAccessService::class)->scopeOwnInventory($q, $tenant?->id))
+            ->latest('id')
+            ->limit(60)
+            ->get()
+            ->filter->isSellable()
+            // One card per property: the next available stay.
+            ->sortBy('check_in_date')
+            ->unique(fn ($i) => mb_strtolower($i->hotel_name.'|'.$i->city))
+            ->map(fn (HotelInventoryItem $i) => [
+                'id' => $i->id,
+                'hotel_name' => $i->hotel_name,
+                'city' => $i->city,
+                'star_rating' => $i->star_rating,
+                'room_type' => $i->room_type,
+                'meal_plan' => $i->meal_plan,
+                'is_refundable' => (bool) $i->is_refundable,
+                'check_in_date' => $i->check_in_date?->toDateString(),
+                'check_out_date' => $i->check_out_date?->toDateString(),
+                'added_at' => $i->created_at?->toIso8601String(),
+            ])
+            ->values();
+
+        return response()->json(['data' => [
+            'top' => $items->sortByDesc('star_rating')->take(8)->values(),
+            'newest' => $items->sortByDesc('added_at')->take(8)->values(),
+        ]]);
+    }
+
+    /**
      * A tenant's own manually-entered hotel inventory for this exact city/
      * check-in/check-out window, shaped and merged into the offer list
      * exactly like a real supplier's results — mirrors

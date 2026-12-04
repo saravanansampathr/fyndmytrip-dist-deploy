@@ -117,28 +117,28 @@ f.report===`gstr1`?fmtAsH(`input`,{type:`month`,className:fmtAsIn+` max-w-[11rem
 fmtAsH(`span`,{className:`flex gap-2`},fmtAsH(`input`,{type:`date`,className:fmtAsIn+` max-w-[10rem]`,value:f.from,onChange:e=>set(`from`,e.target.value)}),fmtAsH(`input`,{type:`date`,className:fmtAsIn+` max-w-[10rem]`,value:f.to,onChange:e=>set(`to`,e.target.value)}),f.report===`profit`&&fmtP2Sel(f.group_by,v=>set(`group_by`,v),[[`booking`,`Per booking`],[`agent`,`Per agent`],[`partner`,`Per partner`],[`supplier`,`Per supplier`],[`service`,`Per service`],[`month`,`Per month`]],fmtAsIn+` max-w-[10rem]`)),
 fmtAsH(J,{onClick:run,disabled:busy},busy?`Running…`:`Show`),fmtAsH(J,{variant:`secondary`,onClick:csv},`Download CSV`)),fmtAsMsg(m),body)}
 
-/* ---------- Website content: banners, offers, FAQ, SEO, popular routes ---------- */
-var fmtP2Types=[[`banner`,`Home banners`],[`offer`,`Offers`],[`faq`,`FAQ`],[`seo`,`SEO titles`],[`popular_route`,`Popular routes`]];
+/* ---------- Website content: banners, offers, FAQ, SEO, popular routes, reviews, awards, blog ---------- */
+var fmtP2Types=[[`banner`,`Home banners`],[`offer`,`Offers`],[`faq`,`FAQ`],[`seo`,`SEO titles`],[`popular_route`,`Popular routes`],[`testimonial`,`Customer reviews`],[`award`,`Awards`],[`blog`,`Blog posts`]];
 function FmtAsContent(){
 let[type,setType]=(0,x.useState)(`banner`),[ed,setEd]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null);
 let lq=zi({queryKey:[`fmt-content`,type],queryFn:async()=>(await K.get(`/admin/content`,{params:{type}})).data});
 let set=fmtP2Set(setEd);
-let blank={type,title:``,body:``,image_url:``,link_url:``,module:``,data:{},sort_order:0,starts_at:``,ends_at:``,is_active:!0};
+let blank={type,title:``,body:``,image_url:``,link_url:``,module:``,data:type===`testimonial`?{rating:5}:{},sort_order:0,starts_at:``,ends_at:``,is_active:!0};
 async function upload(e){let f=e.target.files[0];if(!f)return;let fd=new FormData;fd.append(`file`,f);try{let{data:r}=await K.post(`/admin/media`,fd);set(`image_url`,r.data.url)}catch(er){setM({ok:!1,text:q(er)})}}
 let save=fmtP2Save(async()=>{let b={...ed};[`module`,`starts_at`,`ends_at`,`image_url`,`link_url`].forEach(k=>b[k]===``&&(b[k]=null));b.id?await K.put(`/admin/content/${b.id}`,b):await K.post(`/admin/content`,b);setEd(null);lq.refetch()},setM);
 async function del(r){if(!confirm(`Remove "${r.title||r.id}"?`))return;try{await K.delete(`/admin/content/${r.id}`);lq.refetch()}catch(e){alert(q(e))}}
 let form=ed&&fmtP2Card(fmtP2Title(ed.id?`Edit`:`Add`),fmtP2Grid(
-type===`seo`?fmtP2Txt(ed,set,`data.path`,`Page path`,`e.g. /flights or /holidays`):fmtP2Txt(ed,set,`title`,type===`faq`?`Question`:`Title`),
-type===`seo`?fmtP2Txt(ed,set,`data.meta_title`,`Page title (for Google)`):fmtAsField(`Service (optional)`,fmtP2Sel(ed.module,v=>set(`module`,v),[[``,`All`],...Object.entries(fmtAsSvc)])),
-type===`seo`?fmtP2Txt(ed,set,`data.meta_description`,`Description (for Google)`):type===`offer`?fmtP2Txt(ed,set,`data.coupon_code`,`Coupon code (optional)`):type===`popular_route`?fmtP2Txt(ed,set,`data.origin`,`From (code)`):fmtP2Txt(ed,set,`link_url`,`Link (optional)`,`/flights or https://…`)),
+type===`seo`?fmtP2Txt(ed,set,`data.path`,`Page path`,`e.g. /flights or /holidays`):fmtP2Txt(ed,set,`title`,type===`faq`?`Question`:type===`testimonial`?`Customer name`:`Title`),
+type===`seo`?fmtP2Txt(ed,set,`data.meta_title`,`Page title (for Google)`):type===`testimonial`?fmtP2Txt(ed,set,`data.place`,`City (optional)`):type===`award`?fmtP2Txt(ed,set,`data.year`,`Year (optional)`):type===`blog`?fmtAsField(`Date (optional)`,fmtAsH(`input`,{type:`date`,className:fmtAsIn,value:(ed.data?.date||``).slice(0,10),onChange:e=>set(`data.date`,e.target.value||null)})):fmtAsField(`Service (optional)`,fmtP2Sel(ed.module,v=>set(`module`,v),[[``,`All`],...Object.entries(fmtAsSvc)])),
+type===`seo`?fmtP2Txt(ed,set,`data.meta_description`,`Description (for Google)`):type===`offer`?fmtP2Txt(ed,set,`data.coupon_code`,`Coupon code (optional)`):type===`popular_route`?fmtP2Txt(ed,set,`data.origin`,`From (code)`):type===`testimonial`?fmtAsField(`Stars`,fmtP2Sel(String(ed.data?.rating||5),v=>set(`data.rating`,Number(v)),[[`5`,`5 stars`],[`4`,`4 stars`],[`3`,`3 stars`],[`2`,`2 stars`],[`1`,`1 star`]])):type===`award`?fmtP2Txt(ed,set,`link_url`,`Link (optional)`,`https://…`):fmtP2Txt(ed,set,`link_url`,`Link (optional)`,`/flights or https://…`)),
 type===`popular_route`&&fmtP2Grid(fmtP2Txt(ed,set,`data.destination`,`To (code)`),fmtP2Num(ed,set,`data.price_from`,`Price from (₹)`),fmtP2Txt(ed,set,`link_url`,`Link (optional)`)),
-[`banner`,`offer`,`faq`].includes(type)&&fmtAsField(type===`faq`?`Answer`:`Text`,fmtAsH(`textarea`,{rows:3,className:fmtAsIn,value:ed.body||``,onChange:e=>set(`body`,e.target.value)})),
-[`banner`,`offer`].includes(type)&&fmtP2Row(fmtAsField(`Image`,fmtAsH(`input`,{type:`file`,accept:`image/*`,onChange:upload}),`JPG, PNG or WebP up to 5 MB`),ed.image_url&&fmtAsH(`img`,{src:ed.image_url,alt:``,className:`h-16 rounded border`})),
+[`banner`,`offer`,`faq`,`testimonial`,`award`,`blog`].includes(type)&&fmtAsField(type===`faq`?`Answer`:type===`testimonial`?`What they said`:type===`blog`?`Summary`:`Text`,fmtAsH(`textarea`,{rows:3,className:fmtAsIn,value:ed.body||``,onChange:e=>set(`body`,e.target.value)})),
+[`banner`,`offer`,`testimonial`,`award`,`blog`].includes(type)&&fmtP2Row(fmtAsField(type===`testimonial`?`Photo (optional)`:`Image`,fmtAsH(`input`,{type:`file`,accept:`image/*`,onChange:upload}),`JPG, PNG or WebP up to 5 MB`),ed.image_url&&fmtAsH(`img`,{src:ed.image_url,alt:``,className:`h-16 rounded border`})),
 fmtP2Grid(fmtAsField(`Show from`,fmtAsH(`input`,{type:`date`,className:fmtAsIn,value:(ed.starts_at||``).slice(0,10),onChange:e=>set(`starts_at`,e.target.value)})),fmtAsField(`Show until`,fmtAsH(`input`,{type:`date`,className:fmtAsIn,value:(ed.ends_at||``).slice(0,10),onChange:e=>set(`ends_at`,e.target.value)})),fmtP2Num(ed,set,`sort_order`,`Order (smaller first)`)),
 fmtP2Chk(ed,set,`is_active`,`Visible`),fmtP2Row(fmtAsH(J,{onClick:save},`Save`),fmtAsH(J,{variant:`secondary`,onClick:()=>setEd(null)},`Cancel`),fmtAsMsg(m)));
 return fmtAsH(`div`,{className:`space-y-5`},fmtP2Card(fmtP2Row(...fmtP2Types.map(([k,l])=>fmtAsH(`button`,{key:k,type:`button`,onClick:()=>{setType(k);setEd(null)},className:`rounded-md px-3 py-1.5 text-sm ${type===k?`bg-brand-teal text-white`:`bg-slate-100 text-slate-700`}`},l)),fmtAsH(J,{onClick:()=>setEd(blank)},`Add`)),
 lq.isLoading?fmtAsH(`p`,{className:`text-sm`},`Loading…`):fmtP2Table(lq.data?.data,type===`seo`?[[`data.path`,`Page`],[`data.meta_title`,`Title`],[`is_active`,`Visible`]]:[[`title`,`Title`],[`module`,`Service`],[r=>(r.starts_at||``).slice(0,10),`From`],[r=>(r.ends_at||``).slice(0,10),`Until`],[`is_active`,`Visible`]],r=>fmtAsH(`div`,{className:`flex gap-1`},fmtAsH(J,{variant:`secondary`,onClick:()=>setEd({...blank,...r,data:r.data||{}})},`Edit`),fmtAsH(J,{variant:`secondary`,onClick:()=>del(r)},`Remove`))),
-fmtP2Note(`Your website shows these straight away. A partner's own items replace the main site's on the partner's website.`)),form)}
+fmtP2Note([`testimonial`,`award`,`blog`].includes(type)?`Your website shows these straight away. Reviews, awards and blog posts only ever show on your own website, never on a partner's. Add only real reviews from your customers.`:`Your website shows these straight away. A partner's own items replace the main site's on the partner's website.`)),form)}
 
 /* ---------- Agent sign-ups ---------- */
 function FmtAsAgentApps(){
