@@ -42,9 +42,9 @@
       "expo-web-browser"
     ],
     "extra": {
-      "apiBase": "https://api-demo.fyndmytrip.in/api",
-      "storefrontHost": "demo.fyndmytrip.in",
-      "websiteUrl": "https://demo.fyndmytrip.in",
+      "apiBase": "https://api-demo.fyndmytrip.com/api",
+      "storefrontHost": "demo.fyndmytrip.com",
+      "websiteUrl": "https://demo.fyndmytrip.com",
       "primaryColor": "#ff234f",
       "whiteLabel": false,
       "secondaryColor": "#14213d"

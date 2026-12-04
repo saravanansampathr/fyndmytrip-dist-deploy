@@ -252,7 +252,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_cors_allows_white_label_domains_but_not_others(): void
     {
-        config(['cors.allowed_origins' => ['https://demo.fyndmytrip.in'], 'tenancy.default_hosting_suffix' => '.fyndmytrip.com']);
+        config(['cors.allowed_origins' => ['https://demo.fyndmytrip.com'], 'tenancy.default_hosting_suffix' => '.fyndmytrip.com']);
         $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL, ['custom_domain' => 'travels.partner-example.com']);
         Cache::forget('security:tenant-domains');
 

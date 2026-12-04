@@ -1,7 +1,7 @@
 <?php
 
 return [
-    // The frontend (demo.fyndmytrip.in) and the API (api-demo.fyndmytrip.in)
+    // The website (fyndmytrip.com) and the API (api.fyndmytrip.com)
     // are deliberately separate subdomains/origins in this deployment, so
     // CORS has to be configured explicitly — Laravel does not allow
     // cross-origin API calls by default. Auth here uses a Sanctum personal

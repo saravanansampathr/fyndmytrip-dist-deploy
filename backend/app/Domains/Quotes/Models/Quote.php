@@ -67,7 +67,7 @@ class Quote extends Model
     public function shareUrl(): string
     {
         $t = $this->tenant;
-        $base = rtrim((string) ($t?->custom_domain ? 'https://'.$t->custom_domain : config('app.frontend_url', 'https://demo.fyndmytrip.in')), '/');
+        $base = rtrim((string) ($t?->custom_domain ? 'https://'.$t->custom_domain : config('app.frontend_url')), '/');
 
         return $base.'/quote/'.$this->token;
     }

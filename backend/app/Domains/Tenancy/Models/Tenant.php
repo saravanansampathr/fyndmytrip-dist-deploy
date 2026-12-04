@@ -60,11 +60,25 @@ class Tenant extends Model
     // There used to be a DNS_CNAME_TARGET constant here ('whitelabel.
     // fyndmytrip.com') that every custom_domain was supposed to CNAME to —
     // that model fits a CDN/load-balancer fronting many hostnames, which
-    // this deployment isn't: it's one cPanel server at demo.fyndmytrip.in /
-    // api-demo.fyndmytrip.in, and that target domain was never even real
-    // DNS this server answers to, so verification could never actually
-    // succeed. See WhiteLabelController::verifyDns()'s docblock for the
+    // this deployment isn't: it's one cPanel server hosting the website and
+    // the API, and that target domain was never even real DNS this server
+    // answers to, so verification could never actually succeed. See
+    // WhiteLabelController::verifyDns()'s docblock for the
     // A-record-to-this-server's-own-IP check that replaced it.
+
+    /**
+     * Labels under the platform's own domain (tenancy.default_hosting_suffix)
+     * that belong to FyndMyTrip itself — the website, API, demo, mail and the
+     * old partner portal address — so a white-label partner can never take
+     * one as its subdomain, and a request from one of them is the master
+     * site, not an unknown partner (docs/deploy/DOMAINS.md).
+     */
+    public const RESERVED_SUBDOMAINS = [
+        'www', 'api', 'api-demo', 'demo', 'admin', 'app', 'partner', 'partners', 'b2b', 'agent', 'agents',
+        'staff', 'whitelabel', 'cdn', 'static', 'assets', 'status', 'help', 'support', 'blog', 'docs',
+        'mail', 'webmail', 'smtp', 'imap', 'pop', 'ftp', 'cpanel', 'whm', 'autodiscover', 'autoconfig',
+        'staging', 'sandbox', 'test', 'dev', 'new', 'old', 'm',
+    ];
 
     /** Every Product Module a white-label site can choose to expose — null/empty enabled_modules means all of these. */
     public const ALL_MODULES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'insurance', 'visa', 'cruise', 'activity'];
