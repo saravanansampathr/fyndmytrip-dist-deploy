@@ -81,6 +81,12 @@ Route::get('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, '
 Route::get('/bot-check/widget', [\App\Http\Controllers\Api\BotCheckController::class, 'widget']);
 Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'pass'])->middleware('throttle:20,1');
 
+// Search-engine data for the public website (titles, descriptions, structured
+// data, sitemap). The site comes from the host name, never from the signed-in
+// account; the website's seo.php calls these server to server and caches them.
+Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1');
+Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1');
+
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 

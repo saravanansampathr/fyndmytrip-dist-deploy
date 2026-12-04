@@ -100,7 +100,7 @@ class ResolveTenant
         return $originHost !== '' ? $originHost : $request->getHost();
     }
 
-    protected function resolveTenantFromHost(Request $request): ?Tenant
+    public function resolveTenantFromHost(Request $request): ?Tenant
     {
         // The storefront (e.g. demo.fyndmytrip.in, or a White-Label Partner's
         // own custom_domain) and the API (api-demo.fyndmytrip.in) are
