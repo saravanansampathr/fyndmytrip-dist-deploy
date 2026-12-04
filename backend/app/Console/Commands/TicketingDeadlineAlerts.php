@@ -23,7 +23,7 @@ class TicketingDeadlineAlerts extends Command
     {
         $hours = (int) $settings->value('platform', 'ticketing_alert_hours', 24);
         $n = 0;
-        Booking::withoutTenantScope()->where('status', Booking::STATUS_CONFIRMED)
+        Booking::withoutTenantScope()->notImported()->where('status', Booking::STATUS_CONFIRMED)
             ->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
             ->whereNotNull('travel_date_start')->where('travel_date_start', '<=', now()->addHours($hours))
             ->where('travel_date_start', '>=', now()->subDay()->startOfDay())

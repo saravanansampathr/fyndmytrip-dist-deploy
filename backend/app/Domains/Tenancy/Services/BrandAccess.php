@@ -95,10 +95,52 @@ class BrandAccess
      */
     public function candidates(string $email, ?Tenant $site, bool $app, ?int $onlyTenantId = null): Collection
     {
-        $users = User::query()->with('tenant')->where('email', $email)
+        return $this->rank(User::query()->with('tenant')->where('email', $email)
             ->when($onlyTenantId, fn ($q) => $q->where('tenant_id', $onlyTenantId))
-            ->orderBy('id')->limit(20)->get();
+            ->orderBy('id')->limit(20)->get(), $site, $app);
+    }
 
+    /**
+     * Same as candidates(), found by mobile number (sign-in with a one-time
+     * code). Numbers are stored as people typed them, so the common Indian
+     * spellings of the same number all match: 98765 43210, 9876543210,
+     * 09876543210, 919876543210, +919876543210.
+     *
+     * @return Collection<int, User>
+     */
+    public function candidatesByPhone(string $phone, ?Tenant $site, bool $app, ?int $onlyTenantId = null): Collection
+    {
+        $variants = self::phoneVariants($phone);
+        if (! $variants) {
+            return collect();
+        }
+
+        return $this->rank(User::query()->with('tenant')->whereIn('phone', $variants)
+            ->when($onlyTenantId, fn ($q) => $q->where('tenant_id', $onlyTenantId))
+            ->orderBy('id')->limit(20)->get(), $site, $app);
+    }
+
+    /** @return string[] the ways the same mobile number may have been saved */
+    public static function phoneVariants(string $phone): array
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+        if (strlen($digits) < 8 || strlen($digits) > 15) {
+            return [];
+        }
+        $out = [trim($phone), $digits, '+'.$digits];
+        // An Indian mobile: 10 digits, optionally with 0, 91 or +91 in front.
+        if (preg_match('/^(?:0|91)?([6-9]\d{9})$/', $digits, $m)) {
+            $n = $m[1];
+            $out = [...$out, $n, '0'.$n, '91'.$n, '+91'.$n, '+91 '.$n, '+91-'.$n,
+                substr($n, 0, 5).' '.substr($n, 5), '+91 '.substr($n, 0, 5).' '.substr($n, 5)];
+        }
+
+        return array_values(array_unique(array_filter($out, fn ($v) => $v !== '')));
+    }
+
+    /** @param  Collection<int, User>  $users */
+    protected function rank(Collection $users, ?Tenant $site, bool $app): Collection
+    {
         $site ??= $this->master();
         $siteBrand = $this->brandOf($site);
 

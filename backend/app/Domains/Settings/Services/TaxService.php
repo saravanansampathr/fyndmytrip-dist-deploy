@@ -52,6 +52,11 @@ class TaxService
         if ($existing) {
             return $existing;
         }
+        // The old portal already invoiced it: a new number here would break
+        // this year's (or a past year's) unbroken GST invoice series.
+        if ($booking->isImported()) {
+            throw new \App\Domains\LegacyImport\Exceptions\ImportedBookingInvoiceException($booking);
+        }
 
         // Our margin, plus the international card markup (also ours, GST-inclusive).
         $markup = (float) $booking->markup_amount + \App\Domains\Payments\Services\CardFeeService::feeOf($booking);
