@@ -62,6 +62,12 @@ class TaxService
         $markup = (float) $booking->markup_amount + \App\Domains\Payments\Services\CardFeeService::feeOf($booking);
         $rate = $this->gstRate($booking->module);
         $tax = $markup > 0 ? round($markup - $markup / (1 + $rate / 100), 2) : 0.0;
+        // Holiday packages charged "+ 5% GST" on the whole package: that
+        // GST is the tax on the invoice.
+        if ((float) ($booking->metadata['package_gst_amount'] ?? 0) > 0) {
+            $rate = (float) $booking->metadata['package_gst_rate'];
+            $tax = round((float) $booking->metadata['package_gst_amount'], 2);
+        }
 
         return $this->issue($booking, InvoiceDocument::TYPE_INVOICE, (string) $this->settings->value('tax', 'invoice_prefix', 'FMT'), (float) $booking->total_amount, $tax, (float) ($booking->metadata['tcs_amount'] ?? 0), $issuedAt, null, [
             'gst_rate' => $rate,
@@ -164,5 +170,44 @@ class TaxService
             ->where('created_at', '>=', $from)
             ->when($pan, fn ($q) => $q->where('metadata->tcs_pan', strtoupper($pan)), fn ($q) => $q->where('contact_email', $email))
             ->sum('gross_amount');
+    }
+
+    /** GST added on top of a holiday package price (Tax settings, "+ 5% GST"). */
+    public function holidayGstRate(): float
+    {
+        $g = $this->settings->get('tax')['holiday_gst'] ?? [];
+
+        return ! empty($g['enabled']) ? (float) ($g['rate'] ?? 0) : 0.0;
+    }
+
+    /** The TCS rate a holiday price page shows for an overseas package (0 when TCS is off). */
+    public function holidayTcsRate(): float
+    {
+        $tcs = $this->settings->get('tax')['tcs'] ?? [];
+
+        return ! empty($tcs['enabled']) ? (float) ($tcs['rate_below'] ?? 0) : 0.0;
+    }
+
+    /**
+     * Taxes on a holiday package, added on top of its price the way our
+     * suppliers bill them: GST on the package price, then TCS (overseas
+     * packages only) on the total including GST.
+     *
+     * @return array{price: float, gst_rate: float, gst_amount: float, tcs_rate: float, tcs_amount: float, total: float}
+     */
+    public function holidayTaxes(float $price, bool $international, float $alreadyThisYear = 0.0): array
+    {
+        $gstRate = $this->holidayGstRate();
+        $gst = round($price * $gstRate / 100, 2);
+        $tcs = $international ? $this->tcsFor($price + $gst, $alreadyThisYear) : ['rate' => 0.0, 'amount' => 0.0];
+
+        return [
+            'price' => round($price, 2),
+            'gst_rate' => $gstRate,
+            'gst_amount' => $gst,
+            'tcs_rate' => (float) $tcs['rate'],
+            'tcs_amount' => (float) $tcs['amount'],
+            'total' => round($price + $gst + (float) $tcs['amount'], 2),
+        ];
     }
 }

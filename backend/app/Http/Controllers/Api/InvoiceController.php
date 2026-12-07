@@ -111,12 +111,17 @@ class InvoiceController extends Controller
         }
         $taxService = app(\App\Domains\Settings\Services\TaxService::class);
         [, $gst] = \App\Support\CustomerFare::splitFee($bookingModel);
-        $gstDetails = app(\App\Domains\Booking\Services\GstService::class)->breakdown($bookingModel->module, $gst, $sellerReg, $billTo['registration_no'] ?? null);
+        $gstRate = null;
+        if (\App\Support\CustomerFare::packageGst($bookingModel) > 0) {
+            $gst = \App\Support\CustomerFare::packageGst($bookingModel);
+            $gstRate = (float) $bookingModel->metadata['package_gst_rate'];
+        }
+        $gstDetails = app(\App\Domains\Booking\Services\GstService::class)->breakdown($bookingModel->module, $gst, $sellerReg, $billTo['registration_no'] ?? null, $gstRate);
 
         $lineItems = [];
         foreach (\App\Support\CustomerFare::rows($bookingModel, 'Base Fare', $sellerReg, $billTo['registration_no'] ?? null) as $row) {
             if (str_starts_with($row['label'], 'TCS')) {
-                $row['label'] = 'TCS u/s 206C(1G) ('.($bookingModel->metadata['tcs_rate'] ?? '').'%)'.(! empty($bookingModel->metadata['tcs_pan']) ? ' · PAN '.$bookingModel->metadata['tcs_pan'] : '');
+                $row['label'] = 'TCS on overseas tour package ('.($bookingModel->metadata['tcs_rate'] ?? '').'%)'.(! empty($bookingModel->metadata['tcs_pan']) ? ' · PAN '.$bookingModel->metadata['tcs_pan'] : '');
             }
             $lineItems[] = $row;
         }
@@ -134,7 +139,7 @@ class InvoiceController extends Controller
             $cnTax = (float) $creditNote->tax_amount;
             $cnTcs = (float) $creditNote->tcs_amount;
             $lineItems = [['label' => 'Value credited'.(! empty($creditNote->details['reason']) ? ' ('.$creditNote->details['reason'].')' : ''), 'amount' => round((float) $creditNote->amount - $cnTax - $cnTcs, 2)]];
-            foreach (app(\App\Domains\Booking\Services\GstService::class)->breakdown($bookingModel->module, $cnTax, $sellerReg, $billTo['registration_no'] ?? null)['lines'] as $line) {
+            foreach (app(\App\Domains\Booking\Services\GstService::class)->breakdown($bookingModel->module, $cnTax, $sellerReg, $billTo['registration_no'] ?? null, $gstRate)['lines'] as $line) {
                 $lineItems[] = $line;
             }
             if ($cnTcs > 0) {

@@ -47,6 +47,8 @@ class InternationalCardFeeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Pricing tests: holiday GST/TCS on top are covered in Phase1LaunchTest.
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false], 'tcs' => ['enabled' => false]]);
         Cache::flush();
         Mail::fake();
         config(['security.allow_simulated_payments' => true, 'booking.fx_fixed_rates' => 'USD=0.012,EUR=0.011,GBP=0.0094,SGD=0.016,AUD=0.018,NZD=0.02,CAD=0.016,AED=0.044,KWD=0.0037']);

@@ -189,7 +189,7 @@ class HolidaySupplierImportTest extends TestCase
             'travelers' => [['occupancy_type' => 'adult_sharing'], ['occupancy_type' => 'adult_sharing']],
         ])->assertOk()->json('data');
         // 2 x 47,190 (supplier 42,900 + our 10%) = 94,380, + agent 5% = 99,099.
-        $this->assertSame('99099.00', number_format((float) $quote['total_amount'] - (float) $quote['tcs_amount'], 2, '.', ''));
+        $this->assertSame('99099.00', number_format((float) $quote['price_amount'], 2, '.', ''));
     }
 
     public function test_fixed_departures_search_by_dates_listing_and_booking_window(): void

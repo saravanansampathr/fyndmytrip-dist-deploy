@@ -24,6 +24,13 @@ class MyTripsActionsTest extends TestCase
 {
     use InteractsWithTenants, RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Pricing tests: holiday GST/TCS on top are covered in Phase1LaunchTest.
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false], 'tcs' => ['enabled' => false]]);
+    }
+
     protected function hotelHold(User $user): array
     {
         $in = now()->addDays(20)->toDateString();

@@ -12,6 +12,7 @@ async function go(){setErr(null);setBusy(!0);try{let{data:r}=await K.post(`/${ba
 async function finish(){setErr(null);if(!meth){setErr(`Choose a payment method.`);return}setBusy(!0);try{let{data:r}=await K.post(`/${base}/${b.id}/pay`,{method:meth});done(r.data)}catch(e){setErr(q(e))}finally{setBusy(!1)}}
 return(0,U.jsxs)(X,{className:`mt-3 space-y-3`,"data-testid":`holiday-pay`,children:[
 (0,U.jsx)(`div`,{className:`text-sm font-semibold text-brand-navy`,children:title}),
+...[[`GST (${b.metadata?.package_gst_rate}%)`,b.metadata?.package_gst_amount,`pay-gst`],[`TCS (${b.metadata?.tcs_rate}%) on overseas tour package`,b.metadata?.tcs_amount,`pay-tcs`]].filter(r=>parseFloat(r[1]||0)>0).map(r=>(0,U.jsxs)(`div`,{className:`flex items-center justify-between text-xs text-slate-500`,"data-testid":r[2],children:[(0,U.jsx)(`span`,{children:r[0]}),(0,U.jsxs)(`span`,{children:[`₹`,parseFloat(r[1]).toFixed(2)]})]},r[2])),
 (0,U.jsxs)(`div`,{className:`flex items-center justify-between text-sm`,children:[(0,U.jsx)(`span`,{className:`text-slate-500`,children:`Total payable`}),(0,U.jsxs)(`span`,{className:`font-bold text-brand-navy`,children:[`₹`,total.toFixed(2)]})]}),
 !pay&&(0,U.jsx)(FmtPointsBox,{booking:b,onBooking:setPtsB}),
 pay?(0,U.jsxs)(U.Fragment,{children:[
