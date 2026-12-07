@@ -58,7 +58,11 @@ python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 # Holiday booking: traveller type/title/names/gender, phone country code, whole-rupee prices.
 python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
-python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.in}"
+python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
+# Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
+# every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
+# tools/domains/retarget.py --profile live|demo on a copy of frontend/.
+python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "$ROOT/frontend"
 cp -a "$TMP/out" "$ROOT/frontend"

@@ -12,8 +12,8 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 async function ctxFor(browser, kind) {
   const opts = kind === 'mobile' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } };
   const ctx = await browser.newContext({ ...opts, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
-  await ctx.route('https://api-demo.fyndmytrip.in/**', async route => {
-    const req = route.request(); const url = req.url().replace('https://api-demo.fyndmytrip.in', API);
+  await ctx.route('https://api-demo.fyndmytrip.com/**', async route => {
+    const req = route.request(); const url = req.url().replace('https://api-demo.fyndmytrip.com', API);
     const headers = { ...req.headers() }; delete headers.host;
     try { const r = await route.fetch({ url, headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
   });
