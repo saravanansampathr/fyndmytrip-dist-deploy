@@ -21,6 +21,7 @@ class ImportHolidayPackages extends Command
         {--status=draft : Status of NEW packages: draft (not on sale yet) or active}
         {--share-on-platform-site : Show new packages on the FyndMyTrip website too}
         {--images-licensed : The supplier lets us use the photos in this feed}
+        {--mirror-images : Keep our own copy of each photo and show that, not the supplier address}
         {--reset-markup : Put every package in the feed back on --markup, even where an admin changed it}
         {--pause-missing : Pause this supplier\'s packages that are no longer in the feed}
         {--commit : Write the changes (otherwise a dry run)}';
@@ -61,6 +62,7 @@ class ImportHolidayPackages extends Command
                 'status' => $status,
                 'share_on_platform_site' => (bool) $this->option('share-on-platform-site'),
                 'images_licensed' => (bool) $this->option('images-licensed'),
+                'mirror_images' => (bool) $this->option('mirror-images'),
                 'reset_markup' => (bool) $this->option('reset-markup'),
                 'pause_missing' => (bool) $this->option('pause-missing'),
                 'commit' => (bool) $this->option('commit'),

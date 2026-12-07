@@ -37,6 +37,8 @@ class HolidayGroupPricingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Pricing tests: holiday GST/TCS on top are covered in Phase1LaunchTest.
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false], 'tcs' => ['enabled' => false]]);
         $this->master = $this->createMasterTenant();
         $this->seed(RolePermissionSeeder::class);
         $this->seed(HolidaySamplePackageSeeder::class);
