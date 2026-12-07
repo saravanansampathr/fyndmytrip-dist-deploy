@@ -11,8 +11,8 @@
   "icon": "./partners/demo-acme/icon.png",
   "splash": "./partners/demo-acme/icon.png",
   "storefront_host": "acmetravel.fyndmytrip.com",
-  "website_url": "https://demo.fyndmytrip.in",
-  "api_base": "https://api-demo.fyndmytrip.in/api",
+  "website_url": "https://demo.fyndmytrip.com",
+  "api_base": "https://api-demo.fyndmytrip.com/api",
   "apple_team_id": null,
   "asc_app_id": null,
   "play_publisher": "partner"

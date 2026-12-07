@@ -152,7 +152,12 @@ class PartnerApiController extends Controller
 
     public function openapi()
     {
-        return response()->json(json_decode(file_get_contents(base_path('docs/partner-api.openapi.json')), true));
+        $spec = json_decode(file_get_contents(base_path('docs/partner-api.openapi.json')), true);
+        // The server is whichever API host serves this file (api.fyndmytrip.com
+        // live, the demo API on demo), never a hard-coded domain.
+        $spec['servers'] = [['url' => url('/api/partner/v1')]];
+
+        return response()->json($spec);
     }
 
     /** Human-readable reference for partners' developers, rendered from openapi.json. */

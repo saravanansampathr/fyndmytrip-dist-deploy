@@ -26,9 +26,9 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function context(browser, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...opts });
-  await ctx.route('https://api-demo.fyndmytrip.in/**', async (route) => {
+  await ctx.route('https://api-demo.fyndmytrip.com/**', async (route) => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
-    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
+    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
   });
   await ctx.route(new RegExp('^' + esc(FE) + '/store/'), async (route) => { const r = await route.fetch({ url: route.request().url().replace(FE + '/store/', SF + '/') }); await route.fulfill({ response: r }); });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|picsum\.photos/, (r) => r.abort());

@@ -32,13 +32,13 @@ const login = async (email, password = 'password') => (await call('POST', '/auth
 
 async function context(browser, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, ...opts });
-  await ctx.route('https://api-demo.fyndmytrip.in/**', async (route) => {
+  await ctx.route('https://api-demo.fyndmytrip.com/**', async (route) => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
-    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers, postData: req.postDataBuffer() || undefined }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
+    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers, postData: req.postDataBuffer() || undefined }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
   });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|picsum\.photos/, (r) => r.abort());
   // File uploads: Playwright's route.fetch drops multipart file bytes, so the app talks to the local API directly.
-  await ctx.route(/\/assets\/index-[A-Za-z0-9_-]+\.js$/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).split('https://api-demo.fyndmytrip.in/api').join(API + '/api') }); });
+  await ctx.route(/\/assets\/index-[A-Za-z0-9_-]+\.js$/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).split('https://api-demo.fyndmytrip.com/api').join(API + '/api') }); });
   return ctx;
 }
 const settle = async (p, ms = 700) => { await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(ms); };

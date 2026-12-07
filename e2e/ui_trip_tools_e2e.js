@@ -10,9 +10,9 @@ async function open(browser, viewport) {
   const ctx = await browser.newContext({ viewport: viewport || { width: 1440, height: 900 }, deviceScaleFactor: viewport ? 2 : 1 });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  await page.route('https://api-demo.fyndmytrip.in/**', async route => {
+  await page.route('https://api-demo.fyndmytrip.com/**', async route => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers['host'];
-    try { const resp = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers }); await route.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
+    try { const resp = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
   });
   return { ctx, page, errors };
 }
