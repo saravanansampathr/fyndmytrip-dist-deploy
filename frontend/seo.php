@@ -73,12 +73,12 @@ function fmt_api($path, $query, $host, $ttl = 900)
     $code = 0;
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 4, CURLOPT_FOLLOWLOCATION => false]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false]);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
     } else {
-        $ctx = stream_context_create(['http' => ['method' => 'GET', 'header' => implode("\r\n", $headers), 'timeout' => 4, 'ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['method' => 'GET', 'header' => implode("\r\n", $headers), 'timeout' => 8, 'ignore_errors' => true]]);
         $body = @file_get_contents($url, false, $ctx);
         if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
             $code = (int) $m[1];
@@ -105,7 +105,7 @@ function fmt_api($path, $query, $host, $ttl = 900)
     return null;
 }
 
-/** The site when the API gives none: this host, the build's brand. */
+/** The site when the API gives none: this host, the build's brand. Never indexable: when unsure, keep pages out of Google. */
 function fmt_default_site($host)
 {
     global $FMT_CFG;
@@ -113,7 +113,7 @@ function fmt_default_site($host)
     return [
         'name' => $FMT_CFG['brand'], 'origin' => $host ? 'https://'.$host : $FMT_CFG['site'], 'host' => $host,
         'is_partner' => $host !== ($FMT_CFG['host'] ?? ''), 'logo' => null, 'email' => null, 'phone' => null,
-        'address' => null, 'social' => [], 'modules' => $FMT_CFG['modules'], 'indexable' => (bool) $FMT_CFG['indexable'],
+        'address' => null, 'social' => [], 'modules' => $FMT_CFG['modules'], 'indexable' => false,
     ];
 }
 
@@ -381,6 +381,12 @@ if ($page && ($page['status'] ?? 200) === 301 && ! empty($page['redirect'])) {
     fmt_redirect($page['redirect']);
 }
 $status = ! $known ? 404 : (int) ($page['status'] ?? 200);
+// The API did not answer (and no cached copy): tell crawlers to come back later instead of indexing a bare page.
+$apiDown = $known && ! $private && $data === null;
+if ($apiDown) {
+    $status = 503;
+    header('Retry-After: 300');
+}
 $moduleOff = $static && ! empty($static['module']) && ! in_array($static['module'], $site['modules'], true);
 if ($moduleOff) {
     $status = 404;

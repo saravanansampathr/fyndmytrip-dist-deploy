@@ -336,6 +336,25 @@ class SeoService
         return trim(($n > 0 ? $n.' Night'.($n === 1 ? '' : 's') : '').($n > 0 && $d > 0 ? ' / ' : '').($d > 0 ? $d.' Day'.($d === 1 ? '' : 's') : ''));
     }
 
+    /**
+     * Other live packages can carry the same name (two suppliers, or a re-import).
+     * Every title must be unique, so the later ones get their price (" from ₹X")
+     * or, when the price is the same too, " – Option N" in id order.
+     */
+    protected function twinTag(HolidayPackage $p, $price, ?string $money): string
+    {
+        $twins = $this->packages()->where('name', $p->name)->where('id', '!=', $p->id)->orderBy('id')->get();
+        if ($twins->isEmpty() || $twins->every(fn ($t) => $t->id > $p->id)) {
+            return '';
+        }
+        $samePrice = $twins->contains(fn ($t) => (string) $this->fromPrice($t) === (string) $price);
+        if ($money && ! $samePrice) {
+            return " from {$money}";
+        }
+
+        return ' – Option '.($twins->where('id', '<', $p->id)->count() + 1);
+    }
+
     protected function packagePage(array $site, string $slug): array
     {
         /** @var HolidayPackage|null $p */
@@ -354,10 +373,11 @@ class SeoService
         $name = trim((string) $p->name);
         $mentions = $place && Str::contains(Str::lower($name), Str::lower($place));
 
+        $tag = $this->twinTag($p, $price, $money);
         $title = self::fitTitle([
-            $name.($short ? " ({$short})" : '').($place && ! $mentions ? " – {$place} Tour Package" : ' – Holiday Package'),
-            $name.($short ? " ({$short})" : ''),
-            $name,
+            $name.($short ? " ({$short})" : '').$tag.($place && ! $mentions ? " – {$place} Tour Package" : ' – Holiday Package'),
+            $name.($short ? " ({$short})" : '').$tag,
+            $name.$tag,
         ], $site['name']);
 
         $inc = collect((array) $p->inclusions)->filter(fn ($v) => is_string($v) && trim($v) !== '')->map(fn ($v) => trim(strip_tags($v)))->values();

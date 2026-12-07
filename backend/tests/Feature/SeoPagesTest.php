@@ -208,6 +208,19 @@ class SeoPagesTest extends TestCase
         $this->assertNotEmpty($urls['/packages/goa-beach-escape']['lastmod']);
     }
 
+    public function test_packages_with_the_same_name_get_unique_titles(): void
+    {
+        $this->package();
+        $this->package(['slug' => 'goa-beach-escape-2']);
+        $this->package(['slug' => 'goa-beach-escape-3', 'net_price' => 12000, 'sell_price' => 13200]);
+        $titles = collect(['goa-beach-escape', 'goa-beach-escape-2', 'goa-beach-escape-3'])
+            ->map(fn ($s) => $this->seo('/packages/'.$s)->json('data.page.title'));
+        $this->assertSame('Goa Beach Escape (3N/4D) – Holiday Package | FyndMyTrip', $titles[0], 'the first keeps its plain title');
+        $this->assertStringContainsString('Goa Beach Escape (3N/4D) – Option 2', $titles[1], 'same price: numbered');
+        $this->assertStringContainsString('Goa Beach Escape (3N/4D) from ₹', $titles[2], 'other price: shown');
+        $this->assertCount(3, $titles->unique());
+    }
+
     public function test_demo_switch_and_bad_paths(): void
     {
         config(['seo.allow_indexing' => false]);
