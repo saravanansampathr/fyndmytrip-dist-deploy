@@ -187,10 +187,17 @@ function FmtBusHead({o:o,data:d,best:best,fmt:$,margin:margin,open:open,onSeats:
 // ---- holiday package detail hero -----------------------------------------------
 var FMT_PKG_INC=[[/flight|airfare|air ticket/,`✈️`,`Flights`],[/hotel|stay|resort|houseboat|accommodation|night/,`🏨`,`Stay`],[/breakfast|meal|dinner|lunch/,`🍽️`,`Meals`],[/cab|car|transfer|pick-?up|drop|coach/,`🚐`,`Transfers`],[/tour|sightseeing|safari|ride|visit|cruise|show/,`📸`,`Sightseeing`],[/visa/,`🛂`,`Visa`]];
 function fmtPkgIncluded(p){let inc=(p.inclusions||[]).join(` `).toLowerCase();return FMT_PKG_INC.filter(([r])=>r.test(inc))}
+// Our holiday photos have an 800px card copy next to them ("x-w800.jpg"):
+// cards and thumbnails load that, big photos the full 2048px one, and an
+// image falls back to the full photo if the copy is missing.
+function fmtCardSrc(u){return/\/storage\/holiday-media\/.+\.(jpe?g|png|webp)$/i.test(u||``)&&!/-w800\.\w+$/.test(u)?u.replace(/\.(jpe?g|png|webp)$/i,`-w800.$1`):null}
+function fmtImgSet(u,sizes){let c=fmtCardSrc(u);return c?{srcSet:`${c} 800w, ${u} 2048w`,sizes:sizes||`(max-width: 640px) 100vw, 400px`,onError:e=>{let t=e.currentTarget;if(t.getAttribute(`srcset`)){t.removeAttribute(`srcset`);t.src=u}}}:{}}
+function fmtThumbSrc(u){return fmtCardSrc(u)||u}
+function fmtPhotoCredit(p,u){let m=(p.media||[]).find(m=>m&&m.url===u&&/^Photo: /.test(m.caption||``));return m?m.caption:null}
 function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
- stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url);
+ stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url&&m.url!==p.cover_image_url);
  return fmtH(`div`,{className:`fsp-ph`,"data-testid":`fsp-package-hero`,"data-place":`${p.destination_city||``} ${p.name}`},
-  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name}),
+  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name,...fmtImgSet(img,`(max-width: 1100px) 100vw, 1100px`)}),fmtPhotoCredit(p,img)&&fmtH(`small`,{className:`fsp-ph-credit`,"data-testid":`photo-credit`},fmtPhotoCredit(p,img)),
    fmtH(`div`,{className:`fsp-ph-over`},
     fmtH(`div`,{className:`fsp-ph-badges`},fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold`},`Fixed departure`),p.category&&fmtH(`span`,{className:`fsp-badge`},p.category),p.package_type&&fmtH(`span`,{className:`fsp-badge fsp-cap`},p.package_type)),
     fmtH(`h1`,{className:`fsp-ph-title`},p.name),stops.length>0&&fmtH(`p`,{className:`fsp-ph-route`},stops.map((s,i)=>fmtH(`span`,{key:i},s))))),
@@ -250,7 +257,7 @@ function FmtResultList({k:k,n:n,children:c}){let[v,setV]=(0,x.useState)(()=>fmtV
 function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
  return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},
-  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`}),
+  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`,...fmtImgSet(img)}),
    fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold fsp-pc-fd`},`Fixed departure`)),
   fmtH(`div`,{className:`fsp-pc-body`},
    p.category&&fmtH(`span`,{className:`fsp-pc-cat`},p.category),

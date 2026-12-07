@@ -160,6 +160,7 @@ html.fsp-one-menu .fsp-mnav{display:none!important}
 .fsp-ph{display:grid;gap:14px}
 .fsp-ph-media{position:relative;border-radius:20px;overflow:hidden;min-height:340px;background:#e2e8f0}
 .fsp-ph-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fsp-ph-credit{position:absolute;top:8px;right:10px;z-index:2;max-width:70%;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,.55);color:#fff;font-size:10px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fsp-ph-over{position:absolute;inset:auto 0 0 0;padding:60px 24px 22px;background:linear-gradient(180deg,transparent,rgba(2,6,23,.82));color:#fff}
 .fsp-ph-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .fsp-ph-over .fsp-badge:not(.is-solid):not(.is-gold){background:rgba(255,255,255,.18);color:#fff}
