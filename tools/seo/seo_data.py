@@ -71,7 +71,7 @@ def hotel_path(city):
 SERVICE_PAGES = {
     '/': dict(
         title=f'{BRAND}: Book Flights, Hotels, Bus Tickets & Holiday Packages Online',
-        description='Compare live fares and book flights, hotels, bus tickets, cabs, holiday packages, cruises, activities, travel insurance and visas. Clear prices, secure payment and 24/7 help.',
+        description='Compare live fares and book flights, hotels, buses, cabs, holidays, cruises, activities, insurance and visas. Clear prices, secure payment and 24/7 help.',
         h1='Flights, hotels, buses and holidays, booked in minutes',
         intro=[
             f'{BRAND} brings every part of a trip into one place. Search live fares across airlines, compare hotels and bus operators, and pay once with UPI, cards, netbanking or your wallet.',
@@ -86,7 +86,7 @@ SERVICE_PAGES = {
     ),
     '/flights': dict(
         title='Flight Booking: Cheap Domestic & International Flight Tickets | ' + BRAND,
-        description='Compare live airfares across airlines for one-way, round-trip and multi-city flights. Student, senior citizen and armed forces fares, seat selection, meals and instant e-tickets.',
+        description='Compare live airfares for one-way, round-trip and multi-city flights. Student, senior and armed forces fares, seat selection, meals and instant e-tickets.',
         h1='Book flight tickets',
         intro=['Search one-way, round-trip and multi-city flights across airlines and compare fares side by side. Filter by stops, timings, airline and refundable fares, then pick seats, meals and extra baggage before you pay.'],
         faqs=[
@@ -153,7 +153,7 @@ SERVICE_PAGES = {
     ),
     '/partners': dict(
         title='B2B Travel Portal for Travel Agents, Corporates & Resellers | ' + BRAND,
-        description='Join the FyndMyTrip B2B travel portal: agent fares on flights, hotels, buses and holidays, your own markups, credit wallet, white-label booking website, travel API and GST invoices.',
+        description='Join the FyndMyTrip B2B travel portal: agent fares, your own markups, a credit wallet, a white-label website, travel API and GST invoices.',
         h1='Grow your travel business with FyndMyTrip',
         intro=[
             'One B2B platform for travel agents, sub-agents, corporates and online resellers. Book flights, hotels, buses, cabs, holidays, insurance and visas for your clients from one login.',
@@ -167,7 +167,22 @@ SERVICE_PAGES = {
             ('Is there an API?', 'Yes. Our partner API covers search, booking, ticketing and cancellation, with sandbox keys for testing.'),
         ],
     ),
+    '/agent-signup': dict(
+        title='Travel Agent Registration: Become a B2B Travel Agent | ' + BRAND,
+        description='Register as a travel agent with FyndMyTrip in minutes: agent fares on flights, hotels, buses and holidays, own markups, credit wallet and GST invoices.',
+        h1='Become a travel agent',
+        intro=['Create your agent account with your business details and PAN. Upload your documents to get verified and start booking for your clients at agent fares.'],
+        faqs=[],
+    ),
 }
+
+# Which service each fixed page sells: a site that switched the service off
+# leaves the page out of its sitemap and answers 404 (see tools/seo/seo.php).
+MODULE_OF = {
+    '/flights': 'flight', '/hotels': 'hotel', '/buses': 'bus', '/cabs': 'cab', '/packages': 'holiday',
+    '/cruises': 'cruise', '/activities': 'activity', '/insurance': 'insurance', '/visa': 'visa',
+}
+KIND_MODULE = {'flight': 'flight', 'bus': 'bus', 'hotel': 'hotel'}
 
 
 def flight_page(o, d):
@@ -176,8 +191,8 @@ def flight_page(o, d):
     intl = o in INTERNATIONAL or d in INTERNATIONAL
     return dict(
         path=flight_path(o, d),
-        title=f'{oc} to {dc} Flights: Book Cheap {o} to {d} Flight Tickets | {BRAND}',
-        description=f'Compare {oc} to {dc} flight fares across airlines and book {o} to {d} tickets online. Filter by time, stops and refundable fares, choose seats and get an instant e-ticket.',
+        title=f'{oc} to {dc} Flights: Cheap {o} to {d} Flight Tickets | {BRAND}',
+        description=f'Compare {oc} to {dc} flight fares and book {o} to {d} tickets online. Filter by time, stops and refundable fares and get an instant e-ticket.',
         h1=f'{oc} to {dc} flights',
         intro=[
             f'Flights from {oc} ({oa}, {o}) to {dc} ({da}, {d}). Search live fares for your date to see every available flight, then filter by departure time, stops, airline and refundable fares.',

@@ -65,7 +65,7 @@
   }
 
   // ---- SEO title / description per page
-  var baseTitle = '', lastSet = '';
+  var baseTitle = '', lastSet = '', baseDesc = null, lastDesc = '';
   function setMeta(title, desc) {
     if (title) {
       if (document.title !== lastSet) baseTitle = document.title;
@@ -75,7 +75,14 @@
     }
     var m = document.querySelector('meta[name="description"]');
     if (!m) { m = document.createElement('meta'); m.name = 'description'; document.head.appendChild(m); }
-    if (desc || m.content) m.content = desc || '';
+    // An admin description wins; without one the page keeps its own
+    // (never an empty tag, which search engines would show as nothing).
+    if (desc) {
+      if (m.content !== lastDesc) baseDesc = m.content;
+      m.content = lastDesc = desc;
+    } else if (lastDesc && m.content === lastDesc && baseDesc) {
+      m.content = baseDesc; lastDesc = '';
+    }
   }
   function seo(path) {
     get('/content?type=seo&path=' + encodeURIComponent(path)).then(function (r) {

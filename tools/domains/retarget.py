@@ -129,12 +129,6 @@ def main():
     if not host_of(site).endswith('fyndmytrip.in') and not any(o == 'demo.fyndmytrip.in' for o, _ in pairs):
         pairs.append(('demo.fyndmytrip.in', host_of(site)))
 
-    # The original build's comments name the old demo host in plain text
-    # ("demo.fyndmytrip.in today"); move it even when the site URL already
-    # points elsewhere (build_seo.py ran with the .com site).
-    if host_of(site) != 'demo.fyndmytrip.in' and ('demo.fyndmytrip.in', host_of(site)) not in pairs:
-        pairs.append(('demo.fyndmytrip.in', host_of(site)))
-
     total = 0
     for p in text_files(a.portal):
         total += rewrite(p, pairs)
