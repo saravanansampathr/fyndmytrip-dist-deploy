@@ -42,7 +42,7 @@
                 @if($logo ?? null)<img src="{{ $logo }}" class="logo-img">@else<div class="brand-name">{{ $brandName }}</div>@endif
             </td>
             <td class="company">
-                <strong>{{ $brandName }}</strong><br>
+                <strong>{{ $brandName }}</strong><br>@if(\App\Support\TenantMailBranding::productOf($tenant ?? null))<span style="font-size:8px;color:#64748b;">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null)) }}</span><br>@endif
                 @if($view['agency']['phone']){{ $view['agency']['phone'] }}<br>@endif
                 @if($view['agency']['email']){{ $view['agency']['email'] }}<br>@endif
                 @if($tenant?->business_address){{ $tenant->business_address }}@endif

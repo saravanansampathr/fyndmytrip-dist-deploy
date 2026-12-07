@@ -140,7 +140,7 @@
                     <div class="brand-name" style="color:#0b2545;">{{ $brandName }}</div>
                 @else
                     <div class="brand-name"><span class="fynd">fynd</span><span class="my">my</span><span class="trip">trip</span></div>
-                    <div class="brand-tag">A venture by Afynd</div>
+                    <div class="brand-tag">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null) ?? 'a product of Afynd Pvt Ltd') }}</div>
                 @endif
             </td>
             <td style="width: 40%;">

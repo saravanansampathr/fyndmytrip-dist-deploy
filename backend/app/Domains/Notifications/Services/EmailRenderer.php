@@ -97,6 +97,15 @@ class EmailRenderer
 
                 continue;
             }
+            // "Label: value" lines become a facts table; a long sentence after
+            // a short label ("Tip: save your travellers …") stays a sentence.
+            if (preg_match('/^([A-Za-z][A-Za-z \/&().-]{1,28}):\s+(.+)$/u', $line, $m) && ! preg_match('~https?://~', $line) && mb_strlen($m[2]) > 48) {
+                $flush();
+                $buf[] = '<strong>'.e($m[1]).':</strong> '.$this->inline($m[2]);
+                $flush();
+
+                continue;
+            }
             if (preg_match('/^([A-Za-z][A-Za-z \/&().-]{1,28}):\s+(.+)$/u', $line, $m) && ! preg_match('~https?://~', $line)) {
                 $flush();
                 $facts[] = [$m[1], $m[2]];

@@ -75,7 +75,7 @@
           @if($unsubscribe)
             {{ $unsubscribe_note ?? ('You are receiving this because you agreed to offers from '.$brand['brand_name'].'.') }} <a href="{{ $unsubscribe }}" style="color:#64748b;">Unsubscribe</a>.<br>
           @endif
-          &copy; {{ date('Y') }} {{ $brand['brand_name'] }}
+          &copy; {{ date('Y') }} {{ $brand['brand_name'] }}@if(!empty($brand['legal_name'])) &middot; a product of {{ $brand['legal_name'] }}@endif
         </td></tr>
       </table>
     </td></tr>

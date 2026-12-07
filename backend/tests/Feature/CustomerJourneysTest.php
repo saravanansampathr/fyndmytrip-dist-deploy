@@ -137,6 +137,38 @@ class CustomerJourneysTest extends TestCase
         $this->assertCount(1, $this->sent('engage_welcome_customer', 'priya@example.test'));
     }
 
+    public function test_emails_show_the_brand_and_the_company_only_as_a_product_of_line(): void
+    {
+        // FyndMyTrip is the brand; AFYND PRIVATE LIMITED is the business/billing name.
+        $this->master->forceFill(['name' => 'FyndMyTrip (Master)', 'legal_name' => 'AFYND PRIVATE LIMITED'])->save();
+        config(['mail.default' => 'array']);
+        $this->withHeaders(self::FMT)->postJson('/api/auth/register', [
+            'name' => 'Priya Raman', 'email' => 'brand@example.test', 'password' => 'secret123',
+        ])->assertCreated();
+
+        $msgs = collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage())
+            ->filter(fn ($m) => collect($m->getTo())->contains(fn ($a) => $a->getAddress() === 'brand@example.test'))->values();
+        $this->assertNotEmpty($msgs);
+        $welcome = $msgs->first(fn ($m) => str_starts_with($m->getSubject(), 'Welcome to'));
+        $this->assertNotNull($welcome, $msgs->map->getSubject()->implode(' | '));
+        $this->assertSame('Welcome to FyndMyTrip, Priya', $welcome->getSubject());
+        $this->assertSame('FyndMyTrip', $welcome->getFrom()[0]->getName());
+        $html = (string) $welcome->getHtmlBody();
+        $this->assertStringContainsString('FyndMyTrip &middot; a product of AFYND PRIVATE LIMITED', $html);
+        $this->assertStringNotContainsString('(Master)', $html);
+        // The company name appears only in that line.
+        $this->assertSame(1, substr_count($html, 'AFYND PRIVATE LIMITED'));
+
+        // A white-label partner's emails carry the partner's brand the same way.
+        $this->acme->forceFill(['legal_name' => 'Acme Travel Pvt Ltd'])->save();
+        $b = \App\Support\TenantMailBranding::resolve($this->acme->fresh());
+        $this->assertSame('Acme Travel', $b['brand_name']);
+        $this->assertSame('Acme Travel Pvt Ltd', $b['legal_name']);
+        // Same name: no "a product of" line.
+        $this->acme->forceFill(['legal_name' => 'acme travel'])->save();
+        $this->assertNull(\App\Support\TenantMailBranding::resolve($this->acme->fresh())['legal_name']);
+    }
+
     public function test_journey_runs_on_time_respects_consent_caps_and_bookings(): void
     {
         $yes = $this->customer($this->master, ['email' => 'yes@example.test', 'created_at' => $this->at->copy()->subDays(3)->subHour()]);
