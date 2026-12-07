@@ -125,6 +125,12 @@ def main():
         if host_of(u) != host_of(site) and (host_of(u), host_of(site)) not in pairs:
             pairs.append((host_of(u), host_of(site)))
 
+    # The original build still names the old demo hosts in comments; a
+    # fresh build can carry them even when its site is already .com.
+    for old, new in (('api-demo.fyndmytrip.in', host_of(api)), ('demo.fyndmytrip.in', host_of(site))):
+        if old != new and old not in [o for o, _ in pairs]:
+            pairs.append((old, new))
+
     total = 0
     for p in text_files(a.portal):
         total += rewrite(p, pairs)
