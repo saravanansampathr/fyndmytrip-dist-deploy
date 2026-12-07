@@ -11,7 +11,7 @@ import { fmtDate, money } from '../../src/money';
 import { WEBSITE_URL } from '../../src/config';
 import { Button, Empty, Skeleton } from '../../src/components/ui';
 import { TabHeader } from '../../src/components/Header';
-import { C, elevate } from '../../src/theme';
+import { C, elevate, grad, shade } from '../../src/theme';
 import { PointsSummary, isCustomer } from '../../src/components/Points';
 
 // Ledger amounts are positive; entry_type ('credit' / 'debit') gives the sign.
@@ -84,7 +84,7 @@ export default function Wallet() {
 }
 
 const st = StyleSheet.create({
-  balance: { backgroundColor: C.navy, borderRadius: 22, padding: 20, overflow: 'hidden' },
+  balance: { ...grad(shade(C.navy, 0.12), shade(C.navy, -0.45), 145), borderRadius: 24, padding: 20, overflow: 'hidden' },
   bl: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
   bv: { color: '#fff', fontSize: 34, fontWeight: '800', marginTop: 4, letterSpacing: -0.5 },
   bs: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 2 },

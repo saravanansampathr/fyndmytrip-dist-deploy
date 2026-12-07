@@ -12,7 +12,7 @@ import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText } from '../src/status';
 import { Button, Card, Empty, H2, Muted, Row } from '../src/components/ui';
-import { C, SVC_COLOR } from '../src/theme';
+import { C, SVC_COLOR, grad, shade } from '../src/theme';
 import { PointsDone } from '../src/components/Points';
 
 const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
@@ -46,7 +46,9 @@ export default function Done() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={{ backgroundColor: ok ? C.ok : C.warn, paddingTop: ins.top + 8, paddingBottom: 56, paddingHorizontal: 16, alignItems: 'center', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+        <View style={[{ paddingTop: ins.top + 8, paddingBottom: 60, paddingHorizontal: 16, alignItems: 'center', borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }, ok ? grad('#16a34a', '#065f46', 150) : grad('#d97706', '#92400e', 150)]}>
+          <View pointerEvents="none" style={{ position: 'absolute', width: 240, height: 240, borderRadius: 120, right: -80, top: -90, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', width: 160, height: 160, borderRadius: 80, left: -60, bottom: -50, backgroundColor: 'rgba(255,255,255,0.07)' }} />
           <Pressable onPress={home} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ alignSelf: 'flex-end', width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }} testID="done-close"><Ionicons name="close" size={20} color="#fff" /></Pressable>
           <Animated.View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
             <Ionicons name={ok ? 'checkmark' : 'time-outline'} size={44} color={ok ? C.ok : C.warn} />
@@ -57,7 +59,7 @@ export default function Done() {
         <View style={{ paddingHorizontal: 16, marginTop: -36 }}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: SVC_COLOR[svc.key] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={svc.icon as any} size={18} color={SVC_COLOR[svc.key]} /></View>
+            <View style={[{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, grad(shade(SVC_COLOR[svc.key], 0.86), shade(SVC_COLOR[svc.key], 0.72), 160)]}><Ionicons name={svc.icon as any} size={18} color={SVC_COLOR[svc.key]} /></View>
             <H2 style={{ marginBottom: 0, flex: 1 }}>{flow.booking?.offer ? svc.title(flow.booking.offer) : svc.label}</H2>
           </View>
           <Row label="Booking ID" value={String(ref)} testID="done-ref" />
