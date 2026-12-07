@@ -1,0 +1,90 @@
+/* fyndmytrip premium UI layer (see docs/design-system.md, "Premium layer").
+   Built only from the ota tokens, so every white-label partner keeps its own
+   colours. Classes are added by premium_ui.src.js:
+   .fpu-search (any form whose submit button says Search/Modify), .fpu-tile
+   (a field box with a small caps heading), .fpu-date (date overlay),
+   .fpu-rail + .fpu-arrow (sliders), .fpu-unav (visitor header links). */
+
+/* ---- inputs and selects everywhere: one height, one radius, one focus ---- */
+#root :is(input,select,textarea).rounded-md{border-radius:10px}
+#root :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select).rounded-md{border-color:#cbd5e1;transition:border-color .15s,box-shadow .15s}
+#root :is(input,select,textarea).rounded-md:hover:not(:focus):not(:disabled){border-color:#94a3b8}
+#root :is(input,select,textarea).rounded-md:focus{border-color:var(--ota-primary);box-shadow:var(--ota-focus);outline:none}
+#root select:not([multiple]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;padding-right:34px!important}
+
+/* ---- date fields: "21 Dec 2026" instead of the browser's 12/21/2026 ---- */
+.fpu-date-in{color:transparent!important;cursor:pointer}
+.fpu-date-in::-webkit-datetime-edit{opacity:0}
+.fpu-date{position:absolute;display:flex;flex-direction:column;justify-content:center;padding:0 12px;pointer-events:none;overflow:hidden;white-space:nowrap;box-sizing:border-box}
+.fpu-date b{font-weight:500;font-size:14px;color:var(--ota-text);overflow:hidden;text-overflow:ellipsis}
+.fpu-date.is-empty b{color:var(--ota-text-3);font-weight:400}
+.fpu-date.is-off b{color:var(--ota-text-3)}
+.fpu-date--big{padding:0}
+.fpu-date--big b{font-size:20px;font-weight:800;color:var(--ota-ink);letter-spacing:-.01em;line-height:1.15}
+.fpu-date--big small{font-size:12px;font-weight:500;color:var(--ota-text-3);line-height:1.3}
+.fpu-date--big.is-empty b{font-size:16px;font-weight:600}
+
+/* ---- search box (every service, home, landing and results pages) ---- */
+.fpu-search .fpu-tile{background:#fff;border:1.5px solid var(--ota-line);border-radius:14px;padding:12px 16px 10px;transition:border-color .15s,box-shadow .15s;position:relative}
+.fpu-search .fpu-tile:hover{border-color:color-mix(in srgb,var(--ota-primary) 40%,var(--ota-line))}
+.fpu-search .fpu-tile:focus-within{border-color:var(--ota-primary);box-shadow:var(--ota-focus)}
+.fpu-search .fpu-tile>.uppercase{margin-top:0;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ota-text-3);margin-bottom:2px}
+.fpu-search .fpu-tile1 label{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fpu-search .fpu-tileN>.uppercase{display:none}
+.fpu-search .fpu-tileN label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ota-text-3);margin-bottom:0}
+.fpu-search .fpu-tile input[type=date]{width:100%;position:relative}
+.fpu-search .fpu-tile input[type=date]::-webkit-calendar-picker-indicator{opacity:0;position:absolute;inset:0;width:auto;height:auto;cursor:pointer}
+.fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){border:0!important;box-shadow:none!important;background-color:transparent;padding:2px 0!important;min-height:48px;font-size:20px;font-weight:800;color:var(--ota-ink);letter-spacing:-.01em;border-radius:6px}
+.fpu-search .fpu-tile select{padding-right:28px!important;background-position:right 2px center}
+.fpu-search .fpu-tile input::placeholder{font-size:15px;font-weight:500;color:var(--ota-text-3);letter-spacing:0}
+.fpu-search .fpu-tile :is(input,select):focus{box-shadow:none!important}
+.fpu-search .fpu-tile button[type=button]:not([aria-label*=Swap]):not([title*=Swap]){border:0!important;box-shadow:none!important;background:transparent;padding:0!important;height:auto!important;min-height:48px;font-size:18px;font-weight:800;color:var(--ota-ink);text-align:left}
+.fpu-search .fpu-tile :is(button[aria-label*=Swap],button[title*=Swap]){background:#fff;border:1.5px solid var(--ota-line);color:var(--ota-primary-strong);box-shadow:var(--ota-sh-2);width:40px;height:40px}
+.fpu-search .fpu-cta{min-height:54px;padding:0 44px!important;font-size:17px!important;font-weight:800!important;letter-spacing:.01em;border-radius:999px!important;background:linear-gradient(135deg,var(--ota-primary),var(--ota-primary-strong))!important;box-shadow:0 12px 24px -10px color-mix(in srgb,var(--ota-primary) 75%,transparent);transition:transform .15s,box-shadow .15s,filter .15s;justify-content:center}
+.fpu-search .fpu-cta:hover{transform:translateY(-1px);filter:brightness(1.05);box-shadow:0 16px 28px -10px color-mix(in srgb,var(--ota-primary) 80%,transparent)}
+.fpu-search .fpu-cta:active{transform:translateY(0)}
+.fpu-search .fpu-cta-row{justify-content:center}
+.fpu-search>.fpu-cta{display:flex;margin-left:auto;margin-right:auto}
+@media (max-width:640px){
+ .fpu-search .fpu-cta{width:100%}
+ .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){font-size:18px;min-height:44px}
+ .fpu-search .fpu-tile button[type=button]:not([aria-label*=Swap]):not([title*=Swap]){font-size:17px;min-height:44px}
+ .fpu-date--big b{font-size:18px}
+}
+
+/* ---- header: visitor links ---- */
+.fpu-unav{display:none;align-items:center;gap:2px;margin-right:4px}
+.fpu-unav-a{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ota-text-2);text-decoration:none;white-space:nowrap}
+.fpu-unav-a:hover{background:var(--ota-soft);color:var(--ota-ink)}
+.fpu-ico{font-size:15px;line-height:1}
+/* The service menu row is hidden on pages that show the service tabs ("one
+   menu"); there it should not keep its width, so the visitor links fit. */
+html.fsp-one-menu .fsp-hnav{display:none}
+@media (min-width:1024px){html.fsp-one-menu .fpu-unav{display:inline-flex}}
+@media (min-width:1280px){html.fsp-one-menu .fmt-nav-b2b{display:inline-flex}}
+@media (min-width:1536px){.fpu-unav{display:inline-flex}}
+
+/* ---- sliders: popular routes, hotel rows, deals ---- */
+@media (min-width:768px){
+ .fhp-rail.fpu-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:4px 2px 10px;margin:-4px -2px 0}
+ .fhp-rail.fpu-rail::-webkit-scrollbar{display:none}
+ .fhp-rail.fpu-rail>*{flex:0 0 calc((100% - 3*14px)/4);scroll-snap-align:start}
+}
+@media (min-width:768px) and (max-width:1023px){.fhp-rail.fpu-rail>*{flex-basis:calc((100% - 2*14px)/3)}}
+.fpu-arrow{position:absolute;z-index:3;width:44px;height:44px;border-radius:999px;border:1px solid var(--ota-line);background:#fff;color:var(--ota-ink);font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:var(--ota-sh-3);cursor:pointer;transform:translateY(-50%);transition:transform .15s,box-shadow .15s;padding-bottom:3px}
+.fpu-arrow:hover{transform:translateY(-50%) scale(1.06)}
+.fpu-arrow[hidden]{display:none}
+.fpu-arrow--prev{left:-14px}.fpu-arrow--next{right:-14px}
+@media (max-width:767px){.fpu-arrow{display:none}}
+.fhp-rail.fpu-rail>*{transition:transform .2s,box-shadow .2s}
+@media (hover:hover){.fhp-rail.fpu-rail>*:hover{transform:translateY(-3px);box-shadow:var(--ota-sh-3)}}
+
+/* ---- results pages: the search box folds to a compact bar (desktop) ---- */
+@media (min-width:1024px){
+ html.fpu-has-results .fpu-search .fpu-tile{padding:8px 14px 6px}
+ html.fpu-has-results .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select),
+ html.fpu-has-results .fpu-search .fpu-tile button[type=button]:not([aria-label*=Swap]):not([title*=Swap]){font-size:16px;min-height:36px}
+ html.fpu-has-results .fpu-search .fpu-date--big b{font-size:16px}
+ html.fpu-has-results .fpu-search .fpu-date--big small{display:none}
+ html.fpu-has-results .fpu-search .fpu-cta{min-height:44px;font-size:15px!important;padding:0 32px!important}
+}
