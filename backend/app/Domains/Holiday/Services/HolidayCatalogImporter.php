@@ -54,7 +54,7 @@ class HolidayCatalogImporter
 
     /**
      * @param  array<int, array<string, mixed>>  $rows
-     * @param  array{supplier: string, commit?: bool, markup?: string, status?: string, images_licensed?: bool, reset_markup?: bool, pause_missing?: bool, tenant_id?: ?int, share_on_platform_site?: bool}  $options
+     * @param  array{supplier: string, commit?: bool, markup?: string, status?: string, images_licensed?: bool, mirror_images?: bool, reset_markup?: bool, pause_missing?: bool, tenant_id?: ?int, share_on_platform_site?: bool}  $options
      * @return array{created: int, updated: int, unchanged: int, paused: int, errors: array<int, string>, packages: array<int, array<string, mixed>>, committed: bool}
      */
     public function import(array $rows, array $options): array
@@ -198,6 +198,11 @@ class HolidayCatalogImporter
         $pct = $package && empty($options['reset_markup']) ? (string) $package->markup_percent : $markup;
         $imagesOk = ! empty($options['images_licensed']) || ! empty($item['images_licensed']);
         $images = $imagesOk ? $item['images'] : [];
+        // Our own copies of the photos (only when writing; a dry run just counts them).
+        if ($images && ! empty($options['mirror_images']) && ! empty($options['commit'])) {
+            $mirror = app(HolidayImageMirror::class);
+            $images = array_values(array_filter(array_map(fn ($u) => $mirror->mirror($supplier, $u), $images)));
+        }
 
         $attributes = [
             'name' => $item['name'],

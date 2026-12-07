@@ -22,13 +22,17 @@ fmtAsH(`tbody`,{},...o.services.map(s=>fmtAsH(`tr`,{key:s,className:`border-t bo
 fmtAsH(`td`,{className:`pr-3`},fmtAsH(`input`,{type:`number`,min:0,max:28,step:`0.01`,className:fmtAsIn,value:t.gst_rates[s]??``,onChange:e=>set(`gst_rates.${s}`,e.target.value)})),
 fmtAsH(`td`,{},fmtAsH(`input`,{className:fmtAsIn,value:t.sac_codes[s]??``,onChange:e=>set(`sac_codes.${s}`,e.target.value)})))))),
 fmtAsH(`p`,{className:`text-xs text-slate-500`},`Prices already include this GST; the invoice splits it into CGST + SGST (same state) or IGST.`)),
-fmtAsH(X,{className:`space-y-4`},fmtAsH(`h3`,{className:`text-base font-semibold text-brand-navy`},`TCS on overseas holiday packages (section 206C(1G))`),
+fmtAsH(X,{className:`space-y-4`},fmtAsH(`h3`,{className:`text-base font-semibold text-brand-navy`},`GST on holiday packages`),
+fmtAsH(`label`,{className:`flex items-center gap-2 text-sm`},fmtAsH(`input`,{type:`checkbox`,checked:!!(t.holiday_gst||{}).enabled,onChange:e=>set(`holiday_gst.enabled`,e.target.checked)}),`Add GST on top of the package price (shown as "+ GST" next to the price)`),
+fmtAsH(`div`,{className:`grid gap-4 sm:grid-cols-3`},fmtAsField(`GST on the whole package (%)`,fmtAsH(`input`,{type:`number`,min:0,max:28,step:`0.01`,className:fmtAsIn,value:(t.holiday_gst||{}).rate??``,onChange:e=>set(`holiday_gst.rate`,e.target.value)}))),
+fmtAsH(`p`,{className:`text-xs text-slate-500`},`Tour operators charge 5% on the whole package (no input credit). Replaces the GST inside our fee for holidays; the invoice shows it as CGST + SGST or IGST.`)),
+fmtAsH(X,{className:`space-y-4`},fmtAsH(`h3`,{className:`text-base font-semibold text-brand-navy`},`TCS on overseas holiday packages`),
 fmtAsH(`label`,{className:`flex items-center gap-2 text-sm`},fmtAsH(`input`,{type:`checkbox`,checked:!!t.tcs.enabled,onChange:e=>set(`tcs.enabled`,e.target.checked)}),`Collect TCS on international holiday packages`),
 fmtAsH(`div`,{className:`grid gap-4 sm:grid-cols-3`},
 fmtAsField(`Yearly threshold per PAN (₹)`,fmtAsH(`input`,{type:`number`,className:fmtAsIn,value:t.tcs.threshold,onChange:e=>set(`tcs.threshold`,e.target.value)})),
 fmtAsField(`Rate up to threshold (%)`,fmtAsH(`input`,{type:`number`,step:`0.01`,className:fmtAsIn,value:t.tcs.rate_below,onChange:e=>set(`tcs.rate_below`,e.target.value)})),
 fmtAsField(`Rate above threshold, or no PAN (%)`,fmtAsH(`input`,{type:`number`,step:`0.01`,className:fmtAsIn,value:t.tcs.rate_above,onChange:e=>set(`tcs.rate_above`,e.target.value)}))),
-fmtAsH(`p`,{className:`text-xs text-slate-500`},`Please confirm the rates with your CA before switching this on. TCS is added to the price and shown on the invoice.`)),
+fmtAsH(`p`,{className:`text-xs text-slate-500`},`From 1 April 2026 TCS on overseas tour packages is a flat 2% (no threshold); it is worked out on the total including GST. Please confirm the rates with your CA. TCS is added to the price and shown on the invoice.`)),
 fmtAsH(`div`,{className:`flex items-center gap-3`},fmtAsH(J,{onClick:save,disabled:busy},busy?`Saving…`:`Save tax settings`),fmtAsMsg(m)))}
 /* ---------- Security & monitoring ---------- */
 function FmtAsSecurity({data:d,monitoring:mo,options:o}){

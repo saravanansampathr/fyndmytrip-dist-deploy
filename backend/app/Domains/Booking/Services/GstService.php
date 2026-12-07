@@ -45,12 +45,13 @@ class GstService
     /**
      * @return array{seller_gstin: ?string, buyer_gstin: ?string, place_of_supply: ?string, sac: string, inter_state: bool, lines: array<int, array{label: string, amount: float}>}
      */
-    public function breakdown(string $module, float $taxAmount, ?string $sellerReg, ?string $buyerReg): array
+    public function breakdown(string $module, float $taxAmount, ?string $sellerReg, ?string $buyerReg, ?float $rate = null): array
     {
         $seller = self::gstin($sellerReg);
         $buyer = self::gstin($buyerReg);
         $tax = app(\App\Domains\Settings\Services\TaxService::class);
-        $rate = $tax->gstRate($module);
+        // $rate: a rate other than the service's (e.g. 5% GST on a whole holiday package).
+        $rate ??= $tax->gstRate($module);
         $rateLabel = rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.');
         $halfLabel = rtrim(rtrim(number_format($rate / 2, 2, '.', ''), '0'), '.');
         $sellerState = $seller ? substr($seller, 0, 2) : $tax->homeState();

@@ -263,6 +263,8 @@ class Booking extends Model
             ->plus((string) $this->extras_amount)
             ->minus((string) $this->discount_amount)
             ->minus((string) ($this->loyalty_discount ?? '0'))
+            // GST added on top of a holiday package (TaxService::holidayTaxes()).
+            ->plus((string) ($this->metadata['package_gst_amount'] ?? '0'))
             // TCS collected on overseas tour packages (see TaxService::tcsFor()).
             ->plus((string) ($this->metadata['tcs_amount'] ?? '0'))
             // International card markup, added when the customer pays by a

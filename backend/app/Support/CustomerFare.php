@@ -45,7 +45,21 @@ class CustomerFare
         $markup = self::markup($booking);
 
         $rows = [];
-        if (! self::isB2B($booking)) {
+        if (self::packageGst($booking) > 0) {
+            // Holiday package billed "+ 5% GST" like the suppliers: the
+            // package price (our margin inside), then GST on all of it.
+            $rows[] = ['label' => $fareLabel, 'amount' => round($supplierBase + $markup, 2)];
+            $gstLines = app(GstService::class)->breakdown(
+                $booking->module,
+                self::packageGst($booking),
+                $sellerReg ?? self::sellerReg(),
+                $buyerReg ?? (self::isB2B($booking) ? Tenant::query()->whereKey($booking->tenant_id)->value('business_registration_no') : null),
+                (float) $booking->metadata['package_gst_rate'],
+            )['lines'];
+            foreach ($gstLines as $line) {
+                $rows[] = ['label' => $line['label'], 'amount' => $line['amount']];
+            }
+        } elseif (! self::isB2B($booking)) {
             // Markup and our GST on it are hidden inside the base fare.
             $rows[] = ['label' => $fareLabel, 'amount' => round($supplierBase + $markup, 2)];
             foreach ($taxes as $label => $amount) {
@@ -72,6 +86,12 @@ class CustomerFare
         }
 
         return array_merge($rows, self::extraRows($booking));
+    }
+
+    /** GST added on top of a holiday package (0 for everything else). */
+    public static function packageGst(Booking $booking): float
+    {
+        return round((float) ($booking->metadata['package_gst_amount'] ?? 0), 2);
     }
 
     public static function isB2B(Booking $booking): bool
@@ -153,7 +173,7 @@ class CustomerFare
         }
         $tcs = (float) ($booking->metadata['tcs_amount'] ?? 0);
         if ($tcs > 0) {
-            $rows[] = ['label' => 'TCS u/s 206C(1G)', 'amount' => round($tcs, 2)];
+            $rows[] = ['label' => 'TCS on overseas tour package ('.rtrim(rtrim(number_format((float) ($booking->metadata['tcs_rate'] ?? 0), 2), '0'), '.').'%)', 'amount' => round($tcs, 2)];
         }
 
         return $rows;
