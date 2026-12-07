@@ -180,6 +180,8 @@ fs.writeFileSync(pdf, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     check('agent menu has Business verification', await nav.count() >= 1);
     await p.locator('input[aria-label="Upload PAN card"]').setInputFiles(pdf); await p.locator('input[aria-label="Upload Owner ID proof"]').setInputFiles(pdf);
     await p.click('[data-testid=kyc-upload]'); await settle(p);
+    // The status card refreshes after the upload response; wait for it rather than racing it.
+    await p.waitForFunction(() => document.querySelector('[data-testid=kyc-status]')?.getAttribute('data-status') === 'pending', null, { timeout: 15000 }).catch(() => {});
     check('after PAN + ID upload: under review', (await p.locator('[data-testid=kyc-status]').getAttribute('data-status')) === 'pending');
     await shot(p, '06-business-verification-uploaded');
     const v = await call('GET', '/agent/verification', ag.token);

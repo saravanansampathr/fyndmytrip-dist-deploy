@@ -3,10 +3,15 @@ import { ActivityIndicator, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C } from '../../src/theme';
+import { C, elevate } from '../../src/theme';
 import { useApp } from '../../src/store';
 
-const icon = (on: string, off: string) => ({ color, focused }: { color: any; focused: boolean }) => <Ionicons name={(focused ? on : off) as any} color={color as string} size={24} />;
+// The active tab sits on a soft pill in the brand colour.
+const icon = (on: string, off: string) => ({ color, focused }: { color: any; focused: boolean }) => (
+  <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.primarySoft : 'transparent' }}>
+    <Ionicons name={(focused ? on : off) as any} color={color as string} size={22} />
+  </View>
+);
 
 export default function TabsLayout() {
   const { partner, ready } = useApp();
@@ -17,8 +22,8 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false, tabBarActiveTintColor: C.primary, tabBarInactiveTintColor: '#7b8496',
-      tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-      tabBarStyle: { height: 64 + ins.bottom, paddingTop: 6, paddingBottom: Math.max(ins.bottom, 8), borderTopColor: C.hair, backgroundColor: '#fff' },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+      tabBarStyle: { height: 66 + ins.bottom, paddingTop: 7, paddingBottom: Math.max(ins.bottom, 8), borderTopWidth: 0, backgroundColor: '#fff', ...elevate(3) },
       sceneStyle: { backgroundColor: C.bg },
     }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: icon('home', 'home-outline') }} />

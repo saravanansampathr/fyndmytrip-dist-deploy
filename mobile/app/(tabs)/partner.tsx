@@ -18,7 +18,7 @@ import { Button, Card, Empty, H2, Muted, SectionTitle, Segmented, Skeleton, Tag 
 import { TabHeader } from '../../src/components/Header';
 import { openSearch } from '../../src/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, SVC_COLOR, elevate } from '../../src/theme';
+import { C, SVC_COLOR, elevate, grad, shade } from '../../src/theme';
 
 const RANGES: [string, string][] = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter']];
 
@@ -48,7 +48,7 @@ export default function Partner() {
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#fff" colors={[C.primary]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-      <View style={[st.hero, { paddingTop: ins.top + 12 }]}>
+      <View style={[st.hero, grad(C.navy, shade(C.navy, -0.45), 150), { paddingTop: ins.top + 12 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={st.av}><Text style={{ color: C.navy, fontWeight: '800', fontSize: 18 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
           <View style={{ flex: 1 }}>
