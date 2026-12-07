@@ -107,6 +107,8 @@ White-label partner builds are not affected.
 
 ## 8. Customers and logins
 
+**2026-12-07: the vendor did not provide an export, so we start fresh.** People from the old app create a new account (the sign-in page's note links straight to Create account). The import below stays available if an export ever arrives.
+
 The old app's accounts live in the vendor's system, not ours. After the update, people open our app signed out (a new app can't read the old app's login).
 
 1. Get a CSV export from the vendor: `email,name,phone` and, if possible, `password_hash`.
