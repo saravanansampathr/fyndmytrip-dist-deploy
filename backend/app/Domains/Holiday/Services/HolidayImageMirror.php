@@ -54,7 +54,11 @@ class HolidayImageMirror
             // so one huge source photo can't exhaust memory.
             $tmp = tempnam(sys_get_temp_dir(), 'hm');
             try {
-                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync'])->withOptions([
+                // A descriptive agent with a contact address, as Wikimedia asks
+                // (it rate-limits generic ones); a "slow down" answer is retried.
+                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync (https://fyndmytrip.com)'])
+                    ->retry(3, fn ($attempt) => 4000 * $attempt, fn ($e) => $e instanceof \Illuminate\Http\Client\RequestException && $e->response->status() === 429, throw: false)
+                    ->withOptions([
                     'sink' => $tmp,
                     'on_headers' => function ($r) {
                         if ((int) $r->getHeaderLine('Content-Length') > self::MAX_BYTES) {
