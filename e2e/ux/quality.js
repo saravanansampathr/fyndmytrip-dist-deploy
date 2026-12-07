@@ -23,9 +23,9 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok, d: String(d).slic
 
 async function context(browser, kind) {
   const ctx = await browser.newContext({ ...(kind === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1366, height: 900 } }), locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
-  await ctx.route('https://api-demo.fyndmytrip.in/**', async (route) => {
+  await ctx.route('https://api-demo.fyndmytrip.com/**', async (route) => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
-    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
+    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
   });
   await ctx.route(/picsum\.photos|fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   return ctx;

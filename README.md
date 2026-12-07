@@ -3,7 +3,7 @@
 | Folder | What it is |
 |---|---|
 | `backend/` | Laravel 12 API (PHP 8.2+): tenants (Master → White-label → Agent → Sub-agent, API partners), users and roles, flights, hotels, buses, cabs, holidays, cruises, activities, insurance, visa, wallet and credit, payments, coupons, cashback, commission, margin (markup) rules, refunds, reports, invoices. |
-| `frontend/` | Compiled portal + storefront (Vite/React build 106) with logos, favicon, icons, payment badges and airport/country data. Calls `https://api-demo.fyndmytrip.in/api`. |
+| `frontend/` | Compiled portal + storefront (Vite/React build 106) with logos, favicon, icons, payment badges and airport/country data. Calls `https://api-demo.fyndmytrip.com/api`. |
 | `storefront/` | Customer booking storefront with **54 complete design templates** (source included, no build step): home and search, results, details, traveller details, payment and confirmation for flights, hotels, buses, cabs, holidays, cruises, activities, insurance and visas. |
 | `tools/frontend-margin-patch/` | How the Margin rules page in `frontend/` was produced (the React source is not in this repo, only the build). |
 | `e2e/` | End-to-end checks: backend tests, an API run and a browser run. |
@@ -92,8 +92,8 @@ Add the Razorpay and/or Stripe keys in **Payment & notification gateways** and r
 
 Set these webhook URLs in the gateway dashboards, with the webhook secret saved in the same settings:
 
-- Razorpay: `https://api-demo.fyndmytrip.in/api/payments/webhooks/razorpay` (event `payment.captured`)
-- Stripe: `https://api-demo.fyndmytrip.in/api/payments/webhooks/stripe` (event `checkout.session.completed`)
+- Razorpay: `https://api-demo.fyndmytrip.com/api/payments/webhooks/razorpay` (event `payment.captured`)
+- Stripe: `https://api-demo.fyndmytrip.com/api/payments/webhooks/stripe` (event `checkout.session.completed`)
 
 ## Storefront and its 54 templates
 
