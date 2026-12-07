@@ -31,23 +31,51 @@ class HolidayPhotoCuratorTest extends TestCase
 
     private function fakeSources(string $licence = 'CC BY-SA 4.0'): void
     {
+        $places = [
+            'Srinagar' => ['title' => 'Srinagar', 'coordinates' => [['lat' => 34.08, 'lon' => 74.80]], 'pageimage' => 'Dal_lake.jpg'],
+            'Gulmarg' => ['title' => 'Gulmarg', 'coordinates' => [['lat' => 34.05, 'lon' => 74.38]], 'pageimage' => 'Gulmarg_meadow.jpg'],
+            'Nadi' => ['title' => 'Nadi, Fiji', 'coordinates' => [['lat' => -17.80, 'lon' => 177.42]], 'pageimage' => 'Nadi_bay.jpg'],
+            // A hotel brand and an ordinary word have no map position: never used as places.
+            'Novotel' => ['title' => 'Novotel', 'pageimage' => 'Novotel_lobby.jpg'],
+            'Fiji' => ['title' => 'Fiji', 'coordinates' => [['lat' => -18.0, 'lon' => 178.0]], 'pageimage' => 'Fiji_flag.jpg'],
+        ];
+        $galleries = [
+            'Gulmarg' => ['File:Gulmarg snow.jpg', 'File:Portrait of a man in Gulmarg.jpg', 'File:Gulmarg valley.jpg', 'File:Gulmarg birds.jpg', 'File:Berlaymont.jpg', 'File:Kashmir.svg', 'File:Lake view at dusk.jpg'],
+            'Nadi, Fiji' => ['File:Berlaymont.jpg', 'File:Nadi temple.jpg'],
+        ];
         Http::fake([
             'supplier.example.com/big.jpg' => Http::response($this->jpeg(1800, 1000)),
             'supplier.example.com/small.jpg' => Http::response($this->jpeg(400, 300)),
             'supplier.example.com/banner.jpg' => Http::response($this->jpeg(960, 196)),
-            'en.wikipedia.org/*' => Http::response(['query' => ['pages' => [['pageimage' => 'Gulmarg_meadow.jpg']]]]),
+            'en.wikipedia.org/*' => function ($req) use ($places, $galleries) {
+                parse_str(parse_url($req->url(), PHP_URL_QUERY), $q);
+                if (($q['prop'] ?? '') === 'images') {
+                    return Http::response(['query' => ['pages' => [['title' => $q['titles'], 'images' => array_map(fn ($t) => ['title' => $t], $galleries[$q['titles']] ?? [])]]]]);
+                }
+                $found = [];
+                foreach ($places as $name => $page) {
+                    if (str_starts_with($q['gsrsearch'], $name)) {
+                        $found[] = $page + ['index' => 1];
+                    }
+                }
+
+                return Http::response($found ? ['query' => ['pages' => $found]] : []);
+            },
             'commons.wikimedia.org/*' => function ($req) use ($licence) {
                 parse_str(parse_url($req->url(), PHP_URL_QUERY), $q);
-                if (($q['list'] ?? '') === 'search') {
-                    return Http::response(['query' => ['search' => [['title' => 'File:Gulmarg snow.jpg'], ['title' => 'File:Portrait of a man in Gulmarg.jpg'], ['title' => 'File:Gulmarg valley.jpg']]]]);
-                }
                 $pages = [];
                 foreach (explode('|', $q['titles']) as $i => $t) {
-                    $pages[] = ['title' => str_replace('_', ' ', $t), 'imageinfo' => [[
+                    $page = ['title' => str_replace('_', ' ', $t), 'imageinfo' => [[
                         'width' => 4000, 'height' => 2500, 'mime' => 'image/jpeg',
                         'thumburl' => 'https://upload.wikimedia.org/thumb/'.$i.'-'.md5($t).'.jpg',
-                        'extmetadata' => ['LicenseShortName' => ['value' => $licence], 'Artist' => ['value' => '<a href="x">Asha Rao</a>']],
+                        'extmetadata' => ['LicenseShortName' => ['value' => $licence], 'Artist' => ['value' => '<a href="x">Asha Rao</a>'],
+                            'Categories' => ['value' => str_contains($t, 'birds') ? 'Birds of Jammu and Kashmir|Quality images' : 'Landscapes of Kashmir|Quality images']],
                     ]]];
+                    if (str_contains($t, 'Berlaymont')) {
+                        // Taken in Brussels: far from every place here.
+                        $page['coordinates'] = [['lat' => 50.84, 'lon' => 4.38]];
+                    }
+                    $pages[] = $page;
                 }
 
                 return Http::response(['query' => ['pages' => $pages]]);
@@ -120,6 +148,61 @@ class HolidayPhotoCuratorTest extends TestCase
         $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true])->assertSuccessful();
         $p = $p->fresh('media');
         $this->assertCount(4, $p->media);
+        $this->assertSame([1800, 1000], app(HolidayImageMirror::class)->size($p->cover_image_url));
+    }
+
+    public function test_only_photos_of_the_real_place_are_picked(): void
+    {
+        $this->createMasterTenant();
+        Storage::fake('public');
+        $this->fakeSources();
+        $stock = app(HolidayStockPhotos::class);
+
+        // No route or city: real places are found in the name, hotel brands and plain words are not.
+        $fiji = new HolidayPackage(['name' => 'Fun in Fiji with Novotel Nadi', 'destination_country' => 'FJ']);
+        $this->assertNull($stock->article('Novotel', 'Fiji'));
+        $this->assertSame('Nadi, Fiji', $stock->article('Nadi', 'Fiji')['title']);
+        $urls = array_column($stock->forPackage($fiji, 6), 'url');
+        $this->assertNotEmpty($urls);
+        foreach ($urls as $u) {
+            // Neither the Brussels photo, the lobby of the brand's article nor the flag.
+            $this->assertStringNotContainsString(md5('File:Berlaymont.jpg'), $u);
+            $this->assertStringNotContainsString(md5('File:Novotel_lobby.jpg'), $u);
+            $this->assertStringNotContainsString(md5('File:Fiji_flag.jpg'), $u);
+        }
+
+        // Kashmir: the far-away photo, the bird photo (by its category) and a photo that
+        // neither names the place nor was taken near it are skipped.
+        $kashmir = new HolidayPackage(['name' => 'Kashmir Valley', 'destination_country' => 'IN', 'destination_city' => 'Srinagar', 'route_summary' => 'Srinagar (2N) / Gulmarg (1N)']);
+        $picked = $stock->forPackage($kashmir, 10);
+        $sent = [];
+        Http::assertSent(function ($r) use (&$sent) {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+            if (str_contains($r->url(), 'commons') && isset($q['titles'])) {
+                foreach (explode('|', $q['titles']) as $i => $t) {
+                    $sent['https://upload.wikimedia.org/thumb/'.$i.'-'.md5($t).'.jpg'] = $t;
+                }
+            }
+
+            return true;
+        });
+        $names = array_map(fn ($p) => $sent[$p['url']] ?? '?', $picked);
+        $this->assertSame(['File:Dal_lake.jpg', 'File:Gulmarg_meadow.jpg', 'File:Gulmarg snow.jpg', 'File:Gulmarg valley.jpg'], $names);
+    }
+
+    public function test_refresh_replaces_earlier_destination_photos(): void
+    {
+        $this->createMasterTenant();
+        Storage::fake('public');
+        $this->fakeSources();
+        $p = $this->import(['curate_photos' => true]);
+        $p->media()->where('caption', 'like', '%Wikimedia%')->update(['caption' => 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons']);
+        $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true])->assertSuccessful();
+        $this->assertSame(3, $p->fresh('media')->media->where('caption', 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons')->count());
+        $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true, '--refresh-stock' => true])->assertSuccessful();
+        $p = $p->fresh('media');
+        $this->assertCount(4, $p->media);
+        $this->assertSame(0, $p->media->where('caption', 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons')->count());
         $this->assertSame([1800, 1000], app(HolidayImageMirror::class)->size($p->cover_image_url));
     }
 

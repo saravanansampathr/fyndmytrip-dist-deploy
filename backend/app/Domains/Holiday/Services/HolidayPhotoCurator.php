@@ -84,10 +84,12 @@ class HolidayPhotoCurator
     /**
      * Re-pick the photos of a saved package from what it shows now (cover +
      * gallery, our own copies only), and save the result when $commit.
+     * $refreshStock drops the destination photos picked earlier and picks
+     * them again (after the picker got stricter).
      *
      * @return array{photos: list<array{url: string, caption: ?string}>, kept: int, dropped: int, added: int, changed: bool}
      */
-    public function applyTo(HolidayPackage $package, bool $commit = true, bool $topUp = true): array
+    public function applyTo(HolidayPackage $package, bool $commit = true, bool $topUp = true, bool $refreshStock = false): array
     {
         $package->loadMissing('media');
         $current = [];
@@ -103,6 +105,10 @@ class HolidayPhotoCurator
             $captions[$c['url']] = $captions[$c['url']] ?? $c['caption'];
         }
         $ours = array_values(array_filter(array_map(fn ($c) => ['url' => $c['url'], 'caption' => $captions[$c['url']]], $current), fn ($c) => HolidayImageMirror::pathFor($c['url']) !== null));
+        if ($refreshStock) {
+            $stockDir = 'holiday-media/'.HolidayImageMirror::folder(self::STOCK_SUPPLIER).'/';
+            $ours = array_values(array_filter($ours, fn ($c) => ! str_starts_with((string) HolidayImageMirror::pathFor($c['url']), $stockDir)));
+        }
         $result = $this->curate($package, $ours, $topUp);
         $photos = $result['photos'];
         $before = [$package->cover_image_url, $package->media->where('media_type', 'image')->map(fn ($m) => [$m->url, $m->caption])->values()->all()];
