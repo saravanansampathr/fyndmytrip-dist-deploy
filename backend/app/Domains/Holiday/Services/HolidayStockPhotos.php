@@ -60,8 +60,13 @@ class HolidayStockPhotos
     {
         $country = $this->countryName((string) $package->destination_country);
         $articles = [];
+        // Places from the route, city and country may be regions without a map
+        // position (Queensland); words taken from the package name must have one.
+        $bare = clone $package;
+        $bare->name = '';
+        $known = array_map('mb_strtolower', $this->places($bare));
         foreach ($this->places($package) as $place) {
-            $a = $this->article($place, $country);
+            $a = $this->article($place, $country, ! in_array(mb_strtolower($place), $known, true));
             if ($a && ! isset($articles[$a['title']])) {
                 $articles[$a['title']] = $a;
             }
@@ -136,14 +141,27 @@ class HolidayStockPhotos
 
     /**
      * The English Wikipedia article about a place: its title must be the
-     * place ("Nadi", "Nadi, Fiji", "Munnar (town)"), and it must have map
-     * coordinates, so companies, hotels and ordinary words never match.
+     * place ("Nadi", "Nadi, Fiji", "Munnar (town)"; "Hong Kong City" may
+     * match "Hong Kong"). A place guessed from the package name must also
+     * have map coordinates, so companies, hotels and ordinary words never
+     * match; without coordinates, photos must name the place.
      *
-     * @return array{title: string, lat: float, lon: float, image: ?string, radius: int}|null
+     * @return array{title: string, lat: ?float, lon: ?float, image: ?string, radius: int}|null
      */
-    public function article(string $place, string $country): ?array
+    public function article(string $place, string $country, bool $needCoords = true): ?array
     {
-        return $this->remember('holiday-stock:article2:'.md5($place.'|'.$country), function () use ($place, $country) {
+        $found = $this->findArticle($place, $country, $needCoords);
+        $short = trim((string) preg_replace('/\s+(city|town|island|islands)$/i', '', $place));
+        if (! $found && $short !== $place && mb_strlen($short) >= 3) {
+            $found = $this->findArticle($short, $country, $needCoords);
+        }
+
+        return $found;
+    }
+
+    private function findArticle(string $place, string $country, bool $needCoords): ?array
+    {
+        return $this->remember('holiday-stock:article3:'.md5($place.'|'.$country.'|'.(int) $needCoords), function () use ($place, $country, $needCoords) {
             $isCountry = mb_strtolower($place) === mb_strtolower($country);
             $r = $this->get('https://en.wikipedia.org/w/api.php', [
                 'action' => 'query', 'format' => 'json', 'generator' => 'search', 'gsrlimit' => 5, 'redirects' => 1,
@@ -157,8 +175,8 @@ class HolidayStockPhotos
                 $title = (string) ($p['title'] ?? '');
                 $base = self::norm((string) preg_replace('/\s*\(.*\)$|,.*$/', '', $title));
                 $c = $p['coordinates'][0] ?? null;
-                if ($base === $want && $c) {
-                    return ['title' => $title, 'lat' => (float) $c['lat'], 'lon' => (float) $c['lon'], 'image' => $p['pageimage'] ?? null,
+                if ($base === $want && ($c || ! $needCoords)) {
+                    return ['title' => $title, 'lat' => $c ? (float) $c['lat'] : null, 'lon' => $c ? (float) $c['lon'] : null, 'image' => $p['pageimage'] ?? null,
                         'radius' => $isCountry ? self::COUNTRY_RADIUS_KM : self::RADIUS_KM];
                 }
             }
@@ -174,7 +192,7 @@ class HolidayStockPhotos
             return null;
         }
 
-        return $this->remember('holiday-stock:lead3:'.md5($article['title']), fn () => $this->describe(['File:'.$article['image']], $article)[0] ?? null);
+        return $this->remember('holiday-stock:lead4:'.md5($article['title']), fn () => $this->describe(['File:'.$article['image']], $article)[0] ?? null);
     }
 
     /**
@@ -185,7 +203,7 @@ class HolidayStockPhotos
      */
     public function articlePhotos(array $article): array
     {
-        return $this->remember('holiday-stock:art4:'.md5($article['title']), function () use ($article) {
+        return $this->remember('holiday-stock:art5:'.md5($article['title']), function () use ($article) {
             $r = $this->get('https://en.wikipedia.org/w/api.php', [
                 'action' => 'query', 'format' => 'json', 'titles' => $article['title'], 'prop' => 'images', 'imlimit' => 60,
             ]);
@@ -259,7 +277,7 @@ class HolidayStockPhotos
             $located = false;
             $lat = $page['coordinates'][0]['lat'] ?? ($meta['GPSLatitude']['value'] ?? null);
             $lon = $page['coordinates'][0]['lon'] ?? ($meta['GPSLongitude']['value'] ?? null);
-            if ($near && is_numeric($lat) && is_numeric($lon)) {
+            if ($near && isset($near['lat'], $near['lon']) && is_numeric($lat) && is_numeric($lon)) {
                 if (self::km((float) $lat, (float) $lon, $near['lat'], $near['lon']) > $near['radius']) {
                     continue;
                 }
@@ -324,6 +342,8 @@ class HolidayStockPhotos
             return $code;
         }
         $name = class_exists(\Locale::class) ? \Locale::getDisplayRegion('-'.$code, 'en') : '';
+        // "Hong Kong SAR China" -> "Hong Kong", "Myanmar (Burma)" -> "Myanmar".
+        $name = trim((string) preg_replace('/\s+SAR\s+China$|\s*\(.*\)$/', '', (string) $name));
 
         return $name && $name !== $code ? $name : $code;
     }

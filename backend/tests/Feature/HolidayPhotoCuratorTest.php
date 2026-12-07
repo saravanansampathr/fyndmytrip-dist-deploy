@@ -37,6 +37,8 @@ class HolidayPhotoCuratorTest extends TestCase
             'Nadi' => ['title' => 'Nadi, Fiji', 'coordinates' => [['lat' => -17.80, 'lon' => 177.42]], 'pageimage' => 'Nadi_bay.jpg'],
             // A hotel brand and an ordinary word have no map position: never used as places.
             'Novotel' => ['title' => 'Novotel', 'pageimage' => 'Novotel_lobby.jpg'],
+            // A region from the route may have no map position.
+            'Queensland' => ['title' => 'Queensland', 'pageimage' => 'Queensland_coast.jpg'],
             'Fiji' => ['title' => 'Fiji', 'coordinates' => [['lat' => -18.0, 'lon' => 178.0]], 'pageimage' => 'Fiji_flag.jpg'],
         ];
         $galleries = [
@@ -170,6 +172,12 @@ class HolidayPhotoCuratorTest extends TestCase
             $this->assertStringNotContainsString(md5('File:Novotel_lobby.jpg'), $u);
             $this->assertStringNotContainsString(md5('File:Fiji_flag.jpg'), $u);
         }
+
+        // A region named in the route counts without a map position; the same word in a name would not.
+        $this->assertSame('Queensland', $stock->article('Queensland', 'Australia', false)['title']);
+        $this->assertNull($stock->article('Queensland', 'Australia'));
+        $qld = new HolidayPackage(['name' => 'Magical Queensland', 'destination_country' => 'AU', 'route_summary' => 'Queensland (5N)']);
+        $this->assertCount(1, $stock->forPackage($qld, 4));
 
         // Kashmir: the far-away photo, the bird photo (by its category) and a photo that
         // neither names the place nor was taken near it are skipped.
