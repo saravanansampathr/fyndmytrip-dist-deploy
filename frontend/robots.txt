@@ -26,4 +26,4 @@ Disallow: /theme-preview
 Disallow: /reset-password
 Disallow: /forgot-password
 
-Sitemap: https://demo.fyndmytrip.in/sitemap.xml
+Sitemap: https://demo.fyndmytrip.com/sitemap.xml

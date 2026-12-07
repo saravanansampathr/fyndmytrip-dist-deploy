@@ -98,7 +98,7 @@ class NotificationService
             'brand_name' => $brand['brand_name'],
             'support_email' => $brand['support_email'],
             'support_phone' => $brand['support_phone'] ?? '',
-            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url', 'https://demo.fyndmytrip.in')), '/').'/my-trips',
+            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',
         ], $extra);
     }
 

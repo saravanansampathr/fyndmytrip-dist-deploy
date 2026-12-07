@@ -6,7 +6,7 @@ import { PREVIEW, previewApi } from './preview.js';
 const cfg = window.FMT_CONFIG || {};
 // The theme preview keeps its sample journey apart from a real session.
 const NS = PREVIEW ? 'fmtpv:' : 'fmt:';
-export const API_BASE = (cfg.apiBase || 'https://api-demo.fyndmytrip.in/api').replace(/\/$/, '');
+export const API_BASE = (cfg.apiBase || 'https://api.fyndmytrip.com/api').replace(/\/$/, '');
 
 const store = {
   get: (k) => { try { return JSON.parse(sessionStorage.getItem(NS + k)); } catch { return null; } },

@@ -102,8 +102,8 @@ class ResolveTenant
 
     protected function resolveTenantFromHost(Request $request): ?Tenant
     {
-        // The storefront (e.g. demo.fyndmytrip.in, or a White-Label Partner's
-        // own custom_domain) and the API (api-demo.fyndmytrip.in) are
+        // The storefront (e.g. fyndmytrip.com, or a White-Label Partner's
+        // own custom_domain) and the API (api.fyndmytrip.com) are
         // deliberately separate origins in this deployment — see
         // config/cors.php. That means $request->getHost() here is *always*
         // the API's own hostname, never the domain a shopper actually typed
@@ -131,6 +131,12 @@ class ResolveTenant
 
         if ($suffix && str_ends_with($host, $suffix)) {
             $subdomain = substr($host, 0, -strlen($suffix));
+
+            // FyndMyTrip's own hosts (www., demo., api. …) are the master
+            // site, not a partner that doesn't exist.
+            if (in_array($subdomain, Tenant::RESERVED_SUBDOMAINS, true)) {
+                return Tenant::query()->where('type', Tenant::TYPE_MASTER)->first();
+            }
 
             return Tenant::query()->where('subdomain', $subdomain)->first();
         }

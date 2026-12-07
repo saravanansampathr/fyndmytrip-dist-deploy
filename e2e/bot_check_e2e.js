@@ -19,9 +19,9 @@ async function open(browser, opts = {}) {
   await page.route(/challenges\.cloudflare\.com\/turnstile/, (r) => r.fulfill({ contentType: 'application/javascript', body: FAKE_TURNSTILE }));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'application/javascript', body: `window.FMT_CONFIG={apiBase:'${API}/api'}` }));
   await page.route(/fonts\.(googleapis|gstatic)\.com|picsum\.photos/, (r) => r.fulfill({ status: 200, body: '' }));
-  await page.route('https://api-demo.fyndmytrip.in/**', async (route) => {
+  await page.route('https://api-demo.fyndmytrip.com/**', async (route) => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers['host'];
-    try { const resp = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers }); await route.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
+    try { const resp = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
   });
   return { ctx, page, errors, calls };
 }
