@@ -240,12 +240,12 @@ async function run(browser, email, svc, opts = {}) {
     const { ctx, page, st } = await session(browser, 'customer@fyndmytrip.com');
     await page.goto(FE + '/packages/goa-beach-escape-north-south-goa'); await page.waitForLoadState('networkidle');
     await page.fill('main input[type=date]', new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10));
-    await page.fill('input[placeholder="Full name"]', 'Asha Rao');
-    await click(page, /Add traveler/); await page.locator('input[placeholder="Full name"]').nth(1).fill('Ravi Rao');
+    await page.fill('input[placeholder="First name"]', 'Asha'); await page.fill('input[placeholder="Last name"]', 'Rao');
+    await click(page, /Add travell?er/); await page.locator('input[placeholder="First name"]').nth(1).fill('Ravi'); await page.locator('input[placeholder="Last name"]').nth(1).fill('Rao');
     await page.waitForTimeout(800);
     const twoAdults = money(await page.locator('[data-testid=package-total]').innerText());
     // Goa has no infant tier: the baby must cost a fraction of an adult, not a full fare.
-    await click(page, /Add traveler/); await page.locator('input[placeholder="Full name"]').nth(2).fill('Baby Rao');
+    await click(page, /Add travell?er/); await page.locator('input[placeholder="First name"]').nth(2).fill('Baby'); await page.locator('input[placeholder="Last name"]').nth(2).fill('Rao');
     await page.locator('select').filter({ has: page.locator('option[value=infant]') }).nth(2).selectOption('infant');
     await page.waitForTimeout(1200);
     // Children and infants give a date of birth (checked on the travel date).
@@ -310,7 +310,7 @@ async function run(browser, email, svc, opts = {}) {
     const { ctx, page, st } = await session(browser, 'customer@fyndmytrip.com');
     await page.goto(FE + '/packages/kerala-backwaters-hills-kochi-munnar-alleppey'); await page.waitForLoadState('networkidle');
     await page.fill('main input[type=date]', new Date(Date.now() + 50 * 864e5).toISOString().slice(0, 10));
-    await page.fill('input[placeholder="Full name"]', 'Asha Rao');
+    await page.fill('input[placeholder="First name"]', 'Asha'); await page.fill('input[placeholder="Last name"]', 'Rao');
     await click(page, /^Request booking$/);
     await page.goto(FE + '/my-bookings'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
     const heldRow = page.locator('tbody tr').filter({ hasText: 'Kerala' }).filter({ has: page.getByRole('button', { name: 'Pay now', exact: true }) }).first();
