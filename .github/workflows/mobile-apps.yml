@@ -15,7 +15,7 @@ on:
     inputs:
       api_base:
         description: 'API the app talks to'
-        default: 'https://api-demo.fyndmytrip.in/api'
+        default: 'https://api-demo.fyndmytrip.com/api'
       storefront_host:
         description: 'White-label: partner website domain (empty = FyndMyTrip)'
         default: ''
@@ -33,7 +33,7 @@ on:
         default: ''
 
 env:
-  EXPO_PUBLIC_API_BASE: ${{ github.event.inputs.api_base || 'https://api-demo.fyndmytrip.in/api' }}
+  EXPO_PUBLIC_API_BASE: ${{ github.event.inputs.api_base || 'https://api-demo.fyndmytrip.com/api' }}
   EXPO_PUBLIC_STOREFRONT_HOST: ${{ github.event.inputs.storefront_host }}
   EXPO_PUBLIC_WEBSITE_URL: ${{ github.event.inputs.website_url }}
   APP_NAME: ${{ github.event.inputs.app_name }}

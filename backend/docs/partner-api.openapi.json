@@ -7,7 +7,7 @@
  },
  "servers": [
   {
-   "url": "https://api-demo.fyndmytrip.in/api/partner/v1"
+   "url": "https://api.fyndmytrip.com/api/partner/v1"
   }
  ],
  "components": {

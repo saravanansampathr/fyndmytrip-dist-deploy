@@ -49,7 +49,7 @@ class PlatformSettingsController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:191'],
             // Same 12-entry catalog WhiteLabelController offers every other
-            // tenant — the Master storefront (demo.fyndmytrip.in itself) had
+            // tenant — the Master storefront (fyndmytrip.com itself) had
             // no screen at all to pick one of these: WhiteLabelSettingsPage
             // only ever reaches tenants that show up as a row on the
             // Tenants page, and Master (the hierarchy root) never does —

@@ -1,6 +1,6 @@
 # FyndMyTrip mobile apps (Android and iOS)
 
-One app for customers (B2C) and partners (B2B), and one codebase for every white-label partner's own app. One codebase (Expo / React Native, TypeScript) builds both the Android and the iOS app. It talks to the same API as the website (`https://api-demo.fyndmytrip.in/api` by default) and books the same way as the storefront in `storefront/`.
+One app for customers (B2C) and partners (B2B), and one codebase for every white-label partner's own app. One codebase (Expo / React Native, TypeScript) builds both the Android and the iOS app. It talks to the same API as the website (`https://api-demo.fyndmytrip.com/api` by default) and books the same way as the storefront in `storefront/`.
 
 ## What the app does
 
