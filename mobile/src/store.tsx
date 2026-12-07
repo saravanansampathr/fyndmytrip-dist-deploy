@@ -4,6 +4,8 @@
 // before it wrote.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocales, getCalendars } from 'expo-localization';
 import { api, setToken, setUnauthorizedHandler, User } from './api';
 import { secure, prefs } from './storage';
@@ -43,6 +45,7 @@ const TOKEN = 'fmt_token', USER = 'fmt_user', CUR = 'fyndmytrip_currency';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const ins = useSafeAreaInsets();
   const [rawUser, setRawUser] = useState<User | null>(null);
   const [hasSession, setHasSession] = useState(false);
   const [brand, setBrand] = useState<Brand>({ name: APP_NAME });
@@ -120,7 +123,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppCtx.Provider value={value}>
       {children}
       {msg ? (
-        <Animated.View pointerEvents="none" style={[s.toast, { opacity: fade }]} accessibilityLiveRegion="polite">
+        <Animated.View pointerEvents="none" style={[s.toast, { top: ins.top + 10, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]} accessibilityLiveRegion="polite">
+          <Ionicons name="information-circle" size={18} color="#fff" />
           <Text style={s.toastText} testID="toast">{msg}</Text>
         </Animated.View>
       ) : null}
@@ -129,6 +133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 }
 
 const s = StyleSheet.create({
-  toast: { position: 'absolute', left: 16, right: 16, bottom: 96, backgroundColor: C.ink, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, zIndex: 1000 },
-  toastText: { color: '#fff', fontSize: 14, textAlign: 'center' },
+  // Messages drop in at the top, so they never cover a Pay or Continue bar.
+  toast: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.ink, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, zIndex: 1000, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  toastText: { color: '#fff', fontSize: 14, flex: 1, fontWeight: '600' },
 });

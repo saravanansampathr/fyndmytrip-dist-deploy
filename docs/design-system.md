@@ -76,6 +76,32 @@ background picks white or near-black by real WCAG contrast.
 7. **Phones first**: no page may scroll sideways at 390 px (checked in CI).
 8. **English only**, sentence case, plain words, no jargon in customer text.
 
+## Premium layer (December 2026)
+
+`tools/premium-ui/` (portal) runs last among the UI layers and gives every
+screen the same finish:
+
+- **Search box** (flights, hotels, buses, cabs, cruises, activities,
+  insurance, and the same box on results pages): each field is a white tile
+  with one small-caps caption and the value in big bold text; one large
+  rounded Search button, centred on desktop and full width on phones. Any
+  form whose submit button starts with "Search" or "Modify" gets this look,
+  so a new service's form follows it without extra work. On results pages
+  the box folds to a compact bar on desktop.
+- **Dates**: every date field shows "21 Dec 2026" (with the weekday in the
+  search box) instead of the browser's own format; the whole field opens the
+  calendar.
+- **Selects and inputs**: one height, 10 px radius, one chevron, one focus ring.
+- **Sliders**: route, hotel and deal rows scroll sideways with snap and
+  arrow buttons on desktop, swipe on phones.
+- **Header**: visitors also see My trips and 24/7 support next to Log in.
+
+The app (`mobile/`) uses the same ideas: gradient brand header
+(`grad()` in `src/theme.ts`, built from the brand colour so partner apps
+keep theirs), a search bar on Home, offer carousel with dots, photo holiday
+cards, route cards, an active-tab pill and messages that appear at the top
+so they never cover Pay or Continue.
+
 ## Emails
 
 Every message in Admin settings → Messages is sent as branded HTML plus the
