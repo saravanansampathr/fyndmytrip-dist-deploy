@@ -60,6 +60,8 @@ python3 "$ROOT/tools/otp-login/patch_otp_login.py" "$TMP/out"
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 # Holiday booking: traveller type/title/names/gender, phone country code, whole-rupee prices.
 python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
+# Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
+python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run

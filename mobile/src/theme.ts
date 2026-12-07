@@ -65,3 +65,13 @@ export const SVC_COLOR: Record<string, string> = {
   flight: '#2563eb', hotel: '#9333ea', bus: '#ea580c', cab: '#0d9488', holiday: '#db2777',
   cruise: '#0284c7', activity: '#65a30d', insurance: '#4f46e5', visa: '#ca8a04',
 };
+
+/** A diagonal gradient fill (solid colour first, for any renderer that
+ *  cannot paint CSS gradients). */
+export const grad = (from: string, to: string, angle = 135): ViewStyle => ({
+  backgroundColor: from,
+  backgroundImage: `linear-gradient(${angle}deg, ${from} 0%, ${to} 100%)`,
+} as ViewStyle);
+
+/** Soft photo shade so white text stays readable on any picture. */
+export const shadeBottom = { backgroundImage: 'linear-gradient(180deg, rgba(15,23,42,0) 35%, rgba(15,23,42,0.78) 100%)' } as ViewStyle;

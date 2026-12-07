@@ -124,6 +124,10 @@ def main():
     for u in old_sites:
         if host_of(u) != host_of(site) and (host_of(u), host_of(site)) not in pairs:
             pairs.append((host_of(u), host_of(site)))
+    # The original import's index.html names demo.fyndmytrip.in in a comment;
+    # a build whose sitemap is already on the target site would leave it.
+    if not host_of(site).endswith('fyndmytrip.in') and not any(o == 'demo.fyndmytrip.in' for o, _ in pairs):
+        pairs.append(('demo.fyndmytrip.in', host_of(site)))
 
     # The original build still names the old demo hosts in comments; a
     # fresh build can carry them even when its site is already .com.
