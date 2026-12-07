@@ -11,6 +11,7 @@
   <url><loc>https://demo.fyndmytrip.com/insurance</loc><lastmod>2026-12-07</lastmod><priority>0.9</priority></url>
   <url><loc>https://demo.fyndmytrip.com/visa</loc><lastmod>2026-12-07</lastmod><priority>0.9</priority></url>
   <url><loc>https://demo.fyndmytrip.com/partners</loc><lastmod>2026-12-07</lastmod><priority>0.9</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/agent-signup</loc><lastmod>2026-12-07</lastmod><priority>0.9</priority></url>
   <url><loc>https://demo.fyndmytrip.com/flights/delhi-to-mumbai-flights</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
   <url><loc>https://demo.fyndmytrip.com/flights/mumbai-to-bengaluru-flights</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
   <url><loc>https://demo.fyndmytrip.com/flights/chennai-to-bengaluru-flights</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
@@ -61,11 +62,11 @@
   <url><loc>https://demo.fyndmytrip.com/hotels/hotels-in-munnar</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
   <url><loc>https://demo.fyndmytrip.com/hotels/hotels-in-pondicherry</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
   <url><loc>https://demo.fyndmytrip.com/hotels/hotels-in-dubai</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/about-us</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/contact-us</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/privacy-policy</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/terms-and-conditions</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/refund-policy</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/cancellation-policy</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://demo.fyndmytrip.com/agent-signup</loc><lastmod>2026-12-07</lastmod><priority>0.7</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/about-us</loc><lastmod>2026-12-07</lastmod><priority>0.5</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/contact-us</loc><lastmod>2026-12-07</lastmod><priority>0.5</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/privacy-policy</loc><lastmod>2026-12-07</lastmod><priority>0.3</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/terms-and-conditions</loc><lastmod>2026-12-07</lastmod><priority>0.3</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/refund-policy</loc><lastmod>2026-12-07</lastmod><priority>0.3</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/cancellation-policy</loc><lastmod>2026-12-07</lastmod><priority>0.3</priority></url>
+  <url><loc>https://demo.fyndmytrip.com/disclaimer</loc><lastmod>2026-12-07</lastmod><priority>0.3</priority></url>
 </urlset>
