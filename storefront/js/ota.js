@@ -58,19 +58,30 @@ function meta(name, content) {
   if (!m) { m = document.createElement('meta'); m.name = name; document.head.appendChild(m); }
   m.content = content;
 }
+const SEO0 = (typeof window !== 'undefined' && window.FMT_SEO_PAGE) || null;
+const ROBOTS0 = typeof document !== 'undefined' ? document.head.querySelector('meta[name="robots"]')?.content || null : null;
+function prop(p, content) {
+  const m = document.head.querySelector(`meta[property="${p}"]`);
+  if (m && content) m.content = content;
+}
+// Page title and tags. The server writes the store home's tags (seo.php,
+// per site and brand); booking steps live behind '#' and share that address,
+// so they only change the tab title and never undo the server's robots rule.
 export function pageSeo(page, svc, brandName) {
   const b = String(brandName || 'Travel').replace(/\s*\((master|default)\)\s*$/i, '');
   const label = svc?.label || 'Travel';
   const titles = {
-    home: [`${b}: Book ${[...new Set([label, 'Flights', 'Hotels', 'Holidays'])].join(', ').replace(/, ([^,]*)$/, ' & $1')} Online`, `Search and book ${label.toLowerCase()} with ${b}. Clear prices with taxes included, secure payment and instant confirmation.`],
+    home: SEO0 && SEO0.title ? [SEO0.title, SEO0.description] : [`${b}: Book ${[...new Set([label, 'Flights', 'Hotels', 'Holidays'])].join(', ').replace(/, ([^,]*)$/, ' & $1')} Online`, `Search and book ${label.toLowerCase()} with ${b}. Clear prices with taxes included, secure payment and instant confirmation.`],
     results: [`${label} search results | ${b}`, `Compare ${label.toLowerCase()} options and prices, then book online with ${b}.`],
     details: [`${label} details | ${b}`, `See what is included, the cancellation policy and the full price before you book.`],
   };
   const [t, d] = titles[page] || [`${b}`, null];
   document.title = t;
   if (d) meta('description', d);
-  meta('robots', PRIVATE.includes(page) ? 'noindex, nofollow' : null);
-  if (page === 'home' && !document.getElementById('ota-ld')) {
+  prop('og:title', t); prop('og:description', d);
+  const tw = document.head.querySelector('meta[name="twitter:title"]'); if (tw) tw.content = t;
+  meta('robots', PRIVATE.includes(page) ? 'noindex, nofollow' : ROBOTS0);
+  if (page === 'home' && !document.head.querySelector('script[type="application/ld+json"]')) {
     const s = document.createElement('script');
     s.type = 'application/ld+json'; s.id = 'ota-ld';
     s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'TravelAgency', name: b, url: location.origin + location.pathname });
