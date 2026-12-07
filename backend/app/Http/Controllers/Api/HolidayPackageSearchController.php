@@ -183,7 +183,7 @@ class HolidayPackageSearchController extends Controller
         $lines[] = "{$package->duration_nights} nights / {$package->duration_days} days · ".ucfirst($package->package_type).
             ($package->category ? " · {$package->category}" : '').
             ($package->hotel_category ? " · {$package->hotel_category} hotels" : '');
-        $lines[] = "Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person (GST excluded)';
+        $lines[] = "Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person + taxes (GST'.($package->booking_scope === \App\Domains\Holiday\Models\HolidayPackage::SCOPE_INTERNATIONAL ? ' & TCS' : '').')';
         $lines[] = '';
         foreach (self::datedPriceLines($package) as $l) {
             $lines[] = $l;
@@ -418,6 +418,12 @@ class HolidayPackageSearchController extends Controller
             'cutoff_days' => $package->booking_cutoff_days,
         ]);
         $package->setAttribute('sell_price', $shownSell);
+        // Taxes added on top at checkout, shown next to the price ("+ 5% GST · + 2% TCS").
+        $taxSvc = app(\App\Domains\Settings\Services\TaxService::class);
+        $package->setAttribute('taxes', [
+            'gst_rate' => $taxSvc->holidayGstRate(),
+            'tcs_rate' => $package->booking_scope === \App\Domains\Holiday\Models\HolidayPackage::SCOPE_INTERNATIONAL ? $taxSvc->holidayTcsRate() : 0.0,
+        ]);
         if ($shownTiers !== null) {
             $package->setRelation('priceTiers', $shownTiers);
         }

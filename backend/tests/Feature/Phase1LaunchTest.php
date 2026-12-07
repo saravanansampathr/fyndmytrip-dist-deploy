@@ -128,9 +128,11 @@ class Phase1LaunchTest extends TestCase
         $inv2 = InvoiceDocument::query()->where('booking_id', $two->id)->firstOrFail();
         $this->assertSame("ABC{$fy}-000001", $inv1->number);
         $this->assertSame("ABC{$fy}-000002", $inv2->number);
+        // Holiday packages are billed "+ 5% GST" on the whole package: that GST is the invoice's tax.
         $this->assertSame(5.0, (float) $inv1->details['gst_rate']);
-        $markup = (float) $one->markup_amount;
-        $this->assertEqualsWithDelta($markup - $markup / 1.05, (float) $inv1->tax_amount, 0.02);
+        $this->assertEqualsWithDelta((float) $one->gross_amount * 0.05, (float) $inv1->tax_amount, 0.01);
+        $this->assertEqualsWithDelta((float) $one->metadata['package_gst_amount'], (float) $inv1->tax_amount, 0.001);
+        $this->assertEqualsWithDelta((float) $one->gross_amount * 1.05, (float) $one->total_amount, 0.01);
 
         $html = null;
         \Illuminate\Support\Facades\View::composer('pdf.invoice', function ($view) use (&$html) {
@@ -141,9 +143,17 @@ class Phase1LaunchTest extends TestCase
         });
         $this->get("/api/bookings/{$one->id}/invoice.pdf")->assertOk();
         $this->assertStringContainsString("ABC{$fy}-000001", (string) $html);
-        // A direct customer's invoice folds our fee and its GST into Base
-        // Fare (user's rule, 2026-11-11); the GST is still recorded above.
-        $this->assertStringNotContainsString('(2.5%)', (string) $html);
+        // The package GST is shown on the invoice (CGST + SGST 2.5% each in Tamil Nadu).
+        $this->assertStringContainsString('CGST (2.5%)', (string) $html);
+
+        // With package GST switched off, the GST is the one inside our margin (service rate).
+        app(SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false]]);
+        $three = $this->paidPackage($customer);
+        $inv3 = InvoiceDocument::query()->where('booking_id', $three->id)->firstOrFail();
+        $markup = (float) $three->markup_amount;
+        $this->assertEqualsWithDelta($markup - $markup / 1.05, (float) $inv3->tax_amount, 0.02);
+        $this->assertArrayNotHasKey('package_gst_amount', $three->metadata);
+        Sanctum::actingAs($admin, ['*']);
 
         Sanctum::actingAs($admin, ['*']);
         $csv = $this->get('/api/admin/gst-register?format=csv')->assertOk()->getContent();
@@ -181,13 +191,49 @@ class Phase1LaunchTest extends TestCase
 
         $booking = $this->paidPackage($customer, $slug, ['pan' => 'ABCDE1234F']);
         $tcs = (float) $booking->metadata['tcs_amount'];
-        $this->assertEqualsWithDelta((float) $booking->gross_amount * 0.05, $tcs, 0.02);
-        $this->assertEqualsWithDelta((float) $booking->gross_amount + $tcs, (float) $booking->total_amount, 0.02);
+        $gst = (float) $booking->metadata['package_gst_amount'];
+        $this->assertEqualsWithDelta((float) $booking->gross_amount * 0.05, $gst, 0.01);
+        // TCS is on the total including GST.
+        $this->assertEqualsWithDelta(((float) $booking->gross_amount + $gst) * 0.05, $tcs, 0.02);
+        $this->assertEqualsWithDelta((float) $booking->gross_amount + $gst + $tcs, (float) $booking->total_amount, 0.02);
         $this->assertEqualsWithDelta($tcs, (float) InvoiceDocument::query()->where('booking_id', $booking->id)->value('tcs_amount'), 0.01);
 
         // Without a PAN the higher rate applies.
         $noPan = $this->paidPackage($customer, $slug);
-        $this->assertEqualsWithDelta((float) $noPan->gross_amount * 0.20, (float) $noPan->metadata['tcs_amount'], 0.02);
+        $this->assertEqualsWithDelta((float) $noPan->gross_amount * 1.05 * 0.20, (float) $noPan->metadata['tcs_amount'], 0.02);
+    }
+
+    public function test_holiday_gst_and_tcs_are_added_on_top_and_shown_line_by_line(): void
+    {
+        $admin = $this->admin();
+        $this->seed(HolidaySamplePackageSeeder::class);
+        // Defaults: 5% GST on every package, flat 2% TCS on overseas ones (from 1 April 2026).
+        $intl = HolidayPackage::query()->withoutGlobalScopes()->where('booking_scope', HolidayPackage::SCOPE_INTERNATIONAL)->value('slug');
+        $home = HolidayPackage::query()->withoutGlobalScopes()->where('booking_scope', '!=', HolidayPackage::SCOPE_INTERNATIONAL)->value('slug');
+        $customer = $this->createUserForTenant($admin->tenant, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($customer, ['*']);
+
+        $this->getJson("/api/packages/{$intl}")->assertOk()->assertJsonPath('data.taxes.gst_rate', 5)->assertJsonPath('data.taxes.tcs_rate', 2);
+        $this->getJson("/api/packages/{$home}")->assertOk()->assertJsonPath('data.taxes.gst_rate', 5)->assertJsonPath('data.taxes.tcs_rate', 0);
+
+        $q = $this->postJson("/api/packages/{$intl}/quote", ['travelers' => [['occupancy_type' => 'adult_sharing']]])->assertOk()->json('data');
+        $price = (float) $q['price_amount'];
+        $this->assertEqualsWithDelta($price * 0.05, (float) $q['gst_amount'], 0.01);
+        $this->assertEqualsWithDelta(($price + (float) $q['gst_amount']) * 0.02, (float) $q['tcs_amount'], 0.01);
+        $this->assertEqualsWithDelta($price + (float) $q['gst_amount'] + (float) $q['tcs_amount'], (float) $q['total_amount'], 0.01);
+
+        $q2 = $this->postJson("/api/packages/{$home}/quote", ['travelers' => [['occupancy_type' => 'adult_sharing']]])->assertOk()->json('data');
+        $this->assertSame('0.00', $q2['tcs_amount']);
+        $this->assertEqualsWithDelta((float) $q2['price_amount'] * 1.05, (float) $q2['total_amount'], 0.01);
+
+        // The held booking charges exactly the quote, and its fare lines list GST and TCS.
+        $booking = $this->paidPackage($customer, $intl);
+        $this->assertEqualsWithDelta((float) $q['total_amount'], (float) $booking->total_amount, 0.01);
+        $labels = array_column(\App\Support\CustomerFare::rows($booking->fresh()), 'label');
+        $this->assertContains('CGST (2.5%)', $labels);
+        $this->assertContains('SGST (2.5%)', $labels);
+        $this->assertContains('TCS on overseas tour package (2%)', $labels);
+        $this->assertEqualsWithDelta((float) $booking->total_amount, array_sum(array_column(\App\Support\CustomerFare::rows($booking->fresh()), 'amount')), 0.02);
     }
 
     /* ---------- messages ---------- */
