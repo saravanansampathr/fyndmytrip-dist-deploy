@@ -65,4 +65,4 @@ Disallow: /wishlist
 Disallow: /*/checkout
 Disallow: /seo/
 
-Sitemap: https://demo.fyndmytrip.in/sitemap.xml
+Sitemap: https://demo.fyndmytrip.com/sitemap.xml

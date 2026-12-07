@@ -1,7 +1,7 @@
 {
- "api": "https://api-demo.fyndmytrip.in/api",
- "site": "https://demo.fyndmytrip.in",
- "host": "demo.fyndmytrip.in",
+ "api": "https://api-demo.fyndmytrip.com/api",
+ "site": "https://demo.fyndmytrip.com",
+ "host": "demo.fyndmytrip.com",
  "brand": "FyndMyTrip",
  "indexable": true,
  "modules": [

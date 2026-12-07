@@ -7,7 +7,7 @@ each white-label partner keeps its own colours, logo and name.
 
 | Surface | Source | How it is applied |
 |---|---|---|
-| Portal (demo.fyndmytrip.in, B2B, admin) | `tools/ota-ui/ota_ui.css`, `ota_ui.src.js`, `patch_ota_ui.py` | Spliced into the compiled bundle by `bash tools/build_portal.sh` (never edit `frontend/assets` by hand) |
+| Portal (demo.fyndmytrip.com, B2B, admin) | `tools/ota-ui/ota_ui.css`, `ota_ui.src.js`, `patch_ota_ui.py` | Spliced into the compiled bundle by `bash tools/build_portal.sh` (never edit `frontend/assets` by hand) |
 | White-label storefront (54 templates) | `storefront/css/storefront.css`, `storefront/js/recent.js`, `storefront/js/ui.js` (`applyTheme`) | Plain ES modules, no build step |
 | Emails | `backend/resources/views/emails/layout.blade.php`, `EmailRenderer.php` | Applied on send to the admin-edited plain text |
 

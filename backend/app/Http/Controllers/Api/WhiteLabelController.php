@@ -158,7 +158,7 @@ class WhiteLabelController extends Controller
                 'nullable', 'string', 'max:63', 'min:3',
                 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/',
                 'unique:tenants,subdomain,'.$tenant->id,
-                Rule::notIn(['www', 'api', 'admin', 'app', 'demo', 'whitelabel', 'mail', 'ftp']),
+                Rule::notIn(Tenant::RESERVED_SUBDOMAINS),
             ],
             'template_id' => ['nullable', 'integer', 'in:'.implode(',', $templateIds)],
             'logo_url' => ['nullable', 'string', 'max:500', 'url'],
@@ -295,7 +295,7 @@ class WhiteLabelController extends Controller
      * real DNS answering at that target hostname, so no custom domain
      * could ever actually verify. On shared cPanel hosting, a White-Label
      * Partner's domain has to be added as its own Alias/Addon Domain in
-     * cPanel (sharing demo.fyndmytrip.in's document root) *and* pointed at
+     * cPanel (sharing the main website's document root) *and* pointed at
      * this server's IP via a plain A record — there's no CNAME target that
      * makes sense here, so this checks the thing that actually has to be
      * true for the domain to work at all: does it resolve to this server.
@@ -350,7 +350,7 @@ class WhiteLabelController extends Controller
      * server itself (Apache/LiteSpeed on cPanel) to the address the current
      * request physically arrived on, so this needs no hardcoded IP and
      * keeps working if the box is ever migrated. Falls back to resolving
-     * this very request's own API hostname (api-demo.fyndmytrip.in) when
+     * this very request's own API hostname (e.g. api.fyndmytrip.com) when
      * SERVER_ADDR isn't populated (e.g. behind some proxy configurations) —
      * that hostname has to resolve to this same server by definition.
      */

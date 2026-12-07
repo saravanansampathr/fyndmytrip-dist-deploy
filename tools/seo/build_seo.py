@@ -17,7 +17,7 @@ by seo.php per site too; the files written here are only the fallback when
 PHP is not available (and what tools/domains/retarget.py reads).
 
 Usage: python3 tools/seo/build_seo.py <frontend_dir> [https://site.url]
-(default site: https://demo.fyndmytrip.in). Run after the bundle patches.
+(default site: https://demo.fyndmytrip.com). Run after the bundle patches.
 """
 import html
 import json
@@ -32,7 +32,7 @@ sys.path.insert(0, str(HERE))
 import seo_data as D  # noqa: E402
 
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else HERE.parents[1] / 'frontend')
-SITE = (sys.argv[2] if len(sys.argv) > 2 else 'https://demo.fyndmytrip.in').rstrip('/')
+SITE = (sys.argv[2] if len(sys.argv) > 2 else 'https://demo.fyndmytrip.com').rstrip('/')
 E = html.escape
 
 SECTION = {'flight': ('/flights', 'Flights'), 'bus': ('/buses', 'Bus tickets'), 'hotel': ('/hotels', 'Hotels')}

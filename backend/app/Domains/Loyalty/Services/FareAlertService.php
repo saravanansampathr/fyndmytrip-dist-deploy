@@ -62,7 +62,7 @@ class FareAlertService
         }
 
         $brand = TenantMailBranding::resolve($tenant);
-        $site = rtrim((string) ($tenant->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url', 'https://demo.fyndmytrip.in')), '/');
+        $site = rtrim((string) ($tenant->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/');
         app(NotificationService::class)->send('fare_drop', 'email', $alert->email, [
             'customer_name' => optional(\App\Models\User::query()->find($alert->user_id))->name ?: 'Traveller',
             'trip' => $alert->origin.' → '.$alert->destination,

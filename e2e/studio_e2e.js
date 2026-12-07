@@ -22,9 +22,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
 
 async function context(browser, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...opts });
-  await ctx.route('https://api-demo.fyndmytrip.in/**', async (route) => {
+  await ctx.route('https://api-demo.fyndmytrip.com/**', async (route) => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
-    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.in', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
+    try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch { await route.abort(); }
   });
   // The portal embeds the storefront from /store/ on the same host (as on demo).
   const feStore = new RegExp('^' + FE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/store/');

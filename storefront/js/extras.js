@@ -5,7 +5,7 @@
 // (Admin settings → Analytics & ads). Only IDs come from the API.
 (function () {
   var cfg = window.FMT_CONFIG || {};
-  var API = (cfg.apiBase || 'https://api-demo.fyndmytrip.in/api').replace(/\/$/, '');
+  var API = (cfg.apiBase || 'https://api.fyndmytrip.com/api').replace(/\/$/, '');
   var HDR = { Accept: 'application/json', 'X-Storefront-Host': cfg.storefrontHost || location.host };
   function get(path) { return fetch(API + path, { headers: HDR }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

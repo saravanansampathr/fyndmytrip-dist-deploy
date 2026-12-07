@@ -11,9 +11,9 @@ async function session(browser, email, password = 'password') {
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_|favicon/.test(m.text())) errors.push('console: ' + m.text()); });
-  await page.route('https://api-demo.fyndmytrip.in/**', async route => {
+  await page.route('https://api-demo.fyndmytrip.com/**', async route => {
     const req = route.request();
-    const url = req.url().replace('https://api-demo.fyndmytrip.in', API);
+    const url = req.url().replace('https://api-demo.fyndmytrip.com', API);
     const headers = { ...req.headers() }; delete headers['host'];
     try {
       const resp = await route.fetch({ url, headers });

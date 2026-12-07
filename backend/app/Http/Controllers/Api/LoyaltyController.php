@@ -116,7 +116,7 @@ class LoyaltyController extends Controller
         $enabled = (bool) $p;
         $c = $p['config'] ?? $this->loyalty->settings();
         $balance = $this->loyalty->balance($u);
-        $site = rtrim((string) ($u->tenant?->custom_domain ? 'https://'.$u->tenant->custom_domain : config('app.frontend_url', 'https://demo.fyndmytrip.in')), '/');
+        $site = rtrim((string) ($u->tenant?->custom_domain ? 'https://'.$u->tenant->custom_domain : config('app.frontend_url')), '/');
         $refOn = $enabled && ! empty($c['referral']['enabled']);
         $value = (float) ($c['point_value'] ?? 0);
         $rates = [];
