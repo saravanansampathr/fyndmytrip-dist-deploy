@@ -18,6 +18,14 @@
 .fpu-search .fsx-dates label,.fsx-cap{position:static!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important;display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ota-text-3);margin:0 0 2px;white-space:nowrap}
 .fpu-search .fsx-dates .grid>*+*{border-left:1px solid var(--ota-line);padding-left:12px}
 
+/* the search card floats over the bottom of the service banner: keep it on
+   top, also once results show and it shrinks to the "DEL → BOM · Modify" line */
+.ota-search-card{position:relative;z-index:2}
+
+/* phones: "Filters" button hidden while it would cover the search form */
+.fmt-filter-fab{transition:opacity .2s,transform .2s}
+html.fsx-fab-away .fmt-filter-fab{opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.9)}
+
 /* ---- "+ Add return" ---- */
 .fsx-addret-w{display:flex;flex-direction:column;min-width:0}
 .fsx-addret{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:center;min-height:48px;border-radius:8px;color:var(--ota-text-3)}

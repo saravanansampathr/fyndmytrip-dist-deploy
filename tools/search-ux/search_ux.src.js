@@ -130,9 +130,17 @@ function fsxSvcBar(){
  bar.style.top=hh+`px`;bar.classList.toggle(`is-on`,show);document.documentElement.classList.toggle(`fsx-bar-on`,show);
  bar.inert=!show}
 
-function fsxScan(){try{fsxBindDates();fsxDateTiles();fsxSvcBar();if(fsxCal&&!fsxCal.inp.isConnected)fsxClose()}catch(e){}}
+// phones: the floating "Filters" button steps aside while it would sit on
+// top of the search form (it covered the Search button)
+function fsxFab(){let fb=document.querySelector(`.fmt-filter-fab`);if(!fb)return;let d=document.documentElement;
+ if(d.classList.contains(`fmt-sheet-open`)){d.classList.remove(`fsx-fab-away`);return}
+ let b=fb.getBoundingClientRect();if(!b.height){return}
+ let hit=[...document.querySelectorAll(`form.fpu-search`)].some(f=>{let r=f.getBoundingClientRect();return r.height&&r.top<b.bottom+8&&r.bottom>b.top-8});
+ d.classList.toggle(`fsx-fab-away`,hit)}
+
+function fsxScan(){try{fsxBindDates();fsxDateTiles();fsxSvcBar();fsxFab();if(fsxCal&&!fsxCal.inp.isConnected)fsxClose()}catch(e){}}
 (function(){if(typeof window===`undefined`||window.__fsx)return;window.__fsx=1;
  let t=0,kick=()=>{if(t)return;t=requestAnimationFrame(()=>{t=0;fsxScan()})};
  let start=()=>{fsxDocEvents();fsxScan();new MutationObserver(kick).observe(document.body,{childList:!0,subtree:!0,attributes:!0,attributeFilter:[`class`]});
-  window.addEventListener(`scroll`,()=>fsxSvcBar(),{passive:!0});window.addEventListener(`resize`,kick);setInterval(fsxScan,800)};
+  window.addEventListener(`scroll`,()=>{fsxSvcBar();fsxFab()},{passive:!0});window.addEventListener(`resize`,kick);setInterval(fsxScan,800)};
  document.readyState===`loading`?document.addEventListener(`DOMContentLoaded`,start):start()})();

@@ -96,6 +96,21 @@ def patch_bundle(s):
     s = sub_once(s, "` bus`,c.offers.length===1?``:`es`,` ·`,` `,c.origin,` → `,c.destination,` · `,c.departure_date]",
                  "` bus`,c.offers.length===1?``:`es`,` ·`,` `,c.origin,` → `,c.destination,` · `,fmtPaxFmt(c.departure_date)]", 'bus results date')
 
+    # every results line: "11 Dec 2026" instead of 2026-12-11
+    for old, new, label in [
+        ("` cab`,l.offers.length===1?``:`s`,` ·`,` `,l.origin,` → `,l.destination,` · `,l.travel_date]",
+         "` cab`,l.offers.length===1?``:`s`,` ·`,` `,l.origin,` → `,l.destination,` · `,fmtPaxFmt(l.travel_date)]", 'cab results date'),
+        ("` ·`,` `,h.city,` · `,h.check_in_date,` → `,h.check_out_date,",
+         "` ·`,` `,h.city,` · `,fmtPaxFmt(h.check_in_date),` → `,fmtPaxFmt(h.check_out_date),", 'hotel results dates'),
+        ("` ·`,` `,l.destination,` · `,l.trip_start_date,` to `,l.trip_end_date,",
+         "` ·`,` `,l.destination,` · `,fmtPaxFmt(l.trip_start_date),` to `,fmtPaxFmt(l.trip_end_date),", 'insurance results dates'),
+        ("` ·`,` `,l.departure_port,` → `,l.arrival_port,` · `,l.sail_date]",
+         "` ·`,` `,l.departure_port,` → `,l.arrival_port,` · `,fmtPaxFmt(l.sail_date)]", 'cruise results date'),
+        ("` ·`,` `,s.city,` · `,s.activity_date]", "` ·`,` `,s.city,` · `,fmtPaxFmt(s.activity_date)]", 'activity results date'),
+        ("` →`,` `,oe.destination,` (`,oe.departure_date,`)`]", "` →`,` `,oe.destination,` (`,fmtPaxFmt(oe.departure_date),`)`]", 'flight leg date'),
+    ]:
+        s = sub_once(s, old, new, label)
+
     # ---- flights search page: "+ Add return" in one way
     old = ("i===`round_trip`&&(0,U.jsx)(Y,{id:`return_date`,label:`Return date`,type:`date`,value:f,min:u,onChange:e=>p(e.target.value)})")
     s = sub_once(s, old, '(' + old.replace('&&', '?', 1) + ':i===`one_way`?(0,U.jsx)(FmtAddReturn,{onClick:()=>a(`round_trip`)}):null)', 'flights add return')
