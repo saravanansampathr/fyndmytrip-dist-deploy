@@ -128,7 +128,7 @@ function fsxSvcBar(){
    return`<a href="${fsxEsc(a.getAttribute(`href`))}" data-to="${fsxEsc(a.getAttribute(`href`))}" class="fsx-sb${a.classList.contains(`is-on`)?` is-on`:``}"${a.classList.contains(`is-on`)?` aria-current="page"`:``}><span class="fsx-sb-ic">${ic?ic.innerHTML:``}</span><span>${fsxEsc(l?l.textContent:``)}</span></a>`}).join(``)+`</div>`}
  let r=src.getBoundingClientRect(),show=r.bottom<hh+4;
  bar.style.top=hh+`px`;bar.classList.toggle(`is-on`,show);document.documentElement.classList.toggle(`fsx-bar-on`,show);
- if(show)bar.setAttribute(`aria-hidden`,`false`);else bar.setAttribute(`aria-hidden`,`true`)}
+ bar.inert=!show}
 
 function fsxScan(){try{fsxBindDates();fsxDateTiles();fsxSvcBar();if(fsxCal&&!fsxCal.inp.isConnected)fsxClose()}catch(e){}}
 (function(){if(typeof window===`undefined`||window.__fsx)return;window.__fsx=1;
