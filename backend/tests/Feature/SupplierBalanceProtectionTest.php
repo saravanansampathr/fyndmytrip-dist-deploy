@@ -293,6 +293,9 @@ class SupplierBalanceProtectionTest extends TestCase
         $this->connect('MOCKAIR', ['flight'], MockFlightSupplierAdapter::class);
         $date = now()->addDays(10)->toDateString();
         $offer = $this->flightOffer($date);
+        // Pin the shipped defaults: a CI .env may lift the caps for its
+        // browser booking tour.
+        config(['security.hold_limits' => ['customer' => ['open' => 3, 'per_hour' => 10], 'business' => ['open' => 25, 'per_hour' => 120], 'guest_per_hour' => 6]]);
         $open = (int) config('security.hold_limits.customer.open');
 
         for ($i = 0; $i < $open; $i++) {

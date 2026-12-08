@@ -53,9 +53,6 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist --no-progress
           cp .env.example .env && php artisan key:generate --force
-          # The booking tour books ~25 trips in a few minutes with the same
-          # accounts, far past the real per-customer hold caps; lift them here.
-          printf '%s\n' HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 >> .env
 
       - name: Install browser test tools
         working-directory: e2e/ux
@@ -78,7 +75,9 @@ jobs:
         run: |
           mkdir -p "$RESULTS_DIR"
           e2e/reset_db.sh
-          (cd backend && CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL,http://127.0.0.1:8040,http://127.0.0.1:8050" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          # The booking tour books ~25 trips in minutes with the same accounts,
+          # far past the real per-customer hold caps; lift them for this server.
+          (cd backend && HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL,http://127.0.0.1:8040,http://127.0.0.1:8050" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
           nohup python3 e2e/spa_server.py frontend 8020 > /dev/null 2>&1 &
           nohup python3 e2e/spa_server.py storefront 8030 > /dev/null 2>&1 &
           sleep 4 && curl -sf "$API_URL/api/health" > /dev/null
