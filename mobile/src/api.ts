@@ -42,10 +42,19 @@ export async function api<T = any>(method: string, path: string, body?: Record<s
   if (body && method === 'GET') url = apiUrl(path, body);
   else if (body) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
   let res: Response;
-  try { res = await fetch(url, init); } catch { throw new ApiError(0, { message: 'No internet connection. Please check your network and try again.' }); }
+  // A failed fetch is not always the phone being offline: the server can be
+  // down or its secure certificate refused. Say so, so a server outage is not
+  // reported as the customer's network.
+  try { res = await fetch(url, init); } catch (e: any) {
+    if (__DEV__) console.warn('API unreachable', url, e?.message);
+    throw new ApiError(0, { message: "We couldn't reach our servers. Check your internet connection and try again. If you are online, our service may be briefly unavailable." });
+  }
   const text = await res.text();
   let json: any = null;
-  try { json = text ? JSON.parse(text) : null; } catch { json = { message: text.slice(0, 200) }; }
+  try { json = text ? JSON.parse(text) : null; } catch {
+    // An HTML page (a proxy or gateway error) instead of our JSON.
+    json = { message: res.status >= 500 || /^\s*</.test(text) ? 'Our service is briefly unavailable. Please try again in a few minutes.' : text.slice(0, 200) };
+  }
   // An expired session, or a guest session used outside its own booking.
   if (res.status === 401 && token) onUnauthorized?.();
   // The bot check (botPass.ts): show it once and try again.
