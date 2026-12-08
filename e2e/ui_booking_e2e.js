@@ -104,7 +104,7 @@ const flows = {
   async hotel(page, st) {
     await page.goto(FE + '/hotels'); await page.waitForLoadState('networkidle');
     await page.fill('#hotel-rooms', '2'); await page.fill('#hotel-guests', '2');
-    await click(page, /^Search hotels$/); await click(page, /^Select( room)?$/);
+    await click(page, /^Search hotels$/); await click(page, /^View rooms$/, { scope: 'a' }); await click(page, /^Book now$/);
     await contact(page);
     await page.fill('#guest-name-0', 'Asha Rao'); await page.fill('#guest-age-0', '34');
     await page.fill('#guest-name-1', 'Ravi Rao'); await page.fill('#guest-age-1', '36');

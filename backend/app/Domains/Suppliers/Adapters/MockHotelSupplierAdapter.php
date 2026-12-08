@@ -59,9 +59,105 @@ class MockHotelSupplierAdapter implements SupplierAdapterInterface
         ['Executive Suite', 'Breakfast & Dinner', 1.90],
     ];
 
+
+    /**
+     * Demo property content (fictional), sent with every rate the way real
+     * hotel APIs send theirs. Photos live in storage/app/public/hotel-media/
+     * demo/<code>/ (filled by `php artisan hotels:demo-photos`); until then
+     * the website draws artwork. See HotelContentService for the keys.
+     */
+    public const CONTENT = [
+        'SG' => ['property_type' => 'Luxury hotel', 'couple_friendly' => true,
+            'amenities' => ['wifi', 'ac', 'pool', 'parking', 'restaurant', 'bar', 'room_service', 'breakfast', 'cafe', 'spa', 'gym', 'front_desk', 'housekeeping', 'laundry', 'concierge', 'luggage', 'elevator', 'power_backup', 'doctor', 'airport_transfer', 'valet', 'business_centre', 'meeting_rooms', 'banquet', 'kids_club', 'kids_pool', 'cctv', 'fire_safety', 'security', 'wheelchair'],
+            'highlights' => ['Infinity pool with a poolside bar', 'Three restaurants incl. all-day dining', 'Full-service spa', 'Airport transfers on request'],
+            'description' => 'Sundram Grand is a five-star hotel in the heart of {city}, with an infinity pool, three restaurants, a full-service spa and large rooms with city or sea views. Ideal for families, couples and business travellers who want everything under one roof.',
+            'slots' => ['exterior', 'lobby', 'pool', 'room-deluxe', 'room-suite', 'restaurant', 'spa', 'bathroom', 'gym']],
+        'HI' => ['property_type' => 'Budget hotel', 'couple_friendly' => false,
+            'amenities' => ['wifi', 'ac', 'parking', 'front_desk', 'housekeeping', 'luggage', 'power_backup', 'cctv', 'fire_safety'],
+            'highlights' => ['Free parking', 'Easy highway access', 'Clean, simple rooms'],
+            'description' => 'Highway Inn is a simple, clean budget hotel on the main road into {city}, with free parking, air-conditioned rooms and a 24-hour front desk. A good-value stop for road trips and short stays.',
+            'slots' => ['exterior', 'lobby', 'room-standard', 'room-deluxe', 'restaurant', 'bathroom']],
+        'CR' => ['property_type' => 'Resort', 'couple_friendly' => true,
+            'amenities' => ['wifi', 'ac', 'pool', 'parking', 'restaurant', 'bar', 'room_service', 'breakfast', 'spa', 'yoga', 'front_desk', 'housekeeping', 'laundry', 'luggage', 'power_backup', 'doctor', 'airport_transfer', 'kids_pool', 'garden', 'beach_access', 'cctv', 'fire_safety', 'security'],
+            'highlights' => ['Beach access', 'Lagoon pool with kids pool', 'Sunset yoga deck', 'Garden cottages'],
+            'description' => 'Coastal Retreat Resort is a laid-back four-star resort near the coast at {city}, with a lagoon pool, landscaped gardens, a beach-shack restaurant and a sunset yoga deck. Rooms open onto the garden or the pool.',
+            'slots' => ['exterior', 'pool', 'room-deluxe', 'room-suite', 'restaurant', 'garden', 'bathroom']],
+        'VB' => ['property_type' => 'Business hotel', 'couple_friendly' => true,
+            'amenities' => ['wifi', 'ac', 'pool', 'parking', 'restaurant', 'bar', 'room_service', 'breakfast', 'cafe', 'gym', 'front_desk', 'housekeeping', 'laundry', 'luggage', 'elevator', 'power_backup', 'doctor', 'airport_transfer', 'business_centre', 'meeting_rooms', 'ev_charging', 'cctv', 'fire_safety', 'security', 'wheelchair'],
+            'highlights' => ['Business centre and meeting rooms', 'Rooftop pool', 'Fast Wi-Fi throughout', 'EV charging'],
+            'description' => 'Volante Business Suites is a modern four-star business hotel in {city}, with meeting rooms, a business centre, a rooftop pool, a 24-hour coffee shop and quiet rooms with a proper work desk.',
+            'slots' => ['exterior', 'lobby', 'room-deluxe', 'room-suite', 'pool', 'restaurant', 'gym', 'bathroom']],
+        'MH' => ['property_type' => 'Heritage hotel', 'couple_friendly' => true,
+            'amenities' => ['wifi', 'ac', 'pool', 'parking', 'restaurant', 'bar', 'room_service', 'breakfast', 'spa', 'gym', 'front_desk', 'housekeeping', 'laundry', 'concierge', 'luggage', 'elevator', 'power_backup', 'doctor', 'airport_transfer', 'valet', 'banquet', 'garden', 'cctv', 'fire_safety', 'security'],
+            'highlights' => ['Restored heritage building', 'Courtyard dining', 'Spa and heated pool', 'Banquets and weddings'],
+            'description' => 'MockHotel Palace is a five-star heritage hotel in {city}, set around courtyards and gardens, with a heated pool, spa, fine-dining restaurant and grand suites. Popular for weddings and special occasions.',
+            'slots' => ['exterior', 'lobby', 'room-suite', 'room-deluxe', 'pool', 'restaurant', 'garden', 'spa', 'bathroom']],
+        'SB' => ['property_type' => 'Hotel', 'couple_friendly' => true,
+            'amenities' => ['wifi', 'ac', 'parking', 'restaurant', 'room_service', 'breakfast', 'front_desk', 'housekeeping', 'laundry', 'luggage', 'elevator', 'power_backup', 'doctor', 'cctv', 'fire_safety'],
+            'highlights' => ['Near the railway station', 'In-house restaurant', 'Value rooms with breakfast'],
+            'description' => 'Speedline Budget Stay is a three-star hotel close to the station in {city}, with an in-house restaurant, room service and neat air-conditioned rooms. Great value for short city stays.',
+            'slots' => ['exterior', 'room-standard', 'room-deluxe', 'restaurant', 'bathroom']],
+    ];
+
+    /** Neighbourhoods for well-known cities (demo localities). */
+    private const LOCALITIES = [
+        'goa' => ['Calangute', 'Candolim', 'Baga', 'Panaji', 'Colva', 'Anjuna'],
+        'mumbai' => ['Andheri East', 'Juhu', 'Colaba', 'Bandra Kurla Complex', 'Powai', 'Lower Parel'],
+        'delhi' => ['Connaught Place', 'Aerocity', 'Karol Bagh', 'Paharganj', 'Saket', 'Nehru Place'],
+        'new delhi' => ['Connaught Place', 'Aerocity', 'Karol Bagh', 'Paharganj', 'Saket', 'Nehru Place'],
+        'bengaluru' => ['MG Road', 'Whitefield', 'Indiranagar', 'Koramangala', 'Hebbal', 'Electronic City'],
+        'bangalore' => ['MG Road', 'Whitefield', 'Indiranagar', 'Koramangala', 'Hebbal', 'Electronic City'],
+        'chennai' => ['T Nagar', 'Egmore', 'OMR', 'Guindy', 'Nungambakkam', 'Mylapore'],
+        'jaipur' => ['MI Road', 'C-Scheme', 'Amer Road', 'Bani Park', 'Malviya Nagar', 'Vaishali Nagar'],
+        'hyderabad' => ['Banjara Hills', 'HITEC City', 'Gachibowli', 'Begumpet', 'Jubilee Hills', 'Secunderabad'],
+        'kochi' => ['Fort Kochi', 'Marine Drive', 'Edappally', 'Kakkanad', 'MG Road', 'Vyttila'],
+        'manali' => ['Mall Road', 'Old Manali', 'Aleo', 'Log Huts Area', 'Hadimba Road', 'Prini'],
+        'udaipur' => ['Lake Pichola', 'Fateh Sagar', 'City Palace Road', 'Ambamata', 'Hiran Magri', 'Sukhadia Circle'],
+        'shimla' => ['Mall Road', 'The Ridge', 'Chotta Shimla', 'Kufri Road', 'Lakkar Bazaar', 'Sanjauli'],
+        'dubai' => ['Deira', 'Bur Dubai', 'Downtown Dubai', 'Dubai Marina', 'Jumeirah', 'Al Barsha'],
+        'singapore' => ['Marina Bay', 'Orchard Road', 'Little India', 'Chinatown', 'Sentosa', 'Bugis'],
+        'bangkok' => ['Sukhumvit', 'Silom', 'Siam', 'Khao San Road', 'Riverside', 'Pratunam'],
+    ];
+
     public function code(): string
     {
         return 'MOCKHOTEL';
+    }
+
+    /** Property content for one demo property in one city. */
+    public static function contentFor(string $code, string $city, int $index = 0): ?array
+    {
+        $c = self::CONTENT[$code] ?? null;
+        if (! $c) {
+            return null;
+        }
+        $list = self::LOCALITIES[mb_strtolower(trim($city))] ?? ['City centre', 'Near the railway station', 'Airport road', 'Old town', 'Business district', 'Lakeside'];
+        $locality = $list[abs(crc32($code.'|'.$city)) % count($list)];
+        $seed = abs(crc32($code.$city));
+        $c['locality'] = $locality;
+        $c['address'] = (10 + $seed % 180).', '.$locality.', '.$city;
+        $c['description'] = str_replace('{city}', $city, $c['description']);
+        $c['nearby'] = [
+            ['City centre', (1 + $seed % 6).'.'.($seed % 10).' km'],
+            ['Railway station', (2 + ($seed >> 3) % 9).' km'],
+            ['Airport', (8 + ($seed >> 5) % 30).' km'],
+        ];
+        $c['images'] = array_map(fn ($slot) => ['path' => 'hotel-media/demo/'.strtolower($code).'/'.$slot.'.jpg', 'category' => $slot], $c['slots']);
+        unset($c['slots']);
+
+        return $c;
+    }
+
+    /** Room photos for a room type at a demo property (only if synced). */
+    public static function roomContentFor(string $code, string $roomType): array
+    {
+        $grade = str_contains(strtolower($roomType), 'suite') ? 'suite' : (str_contains(strtolower($roomType), 'deluxe') ? 'deluxe' : 'standard');
+        $dir = 'hotel-media/demo/'.strtolower($code).'/';
+
+        return ['images' => [
+            ['path' => $dir.'room-'.$grade.'.jpg', 'category' => 'room-'.$grade],
+            ['path' => $dir.'bathroom.jpg', 'category' => 'bathroom'],
+        ]];
     }
 
     public function searchAvailability(SearchRequest $request, array $credentials): array
@@ -125,6 +221,8 @@ class MockHotelSupplierAdapter implements SupplierAdapterInterface
                     starRating: $starRating,
                     mealPlan: $mealPlan,
                     nights: $nights,
+                    hotelContent: self::contentFor($code, $city),
+                    roomContent: self::roomContentFor($code, $roomType),
                 );
             }
         }
@@ -256,6 +354,8 @@ class MockHotelSupplierAdapter implements SupplierAdapterInterface
                 starRating: $starRating,
                 mealPlan: $mealPlan,
                 nights: $nights,
+                hotelContent: self::contentFor($property[1], $city),
+                roomContent: self::roomContentFor($property[1], $roomType),
             );
         }
 
