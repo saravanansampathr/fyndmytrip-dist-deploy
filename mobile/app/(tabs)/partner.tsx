@@ -18,7 +18,8 @@ import { Button, Card, Empty, H2, Muted, SectionTitle, Segmented, Skeleton, Tag 
 import { TabHeader } from '../../src/components/Header';
 import { openSearch } from '../../src/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, SVC_COLOR, elevate, grad, shade } from '../../src/theme';
+import { C, elevate, grad, shade } from '../../src/theme';
+import { ServiceIcon } from '../../src/components/ServiceIcon';
 
 const RANGES: [string, string][] = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter']];
 
@@ -70,7 +71,7 @@ export default function Partner() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'].filter((k) => !services || services.includes(k)).map((k) => (
               <Pressable key={k} style={st.quick} onPress={() => openSearch(k)} testID={`quick-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label} for a customer`}>
-                <View style={[st.quickIc, { backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={SERVICES[k].icon as any} size={22} color={SVC_COLOR[k]} /></View>
+                <ServiceIcon svc={k} size={44} />
                 <Text style={{ fontSize: 12, color: C.ink, marginTop: 6, fontWeight: '600' }}>{SERVICES[k].label}</Text>
               </Pressable>
             ))}
@@ -105,7 +106,7 @@ export default function Partner() {
           <View style={[{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden' }, elevate(1)]}>
             {recent.map((r, i) => { const k = MODULE_TO_SVC[r.module] || 'flight'; return (
               <Pressable key={r.id} testID="partner-recent" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={({ pressed }) => [st.row, i > 0 && { borderTopWidth: 1, borderTopColor: C.hair }, pressed && { backgroundColor: C.hair }]}>
-                <View style={[st.quickIc, { width: 38, height: 38, backgroundColor: SVC_COLOR[k] + '18' }]}><Ionicons name={(SERVICES[k]?.icon || 'briefcase') as any} size={17} color={SVC_COLOR[k]} /></View>
+                <ServiceIcon svc={k} size={38} variant="soft" />
                 <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{r.summary}</Text><Muted>{r.booking_code} · {fmtDate(r.booking_date)}</Muted></View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={{ fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
               </Pressable>
