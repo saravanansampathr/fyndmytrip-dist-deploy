@@ -107,6 +107,7 @@ python3 e2e/spa_server.py mobile/dist-web 8040 &
 (cd mobile && node e2e/app_e2e.js)    # 11 journeys, screenshots in e2e/results (SHOT_SCALE=2 for sharper ones, ONLY=<name> runs one)
 (cd mobile && node e2e/store_screenshots.js)   # store screenshots into store/screenshots/
 (cd mobile && node e2e/filters_e2e.js)      # every Sort option and Filter really orders / narrows the results, all services
+(cd mobile && SHOTS=/tmp/sticky node e2e/sticky_header_e2e.js)   # Home and partner Dashboard keep their top bar while scrolling; service row follows (Android, small Android, iPhone)
 (cd mobile && OUT=/tmp/ui node e2e/screens_ui.js)   # phone screenshots of Home, sign-in, results, Sort and Filter sheets
 ```
 
