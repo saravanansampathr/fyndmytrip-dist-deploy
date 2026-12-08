@@ -132,9 +132,15 @@ def patch_bundle(s):
 
     # ---- logo: one wordmark everywhere (brand/), "FyndMyTrip" not "FyndMyTrip (Master)"
     # when it is copied or read out, bigger on desktop
-    s = sub_once(s, "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:n?.name||`FyndMyTrip`,className:t})}function Vf(){let{data:e}=Pf();return e?.name||`FyndMyTrip`}",
-                 "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:fmtCleanBN(n?.name)||`FyndMyTrip`,className:`fmt-logo `+(t||``),draggable:!1})}function Vf(){let{data:e}=Pf();return fmtCleanBN(e?.name)||`FyndMyTrip`}",
-                 'logo alt + brand name')
+    s = sub_once(s, "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:n?.name||`FyndMyTrip`,className:t})}function Vf(){",
+                 "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:fmtCleanBN(n?.name)||`FyndMyTrip`,className:`fmt-logo `+(t||``),draggable:!1})}function Vf(){",
+                 'logo alt')
+    # brand name: main returns the raw name; PR #49 already strips "(Master)" itself
+    if "function Vf(){let{data:e}=Pf();return e?.name||`FyndMyTrip`}" in s:
+        s = sub_once(s, "function Vf(){let{data:e}=Pf();return e?.name||`FyndMyTrip`}",
+                     "function Vf(){let{data:e}=Pf();return fmtCleanBN(e?.name)||`FyndMyTrip`}", 'brand name')
+    else:
+        assert 'function Vf(){let{data:e}=Pf();return String(e?.name||`FyndMyTrip`).replace(/\\s*\\((master|default)\\)' in s, 'brand name: unknown Vf'
     s = sub_once(s, "children:(0,U.jsx)(Bf,{className:`h-8 w-auto`}", "children:(0,U.jsx)(Bf,{className:`fmt-logo-head h-8 w-auto`}", 'header logo')
 
     # ---- insurance: end date not before the start date
