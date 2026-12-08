@@ -42,7 +42,7 @@ class MockHotelSupplierAdapter implements SupplierAdapterInterface
         ['Highway Inn', 'HI', 2, 0.55],
         ['Coastal Retreat Resort', 'CR', 4, 1.25],
         ['Volante Business Suites', 'VB', 4, 1.10],
-        ['MockHotel Palace', 'MH', 5, 1.80],
+        ['Rajmahal Heritage Palace', 'MH', 5, 1.80],
         ['Speedline Budget Stay', 'SB', 3, 0.75],
     ];
 
@@ -90,7 +90,7 @@ class MockHotelSupplierAdapter implements SupplierAdapterInterface
         'MH' => ['property_type' => 'Heritage hotel', 'couple_friendly' => true,
             'amenities' => ['wifi', 'ac', 'pool', 'parking', 'restaurant', 'bar', 'room_service', 'breakfast', 'spa', 'gym', 'front_desk', 'housekeeping', 'laundry', 'concierge', 'luggage', 'elevator', 'power_backup', 'doctor', 'airport_transfer', 'valet', 'banquet', 'garden', 'cctv', 'fire_safety', 'security'],
             'highlights' => ['Restored heritage building', 'Courtyard dining', 'Spa and heated pool', 'Banquets and weddings'],
-            'description' => 'MockHotel Palace is a five-star heritage hotel in {city}, set around courtyards and gardens, with a heated pool, spa, fine-dining restaurant and grand suites. Popular for weddings and special occasions.',
+            'description' => 'Rajmahal Heritage Palace is a five-star heritage hotel in {city}, set around courtyards and gardens, with a heated pool, spa, fine-dining restaurant and grand suites. Popular for weddings and special occasions.',
             'slots' => ['exterior', 'lobby', 'room-suite', 'room-deluxe', 'pool', 'restaurant', 'garden', 'spa', 'bathroom']],
         'SB' => ['property_type' => 'Hotel', 'couple_friendly' => true,
             'amenities' => ['wifi', 'ac', 'parking', 'restaurant', 'room_service', 'breakfast', 'front_desk', 'housekeeping', 'laundry', 'luggage', 'elevator', 'power_backup', 'doctor', 'cctv', 'fire_safety'],
