@@ -56,11 +56,11 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
 
     // hotels: search -> rich cards with a picture, landing makes way for results
     await go(page, '/hotels'); await btn(page, /^Search hotels$/); await page.waitForTimeout(800);
-    const hc = page.locator('[data-testid=fsp-hotel-card]');
-    check('hotels: rich result cards', await hc.count() > 0, await hc.count());
-    const hImg = await imagesOk(page, '[data-testid=fsp-hotel-card] img');
+    const hc = page.locator('[data-testid=fhx-card]');
+    check('hotels: rich result cards (one per hotel)', await hc.count() > 0, await hc.count());
+    const hImg = await imagesOk(page, '[data-testid=fhx-card] img');
     check('hotels: every card has a picture', hImg.n > 0 && hImg.bad.length === 0, JSON.stringify(hImg));
-    check('hotels: per-night and total price', /\/ night/.test(await hc.first().innerText()) && /taxes included/.test(await hc.first().innerText()));
+    check('hotels: per-night and total price', /\/ night/.test(await hc.first().innerText()) && /taxes incl/.test(await hc.first().innerText()));
     check('hotels: landing steps aside for results', await page.locator('[data-testid=fsp-landing]').count() === 0);
 
     // buses: search -> card head with times, points, seats left; seats still open
@@ -93,11 +93,9 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
     await go(page, '/packages'); await page.waitForTimeout(800);
     check('holidays: list choice remembered', await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-items.is-list').count() === 1);
     await page.locator('[data-testid=fsp-results-holiday] .fsp-rl-tog button').filter({ hasText: 'Grid' }).click();
+    // hotels: list by default, 3 / 4 columns on request (hotel_ux_e2e.js covers the rest)
     await go(page, '/hotels'); await btn(page, /^Search hotels$/); await page.waitForTimeout(800);
-    check('hotels: cards in a grid by default', await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-items.is-grid [data-testid=fsp-hotel-card]').count() > 0);
-    await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-tog button').filter({ hasText: 'List' }).click(); await page.waitForTimeout(300);
-    check('hotels: list view on request', await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-items.is-list [data-testid=fsp-hotel-card]').count() > 0);
-    await page.locator('[data-testid=fsp-results-hotel] .fsp-rl-tog button').filter({ hasText: 'Grid' }).click();
+    check('hotels: list view by default', await page.locator('.fhx-cards.is-list [data-testid=fhx-card]').count() > 0);
 
     // visa: country cards with estimated date, details with timeline + checklist, no promises
     await go(page, '/visa'); await page.waitForTimeout(800);

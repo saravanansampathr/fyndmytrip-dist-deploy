@@ -315,6 +315,23 @@ class HotelBookingController extends Controller
             }, $offers);
         }
 
+        // Property pages: one content block per hotel (photos, amenities,
+        // policies...) plus room details on each rate. Content travels once
+        // per property, not once per rate.
+        $content = app(\App\Domains\Hotels\Services\HotelContentService::class);
+        $properties = [];
+        $offers = array_map(function (array $offer) use ($content, $data, $guestCount, &$properties) {
+            $key = $content::key((string) ($offer['carrier_or_provider'] ?? ''), $data['city']);
+            if (! isset($properties[$key])) {
+                $properties[$key] = $content->property($offer, $data['city']);
+            }
+            $offer['property_key'] = $key;
+            $offer['room'] = $content->room($offer, $guestCount);
+            unset($offer['hotel_content'], $offer['room_content']);
+
+            return $offer;
+        }, $offers);
+
         return response()->json([
             'data' => [
                 'city' => $data['city'],
@@ -325,6 +342,7 @@ class HotelBookingController extends Controller
                 'guests' => $guestCount,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
+                'properties' => (object) $properties,
             ],
         ]);
     }
