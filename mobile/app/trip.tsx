@@ -1,7 +1,6 @@
 // One trip from My Trips: details, pay for a hold, documents, cancel.
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../src/api';
 import { MODULE_TO_SVC, SERVICES } from '../src/services';
@@ -10,7 +9,8 @@ import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText, statusTone } from '../src/status';
 import { Button, Card, Empty, H1, H2, Input, ListItem, Muted, Row, Tag } from '../src/components/ui';
-import { C, SVC_COLOR, elevate } from '../src/theme';
+import { C, elevate } from '../src/theme';
+import { ServiceIcon } from '../src/components/ServiceIcon';
 
 export default function Trip() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,7 +54,7 @@ export default function Trip() {
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: SVC_COLOR[svcKey] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={(svc?.icon || 'briefcase') as any} size={20} color={SVC_COLOR[svcKey]} /></View>
+          <ServiceIcon svc={svcKey} size={44} variant="soft" />
           <View style={{ flex: 1 }}><Muted>{svc?.label}</Muted><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
         </View>
         <H1>{r.summary}</H1>

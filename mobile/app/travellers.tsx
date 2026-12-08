@@ -11,8 +11,9 @@ import * as paxr from '../src/paxRules';
 import { flow, useApp } from '../src/store';
 import { money } from '../src/money';
 import { Button, Card, Choice, DateField, Empty, H2, Input, Muted, StickyBar, Steps, Trust } from '../src/components/ui';
-import { C, SVC_COLOR } from '../src/theme';
+import { C } from '../src/theme';
 import { PassportScan } from '../src/components/PassportScan';
+import { ServiceIcon } from '../src/components/ServiceIcon';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
@@ -74,7 +75,7 @@ export default function Travellers() {
       <Steps at={1} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
         <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: SVC_COLOR[svc.key] + '18', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={svc.icon as any} size={20} color={SVC_COLOR[svc.key]} /></View>
+          <ServiceIcon svc={svc.key} size={42} variant="soft" />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{svc.title(pick.offer)}</Text>
             <Muted numberOfLines={1}>{[svc.subtitle(pick.offer), pick.extra?.seats?.length ? `Seats ${pick.extra.seats.join(', ')}` : ''].filter(Boolean).join(' · ')}</Muted>

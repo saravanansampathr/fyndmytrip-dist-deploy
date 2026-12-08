@@ -17,7 +17,8 @@ import { loadInbox, offerTitle, seenIds } from '../../src/inbox';
 import { IconButton } from '../../src/components/Header';
 import { SectionTitle, Skeleton, Trust, airportCity } from '../../src/components/ui';
 import { C, SVC_COLOR, elevate, grad, shade, shadeBottom } from '../../src/theme';
-import { WHITE_LABEL } from '../../src/config';
+import { BrandLogo } from '../../src/components/BrandLogo';
+import { ServiceIcon } from '../../src/components/ServiceIcon';
 
 const OFFER_BG = [['#2563eb', '#1e3a8a'], ['#9333ea', '#4c1d95'], ['#0d9488', '#134e4a'], ['#e11d48', '#881337'], ['#f59e0b', '#9a3412'], ['#0284c7', '#0c4a6e']];
 
@@ -61,9 +62,7 @@ export default function Home() {
           <Ionicons pointerEvents="none" name="airplane" size={120} color="rgba(255,255,255,0.08)" style={{ position: 'absolute', right: 8, bottom: 30, transform: [{ rotate: '-18deg' }] }} />
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              {brand.logo_url ? <View style={st.logoPill}><Image source={{ uri: brand.logo_url }} style={{ width: 120, height: 28 }} resizeMode="contain" accessibilityLabel={brand.name} testID="brand-logo" /></View>
-                : WHITE_LABEL ? <Text style={st.brandName} testID="brand-name">{brand.name}</Text>
-                : <View style={st.logoPill}><Image source={require('../../assets/logo.png')} style={{ width: 120, height: 28 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>}
+              <BrandLogo surface="brand" height={28} />
             </View>
             <Pressable onPress={() => router.navigate('/account')} style={st.cur} accessibilityRole="button" accessibilityLabel={`Prices in ${currency}. Change currency`} testID="home-currency"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{currency}</Text></Pressable>
             <IconButton icon="notifications-outline" light label="Notifications" badge={unread} onPress={() => router.push('/notifications')} testID="home-bell" />
@@ -86,7 +85,7 @@ export default function Home() {
         <View style={st.grid} accessibilityRole="menu">
           {order.map((k) => (
             <Pressable key={k} testID={`svc-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} onPress={() => openSearch(k)} style={({ pressed }) => [st.tile, pressed && { opacity: 0.7 }]}>
-              <View style={[st.tileIc, grad(shade(SVC_COLOR[k], 0.86), shade(SVC_COLOR[k], 0.72), 160)]}><Ionicons name={SERVICES[k].icon as any} size={23} color={SVC_COLOR[k]} /></View>
+              <ServiceIcon svc={k} size={50} />
               <Text style={st.tileT} numberOfLines={1}>{SERVICES[k].label}</Text>
             </Pressable>
           ))}
@@ -99,7 +98,7 @@ export default function Home() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
               {recent.map((r, i) => { const d = describe(r); return (
                 <Pressable key={i} testID="recent-card" accessibilityRole="button" accessibilityLabel={`Search again: ${d.title}, ${d.sub}`} onPress={() => startSearch(r.svc, r.q)} style={[st.recent, elevate(1)]}>
-                  <View style={[st.recentIc, { backgroundColor: SVC_COLOR[r.svc] + '18' }]}><Ionicons name={SERVICES[r.svc].icon as any} size={16} color={SVC_COLOR[r.svc]} /></View>
+                  <ServiceIcon svc={r.svc} size={36} variant="soft" />
                   <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{d.title}</Text><Text style={{ fontSize: 12, color: C.muted }} numberOfLines={1}>{d.sub}</Text></View>
                 </Pressable>
               ); })}
@@ -137,7 +136,7 @@ export default function Home() {
                     flow.offers.holiday = pkgs; flow.query.holiday = { ...defaults(SERVICES.holiday) };
                     router.push({ pathname: '/details', params: { svc: 'holiday', id: p.slug } });
                   }}>
-                    {p.cover_image_url ? <Image source={{ uri: p.cover_image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, grad(shade(SVC_COLOR.holiday, 0.3), shade(SVC_COLOR.holiday, -0.4)), { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="umbrella" size={44} color="rgba(255,255,255,0.5)" /></View>}
+                    {p.cover_image_url ? <Image source={{ uri: p.cover_image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, grad(shade(SVC_COLOR.holiday, 0.3), shade(SVC_COLOR.holiday, -0.4)), { alignItems: 'center', justifyContent: 'center' }]}><ServiceIcon svc="holiday" variant="plain" size={46} color="rgba(255,255,255,0.55)" /></View>}
                     <View style={[StyleSheet.absoluteFill, shadeBottom]} />
                     <View style={st.pkgBadge}><Ionicons name="moon" size={10} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{p.duration_nights}N / {p.duration_days}D</Text></View>
                     <View style={st.pkgBody}>
@@ -177,8 +176,6 @@ export default function Home() {
 const st = StyleSheet.create({
   hero: { backgroundColor: C.primary, paddingHorizontal: 16, paddingBottom: 72, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.09)' },
-  logoPill: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
-  brandName: { fontSize: 22, fontWeight: '800', color: '#fff' },
   cur: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   greet: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 20, fontWeight: '600' },
   headline: { color: '#fff', fontSize: 27, fontWeight: '800', marginTop: 2, letterSpacing: -0.5, lineHeight: 33 },
