@@ -31,6 +31,13 @@ return [
         'offer_code' => 'Promotions: coupon code',
         'pay_url' => 'Payment pending: link to finish paying',
         'hold_expires' => 'Payment pending: when the held fare is released',
+        'cta_url' => 'Customer journeys: tracked link to the right page (the button)',
+        'company_name' => 'Customer journeys: the agent\'s company',
+        'coupon_line' => 'Customer journeys: "Use code X for 10% off" (or a line without a code)',
+        'coupon_code' => 'Customer journeys: the coupon code, if any',
+        'personal_note' => 'Customer journeys: the personal "can we help?" paragraph (AI or rules)',
+        'offers_list' => 'Customer journeys: live coupon codes and new holidays (digest)',
+        'site_url' => 'Customer journeys: the brand\'s website',
     ],
 
     'events' => [
@@ -168,6 +175,96 @@ return [
             'email' => [
                 'subject' => 'Price drop: {{item}} is now {{new_price}}',
                 'body' => "Hello {{customer_name}},\n\nGood news: {{item}} from your wishlist is now {{new_price}} (was {{old_price}}). You save {{saving}} per person.\n\nPrices change often. See it here: {{item_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        // Customer journeys (Admin → Customer journeys). The first line with
+        // a link becomes the button; keep "Label: {{cta_url}}" short.
+        'engage_welcome_customer' => [
+            'label' => 'Journey: welcome (traveller)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Welcome to {{brand_name}}, {{customer_name}}',
+                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! Your free account is ready.\n\nWith it you can book flights, hotels, buses, holidays and visas in one place, keep all your tickets in My Trips, pay from your wallet and get refunds straight back to it.\n\nStart exploring: {{cta_url}}\n\nTip: save your travellers once and checkout takes seconds next time.\n\nQuestions? Just reply to this email.\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_welcome_agent' => [
+            'label' => 'Journey: welcome (travel agent)',
+            'audience' => 'agent',
+            'email' => [
+                'subject' => 'Your {{brand_name}} partner account is ready',
+                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! The partner account for {{company_name}} is ready and you can sign in now.\n\nTo start booking, finish your business verification: upload your PAN and an ID proof (GST certificate if you have one). We usually check them within one working day.\n\nOpen my account: {{cta_url}}\n\nOnce verified you get live B2B fares, commission on every booking, a wallet for instant ticketing and your own markup.\n\nOur partner desk is here to help: {{support_email}} {{support_phone}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_services_customer' => [
+            'label' => 'Journey: our services and benefits (traveller)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Everything you can book with {{brand_name}}',
+                'body' => "Hello {{customer_name}},\n\nHere is what your {{brand_name}} account does for you:\n\nFlights: Domestic and international fares, seat and meal choice\nHotels: Stays worldwide with free-cancellation options\nHolidays: Ready packages and custom trips with one price\nBuses and cabs: Seat maps and doorstep pickups\nVisa and insurance: Apply and cover your trip online\n\nWhy book with us: secure payments, instant e-tickets, easy cancellations with refunds to your wallet, and real people when you need help.\n\nSee holiday ideas: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_services_agent' => [
+            'label' => 'Journey: our services and benefits (travel agent)',
+            'audience' => 'agent',
+            'email' => [
+                'subject' => 'How {{company_name}} earns more with {{brand_name}}',
+                'body' => "Hello {{customer_name}},\n\nA quick tour of your partner tools:\n\nFares: Live B2B fares on flights, hotels, buses, cabs and holidays\nCommission: Earned on every booking, with a monthly statement\nWallet: Top up once, ticket instantly, refunds come straight back\nYour markup: Add your own margin per service\nQuotes: Send branded quotations your clients can accept online\nWhite-label: Your own website and app under your brand\n\nGo to my dashboard: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_agent_verify' => [
+            'label' => 'Journey: finish business verification (agent)',
+            'audience' => 'agent',
+            'email' => [
+                'subject' => 'One step left to start booking, {{customer_name}}',
+                'body' => "Hello {{customer_name}},\n\nYour {{brand_name}} partner account for {{company_name}} is waiting for its documents. Upload your PAN and an ID proof and we will verify them, usually within one working day. Then you can book and earn commission right away.\n\nUpload documents: {{cta_url}}\n\nStuck on something? Reply to this email and we will help.\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_first_offer' => [
+            'label' => 'Journey: first-booking offer',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'A little something for your first trip, {{customer_name}}',
+                'body' => "Hello {{customer_name}},\n\nThanks for joining {{brand_name}}. {{coupon_line}}\n\nFind your fare: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_need_help' => [
+            'label' => 'Journey: not using it? facing a problem?',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Is anything stopping you, {{customer_name}}?',
+                'body' => "Hello {{customer_name}},\n\nWe noticed you have not made a booking with {{brand_name}} yet. Is anything getting in the way? A payment that did not go through, a fare you could not find, a question about cancellations?\n\nJust reply to this email and tell us. A real person from our team will get back to you, usually the same day.\n\nGet help: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_checkin' => [
+            'label' => 'Journey: can we help you book? (personal, AI)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Can we help you plan your next trip, {{customer_name}}?',
+                'body' => "Hello {{customer_name}},\n\n{{personal_note}}\n\nPlan my trip: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_win_back' => [
+            'label' => 'Journey: we miss you (win-back offer)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'We miss you, {{customer_name}}',
+                'body' => "Hello {{customer_name}},\n\nIt has been a while since your last visit to {{brand_name}}. {{coupon_line}}\n\nSee today's fares: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_digest' => [
+            'label' => 'Journey: deals digest',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'This week at {{brand_name}}: codes and new trips',
+                'body' => "Hello {{customer_name}},\n\nHere is what is new for you:\n\n{{offers_list}}\n\nSee all deals: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+            ],
+        ],
+        'engage_announcement' => [
+            'label' => 'Journey: announcement (new coupon, new service, offer)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => '{{offer_title}}',
+                'body' => "Hello {{customer_name}},\n\n{{offer_text}}\n\n{{coupon_line}}\n\n{{cta_label}}: {{cta_url}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
             ],
         ],
     ],

@@ -173,7 +173,7 @@ class HolidayPackageSearchController extends Controller
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
         $supportPhone = $tenant?->support_phone ?? '9841811880';
-        $brandName = $tenant?->legal_name ?? $tenant?->name ?? 'FyndMyTrip';
+        $brandName = \App\Support\TenantMailBranding::brandName($tenant);
 
         $lines = [];
         $lines[] = "Hi {$data['name']},";

@@ -12,6 +12,7 @@ Disallow: /ai-automation
 Disallow: /analytics
 Disallow: /bookings-desk
 Disallow: /buses/checkout
+Disallow: /business-verification
 Disallow: /cabs/checkout
 Disallow: /cancellation-policies
 Disallow: /card-fees
@@ -20,6 +21,7 @@ Disallow: /commission-rules
 Disallow: /corporate
 Disallow: /credit-management
 Disallow: /cruises/checkout
+Disallow: /customer-journeys
 Disallow: /dashboard
 Disallow: /flights/checkout
 Disallow: /gateway-settings

@@ -211,7 +211,7 @@ class HotelBookingController extends Controller
 
         $pdf = Pdf::loadView('pdf.hotel-voucher', [
             'booking' => $booking,
-            'brandName' => $tenant?->legal_name ?? $tenant?->name ?? 'FyndMyTrip',
+            'brandName' => \App\Support\TenantMailBranding::brandName($tenant),
             'logo' => \App\Support\PdfBranding::resolveLogo($tenant),
             'tenant' => $tenant,
             'socialLinks' => \App\Support\PdfBranding::socialLinks($tenant),

@@ -1,0 +1,16 @@
+/* Utility classes used by engagement.src.js that the compiled portal CSS does not have. */
+.bg-amber-100{background-color:#fef3c7}.bg-indigo-100{background-color:#e0e7ff}.bg-pink-100{background-color:#fce7f3}
+.bg-sky-50{background-color:#f0f9ff}.bg-teal-50\/60{background-color:rgb(240 253 250/.6)}.bg-white\/95{background-color:rgb(255 255 255/.95)}
+.border-sky-200{border-color:#bae6fd}
+.text-amber-900{color:#78350f}.text-emerald-900{color:#064e3b}.text-indigo-800{color:#3730a3}.text-pink-800{color:#9d174d}
+.text-red-900{color:#7f1d1d}.text-sky-700{color:#0369a1}.text-sky-900{color:#0c4a6e}.text-white\/75{color:rgb(255 255 255/.75)}
+.backdrop-blur{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.max-w-full{max-width:100%}.min-w-full{min-width:100%}
+@media (min-width:640px){.sm\:p-4{padding:1rem}.sm\:py-10{padding-top:2.5rem;padding-bottom:2.5rem}}
+@media (min-width:1024px){.lg\:grid-cols-\[1fr_340px\]{grid-template-columns:minmax(0,1fr) 340px}.lg\:grid-cols-\[1fr_380px\]{grid-template-columns:minmax(0,1fr) 380px}}
+.inset-y-0{top:0;bottom:0}.pr-16{padding-right:4rem}.hover\:text-brand-navy:hover{color:var(--color-brand-navy)}
+.fmt-eg-shade{background:linear-gradient(180deg,rgba(15,23,42,0) 20%,rgba(15,23,42,.55) 55%,rgba(15,23,42,.88) 100%)}
+.bg-white\/20{background-color:rgb(255 255 255/.2)}.bg-white\/50{background-color:rgb(255 255 255/.5)}.hover\:bg-white\/80:hover{background-color:rgb(255 255 255/.8)}
+.border-white\/70{border-color:rgb(255 255 255/.7)}.opacity-90{opacity:.9}.min-h-\[280px\]{min-height:280px}.tracking-\[0\.4em\]{letter-spacing:.4em}
+.disabled\:no-underline:disabled{text-decoration-line:none}.disabled\:text-slate-400:disabled{color:#94a3b8}
+@media (min-width:1024px){.lg\:grid-cols-\[1fr_440px\]{grid-template-columns:minmax(0,1fr) 440px}.lg\:min-h-\[560px\]{min-height:560px}}
