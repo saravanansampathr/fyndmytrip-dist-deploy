@@ -170,10 +170,12 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
   }
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage();
+    const sfErr = []; page.on('pageerror', e => sfErr.push(e.message)); page.on('console', m => m.type() === 'error' && sfErr.push(m.text()));
     for (const t of [1, 2, 3, 4, 5, 9, 10]) {
+      sfErr.length = 0;
       await page.goto(`${SF}/index.html?preview=1&template=${t}#/`); await page.waitForSelector('.svc-switch', { state: 'attached', timeout: 15000 }).catch(() => {}); await page.waitForTimeout(500);
       const vis = await page.evaluate(() => { const v = s => [...document.querySelectorAll(s)].some(n => n.getClientRects().length && getComputedStyle(n).display !== 'none'); return { nav: v('.hdr .svc-nav') || v('.hdr .svc-tabs'), sw: v('.svc-switch') }; });
-      check(`storefront template ${t}: one service menu on the search page`, vis.nav !== vis.sw, JSON.stringify(vis));
+      check(`storefront template ${t}: one service menu on the search page`, vis.nav !== vis.sw, vis.nav !== vis.sw ? '' : JSON.stringify({ ...vis, url: page.url(), body: (await page.evaluate(() => document.body.innerText)).slice(0, 200), errors: sfErr.slice(0, 3) }));
     }
     await ctx.close();
   }
