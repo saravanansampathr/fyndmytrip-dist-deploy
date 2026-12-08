@@ -1,9 +1,11 @@
 // Partner home for agents, sub-agents, white-label partners, API partners and
 // staff: wallet and credit, sales and commission, bookings to pay, quick book.
 // Full admin (markups, users, sub-agents, inventory sharing) stays in the
-// partner portal on the website.
+// partner portal on the website. The name bar stays fixed while the page
+// scrolls; it picks up the wallet balance once the wallet card has scrolled
+// away, and the quick-book services follow as a compact row under it.
 import React, { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +22,9 @@ import { openSearch } from '../../src/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, elevate, grad, shade } from '../../src/theme';
 import { ServiceIcon } from '../../src/components/ServiceIcon';
+import { ServiceStrip, useStickyAfter } from '../../src/components/StickyServices';
 
+const QUICK_SVC = ['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'];
 const RANGES: [string, string][] = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter']];
 
 export default function Partner() {
@@ -32,6 +36,12 @@ export default function Partner() {
   const [held, setHeld] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const ins = useSafeAreaInsets();
+  const [barH, setBarH] = useState(ins.top + 60);
+  const [heroEnd, setHeroEnd] = useState(120);
+  const [bodyY, setBodyY] = useState(0);
+  const [quickEnd, setQuickEnd] = useState(300);
+  const walletOn = useStickyAfter(heroEnd, 0);
+  const strip = useStickyAfter(bodyY + quickEnd);
 
   const load = useCallback(async (rg = range) => {
     if (!partner) return;
@@ -48,15 +58,24 @@ export default function Partner() {
   const t = sum?.totals;
 
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#fff" colors={[C.primary]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
-      <View style={[st.hero, grad(C.navy, shade(C.navy, -0.45), 150), { paddingTop: ins.top + 12 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={st.av}><Text style={{ color: C.navy, fontWeight: '800', fontSize: 18 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>{ROLE_LABEL[String(user.role)] || 'Partner'} · {brand.name}</Text>
-            <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }} testID="partner-name" numberOfLines={1}>{user.name}</Text>
-          </View>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <View style={[st.bar, { paddingTop: ins.top + 10 }]} onLayout={(e) => setBarH(e.nativeEvent.layout.height)} testID="partner-topbar">
+        <View style={st.av}><Text style={{ color: C.navy, fontWeight: '800', fontSize: 18 }}>{(user.name || '?').slice(0, 1).toUpperCase()}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }} numberOfLines={1}>{ROLE_LABEL[String(user.role)] || 'Partner'} · {brand.name}</Text>
+          <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }} testID="partner-name" numberOfLines={1}>{user.name}</Text>
         </View>
+        {wallet ? (
+          <Animated.View style={{ alignItems: 'flex-end', opacity: walletOn.shown }} accessibilityElementsHidden={!walletOn.on} importantForAccessibility={walletOn.on ? 'auto' : 'no-hide-descendants'} testID="partner-bar-wallet">
+            <Text style={st.kLbl}>Wallet</Text>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{money(wallet.balance)}</Text>
+          </Animated.View>
+        ) : null}
+      </View>
+      <ServiceStrip services={QUICK_SVC.filter((k) => !services || services.includes(k))} top={barH} show={strip} onPress={openSearch} testID="partner-sticky-services" idPrefix="sticky-quick" />
+    <Animated.ScrollView style={{ backgroundColor: C.bg }} onScroll={(e: any) => { walletOn.onScroll(e); strip.onScroll(e); }} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor="#fff" colors={[C.primary]} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <View pointerEvents="none" style={st.overscroll} />
+      <View style={[st.hero, grad(C.navy, shade(C.navy, -0.45), 180)]} onLayout={(e) => setHeroEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height - 40)}>
         <View style={st.walletBox}>
           <View style={{ flex: 1 }}><Text style={st.kLbl}>Wallet</Text><Text style={st.kVal} testID="partner-wallet">{wallet ? money(wallet.balance) : '—'}</Text></View>
           <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 12 }} />
@@ -65,11 +84,11 @@ export default function Partner() {
         {wallet ? <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 10 }}>Available to book {money(wallet.available_to_spend ?? wallet.balance)}{Number(wallet.credit_limit) ? ` · limit ${money(wallet.credit_limit)}` : ''}{wallet.credit_next_due_at ? ` · due ${fmtDate(wallet.credit_next_due_at)}` : ''}</Text> : null}
       </View>
 
-      <View style={{ paddingHorizontal: 16, marginTop: -28 }}>
-        <View style={[st.quickWrap, elevate(2)]}>
+      <View style={{ paddingHorizontal: 16, marginTop: -28 }} onLayout={(e) => setBodyY(e.nativeEvent.layout.y)}>
+        <View style={[st.quickWrap, elevate(2)]} onLayout={(e) => setQuickEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8, marginLeft: 4 }}>Book for a customer</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'].filter((k) => !services || services.includes(k)).map((k) => (
+            {QUICK_SVC.filter((k) => !services || services.includes(k)).map((k) => (
               <Pressable key={k} style={st.quick} onPress={() => openSearch(k)} testID={`quick-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label} for a customer`}>
                 <ServiceIcon svc={k} size={44} />
                 <Text style={{ fontSize: 12, color: C.ink, marginTop: 6, fontWeight: '600' }}>{SERVICES[k].label}</Text>
@@ -120,14 +139,17 @@ export default function Partner() {
           <Button kind="dark" title="Open partner portal" icon="open-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} />
         </Card>
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  hero: { backgroundColor: C.navy, paddingHorizontal: 16, paddingBottom: 44, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.navy, paddingHorizontal: 16, paddingBottom: 10, zIndex: 3 },
+  overscroll: { position: 'absolute', top: -800, left: 0, right: 0, height: 800, backgroundColor: C.navy },
+  hero: { backgroundColor: C.navy, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 44, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   av: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  walletBox: { flexDirection: 'row', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 14 },
+  walletBox: { flexDirection: 'row', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 14 },
   kLbl: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
   kVal: { color: '#fff', fontSize: 21, fontWeight: '800', marginTop: 2 },
   quickWrap: { backgroundColor: '#fff', borderRadius: 20, padding: 12 },
