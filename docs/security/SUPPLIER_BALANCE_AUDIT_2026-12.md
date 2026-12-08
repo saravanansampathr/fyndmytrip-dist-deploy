@@ -18,6 +18,7 @@ code and can send any request they like.
 | 6 | Get the auto-ticketing robot to ticket an unpaid or part-paid booking | Robot only checked "some payment exists" | Robot now tickets only when the full amount has been received |
 | 7 | Use test payment keys on the live site to "pay" for free | Possible if test keys were entered by mistake | Blocked. Live refuses test keys and records an alert |
 | 8 | Hold hundreds of seats or rooms to drain the balance or block stock | No limit | Customers: 3 open holds, 10 an hour. Agents: 25 open, 120 an hour. Visitors: 6 an hour. Staff are not limited |
+| 9a | Pick a bus "Last row" berth, which our seat map priced 15% below the supplier's fare | We paid the supplier more than the customer paid us | Last row is now priced the same as a Double Berth, never below the supplier's fare |
 | 9 | Read supplier error messages or logins from screens or replies | Supplier errors were shown in full | Travellers and agents see a plain message; details go to staff logs only. Saved logins never leave the server |
 
 Already safe before this review (checked again): wallet balances use row locks
