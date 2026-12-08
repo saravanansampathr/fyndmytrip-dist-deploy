@@ -62,6 +62,8 @@ python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
 python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
+# Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.
+python3 "$ROOT/tools/search-ux/patch_search_ux.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
