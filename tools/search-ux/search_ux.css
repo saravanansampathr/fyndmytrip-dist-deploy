@@ -2,6 +2,14 @@
    tokens so every white-label partner keeps its own colours. */
 
 /* ---- the Search button: text in the middle, one size ---- */
+/* clear on every service: deeper brand red so white text passes WCAG AA
+   (5:1 or better, was 3.7:1), a tight shadow instead of a blurry pink glow,
+   the same 52px+ height on phones and desktop, and a search icon */
+.fpu-search .fpu-cta{min-height:54px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--ota-primary) 85%,#000),var(--ota-primary-strong))!important;color:#fff!important;font-size:17px!important;font-weight:800!important;letter-spacing:.015em;text-shadow:0 1px 1px rgba(0,0,0,.18);box-shadow:0 2px 0 color-mix(in srgb,var(--ota-primary-strong) 70%,#000),0 8px 16px -8px rgba(15,23,42,.45)!important}
+.fpu-search .fpu-cta:hover{filter:brightness(1.07)}
+.fpu-search .fpu-cta:focus-visible{outline:3px solid color-mix(in srgb,var(--ota-primary) 45%,#fff);outline-offset:3px}
+.fpu-search .fpu-cta:not(:has(svg))::before{content:"";width:18px;height:18px;flex:0 0 18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+html.fpu-has-results .fpu-search .fpu-cta{min-height:46px!important;font-size:16px!important}
 .fpu-search .fpu-cta{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;line-height:1.2}
 .fpu-search>.fpu-cta{display:flex!important}
 
