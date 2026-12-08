@@ -24,7 +24,7 @@ class SendPaymentPendingReminders extends Command
             return self::SUCCESS;
         }
         $n = 0;
-        Booking::withoutTenantScope()->where('status', Booking::STATUS_HELD)
+        Booking::withoutTenantScope()->notImported()->where('status', Booking::STATUS_HELD)
             ->where('created_at', '<=', now()->subMinutes(intdiv($minutes, 2)))
             ->where('created_at', '>', now()->subMinutes($minutes - 5))
             ->with('createdBy')->orderBy('id')->chunkById(100, function ($rows) use ($notify, $minutes, &$n) {

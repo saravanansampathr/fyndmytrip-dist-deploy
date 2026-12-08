@@ -387,6 +387,7 @@ input:focus,select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .done-card.ok .done-ic{background:#d1fae5;color:#047857}
 .done-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .login{display:grid;gap:12px;margin:40px auto}
+.login-pane{display:grid;gap:12px}.login [hidden]{display:none!important}
 .gal-head{padding:32px 0 16px}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;padding-bottom:40px}
 .gal{display:block;text-decoration:none;background:var(--surface);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}

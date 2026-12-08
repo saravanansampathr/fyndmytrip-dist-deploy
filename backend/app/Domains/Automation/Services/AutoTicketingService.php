@@ -63,7 +63,7 @@ class AutoTicketingService
     /** Paid bookings the robot should look at now. */
     public function candidates(Carbon $now, int $stuckAfter): \Illuminate\Support\Collection
     {
-        $base = fn () => Booking::withoutTenantScope()->with(['tenant', 'createdBy'])
+        $base = fn () => Booking::withoutTenantScope()->notImported()->with(['tenant', 'createdBy'])
             ->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
             ->whereNotNull('supplier_booking_ref')
             ->where(fn ($q) => $q->whereNull('travel_date_start')->orWhere('travel_date_start', '>=', $now->toDateString()));
