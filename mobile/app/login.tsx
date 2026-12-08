@@ -1,6 +1,6 @@
 // Sign in (password or one-time code), create an account, or reset a forgotten password.
 import React, { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,9 +9,10 @@ import { api } from '../src/api';
 import * as WebBrowser from 'expo-web-browser';
 import { useApp } from '../src/store';
 import { isPartner, ROLE_LABEL } from '../src/roles';
-import { REPLACES_OLD_APP, WEBSITE_URL, WHITE_LABEL } from '../src/config';
+import { REPLACES_OLD_APP, WEBSITE_URL } from '../src/config';
 import { Button, Card, H2, Input, Muted, Segmented } from '../src/components/ui';
 import { C } from '../src/theme';
+import { BrandLogo } from '../src/components/BrandLogo';
 
 export default function Login() {
   const { mode: m0, who: w0 } = useLocalSearchParams<{ mode?: string; who?: string }>();
@@ -108,9 +109,7 @@ export default function Login() {
         <View style={{ backgroundColor: P ? C.navy : C.primary, paddingTop: ins.top + 10, paddingHorizontal: 16, paddingBottom: 56, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              {brand.logo_url ? <View style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}><Image source={{ uri: brand.logo_url }} style={{ width: 110, height: 26 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>
-                : WHITE_LABEL ? <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{brand.name}</Text>
-                : <View style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}><Image source={require('../assets/logo.png')} style={{ width: 110, height: 26 }} resizeMode="contain" accessibilityLabel={brand.name} /></View>}
+              <BrandLogo surface={P ? 'dark' : 'brand'} height={26} />
             </View>
             <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} testID="login-close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color="#fff" /></Pressable>
           </View>

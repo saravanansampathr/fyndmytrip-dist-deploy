@@ -42,7 +42,7 @@ A white-label partner's own app is this same code built with their settings (`ap
 | `APP_PRIMARY_COLOR` | `#0055aa` |
 | `APP_ICON` | `./branding/acme/icon.png` (1024×1024) |
 
-The app then shows the partner's logo (or name) and never FyndMyTrip's. On GitHub, **Actions → Mobile apps → Run workflow** takes the same fields and produces that partner's APK. For their store listing, build with EAS under their own (or your) Google Play / Apple accounts.
+The app then shows the partner's logo (or name) and never FyndMyTrip's. The logo sits straight on the coloured header with no white box: upload it as a transparent PNG (or WebP/SVG) and the app paints it white on the brand-colour and dark headers; a JPEG can't be transparent, so on those headers the partner's name is shown in white instead (src/components/BrandLogo.tsx). FyndMyTrip's own app ships three transparent versions of its logo in assets/ (logo-color, logo-white, logo-ondark). On GitHub, **Actions → Mobile apps → Run workflow** takes the same fields and produces that partner's APK. For their store listing, build with EAS under their own (or your) Google Play / Apple accounts.
 
 API partners integrate through the API; their staff can still sign in to the app as partners to see bookings and wallet.
 
@@ -106,6 +106,8 @@ mkdir -p mobile/e2e/results && e2e/reset_db.sh
 python3 e2e/spa_server.py mobile/dist-web 8040 &
 (cd mobile && node e2e/app_e2e.js)    # 11 journeys, screenshots in e2e/results (SHOT_SCALE=2 for sharper ones, ONLY=<name> runs one)
 (cd mobile && node e2e/store_screenshots.js)   # store screenshots into store/screenshots/
+(cd mobile && node e2e/filters_e2e.js)      # every Sort option and Filter really orders / narrows the results, all services
+(cd mobile && OUT=/tmp/ui node e2e/screens_ui.js)   # phone screenshots of Home, sign-in, results, Sort and Filter sheets
 ```
 
 The 11 journeys: guest flight (airport sheet, calendar, travellers sheet, sort and filter sheets, date strip, promo code, UPI, recent search), guest bus with seats, cab needs an account, customer hotel by wallet then cancel (wallet statement and notifications), holiday pay later, offers tab, currency to USD, sign in / account / sign out, partner books for a customer from wallet, customer has no Dashboard tab, services follow the account.
