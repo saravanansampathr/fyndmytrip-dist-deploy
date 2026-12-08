@@ -129,7 +129,7 @@ Route::middleware('tenant')->group(function () {
     // payment page you may ask book as guest or login and book" — see
     // FlightBookingController::guestHold()'s docblock. Mirrors
     // /packages/{slug}/guest-bookings above.
-    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
+    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);
 
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
@@ -139,7 +139,7 @@ Route::middleware('tenant')->group(function () {
     Route::post('/hotels/search', [HotelBookingController::class, 'search'])->middleware(['throttle:search', 'captcha', \App\Http\Middleware\RecordSearchActivity::class.':hotel']);
     // Guest checkout — see HotelBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
-    Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
+    Route::post('/hotels/guest-bookings', [HotelBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);
 
     // Public storefront's bus search + inline seat map — same convention as
     // /flights/* and /hotels/* above (see BusBookingController::search()'s
@@ -149,7 +149,7 @@ Route::middleware('tenant')->group(function () {
     Route::post('/bus/seatmap', [BusBookingController::class, 'seatMap'])->middleware(['throttle:search', 'captcha']);
     // Guest checkout — see BusBookingController::guestHold()'s docblock.
     // Mirrors /flights/guest-bookings above.
-    Route::post('/bus/guest-bookings', [BusBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha']);
+    Route::post('/bus/guest-bookings', [BusBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);
 
     // Cabs/Insurance/Cruises/Activities search — made guest-accessible for
     // the same reason Flights/Hotels/Buses already are: the storefront
@@ -543,7 +543,7 @@ Route::middleware('tenant')->group(function () {
         // /flights/search itself is now registered publicly, above, outside
         // this auth:sanctum group — see that route's comment.
         Route::get('/flights/ancillary-catalog', [FlightBookingController::class, 'ancillaryCatalog']);
-        Route::post('/flights/bookings', [FlightBookingController::class, 'hold']);
+        Route::post('/flights/bookings', [FlightBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/flights/bookings/{booking}', [FlightBookingController::class, 'show']);
         Route::get('/flights/bookings/{booking}/ticket.pdf', [FlightBookingController::class, 'ticketPdf']);
         Route::get('/flights/bookings/{booking}/seatmap', [FlightBookingController::class, 'seatMap']);
@@ -640,7 +640,7 @@ Route::middleware('tenant')->group(function () {
         // search()/seatMap() are now public — see the guest-accessible
         // /bus/search and /bus/seatmap routes above, alongside
         // /flights/search.
-        Route::post('/bus/bookings', [BusBookingController::class, 'hold']);
+        Route::post('/bus/bookings', [BusBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/bus/bookings/{booking}', [BusBookingController::class, 'show']);
         Route::post('/bus/bookings/{booking}/confirm', [BusBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/bus/bookings/{booking}/pay', [BusBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -649,7 +649,7 @@ Route::middleware('tenant')->group(function () {
         // the /bus/* endpoints above (see HotelBookingController). search()
         // is now public — see the guest-accessible /hotels/search route
         // above, alongside /flights/search.
-        Route::post('/hotels/bookings', [HotelBookingController::class, 'hold']);
+        Route::post('/hotels/bookings', [HotelBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/hotels/bookings/{booking}', [HotelBookingController::class, 'show']);
         Route::post('/hotels/bookings/{booking}/confirm', [HotelBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/hotels/bookings/{booking}/pay', [HotelBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -660,7 +660,7 @@ Route::middleware('tenant')->group(function () {
         // Cab — it never had one, unlike Bus/Hotel. search() is now public
         // — see the guest-accessible /cabs/search route above, alongside
         // /flights/search.
-        Route::post('/cabs/bookings', [CabBookingController::class, 'hold']);
+        Route::post('/cabs/bookings', [CabBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/cabs/bookings/{booking}', [CabBookingController::class, 'show']);
         Route::post('/cabs/bookings/{booking}/confirm', [CabBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/cabs/bookings/{booking}/pay', [CabBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -672,7 +672,7 @@ Route::middleware('tenant')->group(function () {
         // for Insurance — it never had one, unlike Bus/Hotel. search() is
         // now public — see the guest-accessible /insurance/search route
         // above, alongside /flights/search.
-        Route::post('/insurance/bookings', [InsuranceBookingController::class, 'hold']);
+        Route::post('/insurance/bookings', [InsuranceBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/insurance/bookings/{booking}', [InsuranceBookingController::class, 'show']);
         Route::post('/insurance/bookings/{booking}/confirm', [InsuranceBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/insurance/bookings/{booking}/pay', [InsuranceBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -685,7 +685,7 @@ Route::middleware('tenant')->group(function () {
         // unlike Bus/Hotel. search() is now public — see the
         // guest-accessible /cruises/search route above, alongside
         // /flights/search.
-        Route::post('/cruises/bookings', [CruiseBookingController::class, 'hold']);
+        Route::post('/cruises/bookings', [CruiseBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/cruises/bookings/{booking}', [CruiseBookingController::class, 'show']);
         Route::post('/cruises/bookings/{booking}/confirm', [CruiseBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/cruises/bookings/{booking}/pay', [CruiseBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -699,7 +699,7 @@ Route::middleware('tenant')->group(function () {
         // inventory" management already. search() is now public — see the
         // guest-accessible /activities/search route above, alongside
         // /flights/search.
-        Route::post('/activities/bookings', [ActivityBookingController::class, 'hold']);
+        Route::post('/activities/bookings', [ActivityBookingController::class, 'hold'])->middleware('hold.limit');
         Route::get('/activities/bookings/{booking}', [ActivityBookingController::class, 'show']);
         Route::post('/activities/bookings/{booking}/confirm', [ActivityBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/activities/bookings/{booking}/pay', [ActivityBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
@@ -753,7 +753,7 @@ Route::prefix('partner/v1')->group(function () {
         foreach (\App\Http\Controllers\Api\PartnerApiController::MODULES as $service => [$module]) {
             Route::middleware("partner.api:{$module}")->group(function () use ($service) {
                 Route::post("/{$service}/search", [\App\Http\Controllers\Api\PartnerApiController::class, 'search'])->defaults('service', $service);
-                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service);
+                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service)->middleware('hold.limit');
                 Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware('booking.lock');
             });
         }

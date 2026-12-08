@@ -99,6 +99,22 @@ class PaymentGatewayService
      * from the gateway's server-to-server callback. See
      * FlightBookingController::payGateway().
      */
+    /**
+     * Test-mode gateway keys (rzp_test_..., sk_test_...) accept fake cards.
+     * On the live server they must never confirm a booking, or a test card
+     * would issue real tickets from our prepaid supplier balance. Allowed
+     * only where simulated payments are (demo, local).
+     */
+    public static function assertLiveKeysAllowed(GatewayClient $client, \App\Domains\Payments\Models\PaymentGatewayConfig $config, PaymentTransaction $transaction): void
+    {
+        if ($client->isLive($config) || config('security.allow_simulated_payments') || ! app()->isProduction()) {
+            return;
+        }
+        \App\Support\Security\SecurityEvents::record('test_keys_blocked', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);
+
+        throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Online payment is not available right now. Please try again later or contact support.');
+    }
+
     public function settle(PaymentTransaction $transaction, Tenant $tenant, string $method, ?string $chargeCurrency = null): PaymentTransaction
     {
         // Never settle the same payment twice (double click, replayed request).
@@ -133,6 +149,7 @@ class PaymentGatewayService
             if (! $transaction->gateway_order_id) {
                 throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('Please complete the payment on the payment page first.');
             }
+            self::assertLiveKeysAllowed($client, $config, $transaction);
             $paymentId = $client->verify($config, $transaction, request()->all());
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_SUCCESS,
@@ -210,6 +227,7 @@ class PaymentGatewayService
             return ['mode' => 'simulated', 'gateway' => $gateway] + $this->priceInfo($transaction, $currency, $cardFee);
         }
 
+        self::assertLiveKeysAllowed($client, $config, $transaction);
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
         // Razorpay India accounts take INR unless international payments
         // are enabled; Stripe takes the customer's currency.
