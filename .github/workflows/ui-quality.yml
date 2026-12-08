@@ -53,6 +53,9 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist --no-progress
           cp .env.example .env && php artisan key:generate --force
+          # The booking tour books ~25 trips in a few minutes with the same
+          # accounts, far past the real per-customer hold caps; lift them here.
+          printf '%s\n' HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 >> .env
 
       - name: Install browser test tools
         working-directory: e2e/ux
