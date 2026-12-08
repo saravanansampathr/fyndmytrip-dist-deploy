@@ -399,8 +399,11 @@ class MarginCommissionMatrixTest extends TestCase
         $this->record('tds', 'TDS 2% once the year passes the threshold; reversed commission excluded', ['tds' => '4.00', 'paid' => '96.00']);
 
         // An agency without PAN pays the higher rate.
+        // (A hotel, not a bus: commission is capped at the booking's own
+        // markup, and a cheap mock bus fare's 10% markup can fall below the
+        // flat 100, which made this date-dependent.)
         $this->tenants['agent']->update(['pan' => null]);
-        $fourth = $this->payInFull($this->searchAndHold('bus', $agent)['booking']);
+        $fourth = $this->payInFull($this->searchAndHold('hotel', $agent)['booking']);
         $this->assertSame('20.00', (string) CommissionCredit::query()->where('booking_id', $fourth->id)->value('tds_amount'));
         $this->record('tds', 'TDS 20% without PAN', ['tds' => '20.00']);
 
