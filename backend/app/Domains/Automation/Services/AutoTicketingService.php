@@ -69,9 +69,11 @@ class AutoTicketingService
             ->where(fn ($q) => $q->whereNull('travel_date_start')->orWhere('travel_date_start', '>=', $now->toDateString()));
 
         $failed = $base()->where('status', Booking::STATUS_FAILED)->where('updated_at', '>=', $now->copy()->subDays(3))
-            ->limit(100)->get()->filter(fn ($b) => BookingLifecycle::wasPaid($b));
+            ->limit(100)->get()->filter(fn ($b) => BookingLifecycle::wasPaid($b) && BookingLifecycle::paidInFull($b));
+        // Only bookings whose money really arrived: a booking that reached
+        // 'confirmed' any other way is never sent to the supplier by the robot.
         $stuck = $base()->where('status', Booking::STATUS_CONFIRMED)->where('updated_at', '<=', $now->copy()->subMinutes($stuckAfter))
-            ->limit(100)->get();
+            ->limit(100)->get()->filter(fn ($b) => BookingLifecycle::wasPaid($b) && BookingLifecycle::paidInFull($b));
 
         return $failed->concat($stuck)->filter(function (Booking $b) {
             $state = ($b->metadata ?? [])['auto_ticketing']['state'] ?? null;

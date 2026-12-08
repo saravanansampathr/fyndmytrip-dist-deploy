@@ -26,6 +26,15 @@ return [
 
     // How long a second payment/confirm request for the same booking waits
     // for the first to finish before getting "already being processed".
+    // Supplier holds (PNRs) are limited per login and per address: a flood
+    // of fake holds blocks seats and airlines charge agencies for churned
+    // PNRs. 'open' = unpaid holds at the same time; 'per_hour' = new holds.
+    'hold_limits' => [
+        'customer' => ['open' => (int) env('HOLD_LIMIT_CUSTOMER_OPEN', 3), 'per_hour' => (int) env('HOLD_LIMIT_CUSTOMER_HOUR', 10)],
+        'business' => ['open' => (int) env('HOLD_LIMIT_BUSINESS_OPEN', 25), 'per_hour' => (int) env('HOLD_LIMIT_BUSINESS_HOUR', 120)],
+        'guest_per_hour' => (int) env('HOLD_LIMIT_GUEST_HOUR', 6),
+    ],
+
     'booking_lock_wait_seconds' => (int) env('SECURITY_BOOKING_LOCK_WAIT', 10),
 
     // Per-minute request limits. Set RATE_LIMITS_ENABLED=false only for

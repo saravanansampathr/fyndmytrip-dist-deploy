@@ -31,6 +31,9 @@ class NotificationGatewayConfig extends Model
         'last_test_message',
     ];
 
+    /** Decrypted keys never go out in an API response or log dump. */
+    protected $hidden = ['credentials_encrypted'];
+
     protected $casts = [
         'credentials_encrypted' => 'encrypted:array',
         'dlt_template_ids' => 'array',

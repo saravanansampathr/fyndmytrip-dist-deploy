@@ -253,13 +253,21 @@ class CruiseBookingController extends Controller
             try {
                 // Falls back to the next supplier for the same product when
                 // this one no longer sells it (Admin → Supplier routing).
-                $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id']);
+                $searched = $this->orchestrator->assertBookable($tenant, Booking::MODULE_CRUISE, $data['supplier_code'], $data['external_id']);
+                // Priced for the date searched.
+                if (($searched['departure_date'] ?? $data['sail_date']) !== $data['sail_date']) {
+                    return response()->json(['message' => 'The date does not match the option you picked. Please search again.'], 422);
+                }
+                $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id'], Booking::MODULE_CRUISE);
                 $fareRule = $routed->fare;
                 $data['supplier_code'] = $routed->supplierCode;
                 $data['external_id'] = $routed->externalId;
             } catch (SupplierException $e) {
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e);
             }
+            // What is sold (operator, bus type, car, ship, cover...) as the
+            // supplier returned it in search, never the browser's copy.
+            $segment = $this->orchestrator->trustedSegment($data['supplier_code'], $data['external_id'], $segment);
         }
 
         if (! $fareRule->isStillAvailable) {
@@ -339,12 +347,12 @@ class CruiseBookingController extends Controller
             }
         } else {
             try {
-                $hold = $this->orchestrator->hold($tenant, $data['supplier_code'], $data['external_id'], $data['passengers']);
+                $hold = $this->orchestrator->hold($tenant, $data['supplier_code'], $data['external_id'], $data['passengers'], Booking::MODULE_CRUISE, (string) $fareRule->confirmedNetAmount);
                 $this->orchestrator->stampRouting($booking, $hold, $data['supplier_code'], $data['external_id']);
             } catch (SupplierException $e) {
-                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e, $booking);
             }
         }
 
@@ -520,9 +528,9 @@ class CruiseBookingController extends Controller
             try {
                 $confirmResult = $this->orchestrator->confirm($booking->tenant, $booking->supplier_code, $booking->supplier_booking_ref);
             } catch (SupplierException $e) {
-                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e, $booking);
             }
         }
 

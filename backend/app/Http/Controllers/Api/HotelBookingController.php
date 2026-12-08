@@ -501,13 +501,25 @@ class HotelBookingController extends Controller
             try {
                 // Falls back to the next supplier for the same product when
                 // this one no longer sells it (Admin → Supplier routing).
-                $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id']);
+                $searched = $this->orchestrator->assertBookable($tenant, Booking::MODULE_HOTEL, $data['supplier_code'], $data['external_id']);
+                // The room was priced for the dates and guests searched.
+                if (($searched['departure_date'] ?? $data['check_in_date']) !== $data['check_in_date']
+                    || (! empty($searched['return_date']) && $searched['return_date'] !== $data['check_out_date'])) {
+                    return response()->json(['message' => 'The stay dates do not match the room you picked. Please search again.'], 422);
+                }
+                if (! empty($searched['passenger_count']) && $guestCount > (int) $searched['passenger_count']) {
+                    return response()->json(['message' => 'This room was priced for '.(int) $searched['passenger_count'].' guest(s). Please search again with every guest.'], 422);
+                }
+                $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id'], Booking::MODULE_HOTEL);
                 $fareRule = $routed->fare;
                 $data['supplier_code'] = $routed->supplierCode;
                 $data['external_id'] = $routed->externalId;
             } catch (SupplierException $e) {
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e);
             }
+            // Hotel name, city, room, meal plan and stars as the supplier
+            // returned them (they choose the margin rule and print on the voucher).
+            $segment = $this->orchestrator->trustedSegment($data['supplier_code'], $data['external_id'], $segment);
         }
 
         if (! $fareRule->isStillAvailable) {
@@ -592,12 +604,12 @@ class HotelBookingController extends Controller
             }
         } else {
             try {
-                $hold = $this->orchestrator->hold($tenant, $data['supplier_code'], $data['external_id'], $data['guests']);
+                $hold = $this->orchestrator->hold($tenant, $data['supplier_code'], $data['external_id'], $data['guests'], Booking::MODULE_HOTEL, (string) $stayNet);
                 $this->orchestrator->stampRouting($booking, $hold, $data['supplier_code'], $data['external_id']);
             } catch (SupplierException $e) {
-                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e, $booking);
             }
         }
 
@@ -777,9 +789,9 @@ class HotelBookingController extends Controller
             try {
                 $confirmResult = $this->orchestrator->confirm($booking->tenant, $booking->supplier_code, $booking->supplier_booking_ref);
             } catch (SupplierException $e) {
-                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                return response()->json(['message' => $e->getMessage()], 502);
+                return $this->supplierFailed($e, $booking);
             }
         }
 

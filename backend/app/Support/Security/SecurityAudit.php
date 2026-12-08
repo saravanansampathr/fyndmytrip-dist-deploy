@@ -103,6 +103,30 @@ class SecurityAudit
         } catch (Throwable) {
         }
 
+        try {
+            $test = PaymentGatewayConfig::withoutGlobalScopes()->where('is_active', true)->get()
+                ->filter(fn ($c) => ! app(\App\Domains\Payments\Services\GatewayClient::class)->isLive($c));
+            $add($test->isNotEmpty() && $prod ? 'fail' : ($test->isNotEmpty() ? 'warn' : 'ok'), 'test_gateway_keys', $test->isNotEmpty()
+                ? 'Payment gateway(s) with TEST keys: '.$test->pluck('gateway')->unique()->implode(', ').'. Test cards cannot confirm bookings on the live server; enter the live keys (rzp_live_..., sk_live_...).'
+                : 'Every active payment gateway uses live keys.');
+        } catch (Throwable) {
+        }
+
+        try {
+            // Demo suppliers switched on at the live site would "ticket" with fake PNRs.
+            $mocks = \App\Domains\Suppliers\Models\TenantSupplierConfig::withoutGlobalScopes()->where('is_active', true)
+                ->whereHas('supplier', fn ($q) => $q->where('code', 'like', 'MOCK%'))->with('supplier')->get()->pluck('supplier.code')->unique();
+            $add($mocks->isNotEmpty() && $prod && ! config('security.allow_simulated_payments') ? 'fail' : 'ok', 'demo_suppliers', $mocks->isNotEmpty() && $prod && ! config('security.allow_simulated_payments')
+                ? 'Demo suppliers are switched on: '.$mocks->implode(', ').'. Switch them off in Supplier connections on the live site.'
+                : 'No demo supplier is switched on at the live site.');
+        } catch (Throwable) {
+        }
+
+        $store = (string) config('cache.default');
+        $add(in_array($store, ['array', 'null'], true) && $prod ? 'fail' : 'ok', 'cache_locks', in_array($store, ['array', 'null'], true) && $prod
+            ? 'CACHE_STORE='.$store.' cannot hold the one-payment-at-a-time booking locks. Use file, database or redis.'
+            : 'Booking payment locks are shared across requests ('.$store.' cache).');
+
         return $out;
     }
 

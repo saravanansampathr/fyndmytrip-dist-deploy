@@ -51,6 +51,8 @@ class MarginCommissionMatrixTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Hundreds of holds by the same few logins: lift the per-login hold caps.
+        config(['security.hold_limits.customer' => ['open' => 10000, 'per_hour' => 10000], 'security.hold_limits.business' => ['open' => 10000, 'per_hour' => 10000]]);
         // Pricing tests: holiday GST/TCS on top are covered in Phase1LaunchTest.
         app(\App\Domains\Settings\Services\SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false], 'tcs' => ['enabled' => false]]);
         Cache::flush();
