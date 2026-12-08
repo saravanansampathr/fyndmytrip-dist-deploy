@@ -285,3 +285,6 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-hd-m.is-on{background:var(--fsp-ink,#0f2a44);border-color:var(--fsp-ink,#0f2a44);color:#fff}
 .fsp-hd-m.is-fd{border-color:#d97706;color:#92400e}
 .fsp-hd-m.is-fd.is-on{background:#d97706;color:#fff}
+.fsp-dest .fsp-tile-credit{position:absolute;top:6px;right:6px;max-width:78%;padding:1px 6px;border-radius:4px;background:rgba(2,6,23,.55);color:#fff;font-size:9.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
+.fsp-dest .fsp-tile:hover .fsp-tile-credit,.fsp-dest .fsp-tile:focus-visible .fsp-tile-credit{opacity:1}
+@media (hover:none){.fsp-dest .fsp-tile-credit{opacity:.85}}

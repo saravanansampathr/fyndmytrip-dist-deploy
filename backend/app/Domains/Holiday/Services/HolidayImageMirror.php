@@ -42,6 +42,14 @@ class HolidayImageMirror
         return null;
     }
 
+    /** Our public address for a source photo already copied, or null (never downloads). */
+    public function existingUrl(string $supplier, string $url): ?string
+    {
+        $path = $this->existing($supplier, $url);
+
+        return $path ? Storage::disk('public')->url($path) : null;
+    }
+
     /**
      * Our public address for the photo, downloading it first if needed.
      * Null when the source can't be fetched or isn't a usable image.

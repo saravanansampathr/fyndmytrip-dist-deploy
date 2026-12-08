@@ -41,6 +41,7 @@ class HolidayStockPhotos
         .'diagram|chart|graph|poster|painting|drawing|engraving|sculpture|statue|idol|deity|'
         .'school|college|universit|faculty|campus|library|biblioteca|hospital|station\\b|stadium|rugby|football|cricket|lineout|match\\b|'
         .'parliament|ministry|embassy|office|headquarters|aeropuerto|aeroporto|helicopter|air base|\\btram\\b|terminal|m[eé]dic|sugar|industrial|factory|refinery|construction|\\bcase\\b|virgen|virgin|'
+        .'satellite|from space|\\biss\\d|expedition \\d|astronaut|nasa\\b|landsat|sentinel-?2|tulip|traffic|crowd|queue|protest|rally|'
         .'^file:(thumbnail|image|photo|img|dsc|p\\d)|codice|codex|story|book|\\bp\\d+\\b|page|century|\\b1[0-9]{3}\\b|panoramio/i';
 
     /** Commons categories that mark a photo of a person, animal, plant or thing rather than a view. */
@@ -49,17 +50,19 @@ class HolidayStockPhotos
         .'plants|flora|flowers|trees of|fungi|food|cuisine|dishes|maps|flags|coats of arms|logos|signs|'
         .'aircraft|airports|automobiles|cars|buses|trains|locomotives|ships|sculptures|statues|paintings|'
         .'schools|universities|colleges|libraries|hospitals|railway stations|metro stations|stadiums|sports|rugby|football|cricket|'
-        .'books|manuscripts|historical images|old photographs|black and white photographs|\\d{2}th-century|events)\\b/i';
+        .'books|manuscripts|historical images|old photographs|black and white photographs|\\d{2}th-century|events|'
+        .'satellite (images|pictures|photographs)|images from space|iss expedition|photographs by nasa|traffic|crowds|street vendors|markets)\\b/i';
 
     /**
      * Candidate photos for a package, most fitting first.
      *
      * @return list<array{url: string, caption: string, width: int, height: int}>
      */
-    public function forPackage(HolidayPackage $package, int $want = 4): array
+    public function forPackage(HolidayPackage $package, int $want = 6, ?\Closure $usage = null): array
     {
         $country = $this->countryName((string) $package->destination_country);
         $articles = [];
+        $countryArticle = null;
         // Places from the route, city and country may be regions without a map
         // position (Queensland); words taken from the package name must have one.
         $bare = clone $package;
@@ -67,36 +70,109 @@ class HolidayStockPhotos
         $known = array_map('mb_strtolower', $this->places($bare));
         foreach ($this->places($package) as $place) {
             $a = $this->article($place, $country, ! in_array(mb_strtolower($place), $known, true));
-            if ($a && ! isset($articles[$a['title']])) {
-                $articles[$a['title']] = $a;
+            if (! $a || isset($articles[$a['title']])) {
+                continue;
             }
+            // The country's own photos (a famous temple or monument far away)
+            // only fill in when no place on the route has photos: otherwise
+            // every package in that country would show the same picture.
+            if (mb_strtolower($place) === mb_strtolower($country)) {
+                $countryArticle = $a;
+
+                continue;
+            }
+            $articles[$a['title']] = $a;
             if (count($articles) >= 4) {
                 break;
             }
         }
+        $out = self::pick(array_map(fn ($a) => $this->placePhotos($a), $articles), $want, $usage);
+        if ($countryArticle && count($out) < $want) {
+            $seen = array_flip(array_column($out, 'url'));
+            $rest = array_values(array_filter($this->placePhotos($countryArticle), fn ($p) => ! isset($seen[$p['url']])));
+            $out = array_merge($out, self::pick([$countryArticle['title'] => $rest], $want - count($out), $usage));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every usable photo of one place, best first: the photo heading its
+     * article, the other photos in the article, then photos taken nearby.
+     *
+     * @return list<array{url: string, caption: string, width: int, height: int}>
+     */
+    public function placePhotos(array $article): array
+    {
         $out = [];
         $seen = [];
-        // Lead photo of each place first, then the next best photo of each place in turn.
-        $rounds = [array_map(fn ($a) => array_filter([$this->leadPhoto($a)]), $articles)];
-        $more = array_map(fn ($a) => $this->articlePhotos($a), $articles);
-        for ($k = 0; $k < 4; $k++) {
-            $rounds[] = array_map(fn ($list) => isset($list[$k]) ? [$list[$k]] : [], $more);
-        }
-        foreach ($rounds as $round) {
-            foreach ($round as $photos) {
-                foreach ($photos as $photo) {
-                    if ($photo && ! isset($seen[$photo['url']])) {
-                        $seen[$photo['url']] = true;
-                        $out[] = $photo;
-                    }
-                    if (count($out) >= $want) {
-                        return $out;
-                    }
-                }
+        foreach (array_merge(array_filter([$this->leadPhoto($article)]), $this->articlePhotos($article), $this->nearbyPhotos($article)) as $p) {
+            if ($p && ! isset($seen[$p['url']])) {
+                $seen[$p['url']] = true;
+                $out[] = $p;
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Photos of a named place (a destination tile): the place's article
+     * must exist with map coordinates.
+     *
+     * @return list<array{url: string, caption: string, width: int, height: int}>
+     */
+    public function forPlace(string $place, string $country = '', int $want = 3): array
+    {
+        $a = $this->article($place, $country, true);
+
+        return $a ? array_slice($this->placePhotos($a), 0, $want) : [];
+    }
+
+    /**
+     * Takes photos from each place in turn (so a two-city trip shows both
+     * cities) and, among a place's photos, the ones the fewest other
+     * packages already show first, so packages to the same place don't all
+     * open with the same picture. $usage(photo address) says how many
+     * packages already show a photo.
+     *
+     * @param  array<string, list<array>>  $pools
+     */
+    public static function pick(array $pools, int $want, ?\Closure $usage = null): array
+    {
+        $usage ??= fn () => 0;
+        $queues = [];
+        foreach ($pools as $title => $photos) {
+            $n = array_map(fn ($p) => (int) $usage($p['url']), $photos);
+            $order = array_keys($photos);
+            // Stable: equally used photos keep their best-first order.
+            usort($order, fn ($a, $b) => [$n[$a], $a] <=> [$n[$b], $b]);
+            $queues[$title] = array_map(fn ($i) => $photos[$i], $order);
+        }
+        $out = [];
+        $seen = [];
+        while (count($out) < $want && array_filter($queues)) {
+            foreach ($queues as $title => &$q) {
+                while ($q) {
+                    $p = array_shift($q);
+                    if (! isset($seen[$p['url']])) {
+                        $seen[$p['url']] = true;
+                        $out[] = $p;
+                        break;
+                    }
+                }
+                if (count($out) >= $want) {
+                    break;
+                }
+            }
+            unset($q);
+        }
+        // Less used photos first overall (stable: equal ones keep the place order).
+        $n = array_map(fn ($p) => (int) $usage($p['url']), $out);
+        $idx = array_keys($out);
+        usort($idx, fn ($a, $b) => [$n[$a], $a] <=> [$n[$b], $b]);
+
+        return array_map(fn ($i) => $out[$i], $idx);
     }
 
     /**
@@ -203,7 +279,7 @@ class HolidayStockPhotos
      */
     public function articlePhotos(array $article): array
     {
-        return $this->remember('holiday-stock:art5:'.md5($article['title']), function () use ($article) {
+        return $this->remember('holiday-stock:art6:'.md5($article['title']), function () use ($article) {
             $r = $this->get('https://en.wikipedia.org/w/api.php', [
                 'action' => 'query', 'format' => 'json', 'titles' => $article['title'], 'prop' => 'images', 'imlimit' => 60,
             ]);
@@ -226,7 +302,39 @@ class HolidayStockPhotos
             }
             usort($photos, fn ($a, $b) => [$b['rank'], $a['i']] <=> [$a['rank'], $b['i']]);
 
-            return array_slice($photos, 0, 4);
+            return array_slice($photos, 0, 12);
+        });
+    }
+
+    /**
+     * Photos taken within a few kilometres of the place (by their map
+     * position on Commons), for more variety than the article alone holds.
+     * Commons-rated photos and photos naming the place come first.
+     */
+    public function nearbyPhotos(array $article): array
+    {
+        if (! isset($article['lat'], $article['lon'])) {
+            return [];
+        }
+
+        return $this->remember('holiday-stock:near1:'.md5($article['title']), function () use ($article) {
+            $radius = $article['radius'] >= self::COUNTRY_RADIUS_KM ? 10000 : 8000;
+            $r = $this->get('https://commons.wikimedia.org/w/api.php', [
+                'action' => 'query', 'format' => 'json', 'list' => 'geosearch', 'gsnamespace' => 6, 'gslimit' => 60,
+                'gscoord' => $article['lat'].'|'.$article['lon'], 'gsradius' => $radius,
+            ]);
+            $titles = array_values(array_filter(array_map(fn ($g) => (string) ($g['title'] ?? ''), $r['query']['geosearch'] ?? []), fn ($t) => preg_match('/\.jpe?g$/i', $t)));
+            $place = self::norm((string) preg_replace('/\s*\(.*\)$|,.*$/', '', $article['title']));
+            $photos = [];
+            foreach (array_chunk($titles, 40) as $chunk) {
+                foreach ($this->describe($chunk, ['lat' => $article['lat'], 'lon' => $article['lon'], 'radius' => max(15, (int) ceil($radius / 1000) + 2)]) as $i => $photo) {
+                    $named = $place !== '' && str_contains(' '.self::norm($photo['file']).' ', ' '.$place.' ');
+                    $photos[] = $photo + ['rank' => ($photo['quality'] ? 4 : 0) + ($named ? 2 : 0), 'i' => count($photos)];
+                }
+            }
+            usort($photos, fn ($a, $b) => [$b['rank'], $a['i']] <=> [$a['rank'], $b['i']]);
+
+            return array_slice($photos, 0, 12);
         });
     }
 

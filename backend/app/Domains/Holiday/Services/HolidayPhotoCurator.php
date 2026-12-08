@@ -13,13 +13,39 @@ use App\Domains\Holiday\Models\HolidayPackage;
  */
 class HolidayPhotoCurator
 {
-    public const MIN = 4;
+    /** Every package shows at least this many sharp photos (Saravanan: 5 to 6). */
+    public const MIN = 6;
 
     public const MAX = 10;
 
     public const STOCK_SUPPLIER = 'commons';
 
+    /** @var array<string, int> photo address -> packages showing it (to spread photos across packages) */
+    private array $used = [];
+
+    /** @var array<string, int> photo address -> packages opening with it */
+    private array $covers = [];
+
     public function __construct(private HolidayImageMirror $mirror, private HolidayStockPhotos $stock) {}
+
+    /**
+     * How many packages already show each photo, so destination photos are
+     * shared out rather than every package to a place opening with the
+     * same one. Counts grow as packages are curated.
+     *
+     * @param  array<string, int>  $counts
+     */
+    public function useCounts(array $counts, array $covers = []): void
+    {
+        $this->used = $counts;
+        $this->covers = $covers;
+    }
+
+    /** @return array<string, int> */
+    public function counts(): array
+    {
+        return $this->used;
+    }
 
     /** Big enough to fill the package page photo sharply. */
     public static function sharp(int $w, int $h): bool
@@ -57,7 +83,9 @@ class HolidayPhotoCurator
         $added = 0;
         if ($topUp && count($kept) < self::MIN) {
             $have = array_column($kept, 'url');
-            foreach ($this->stock->forPackage($package, self::MIN + 2) as $c) {
+            // Use counts are kept by our own address: look a source photo up by the copy we made of it.
+            $usage = fn (string $src) => $this->used[$this->mirror->existingUrl(self::STOCK_SUPPLIER, $src) ?? ''] ?? 0;
+            foreach ($this->stock->forPackage($package, self::MIN + 4, $usage) as $c) {
                 if (count($kept) >= self::MIN) {
                     break;
                 }
@@ -71,6 +99,24 @@ class HolidayPhotoCurator
                 $kept[] = ['url' => $url, 'caption' => $c['caption'], 'score' => 0];
                 $added++;
             }
+        }
+
+        // A package without a sharp photo of its own opens with the
+        // destination photo the fewest other packages open with.
+        if ($added > 0 && count($kept) === $added) {
+            $best = 0;
+            foreach ($kept as $i => $k) {
+                if (($this->covers[$k['url']] ?? 0) < ($this->covers[$kept[$best]['url']] ?? 0)) {
+                    $best = $i;
+                }
+            }
+            array_unshift($kept, ...array_splice($kept, $best, 1));
+        }
+        if ($kept) {
+            $this->covers[$kept[0]['url']] = ($this->covers[$kept[0]['url']] ?? 0) + 1;
+        }
+        foreach (array_slice($kept, 0, self::MAX) as $k) {
+            $this->used[$k['url']] = ($this->used[$k['url']] ?? 0) + 1;
         }
 
         return [
@@ -108,6 +154,15 @@ class HolidayPhotoCurator
         if ($refreshStock) {
             $stockDir = 'holiday-media/'.HolidayImageMirror::folder(self::STOCK_SUPPLIER).'/';
             $ours = array_values(array_filter($ours, fn ($c) => ! str_starts_with((string) HolidayImageMirror::pathFor($c['url']), $stockDir)));
+        }
+        // This package's own photos are counted again as it is curated.
+        foreach (array_unique(array_column($current, 'url')) as $u) {
+            if (($this->used[$u] ?? 0) > 0) {
+                $this->used[$u]--;
+            }
+        }
+        if ($package->cover_image_url && ($this->covers[$package->cover_image_url] ?? 0) > 0) {
+            $this->covers[$package->cover_image_url]--;
         }
         $result = $this->curate($package, $ours, $topUp);
         $photos = $result['photos'];

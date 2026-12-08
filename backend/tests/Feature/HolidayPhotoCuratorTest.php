@@ -29,9 +29,9 @@ class HolidayPhotoCuratorTest extends TestCase
         return (string) ob_get_clean();
     }
 
-    private function fakeSources(string $licence = 'CC BY-SA 4.0'): void
+    private function fakeSources(string $licence = 'CC BY-SA 4.0', array $extra = []): void
     {
-        $places = [
+        $places = $extra + [
             'Srinagar' => ['title' => 'Srinagar', 'coordinates' => [['lat' => 34.08, 'lon' => 74.80]], 'pageimage' => 'Dal_lake.jpg'],
             'Gulmarg' => ['title' => 'Gulmarg', 'coordinates' => [['lat' => 34.05, 'lon' => 74.38]], 'pageimage' => 'Gulmarg_meadow.jpg'],
             'Nadi' => ['title' => 'Nadi, Fiji', 'coordinates' => [['lat' => -17.80, 'lon' => 177.42]], 'pageimage' => 'Nadi_bay.jpg'],
@@ -107,7 +107,7 @@ class HolidayPhotoCuratorTest extends TestCase
         $mirror = app(HolidayImageMirror::class);
 
         // The one sharp supplier photo is the cover; small ones and the banner strip are gone.
-        $this->assertCount(4, $p->media);
+        $this->assertCount(5, $p->media);
         $this->assertSame($p->cover_image_url, $p->media[0]->url);
         $this->assertNull($p->media[0]->caption);
         $this->assertSame([1800, 1000], $mirror->size($p->cover_image_url));
@@ -122,7 +122,7 @@ class HolidayPhotoCuratorTest extends TestCase
         }
         // Destination photos carry their credit; the portrait was skipped by name.
         $stock = $p->media->slice(1)->values();
-        $this->assertCount(3, $stock);
+        $this->assertCount(4, $stock);
         foreach ($stock as $m) {
             $this->assertSame('Photo: Asha Rao, CC BY-SA 4.0, via Wikimedia Commons', $m->caption);
             $this->assertStringContainsString('/storage/holiday-media/'.HolidayImageMirror::folder('commons').'/', $m->url);
@@ -149,7 +149,7 @@ class HolidayPhotoCuratorTest extends TestCase
         $this->assertCount(3, $p->fresh()->media);
         $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true])->assertSuccessful();
         $p = $p->fresh('media');
-        $this->assertCount(4, $p->media);
+        $this->assertCount(5, $p->media);
         $this->assertSame([1800, 1000], app(HolidayImageMirror::class)->size($p->cover_image_url));
     }
 
@@ -206,12 +206,80 @@ class HolidayPhotoCuratorTest extends TestCase
         $p = $this->import(['curate_photos' => true]);
         $p->media()->where('caption', 'like', '%Wikimedia%')->update(['caption' => 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons']);
         $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true])->assertSuccessful();
-        $this->assertSame(3, $p->fresh('media')->media->where('caption', 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons')->count());
+        $this->assertSame(4, $p->fresh('media')->media->where('caption', 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons')->count());
         $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true, '--refresh-stock' => true])->assertSuccessful();
         $p = $p->fresh('media');
-        $this->assertCount(4, $p->media);
+        $this->assertCount(5, $p->media);
         $this->assertSame(0, $p->media->where('caption', 'Photo: Old pick, CC BY 2.0, via Wikimedia Commons')->count());
         $this->assertSame([1800, 1000], app(HolidayImageMirror::class)->size($p->cover_image_url));
+    }
+
+    public function test_the_country_photo_only_fills_in_when_the_route_has_too_few(): void
+    {
+        $this->createMasterTenant();
+        Storage::fake('public');
+        // "India" leads with a famous temple: it must not open every Indian package.
+        $this->fakeSources('CC BY-SA 4.0', ['India' => ['title' => 'India', 'coordinates' => [['lat' => 34.0, 'lon' => 74.7]], 'pageimage' => 'India_temple.jpg']]);
+        $stock = app(HolidayStockPhotos::class);
+        $kashmir = new HolidayPackage(['name' => 'Kashmir Valley', 'destination_country' => 'IN', 'destination_city' => 'Srinagar', 'route_summary' => 'Srinagar (2N) / Gulmarg (1N)']);
+        $sent = function () {
+            $map = [];
+            Http::assertSent(function ($r) use (&$map) {
+                parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+                if (str_contains($r->url(), 'commons') && isset($q['titles'])) {
+                    foreach (explode('|', $q['titles']) as $i => $t) {
+                        $map['https://upload.wikimedia.org/thumb/'.$i.'-'.md5($t).'.jpg'] = $t;
+                    }
+                }
+
+                return true;
+            });
+
+            return $map;
+        };
+        $four = $stock->forPackage($kashmir, 4);
+        $names = array_map(fn ($p) => $sent()[$p['url']] ?? '?', $four);
+        $this->assertNotContains('File:India_temple.jpg', $names);
+        $this->assertCount(4, $four);
+        // Asked for more than the places have: the country photo comes last.
+        $six = $stock->forPackage($kashmir, 6);
+        $names = array_map(fn ($p) => $sent()[$p['url']] ?? '?', $six);
+        $this->assertSame('File:India_temple.jpg', end($names));
+        $this->assertNotSame('File:India_temple.jpg', $names[0]);
+    }
+
+    public function test_packages_to_the_same_place_open_with_different_photos(): void
+    {
+        $pools = ['Gulmarg' => [['url' => 'a'], ['url' => 'b'], ['url' => 'c']], 'Srinagar' => [['url' => 'x'], ['url' => 'y']]];
+        // Nobody uses them yet: best first, places in turn.
+        $this->assertSame(['a', 'x', 'b', 'y'], array_column(HolidayStockPhotos::pick($pools, 4), 'url'));
+        // 'a' and 'x' already open other packages: the next package starts with the less used ones.
+        $used = ['a' => 3, 'x' => 2, 'b' => 1];
+        $picked = array_column(HolidayStockPhotos::pick($pools, 4, fn ($u) => $used[$u] ?? 0), 'url');
+        $this->assertSame(['c', 'y', 'b', 'x'], $picked);
+        // Never the same photo twice, even when two places share it.
+        $this->assertSame(['a', 'b'], array_column(HolidayStockPhotos::pick(['P' => [['url' => 'a']], 'Q' => [['url' => 'a'], ['url' => 'b']]], 5), 'url'));
+    }
+
+    public function test_the_command_spreads_destination_photos_across_packages(): void
+    {
+        $this->createMasterTenant();
+        Storage::fake('public');
+        $this->fakeSources();
+        $rows = [];
+        foreach (['AK-21', 'AK-22', 'AK-23'] as $ref) {
+            $rows[] = ['ref' => $ref, 'name' => 'Kashmir '.$ref, 'price' => '30000', 'currency' => 'INR', 'destination_country' => 'IN',
+                'destination_city' => 'Srinagar', 'route_summary' => 'Srinagar (2N) / Gulmarg (1N)', 'duration_nights' => 3, 'duration_days' => 4];
+        }
+        app(HolidayCatalogImporter::class)->import($rows, ['supplier' => 'akbar', 'commit' => true, 'status' => 'active', 'share_on_platform_site' => true]);
+        $this->artisan('holiday:photos', ['--supplier' => 'akbar', '--commit' => true])->assertSuccessful();
+        $covers = HolidayPackage::query()->whereIn('supplier_package_ref', ['AK-21', 'AK-22', 'AK-23'])->orderBy('id')->pluck('cover_image_url')->all();
+        $this->assertCount(3, array_filter($covers));
+        // Four photos of the two places between three packages: no two open with the same one.
+        $this->assertCount(3, array_unique($covers));
+        foreach (HolidayPackage::query()->whereIn('supplier_package_ref', ['AK-21', 'AK-22', 'AK-23'])->with('media')->get() as $p) {
+            $this->assertCount(4, $p->media);
+        }
     }
 
     public function test_only_commercial_licences_are_used(): void

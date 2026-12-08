@@ -30,6 +30,14 @@ class CurateHolidayPhotos extends Command
             ->when($this->option('slug'), fn ($q, $s) => $q->where('slug', $s))
             ->whereIn('status', [HolidayPackage::STATUS_ACTIVE, HolidayPackage::STATUS_DRAFT])
             ->orderBy('id');
+        // How many packages show each photo now, so destination photos are
+        // spread out instead of the same one opening every package to a place.
+        $curator->useCounts(\App\Domains\Holiday\Models\HolidayPackageMedia::query()
+            ->whereHas('holidayPackage', fn ($p) => $p->withoutGlobalScopes()->whereIn('status', [HolidayPackage::STATUS_ACTIVE, HolidayPackage::STATUS_DRAFT]))
+            ->where('media_type', 'image')->selectRaw('url, count(distinct holiday_package_id) as n')->groupBy('url')->pluck('n', 'url')
+            ->map(fn ($n) => (int) $n)->all(), HolidayPackage::query()->withoutGlobalScopes()
+            ->whereIn('status', [HolidayPackage::STATUS_ACTIVE, HolidayPackage::STATUS_DRAFT])->whereNotNull('cover_image_url')
+            ->selectRaw('cover_image_url, count(*) as n')->groupBy('cover_image_url')->pluck('n', 'cover_image_url')->map(fn ($n) => (int) $n)->all());
         $t = ['packages' => 0, 'changed' => 0, 'dropped' => 0, 'added' => 0, 'no_photo' => 0];
         $q->with('media')->chunkById(50, function ($packages) use ($curator, &$t) {
             foreach ($packages as $p) {
