@@ -96,3 +96,8 @@ html.fsx-cal-open,html.fsx-cal-open body{overflow:hidden}
 @media (min-width:1024px){
  html.fsx-bar-on #root .lg\:sticky{top:calc(var(--fsx-hh,64px) + 64px)}
 }
+
+/* ---- logo: the one FyndMyTrip wordmark (brand/), larger on desktop ---- */
+.fmt-logo{-webkit-user-drag:none}
+#root header .fmt-logo-head{height:28px!important;width:auto;max-width:200px;object-fit:contain}
+@media (min-width:1024px){#root header .fmt-logo-head{height:36px!important;max-width:240px}}

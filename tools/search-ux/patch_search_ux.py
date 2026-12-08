@@ -115,6 +115,13 @@ def patch_bundle(s):
         n += 1
     assert n == 11, f'home layouts with a return date: expected 11, found {n}'
 
+    # ---- logo: one wordmark everywhere (brand/), "FyndMyTrip" not "FyndMyTrip (Master)"
+    # when it is copied or read out, bigger on desktop
+    s = sub_once(s, "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:n?.name||`FyndMyTrip`,className:t})}function Vf(){let{data:e}=Pf();return e?.name||`FyndMyTrip`}",
+                 "return(0,U.jsx)(`img`,{src:n?.logo_url||r,alt:fmtCleanBN(n?.name)||`FyndMyTrip`,className:`fmt-logo `+(t||``),draggable:!1})}function Vf(){let{data:e}=Pf();return fmtCleanBN(e?.name)||`FyndMyTrip`}",
+                 'logo alt + brand name')
+    s = sub_once(s, "children:(0,U.jsx)(Bf,{className:`h-8 w-auto`}", "children:(0,U.jsx)(Bf,{className:`fmt-logo-head h-8 w-auto`}", 'header logo')
+
     # ---- insurance: end date not before the start date
     s = sub_once(s, '(0,U.jsx)(Y,{id:`insurance-trip-end`,label:`End date`,type:`date`,value:a,',
                  '(0,U.jsx)(Y,{id:`insurance-trip-end`,label:`End date`,type:`date`,min:r,value:a,', 'insurance end min')

@@ -6,6 +6,9 @@
    The calendar only sets the input's value the way a person typing would (the
    native setter + an input event), so React's own onChange keeps the state. */
 
+// ---- brand name without the admin label: "FyndMyTrip (Master)" -> "FyndMyTrip"
+function fmtCleanBN(v){return v?String(v).replace(/\s*\((master|default)\)\s*$/i,``).trim():v}
+
 // ---- trip type toggle (bus) -------------------------------------------------------
 function FmtTripType({value:v,onChange:on,options:o}){
  return fmtH(`div`,{className:`fsx-trip`,role:`radiogroup`,"aria-label":`Trip type`},o.map(([k,l])=>fmtH(`button`,{key:k,type:`button`,role:`radio`,"aria-checked":v===k,"data-testid":`trip-${k}`,className:`fsx-trip-b${v===k?` is-on`:``}`,onClick:()=>v!==k&&on(k)},fmtH(`span`,{className:`fsx-trip-dot`,"aria-hidden":`true`}),l)))}
