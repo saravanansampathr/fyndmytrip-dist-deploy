@@ -374,6 +374,10 @@ class MarginCommissionMatrixTest extends TestCase
 
     public function test_tds_on_commission_and_reversed_commission_leaves_the_tds_year_total(): void
     {
+        // The mock bus fare depends on the travel date, and a cheap bus caps the
+        // flat 100 commission at its margin. Pin the clock so the expected
+        // amounts below do not change from day to day.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-08 12:00:00'));
         $this->markup(['config' => ['percentage' => '10']]);
         $this->commission(['applies_to_type' => Tenant::TYPE_AGENT, 'rule_type' => CommissionRule::TYPE_FLAT_PER_PNR, 'config' => ['amount' => '100']]);
         app(SettingsService::class)->put('tax', ['tds' => ['enabled' => true, 'rate' => 2, 'rate_no_pan' => 20, 'threshold' => 150]]);
