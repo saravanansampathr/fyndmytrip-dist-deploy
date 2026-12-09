@@ -107,7 +107,8 @@ export default function Login() {
           // listing: customers who come from it sign in with the same email.
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 4, marginBottom: 6 }} testID="old-app-note">
             <Ionicons name="sparkles-outline" size={18} color={C.muted} />
-            <Muted style={{ flex: 1 }}>Used the earlier FyndMyTrip app? Sign in with the same email. If your old password doesn't work, tap "Forgot password?" to set a new one.</Muted>
+            {/* Old-app accounts were not carried over (the vendor kept them), so people from it start fresh. */}
+            <Muted style={{ flex: 1 }}>New FyndMyTrip app! Accounts from the earlier app did not move over. <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setMode('register')} accessibilityRole="link" testID="old-app-register">Create your account</Text> in a minute with the same email.</Muted>
           </View>
         ) : null}
         {P ? (

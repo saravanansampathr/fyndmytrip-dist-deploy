@@ -400,6 +400,13 @@ async function payAndConfirm(page, method) {
     const wantNote = !!((L.android || {}).package || (L.ios || {}).bundleId);
     const note = (await page.locator(tid('old-app-note')).count()) > 0;
     if (note !== wantNote) throw new Error(`old-app note shown=${note}, expected ${wantNote}`);
+    if (note) {
+      // People from the old app start fresh: the note's link opens Create account.
+      await click(page, 'old-app-register');
+      await page.locator(tid('a-name')).waitFor({ timeout: 5000 });
+      await page.goto(APP + '/login');
+      await page.locator(tid('a-email')).waitFor();
+    }
     await click(page, 'a-forgot');
     await page.locator(tid('a-email')).fill(email);
     await click(page, 'a-submit');
