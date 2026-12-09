@@ -67,6 +67,20 @@ def main():
     s = sub_once(s, "fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`)",
                  "fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{\"data-testid\":`card-tax-note`},fmtHolTaxLabel(p))")
 
+    # Sharp photos: cards and thumbnails load the 800px copy of our photos,
+    # big photos the full one; the gallery shows each photo's credit.
+    s = sub_once(s, "(0,U.jsx)(`img`,{src:i[Math.min(a,i.length-1)].url,alt:i[Math.min(a,i.length-1)].caption??`Package photo`,className:`h-72 w-full rounded-lg object-cover`})",
+                 "(0,U.jsx)(`img`,{src:i[Math.min(a,i.length-1)].url,alt:`Package photo`,className:`h-72 w-full rounded-lg object-cover sm:h-96`,...fmtImgSet(i[Math.min(a,i.length-1)].url,`(max-width: 1100px) 100vw, 1100px`)}),/^Photo: /.test(i[Math.min(a,i.length-1)].caption||``)&&(0,U.jsx)(`p`,{className:`text-[11px] text-slate-400`,\"data-testid\":`gallery-credit`,children:i[Math.min(a,i.length-1)].caption})")
+    s = sub_once(s, "(0,U.jsx)(`img`,{src:e.url,alt:``,className:`h-full w-full object-cover`})",
+                 "(0,U.jsx)(`img`,{src:fmtThumbSrc(e.url),alt:``,loading:`lazy`,className:`h-full w-full object-cover`,onError:t=>{t.currentTarget.src!==e.url&&(t.currentTarget.src=e.url)}})")
+    s = sub_once(s, "e.cover_image_url?(0,U.jsx)(`img`,{src:e.cover_image_url,alt:e.name,loading:`lazy`,className:`absolute inset-0 h-full w-full object-cover`})",
+                 "e.cover_image_url?(0,U.jsx)(`img`,{src:e.cover_image_url,alt:e.name,loading:`lazy`,className:`absolute inset-0 h-full w-full object-cover`,...fmtImgSet(e.cover_image_url)})")
+    s = sub_once(s, "e.image?(0,U.jsx)(`img`,{src:e.image,alt:e.category,loading:`lazy`,",
+                 "e.image?(0,U.jsx)(`img`,{src:e.image,alt:e.category,loading:`lazy`,...fmtImgSet(e.image),")
+    hero = '{src:r,alt:``,"aria-hidden":`true`,loading:`eager`,'
+    assert s.count(hero) >= 1, 'hero image'
+    s = s.replace(hero, '{src:r,alt:``,"aria-hidden":`true`,loading:`eager`,...fmtImgSet(r,`(max-width: 1024px) 100vw, 60vw`),')
+
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):
         if chunk.name == main_name:
