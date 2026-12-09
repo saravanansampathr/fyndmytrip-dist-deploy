@@ -115,6 +115,7 @@ class SupplierOrchestrator
                             continue;
                         }
                         $this->rememberMockOffer($supplierCode, $row);
+                        $this->rememberOffer($request, $supplierCode, $row);
                         $merged[] = $row;
                         $kept++;
                     }
@@ -138,8 +139,11 @@ class SupplierOrchestrator
         });
     }
 
-    public function priceCheck(Tenant $tenant, string $supplierCode, string $externalId): FareRuleResult
+    public function priceCheck(Tenant $tenant, string $supplierCode, string $externalId, ?string $module = null): FareRuleResult
     {
+        if ($module !== null) {
+            $this->assertBookable($tenant, $module, $supplierCode, $externalId);
+        }
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
         $result = $adapter->priceCheck($externalId, $credentials);
@@ -163,10 +167,20 @@ class SupplierOrchestrator
         );
     }
 
-    public function hold(Tenant $tenant, string $supplierCode, string $externalId, array $passengers): BookingHoldResult
+    /**
+     * @param  string|null  $module  the service being booked: the offer must
+     *                               come from a search for it (see assertBookable())
+     * @param  string|null  $maxNet  what this booking was priced at (supplier
+     *                               cost for every traveller). A supplier that
+     *                               answers the hold with a higher amount would
+     *                               take more from our prepaid balance than the
+     *                               customer pays, so that hold is released and
+     *                               refused.
+     */
+    public function hold(Tenant $tenant, string $supplierCode, string $externalId, array $passengers, ?string $module = null, ?string $maxNet = null): BookingHoldResult
     {
         try {
-            return $this->holdWith($tenant, $supplierCode, $externalId, $passengers);
+            return $this->holdWith($tenant, $supplierCode, $externalId, $passengers, $module, $maxNet);
         } catch (SupplierException $e) {
             // Fallback: the same product from the next supplier, but only
             // for no more than the fare this booking was priced at (the
@@ -182,12 +196,12 @@ class SupplierOrchestrator
                     continue;
                 }
                 try {
-                    $fare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id']);
+                    $fare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id'], $module);
                     if (! $fare->isStillAvailable || ($ceiling !== null && BigDecimal::of($fare->confirmedNetAmount)->isGreaterThan($ceiling))) {
                         continue;
                     }
-                    $hold = $this->holdWith($tenant, $alt['supplier_code'], $alt['external_id'], $passengers);
-                } catch (SupplierException) {
+                    $hold = $this->holdWith($tenant, $alt['supplier_code'], $alt['external_id'], $passengers, $module, $maxNet);
+                } catch (SupplierException|\Symfony\Component\HttpKernel\Exception\HttpException) {
                     continue;
                 }
 
@@ -206,18 +220,193 @@ class SupplierOrchestrator
         }
     }
 
-    protected function holdWith(Tenant $tenant, string $supplierCode, string $externalId, array $passengers): BookingHoldResult
+    protected function holdWith(Tenant $tenant, string $supplierCode, string $externalId, array $passengers, ?string $module = null, ?string $maxNet = null): BookingHoldResult
     {
+        if ($module !== null) {
+            $this->assertBookable($tenant, $module, $supplierCode, $externalId);
+        }
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
         $result = $adapter->holdBooking($externalId, $passengers, $credentials);
         $offer = $this->rememberedMockOffer($supplierCode, $externalId);
+        if ($offer !== null) {
+            $result = new BookingHoldResult(
+                supplierBookingRef: $result->supplierBookingRef,
+                holdExpiresAt: $result->holdExpiresAt,
+                netAmount: $offer['net_amount'],
+            );
+        }
 
-        return $offer === null ? $result : new BookingHoldResult(
-            supplierBookingRef: $result->supplierBookingRef,
-            holdExpiresAt: $result->holdExpiresAt,
-            netAmount: $offer['net_amount'],
-        );
+        $this->guardHoldPrice($tenant, $adapter, $credentials, $supplierCode, $result, $maxNet);
+
+        return $result;
+    }
+
+    /**
+     * The supplier held the booking for more than we priced it at (its fare
+     * went up between the price check and the hold). Ticketing it would
+     * take the higher amount from our prepaid supplier balance while the
+     * customer pays the old price, so the hold is released and refused.
+     */
+    protected function guardHoldPrice(Tenant $tenant, SupplierAdapterInterface $adapter, array $credentials, string $supplierCode, BookingHoldResult $hold, ?string $maxNet): void
+    {
+        if ($maxNet === null || $hold->netAmount === null || $hold->netAmount === '' || ! is_numeric($hold->netAmount)) {
+            return;
+        }
+        $tolerance = (string) config('suppliers.hold_price_tolerance', '1.00');
+        if (! BigDecimal::of($hold->netAmount)->isGreaterThan(BigDecimal::of($maxNet)->plus($tolerance))) {
+            return;
+        }
+        try {
+            $adapter->cancelBooking($hold->supplierBookingRef, $credentials);
+        } catch (\Throwable $e) {
+            Log::warning("Supplier {$supplierCode}: could not release over-priced hold {$hold->supplierBookingRef}: {$e->getMessage()}");
+        }
+        \App\Support\Security\SecurityEvents::record('hold_price_rise', [
+            'supplier' => $supplierCode, 'ref' => $hold->supplierBookingRef, 'priced' => $maxNet, 'held' => $hold->netAmount,
+        ], request()?->user()?->id, $tenant->id);
+
+        throw new SupplierException($supplierCode, "Hold amount {$hold->netAmount} is above the priced {$maxNet}; hold released.", SupplierException::PRICE_CHANGED);
+    }
+
+    /**
+     * Before any money-related supplier call for a booking: the offer must
+     * be one a search for this same service returned (so its price, airline,
+     * route, hotel and dates come from the supplier, not from the browser),
+     * from a supplier connection that is switched on for this account and
+     * service, allowed by Supplier routing, and whose integration is built.
+     * Anything else is refused with 409 and logged as a security event.
+     *
+     * @return array<string, mixed> the remembered search offer
+     */
+    public function assertBookable(Tenant $tenant, string $module, string $supplierCode, string $externalId): array
+    {
+        $refuse = function (string $why) use ($tenant, $module, $supplierCode, $externalId) {
+            \App\Support\Security\SecurityEvents::record('offer_refused', [
+                'why' => $why, 'module' => $module, 'supplier' => $supplierCode, 'offer' => mb_substr($externalId, 0, 80),
+            ], request()?->user()?->id, $tenant->id);
+            abort(409, 'This fare is no longer available. Please search again.');
+        };
+
+        $offer = $this->searchedOffer($supplierCode, $externalId);
+        if (! $offer || ($offer['module'] ?? null) !== $module) {
+            $refuse($offer ? 'wrong_service' : 'not_searched');
+        }
+
+        $supplier = Supplier::query()->where('code', $supplierCode)->first();
+        if (! $supplier || ! config("suppliers.adapters.{$supplierCode}")) {
+            $refuse('unknown_supplier');
+        }
+        if (! self::isIntegrated($supplier, $module) || ! in_array($module, (array) $supplier->supported_modules, true)) {
+            $refuse('not_for_service');
+        }
+
+        $config = $this->resolveConfigForSupplier($tenant, $supplierCode);
+        if (! $config) {
+            $refuse('not_connected');
+        }
+
+        $policy = $this->routing->policyFor($this->tenantChain($tenant), $module);
+        if ($this->routing->orderConfigs($policy, collect([$config->setRelation('supplier', $supplier)]))->isEmpty()
+            || ! $this->routing->allowsOffer($policy, $supplierCode, $offer['row'] ?? [])) {
+            $refuse('routing_off');
+        }
+
+        return $offer;
+    }
+
+    /**
+     * Every offer a search returned, kept server-side for a few hours so a
+     * hold can be checked against it: the service it was for, the route /
+     * city and dates searched, how many travellers, and the supplier's own
+     * row (price, airline, flight number, hotel, bus type, segments...).
+     */
+    protected function rememberOffer(SearchRequest $request, string $supplierCode, array $row): void
+    {
+        if (empty($row['external_id'])) {
+            return;
+        }
+        Cache::put($this->offerKey($supplierCode, (string) $row['external_id']), [
+            'module' => $request->module,
+            'origin' => $request->origin,
+            'destination' => $request->destination,
+            'departure_date' => $request->departureDate,
+            'return_date' => $request->returnDate,
+            'passenger_count' => $request->passengerCount,
+            'row' => $row,
+        ], now()->addMinutes((int) config('suppliers.offer_memory_minutes', 360)));
+    }
+
+    /** @return array<string, mixed>|null what search returned for this offer */
+    public function searchedOffer(string $supplierCode, string $externalId): ?array
+    {
+        $offer = Cache::get($this->offerKey($supplierCode, $externalId));
+
+        return is_array($offer) ? $offer : null;
+    }
+
+    /**
+     * The booking details of an offer as the supplier returned them, laid
+     * over whatever the browser sent: route, airline, flight number,
+     * hotel, room, bus type, times... The browser's copy is only used for
+     * fields the supplier did not give.
+     *
+     * @return array<string, mixed>
+     */
+    public function trustedSegment(string $supplierCode, string $externalId, array $clientSegment = []): array
+    {
+        $offer = $this->searchedOffer($supplierCode, $externalId);
+        if (! $offer) {
+            return $clientSegment;
+        }
+        $row = $offer['row'] ?? [];
+        $first = $row['segments'][0] ?? [];
+        // Supplier segments in our own shape (mock and own adapters) are
+        // used as they are; raw supplier shapes are not.
+        $first = is_array($first) && (array_key_exists('origin', $first) || array_key_exists('carrier_or_provider', $first)) ? $first : [];
+
+        $fromRow = array_intersect_key($row, array_flip(self::TRUSTED_ROW_FIELDS));
+        $trusted = array_filter($first + $fromRow + [
+            'origin' => $offer['origin'] ?? null,
+            'destination' => $offer['destination'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '' && $v !== []);
+
+        return array_merge($clientSegment, $trusted);
+    }
+
+    /**
+     * Normalised flight segments of a searched offer (for printing and
+     * margin rules), or null when the supplier's own shape is not ours.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    public function trustedSegments(string $supplierCode, string $externalId): ?array
+    {
+        $offer = $this->searchedOffer($supplierCode, $externalId);
+        $segments = $offer['row']['segments'] ?? null;
+        if (! is_array($segments) || $segments === []) {
+            return null;
+        }
+        foreach ($segments as $seg) {
+            if (! is_array($seg) || ! array_key_exists('origin', $seg)) {
+                return null;
+            }
+        }
+
+        return array_values($segments);
+    }
+
+    /** Offer row fields that describe what is being sold. */
+    public const TRUSTED_ROW_FIELDS = [
+        'carrier_or_provider', 'fare_basis', 'flight_number', 'aircraft_type', 'cabin_class', 'stops', 'layover_city',
+        'duration_minutes', 'baggage_allowance_kg', 'meal_included', 'bus_type', 'boarding_point', 'dropping_point',
+        'star_rating', 'meal_plan', 'nights', 'car_type', 'included_km', 'extra_km_fare', 'coverage_amount',
+        'policy_term_days', 'ship_name', 'is_ac', 'seat_type', 'bus_brand', 'seats_available', 'is_refundable',
+    ];
+
+    protected function offerKey(string $supplierCode, string $externalId): string
+    {
+        return 'supplier-offer:'.strtoupper($supplierCode).':'.sha1($externalId);
     }
 
     /**
@@ -228,12 +417,16 @@ class SupplierOrchestrator
      * max_fallback_increase_pct above what the customer saw. The caller
      * books whatever supplier/offer comes back.
      */
-    public function priceCheckWithFallback(Tenant $tenant, string $supplierCode, string $externalId): RoutedFare
+    public function priceCheckWithFallback(Tenant $tenant, string $supplierCode, string $externalId, ?string $module = null): RoutedFare
     {
+        if ($module !== null) {
+            // The customer's own offer must be genuine before any fallback.
+            $this->assertBookable($tenant, $module, $supplierCode, $externalId);
+        }
         $error = null;
         $fare = null;
         try {
-            $fare = $this->priceCheck($tenant, $supplierCode, $externalId);
+            $fare = $this->priceCheck($tenant, $supplierCode, $externalId, $module);
             if ($fare->isStillAvailable) {
                 return new RoutedFare($supplierCode, $externalId, $fare);
             }
@@ -252,8 +445,8 @@ class SupplierOrchestrator
                     continue;
                 }
                 try {
-                    $altFare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id']);
-                } catch (SupplierException) {
+                    $altFare = $this->priceCheck($tenant, $alt['supplier_code'], $alt['external_id'], $module);
+                } catch (SupplierException|\Symfony\Component\HttpKernel\Exception\HttpException) {
                     continue;
                 }
                 if (! $altFare->isStillAvailable) {
@@ -417,8 +610,13 @@ class SupplierOrchestrator
     protected function resolveAdapterAndCredentials(Tenant $tenant, string $supplierCode): array
     {
         $config = $this->resolveConfigForSupplier($tenant, $supplierCode);
+        if (! $config) {
+            // Never call a supplier that is not connected and switched on
+            // for this account (a switched-off or demo supplier included).
+            throw new SupplierException($supplierCode, "Supplier {$supplierCode} is not connected or is switched off for this account.");
+        }
 
-        return [$this->resolveAdapter($supplierCode), $config?->credentials_encrypted ?? []];
+        return [$this->resolveAdapter($supplierCode), $config->credentials_encrypted ?? []];
     }
 
     /**
