@@ -78,6 +78,8 @@ Route::get('/health', function () {
 // get a "human pass" for every search, sign-in, sign-up, lead and guest
 // booking for the next half hour. See App\Support\Security\BotGuard.
 Route::get('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'config']);
+// What the QR code on a staff / agent ID card opens (StaffCardController::verify).
+Route::get('/staff-cards/verify/{token}', [\App\Http\Controllers\Api\StaffCardController::class, 'verify'])->middleware('throttle:30,1');
 Route::get('/bot-check/widget', [\App\Http\Controllers\Api\BotCheckController::class, 'widget']);
 Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'pass'])->middleware('throttle:20,1');
 
@@ -241,6 +243,13 @@ Route::middleware('tenant')->group(function () {
         // Privacy: consent, download my data, delete my account.
         Route::get('/privacy', [\App\Http\Controllers\Api\PrivacyController::class, 'show']);
         Route::put('/privacy/consent', [\App\Http\Controllers\Api\PrivacyController::class, 'consent']);
+        // ID cards and business cards (StaffCardController).
+        Route::get('/staff-cards', [\App\Http\Controllers\Api\StaffCardController::class, 'index']);
+        Route::get('/staff-cards/render', [\App\Http\Controllers\Api\StaffCardController::class, 'render']);
+        Route::put('/staff-cards/{user}', [\App\Http\Controllers\Api\StaffCardController::class, 'update'])->whereNumber('user');
+        Route::post('/staff-cards/{user}/photo', [\App\Http\Controllers\Api\StaffCardController::class, 'photo'])->whereNumber('user')->middleware('throttle:30,1');
+        Route::delete('/staff-cards/{user}/photo', [\App\Http\Controllers\Api\StaffCardController::class, 'removePhoto'])->whereNumber('user');
+        Route::post('/staff-cards/{user}/{action}', [\App\Http\Controllers\Api\StaffCardController::class, 'action'])->whereNumber('user')->whereIn('action', ['revoke', 'reinstate', 'new-qr']);
         Route::get('/privacy/export', [\App\Http\Controllers\Api\PrivacyController::class, 'export'])->middleware('throttle:5,1');
         Route::post('/privacy/delete-account', [\App\Http\Controllers\Api\PrivacyController::class, 'destroy'])->middleware('throttle:5,1');
 

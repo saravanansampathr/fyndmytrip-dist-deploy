@@ -60,6 +60,10 @@ python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
 # SEO in the app: live titles per page, destination and visa-country routes.
 python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
+# Import / Export on every list page (Excel, CSV, PDF; import with checks) + API client for page tools.
+python3 "$ROOT/tools/data-transfer/patch_data_transfer.py" "$TMP/out"
+# ID cards and business cards (/id-cards) + public QR check page (/verify-card/:token).
+python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"

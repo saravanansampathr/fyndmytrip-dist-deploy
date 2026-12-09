@@ -15,7 +15,7 @@
   "cruise",
   "activity"
  ],
- "built": "2026-12-07",
+ "built": "2026-12-09",
  "routes": [
   "/",
   "/about-us",
@@ -62,6 +62,7 @@
   "/hotels",
   "/hotels/:fmtSlug",
   "/hotels/checkout",
+  "/id-cards",
   "/insurance",
   "/insurance/checkout",
   "/login",
@@ -106,6 +107,7 @@
   "/terms-and-conditions",
   "/theme-preview",
   "/theme-studio",
+  "/verify-card/:fmtCardToken",
   "/visa",
   "/visa/:fmtSlug",
   "/wallet",
@@ -141,6 +143,7 @@
   "/holiday-pricing",
   "/hotel-group-bookings",
   "/hotels/checkout",
+  "/id-cards",
   "/insurance/checkout",
   "/loyalty-programme",
   "/manage-trip",
@@ -172,6 +175,7 @@
   "/tenants",
   "/theme-preview",
   "/theme-studio",
+  "/verify-card",
   "/wallet",
   "/webhooks",
   "/wishlist"
