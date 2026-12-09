@@ -1,0 +1,119 @@
+/* fyndmytrip search UX layer (see search_ux.src.js). Built only from the ota
+   tokens so every white-label partner keeps its own colours. */
+
+/* ---- the Search button: text in the middle, one size ---- */
+/* clear on every service: deeper brand red so white text passes WCAG AA
+   (5:1 or better, was 3.7:1), a tight shadow instead of a blurry pink glow,
+   the same 52px+ height on phones and desktop, and a search icon */
+.fpu-search .fpu-cta{min-height:54px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--ota-primary) 85%,#000),var(--ota-primary-strong))!important;color:#fff!important;font-size:17px!important;font-weight:800!important;letter-spacing:.015em;text-shadow:0 1px 1px rgba(0,0,0,.18);box-shadow:0 2px 0 color-mix(in srgb,var(--ota-primary-strong) 70%,#000),0 8px 16px -8px rgba(15,23,42,.45)!important}
+.fpu-search .fpu-cta:hover{filter:brightness(1.07)}
+.fpu-search .fpu-cta:focus-visible{outline:3px solid color-mix(in srgb,var(--ota-primary) 45%,#fff);outline-offset:3px}
+.fpu-search .fpu-cta:not(:has(svg))::before{content:"";width:18px;height:18px;flex:0 0 18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+html.fpu-has-results .fpu-search .fpu-cta{min-height:46px!important;font-size:16px!important}
+.fpu-search .fpu-cta{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;line-height:1.2}
+.fpu-search>.fpu-cta{display:flex!important}
+
+/* ---- search box rows: every tile the same height, nothing stretches empty ---- */
+.fpu-search .fpu-tile{display:flex;flex-direction:column;justify-content:center}
+.fpu-search .fpu-tile>.uppercase{align-self:stretch}
+@media (min-width:1024px){
+ .fpu-search .fsx-dates{flex:0 0 22rem;width:22rem!important}
+}
+/* both date columns carry their own small caption (Departure | Return) */
+.fpu-search .fsx-dates>.uppercase{display:none}
+.fpu-search .fsx-dates .grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px!important}
+.fpu-search .fsx-dates>.grid>*,.fpu-search .fsx-dates .grid>*{min-width:0}
+.fpu-search .fsx-dates label,.fsx-cap{position:static!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important;display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ota-text-3);margin:0 0 2px;white-space:nowrap}
+.fpu-search .fsx-dates .grid>*+*{border-left:1px solid var(--ota-line);padding-left:12px}
+
+/* the search card floats over the bottom of the service banner: keep it on
+   top, also once results show and it shrinks to the "DEL → BOM · Modify" line */
+.ota-search-card{position:relative;z-index:2}
+
+/* phones: "Filters" button hidden while it would cover the search form */
+.fmt-filter-fab{transition:opacity .2s,transform .2s}
+html.fsx-fab-away .fmt-filter-fab{opacity:0;pointer-events:none;transform:translate(-50%,16px) scale(.9)}
+
+/* ---- "+ Add return" ---- */
+.fsx-addret-w{display:flex;flex-direction:column;min-width:0}
+.fsx-addret{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:center;min-height:48px;border-radius:8px;color:var(--ota-text-3)}
+.fsx-addret b{font-size:16px;font-weight:700;color:var(--ota-primary-strong);line-height:1.2}
+.fsx-addret small{font-size:12px;line-height:1.3;color:var(--ota-text-3)}
+.fsx-addret:hover b{text-decoration:underline}
+.fsx-addret:focus-visible{outline:2px solid var(--ota-primary);outline-offset:2px}
+/* forms without our tiles (other home layouts): a plain bordered box */
+form:not(.fpu-search) .fsx-addret{border:1px dashed var(--ota-line);padding:6px 12px}
+
+/* ---- One way / Round trip ---- */
+.fsx-trip{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--ota-soft,#f1f5f9);border:1px solid var(--ota-line)}
+.fsx-trip-b{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ota-text-2)}
+.fsx-trip-b:hover{color:var(--ota-ink)}
+.fsx-trip-b:focus-visible{outline:2px solid var(--ota-primary);outline-offset:2px}
+.fsx-trip-dot{width:14px;height:14px;border-radius:999px;border:2px solid currentColor;box-sizing:border-box;opacity:.55}
+.fsx-trip-b.is-on{background:#fff;color:var(--ota-ink);box-shadow:var(--ota-sh-2)}
+.fsx-trip-b.is-on .fsx-trip-dot{opacity:1;border:4px solid var(--ota-primary)}
+
+/* ---- calendar ---- */
+.fsx-cal-in{cursor:pointer;caret-color:transparent}
+.fsx-cal{position:fixed;z-index:70;background:#fff;border:1px solid var(--ota-line);border-radius:16px;box-shadow:0 24px 48px -16px rgba(15,23,42,.35);padding:16px;width:min(640px,calc(100vw - 16px));box-sizing:border-box;font-size:14px;color:var(--ota-ink)}
+.fsx-cal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+.fsx-cal-top b{display:block;font-size:15px}
+.fsx-cal-top small{display:block;font-size:12px;color:var(--ota-text-3)}
+.fsx-x{all:unset;cursor:pointer;width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ota-text-2)}
+.fsx-x:hover{background:var(--ota-soft,#f1f5f9)}
+.fsx-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.fsx-chips::-webkit-scrollbar{display:none}
+.fsx-chip{all:unset;cursor:pointer;flex:0 0 auto;display:flex;flex-direction:column;padding:6px 12px;border-radius:12px;border:1px solid var(--ota-line);line-height:1.2}
+.fsx-chip b{font-size:13px;font-weight:700}
+.fsx-chip small{font-size:11px;color:var(--ota-text-3)}
+.fsx-chip:hover{border-color:var(--ota-primary)}
+.fsx-chip.is-on{border-color:var(--ota-primary);background:color-mix(in srgb,var(--ota-primary) 8%,#fff)}
+.fsx-chip:focus-visible,.fsx-d:focus-visible,.fsx-nav button:focus-visible{outline:2px solid var(--ota-primary);outline-offset:1px}
+.fsx-nav{position:relative;height:0}
+.fsx-nav button{all:unset;cursor:pointer;position:absolute;top:4px;width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:22px;border:1px solid var(--ota-line);background:#fff;z-index:1}
+.fsx-nav button[disabled]{opacity:.3;cursor:default}
+.fsx-nav .fsx-pv{left:0}.fsx-nav .fsx-nx{right:0}
+.fsx-ms{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.fsx-m-h{text-align:center;font-weight:700;font-size:15px;height:40px;line-height:40px}
+.fsx-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.fsx-dow{text-align:center;font-size:11px;font-weight:700;color:var(--ota-text-3);padding:4px 0}
+.fsx-dow.is-we{color:var(--ota-primary-strong)}
+.fsx-d{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;height:40px;line-height:40px;border-radius:10px;font-weight:600;font-variant-numeric:tabular-nums;position:relative}
+@media (hover:hover){.fsx-d:hover:not([disabled]):not(.is-sel){background:var(--ota-soft,#f1f5f9)}}
+.fsx-d[disabled]{color:#cbd5e1;cursor:default;font-weight:400}
+.fsx-d.is-today::after{content:"";position:absolute;left:50%;bottom:6px;width:4px;height:4px;margin-left:-2px;border-radius:999px;background:var(--ota-primary)}
+.fsx-d.is-in{background:color-mix(in srgb,var(--ota-primary) 10%,#fff);border-radius:0}
+.fsx-d.is-rs:not(.is-sel){background:color-mix(in srgb,var(--ota-primary) 22%,#fff)}
+.fsx-d.is-re:not(.is-sel){background:color-mix(in srgb,var(--ota-primary) 22%,#fff)}
+.fsx-d.is-sel{background:linear-gradient(135deg,var(--ota-primary),var(--ota-primary-strong));color:#fff}
+.fsx-d.is-sel::after{background:#fff}
+/* phones: a sheet from the bottom with one month */
+.fsx-cal--sheet{left:0!important;right:0;bottom:0;top:auto!important;width:100%;border-radius:20px 20px 0 0;max-height:88vh;overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));animation:fsx-up .18s ease-out}
+.fsx-cal--sheet .fsx-ms{grid-template-columns:1fr}
+.fsx-cal--sheet .fsx-d{height:44px;line-height:44px}
+.fsx-cal-back{position:fixed;inset:0;z-index:69;background:rgba(15,23,42,.45)}
+html.fsx-cal-open,html.fsx-cal-open body{overflow:hidden}
+@keyframes fsx-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+
+/* ---- sticky service bar under the header ---- */
+.fsx-svcbar{position:fixed;left:0;right:0;z-index:39;background:#fff;border-bottom:1px solid var(--ota-line);box-shadow:0 6px 16px -10px rgba(15,23,42,.25);transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
+.fsx-svcbar.is-on{transform:none;opacity:1;pointer-events:auto}
+.fsx-svcbar-in{max-width:80rem;margin:0 auto;display:flex;gap:4px;justify-content:space-between;padding:6px 16px;overflow-x:auto;scrollbar-width:none}
+.fsx-svcbar-in::-webkit-scrollbar{display:none}
+.fsx-sb{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ota-text-2);text-decoration:none;white-space:nowrap}
+.fsx-sb:hover{background:var(--ota-soft,#f1f5f9);color:var(--ota-ink)}
+.fsx-sb.is-on{background:color-mix(in srgb,var(--ota-primary) 10%,#fff);color:var(--ota-primary-strong)}
+.fsx-sb-ic{display:inline-flex}.fsx-sb-ic svg{width:20px;height:20px}
+@media (max-width:767px){
+ .fsx-svcbar-in{justify-content:flex-start;padding:6px 8px;gap:2px}
+ .fsx-sb{flex-direction:column;gap:2px;font-size:11px;padding:4px 10px;border-radius:12px}
+}
+/* panels that stick on results pages sit below the header and the bar */
+@media (min-width:1024px){
+ html.fsx-bar-on #root .lg\:sticky{top:calc(var(--fsx-hh,64px) + 64px)}
+}
+
+/* ---- logo: the one FyndMyTrip wordmark (brand/), larger on desktop ---- */
+.fmt-logo{-webkit-user-drag:none}
+#root header .fmt-logo-head{height:28px!important;width:auto;max-width:200px;object-fit:contain}
+@media (min-width:1024px){#root header .fmt-logo-head{height:36px!important;max-width:240px}}

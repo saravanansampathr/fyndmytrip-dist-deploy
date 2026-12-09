@@ -30,7 +30,7 @@ async function login(ctx, email) {
 
 async function newContext(browser, vp) {
   const ctx = await browser.newContext(vp.width < 600 ? { viewport: vp, isMobile: true, hasTouch: true } : { viewport: vp });
-  await ctx.route(/api-demo\.fyndmytrip\.in/, async (r) => { const q = r.request(); const h = { ...q.headers() }; delete h.host; try { const x = await r.fetch({ url: q.url().replace(/https:\/\/api-demo\.fyndmytrip\.in/, API), headers: h }); await r.fulfill({ response: x, headers: { ...x.headers(), 'access-control-allow-origin': '*' } }); } catch { await r.abort(); } });
+  await ctx.route(/api-demo\.fyndmytrip\.(in|com)/, async (r) => { const q = r.request(); const h = { ...q.headers() }; delete h.host; try { const x = await r.fetch({ url: q.url().replace(/https:\/\/api-demo\.fyndmytrip\.(?:in|com)/, API), headers: h }); await r.fulfill({ response: x, headers: { ...x.headers(), 'access-control-allow-origin': '*' } }); } catch { await r.abort(); } });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|picsum\.photos/, (r) => r.abort());
   return ctx;
 }
