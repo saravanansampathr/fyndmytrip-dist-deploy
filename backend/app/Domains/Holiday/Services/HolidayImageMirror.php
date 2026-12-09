@@ -18,8 +18,14 @@ class HolidayImageMirror
 
     public const MAX_BYTES = 8 * 1024 * 1024;
 
-    /** Widest photo we keep; bigger ones are scaled down (pages never show more). */
-    public const MAX_WIDTH = 1600;
+    /** Widest photo we keep; bigger ones are scaled down (sharp on large and retina screens). */
+    public const MAX_WIDTH = 2048;
+
+    /** Width of the smaller copy that cards and thumbnails load (sharp at 2x on a 400px card). */
+    public const CARD_WIDTH = 800;
+
+    /** JPEG quality for photos we re-save. */
+    public const QUALITY = 86;
 
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
@@ -36,6 +42,14 @@ class HolidayImageMirror
         return null;
     }
 
+    /** Our public address for a source photo already copied, or null (never downloads). */
+    public function existingUrl(string $supplier, string $url): ?string
+    {
+        $path = $this->existing($supplier, $url);
+
+        return $path ? Storage::disk('public')->url($path) : null;
+    }
+
     /**
      * Our public address for the photo, downloading it first if needed.
      * Null when the source can't be fetched or isn't a usable image.
@@ -48,7 +62,11 @@ class HolidayImageMirror
             // so one huge source photo can't exhaust memory.
             $tmp = tempnam(sys_get_temp_dir(), 'hm');
             try {
-                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync'])->withOptions([
+                // A descriptive agent with a contact address, as Wikimedia asks
+                // (it rate-limits generic ones); a "slow down" answer is retried.
+                $res = Http::timeout(40)->withHeaders(['User-Agent' => 'FyndMyTrip catalog sync (https://fyndmytrip.com)'])
+                    ->retry(3, fn ($attempt) => 4000 * $attempt, fn ($e) => $e instanceof \Illuminate\Http\Client\RequestException && $e->response->status() === 429, throw: false)
+                    ->withOptions([
                     'sink' => $tmp,
                     'on_headers' => function ($r) {
                         if ((int) $r->getHeaderLine('Content-Length') > self::MAX_BYTES) {
@@ -78,8 +96,87 @@ class HolidayImageMirror
             $path = $this->base($supplier, $url).'.'.self::TYPES[$type];
             Storage::disk('public')->put($path, self::shrink($body, $type));
         }
+        $this->ensureCardCopy($path);
 
         return Storage::disk('public')->url($path);
+    }
+
+    /** Public-disk path of one of our photo addresses, or null when it isn't ours. */
+    public static function pathFor(string $url): ?string
+    {
+        $at = strpos($url, '/storage/'.self::DIR.'/');
+        if ($at === false) {
+            return null;
+        }
+        $path = rawurldecode(substr($url, $at + strlen('/storage/')));
+
+        return str_contains($path, '..') ? null : strtok($path, '?');
+    }
+
+    /** Width and height of one of our stored photos, or null. */
+    public function size(string $url): ?array
+    {
+        $path = self::pathFor($url);
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+        $info = @getimagesize(Storage::disk('public')->path($path));
+
+        return $info ? [(int) $info[0], (int) $info[1]] : null;
+    }
+
+    /** "x.jpg" -> "x-w800.jpg": the card-size copy next to a photo. */
+    public static function cardPath(string $path): string
+    {
+        return (string) preg_replace('/\.(jpg|png|webp)$/', '-w'.self::CARD_WIDTH.'.$1', $path);
+    }
+
+    /**
+     * Make the card-size copy of a stored photo if it is missing. Pages ask
+     * for it on cards and thumbnails (and fall back to the full photo).
+     */
+    public function ensureCardCopy(string $pathOrUrl): bool
+    {
+        $path = str_contains($pathOrUrl, '://') || str_starts_with($pathOrUrl, '/') ? self::pathFor($pathOrUrl) : $pathOrUrl;
+        if (! $path || str_contains($path, '-w'.self::CARD_WIDTH.'.')) {
+            return false;
+        }
+        $disk = Storage::disk('public');
+        $card = self::cardPath($path);
+        if ($card === $path || $disk->exists($card)) {
+            return $disk->exists($card);
+        }
+        if (! $disk->exists($path) || ! function_exists('imagecreatefromstring')) {
+            return false;
+        }
+        $body = (string) $disk->get($path);
+        $info = @getimagesizefromstring($body);
+        $img = $info ? @imagecreatefromstring($body) : false;
+        if (! $img) {
+            return false;
+        }
+        if (imagesx($img) > self::CARD_WIDTH) {
+            $scaled = imagescale($img, self::CARD_WIDTH, -1, IMG_BICUBIC);
+            imagedestroy($img);
+            if (! $scaled) {
+                return false;
+            }
+            $img = $scaled;
+        }
+        ob_start();
+        $ok = match ($info['mime']) {
+            'image/png' => imagepng($img, null, 8),
+            'image/webp' => function_exists('imagewebp') && imagewebp($img, null, 82),
+            default => imageinterlace($img, true) !== null && imagejpeg($img, null, 82),
+        };
+        $out = (string) ob_get_clean();
+        imagedestroy($img);
+        if (! $ok || $out === '') {
+            return false;
+        }
+        $disk->put($card, $out);
+
+        return true;
     }
 
     private function base(string $supplier, string $url): string
@@ -100,7 +197,7 @@ class HolidayImageMirror
      */
     public static function shrink(string $body, string $type): string
     {
-        if (! function_exists('imagecreatefromstring') || strlen($body) < 300 * 1024) {
+        if (! function_exists('imagecreatefromstring')) {
             return $body;
         }
         $img = @imagecreatefromstring($body);
@@ -109,7 +206,7 @@ class HolidayImageMirror
         }
         $w = imagesx($img);
         if ($w > self::MAX_WIDTH) {
-            $scaled = imagescale($img, self::MAX_WIDTH);
+            $scaled = imagescale($img, self::MAX_WIDTH, -1, IMG_BICUBIC);
             imagedestroy($img);
             if (! $scaled) {
                 return $body;
@@ -120,11 +217,16 @@ class HolidayImageMirror
         $ok = match ($type) {
             'image/png' => imagepng($img, null, 8),
             'image/webp' => function_exists('imagewebp') && imagewebp($img, null, 80),
-            default => imagejpeg($img, null, 82),
+            default => imageinterlace($img, true) !== null && imagejpeg($img, null, self::QUALITY),
         };
         $out = (string) ob_get_clean();
         imagedestroy($img);
 
-        return $ok && $out !== '' && strlen($out) < strlen($body) ? $out : $body;
+        // A photo we had to scale down always uses the scaled copy.
+        if (! $ok || $out === '') {
+            return $body;
+        }
+
+        return $w > self::MAX_WIDTH || strlen($out) < strlen($body) ? $out : $body;
     }
 }

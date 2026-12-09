@@ -400,7 +400,8 @@ class MarginCommissionMatrixTest extends TestCase
 
         // An agency without PAN pays the higher rate.
         $this->tenants['agent']->update(['pan' => null]);
-        $fourth = $this->payInFull($this->searchAndHold('bus', $agent)['booking']);
+        // A flight: the demo bus fare on some dates leaves a margin under 100, which caps the commission.
+        $fourth = $this->payInFull($this->searchAndHold('flight', $agent)['booking']);
         $this->assertSame('20.00', (string) CommissionCredit::query()->where('booking_id', $fourth->id)->value('tds_amount'));
         $this->record('tds', 'TDS 20% without PAN', ['tds' => '20.00']);
 
