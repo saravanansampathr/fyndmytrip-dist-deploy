@@ -53,7 +53,7 @@ abstract class BaseInventoryItemController extends Controller
 
         $items = $modelClass::query()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('status') && $request->query('status') !== 'all', fn ($q) => $q->whereIn('status', explode(',', (string) $request->string('status'))))
             ->when($dateFilterActive, fn ($q) => $q->whereBetween('created_at', [$from, $to]))
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->string('q').'%';
@@ -65,7 +65,7 @@ abstract class BaseInventoryItemController extends Controller
                 });
             })
             ->orderByDesc('created_at')
-            ->paginate(min($request->integer('per_page', 25), 500));
+            ->paginate(max(1, min($request->integer('per_page', 25), 500)));
 
         return response()->json($items);
     }

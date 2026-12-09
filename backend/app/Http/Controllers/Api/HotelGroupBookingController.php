@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\HotelGroupBookingRequest;
 use App\Domains\Booking\Services\HotelGroupBookingService;
 use App\Domains\Tenancy\Models\Tenant;
@@ -28,6 +29,8 @@ use Illuminate\Validation\Rule;
  */
 class HotelGroupBookingController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(
         protected HotelGroupBookingService $hotelGroupBookingService,
         protected TenantService $tenantService,
@@ -44,11 +47,11 @@ class HotelGroupBookingController extends Controller
         $query = HotelGroupBookingRequest::withoutTenantScope()
             ->when($tenantIds !== null, fn ($q) => $q->whereIn('tenant_id', $tenantIds))
             ->when(! $canManage, fn ($q) => $q->where('requested_by_user_id', $user->id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->with(['requestedBy:id,name,email', 'quotedBy:id,name', 'finalizedBy:id,name'])
             ->orderByDesc('created_at');
+        $this->applyListFilters($query, $request, ['user' => 'requested_by_user_id', 'search' => ['city', 'contact_name', 'contact_email', 'contact_phone', 'final_booking_reference']]);
 
-        $requests = $query->paginate($request->integer('per_page', 25));
+        $requests = $query->paginate($this->listPerPage($request));
 
         return HotelGroupBookingRequestResource::collection($requests);
     }

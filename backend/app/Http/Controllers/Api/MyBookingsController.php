@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -37,6 +38,8 @@ use Illuminate\Http\Request;
  */
 class MyBookingsController extends Controller
 {
+    use ListsRecords;
+
     use FiltersByDateRangePreset;
 
     /** Where a held booking of each module is paid (…/{id}/confirm and …/{id}/pay). */
@@ -87,9 +90,13 @@ class MyBookingsController extends Controller
             ->pluck('supplier_code')
             ->values();
 
+        if (! $request->filled('search') && $request->filled('q')) {
+            $request->query->set('search', $request->query('q'));
+        }
         $query = $baseQuery
-            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('module'), fn ($q) => $q->whereIn('module', explode(',', (string) $request->string('module'))))
+            ->when($this->listStatuses($request), fn ($q, $s) => $q->whereIn('status', $s))
+            ->when($request->filled('user_id') && $user->role !== User::ROLE_CUSTOMER, fn ($q) => $q->where('created_by_user_id', $request->integer('user_id')))
             ->when($request->filled('source'), fn ($q) => $q->where('supplier_code', $request->string('source')))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%'.$request->string('search').'%';
@@ -97,12 +104,13 @@ class MyBookingsController extends Controller
                     $sub->where('booking_code', 'like', $term)
                         ->orWhere('booking_reference', 'like', $term)
                         ->orWhere('contact_email', 'like', $term)
-                        ->orWhere('contact_phone', 'like', $term);
+                        ->orWhere('contact_phone', 'like', $term)
+                        ->orWhere('supplier_booking_ref', 'like', $term);
                 });
             })
             ->orderByDesc('created_at');
 
-        $bookings = $query->paginate(min($request->integer('per_page', 25), 500));
+        $bookings = $query->paginate($this->listPerPage($request));
 
         $bookings->getCollection()->transform(function (Booking $booking) use ($user) {
             $total = $booking->total_amount && (float) $booking->total_amount > 0

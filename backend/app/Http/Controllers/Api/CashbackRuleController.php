@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Cashback\Models\CashbackRule;
 use App\Http\Controllers\Controller;
@@ -16,6 +17,8 @@ use Illuminate\Http\Request;
  */
 class CashbackRuleController extends Controller
 {
+    use ListsRecords;
+
     protected const MODULES = [
         Booking::MODULE_FLIGHT, Booking::MODULE_HOTEL, Booking::MODULE_BUS, Booking::MODULE_CAB,
         Booking::MODULE_HOLIDAY, Booking::MODULE_INSURANCE, Booking::MODULE_VISA, Booking::MODULE_CRUISE,
@@ -29,8 +32,9 @@ class CashbackRuleController extends Controller
         $rules = CashbackRule::query()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
             ->orderByDesc('priority')
-            ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->orderByDesc('created_at');
+        $this->applyListFilters($rules, $request, ['search' => ['name', 'airline_code', 'origin_country', 'destination_country']]);
+        $rules = $rules->paginate($this->listPerPage($request));
 
         return response()->json($rules);
     }

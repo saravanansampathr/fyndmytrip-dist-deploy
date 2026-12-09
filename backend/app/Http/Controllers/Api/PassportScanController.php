@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Tenancy\Services\TenantContext;
@@ -24,6 +25,8 @@ use Illuminate\Http\Request;
  */
 class PassportScanController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(private PassportScanService $scans) {}
 
     public function store(Request $request)
@@ -118,15 +121,13 @@ class PassportScanController extends Controller
             $ids = Booking::withoutTenantScope()->where('booking_reference', 'like', '%'.trim((string) $request->input('q')).'%')->limit(200)->pluck('id');
             $q->whereIn('booking_id', $ids);
         }
-        if ($request->filled('status')) {
-            $q->where('status', $request->input('status'));
-        }
-        $page = $q->paginate(min(100, max(5, (int) $request->input('per_page', 25))));
+        $this->applyListFilters($q, $request, ['user' => 'user_id']);
+        $page = $q->paginate($this->listPerPage($request));
         $refs = Booking::withoutTenantScope()->whereIn('id', $page->pluck('booking_id')->filter())->pluck('booking_reference', 'id');
 
         return [
             'data' => collect($page->items())->map(fn (PassportScan $s) => $s->toApi() + ['booking_reference' => $refs[$s->booking_id] ?? null])->values(),
-            'meta' => ['total' => $page->total(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
+            'meta' => ['total' => $page->total(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(),
                 'retention' => ['unlinked_hours' => (int) config('passport.unlinked_hours'), 'days_after_travel' => (int) config('passport.days_after_travel')]],
         ];
     }

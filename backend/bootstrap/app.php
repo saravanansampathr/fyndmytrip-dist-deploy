@@ -30,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ], append: [
             // Overall per-user / per-IP request limit (config/security.php).
             'throttle:api',
+            // per_page 1..500 and page >= 1 on every list.
+            \App\Http\Middleware\NormalizeListPaging::class,
             // Every 403 for a signed-in user goes to the security audit trail.
             \App\Http\Middleware\AuditForbiddenResponses::class,
             // Guest checkout tokens only work on their own booking's pages.

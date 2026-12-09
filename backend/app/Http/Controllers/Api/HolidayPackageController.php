@@ -28,13 +28,16 @@ class HolidayPackageController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        if (! $request->filled('q') && $request->filled('search')) {
+            $request->query->set('q', $request->query('search'));
+        }
 
         $dateFilterActive = $request->filled('range') || $request->filled('from') || $request->filled('to');
         [$from, $to] = $dateFilterActive ? $this->resolveDateRangePreset($request) : [null, null];
 
         $packages = HolidayPackage::query()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('status') && $request->query('status') !== 'all', fn ($q) => $q->whereIn('status', explode(',', (string) $request->string('status'))))
             ->when($dateFilterActive, fn ($q) => $q->whereBetween('created_at', [$from, $to]))
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->string('q').'%';
@@ -47,7 +50,7 @@ class HolidayPackageController extends Controller
             })
             ->withCount('itineraryDays')
             ->orderByDesc('created_at')
-            ->paginate(min($request->integer('per_page', 25), 500));
+            ->paginate(max(1, min($request->integer('per_page', 25), 500)));
 
         return response()->json($packages);
     }

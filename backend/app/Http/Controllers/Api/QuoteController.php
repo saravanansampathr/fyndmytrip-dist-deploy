@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Notifications\Services\NotificationService;
 use App\Domains\Quotes\Models\Quote;
 use App\Domains\Quotes\Models\QuoteItem;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\DB;
  */
 class QuoteController extends Controller
 {
+    use ListsRecords;
+
     public const MODULES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'visa', 'insurance', 'cruise', 'activity', 'transfer', 'other'];
 
     public function __construct(protected TenantService $tenants)
@@ -44,15 +47,15 @@ class QuoteController extends Controller
                     : $q->where('status', $s)->when(! in_array($s, ['accepted', 'declined'], true),
                         fn ($w) => $w->where(fn ($v) => $v->whereNull('valid_until')->orWhereDate('valid_until', '>=', now()->toDateString())));
             })
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $t = '%'.$request->string('search').'%';
+            ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->integer('user_id')))
+            ->when($this->listSearchTerm($request) !== '', function ($q) use ($request) {
+                $t = '%'.$this->listSearchTerm($request).'%';
                 $q->where(fn ($w) => $w->where('code', 'like', $t)->orWhere('title', 'like', $t)->orWhere('customer_name', 'like', $t)->orWhere('customer_email', 'like', $t)->orWhere('customer_phone', 'like', $t));
             })
-            ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->date('from')))
-            ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->date('to')));
+            ->when($this->listDateWindow($request), fn ($q, $w) => $q->whereBetween('created_at', $w));
 
         $stats = (clone $q)->reorder()->selectRaw("COUNT(*) n, SUM(sell_total) sell, SUM(markup_total) markup, SUM(CASE WHEN status='accepted' THEN 1 ELSE 0 END) won, SUM(CASE WHEN status='accepted' THEN markup_total ELSE 0 END) won_markup")->first();
-        $per = in_array($request->integer('per_page'), [10, 25, 50, 100], true) ? $request->integer('per_page') : 25;
+        $per = $this->listPerPage($request);
         $page = $q->withCount('items')->with('user:id,name')->orderByDesc('id')->paginate($per);
         $page->getCollection()->transform(fn (Quote $x) => $this->row($x));
         $out = $page->toArray();

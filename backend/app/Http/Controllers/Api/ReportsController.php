@@ -154,9 +154,15 @@ class ReportsController extends Controller
             ->orderBy('supplier_code')
             ->pluck('supplier_code');
 
+        // Shared list names: user_id and q mean the same as on every other list.
+        foreach (['user_id' => 'created_by_user_id', 'q' => 'search'] as $alias => $key) {
+            if ($request->filled($alias) && ! $request->filled($key)) {
+                $request->query->set($key, $request->query($alias));
+            }
+        }
         $query = (clone $baseQuery)
             ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('status') && $request->query('status') !== 'all', fn ($q) => $q->whereIn('status', explode(',', (string) $request->string('status'))))
             ->when($request->filled('channel'), fn ($q) => $q->where('channel', $request->string('channel')))
             ->when($request->filled('source'), fn ($q) => $q->where('supplier_code', $request->string('source')))
             ->when($request->filled('created_by_user_id'), fn ($q) => $q->where('created_by_user_id', $request->integer('created_by_user_id')))

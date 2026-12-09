@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Corporate\Models\TripRequest;
 use App\Domains\Corporate\Services\CorporateService;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Rule;
  */
 class CorporateController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected CorporateService $corp)
     {
     }
@@ -88,9 +91,9 @@ class CorporateController extends Controller
         } elseif ($request->query('tenant_id')) {
             $q->where('tenant_id', $request->query('tenant_id'));
         }
-        $q->when($request->query('status'), fn ($q, $s) => $q->where('status', $s));
+        $this->applyListFilters($q, $request, ['user' => 'requested_by', 'search' => ['origin', 'destination', 'purpose', 'cost_center', 'module']]);
 
-        return response()->json(['data' => $q->limit(200)->get(), 'can_approve' => $u->isPlatformStaff() || $this->corp->canApprove($u, Tenant::query()->findOrFail($u->tenant_id))]);
+        return $this->listResponse($q, $request, null, ['can_approve' => $u->isPlatformStaff() || $this->corp->canApprove($u, Tenant::query()->findOrFail($u->tenant_id))]);
     }
 
     public function store(Request $request)

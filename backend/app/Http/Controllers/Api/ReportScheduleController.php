@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Reporting\Models\ReportSchedule;
 use App\Domains\Reporting\Services\ReportScheduleMailer;
 use App\Domains\Tenancy\Models\Tenant;
@@ -21,6 +22,8 @@ use Throwable;
  */
 class ReportScheduleController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected TenantService $tenantService) {}
 
     public function index(Request $request)
@@ -36,7 +39,9 @@ class ReportScheduleController extends Controller
             $query->whereIn('tenant_id', $tenantIds);
         }
 
-        return response()->json(['data' => $query->get()->map(fn ($s) => $this->present($s))->values()]);
+        $this->applyListFilters($query, $request, ['status' => 'is_active', 'active' => true, 'user' => 'created_by_user_id', 'search' => ['report_type', 'frequency', 'recipients']]);
+
+        return $this->listResponse($query, $request, fn ($s) => $this->present($s));
     }
 
     public function store(Request $request)

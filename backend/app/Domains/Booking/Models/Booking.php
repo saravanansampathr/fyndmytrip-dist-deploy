@@ -226,9 +226,17 @@ class Booking extends Model
                     ->where('id', '<=', $booking->id)
                     ->count();
 
-                $sequencePart = str_pad((string) $sequence, 2, '0', STR_PAD_LEFT);
+                // A same-day booking whose created_at was later moved (an
+                // import, a back-dated offline booking) drops out of the count
+                // above, so the next number can already be taken: step past
+                // any code in use instead of failing the booking.
+                do {
+                    $code = "FMT{$moduleCode}{$datePart}".str_pad((string) $sequence, 2, '0', STR_PAD_LEFT);
+                    $taken = self::withoutTenantScope()->withTrashed()->where('booking_code', $code)->where('id', '!=', $booking->id)->exists();
+                    $sequence++;
+                } while ($taken);
 
-                $booking->updateQuietly(['booking_code' => "FMT{$moduleCode}{$datePart}{$sequencePart}"]);
+                $booking->updateQuietly(['booking_code' => $code]);
             }
         });
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Auth\Services\GuestCheckoutService;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingAncillary;
@@ -53,6 +54,8 @@ use Illuminate\Validation\ValidationException;
  */
 class FlightBookingController extends Controller
 {
+    use ListsRecords;
+
     /** Share of the adult fare a lap infant (no seat) is charged. */
     public const INFANT_FARE_FACTOR = '0.10';
 
@@ -1308,8 +1311,9 @@ class FlightBookingController extends Controller
             ->where('module', Booking::MODULE_FLIGHT)
             // Customers only list their own bookings.
             ->when($request->user()->role === User::ROLE_CUSTOMER, fn ($q) => $q->where('created_by_user_id', $request->user()->id))
-            ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->orderByDesc('created_at');
+        $this->applyListFilters($bookings, $request, ['user' => 'created_by_user_id', 'search' => ['booking_code', 'booking_reference', 'supplier_booking_ref', 'contact_email', 'contact_phone']]);
+        $bookings = $bookings->paginate($this->listPerPage($request));
 
         return BookingResource::collection($bookings);
     }

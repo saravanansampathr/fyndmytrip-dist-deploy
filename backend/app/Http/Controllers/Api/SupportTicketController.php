@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Support\Models\SupportTicket;
 use App\Domains\Support\Models\SupportTicketReply;
@@ -30,6 +31,8 @@ use Illuminate\Validation\Rule;
  */
 class SupportTicketController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected TenantService $tenantService) {}
 
     public function index(Request $request)
@@ -44,24 +47,17 @@ class SupportTicketController extends Controller
             // A traveller shares the site's account with every other
             // traveller: they only ever see the tickets they raised.
             ->when($user->role === User::ROLE_CUSTOMER, fn ($q) => $q->where('raised_by_user_id', $user->id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')))
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
             ->when($request->filled('assigned_to_user_id'), fn ($q) => $q->where('assigned_to_user_id', $request->integer('assigned_to_user_id')))
             ->when($request->boolean('unassigned'), fn ($q) => $q->whereNull('assigned_to_user_id'))
             ->when($request->filled('booking_id'), fn ($q) => $q->where('booking_id', $request->integer('booking_id')))
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $term = '%'.$request->string('search').'%';
-                $q->where(function ($sub) use ($term) {
-                    $sub->where('subject', 'like', $term)
-                        ->orWhere('description', 'like', $term)
-                        ->orWhereHas('booking', fn ($b) => $b->where('booking_code', 'like', $term));
-                });
-            })
             ->orderByDesc('created_at');
+        $this->applyListFilters($query, $request, ['user' => 'raised_by_user_id', 'search' => ['subject', 'description', 'booking.booking_code', 'raisedBy.name']]);
 
         $tickets = $query
             ->with(['booking:id,booking_code,booking_reference,module,status', 'tenant:id,name', 'raisedBy:id,name', 'assignedTo:id,name'])
-            ->paginate(min($request->integer('per_page', 25), 200));
+            ->paginate($this->listPerPage($request));
 
         return SupportTicketResource::collection($tickets);
     }

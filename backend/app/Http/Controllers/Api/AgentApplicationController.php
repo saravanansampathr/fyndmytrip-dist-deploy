@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Cms\Models\MediaFile;
 use App\Domains\Kyc\Models\AgentApplication;
 use App\Domains\Kyc\Models\KycDocument;
@@ -26,6 +27,8 @@ use Illuminate\Validation\Rule;
  */
 class AgentApplicationController extends Controller
 {
+    use ListsRecords;
+
     public function store(Request $request)
     {
         $site = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
@@ -85,10 +88,13 @@ class AgentApplicationController extends Controller
 
     public function index(Request $request)
     {
-        $q = $this->scoped($request->user())->withCount('documents')->latest('id')
-            ->when($request->query('status', 'pending'), fn ($q, $s) => $s === 'all' ? $q : $q->where('status', $s));
+        if (! $request->has('status')) {
+            $request->query->set('status', 'pending');
+        }
+        $q = $this->scoped($request->user())->withCount('documents')->latest('id');
+        $this->applyListFilters($q, $request, ['search' => ['company_name', 'contact_name', 'email', 'phone', 'pan', 'gstin', 'city']]);
 
-        return response()->json(['data' => $q->limit(200)->get()]);
+        return $this->listResponse($q, $request);
     }
 
     public function show(Request $request, int $id)

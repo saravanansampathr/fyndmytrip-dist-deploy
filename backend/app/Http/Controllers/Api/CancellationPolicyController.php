@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\CancellationPolicy;
 use App\Http\Controllers\Controller;
@@ -19,6 +20,8 @@ use Illuminate\Http\Request;
  */
 class CancellationPolicyController extends Controller
 {
+    use ListsRecords;
+
     protected const MODULES = [
         Booking::MODULE_FLIGHT, Booking::MODULE_HOTEL, Booking::MODULE_BUS, Booking::MODULE_CAB,
         Booking::MODULE_HOLIDAY, Booking::MODULE_INSURANCE, Booking::MODULE_VISA, Booking::MODULE_CRUISE,
@@ -32,9 +35,11 @@ class CancellationPolicyController extends Controller
 
         $policies = CancellationPolicy::query()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
+            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
             ->orderByDesc('priority')
-            ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->orderByDesc('created_at');
+        $this->applyListFilters($policies, $request, ['status' => 'is_active', 'active' => true, 'search' => ['name', 'module', 'supplier_code', 'origin', 'destination']]);
+        $policies = $policies->paginate($this->listPerPage($request));
 
         return response()->json($policies);
     }
