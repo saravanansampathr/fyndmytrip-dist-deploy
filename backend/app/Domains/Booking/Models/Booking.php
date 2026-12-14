@@ -155,6 +155,10 @@ class Booking extends Model
     protected static function booted(): void
     {
         static::creating(function (self $booking) {
+            // Agents who signed up instantly book only once their business
+            // documents are verified (Admin → Customer journeys setting).
+            \App\Domains\Engagement\Services\AgentVerificationGate::check($booking);
+
             if (empty($booking->booking_reference)) {
                 $booking->booking_reference = (string) \Illuminate\Support\Str::uuid();
             }

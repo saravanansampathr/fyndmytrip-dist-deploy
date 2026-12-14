@@ -58,6 +58,8 @@ python3 "$ROOT/tools/pax-rules/patch_pax_rules.py" "$TMP/out"
 python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
 # Login with OTP on the sign-in page (before bot-check, which renames the bundle).
 python3 "$ROOT/tools/otp-login/patch_otp_login.py" "$TMP/out"
+# Sign-up chooser (traveller / travel agent), business verification, Customer journeys admin.
+python3 "$ROOT/tools/engagement/patch_engagement.py" "$TMP/out"
 # Bot check: every API call carries the human pass; a refused call renews it once.
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 # Holiday booking: traveller type/title/names/gender, phone country code, whole-rupee prices.

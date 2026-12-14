@@ -30,6 +30,9 @@ class AgentApplicationController extends Controller
     {
         $site = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
         $parent = $site && in_array($site->type, [Tenant::TYPE_MASTER, Tenant::TYPE_WHITE_LABEL], true) ? $site : Tenant::query()->where('type', Tenant::TYPE_MASTER)->firstOrFail();
+        // 'instant' (default): the account is created now and documents are
+        // checked after; 'approval': staff approve before any account exists.
+        $instant = app(\App\Domains\Settings\Services\SettingsService::class)->value('engagement', 'agent_signup.mode', 'instant') !== 'approval';
 
         $d = $request->validate([
             'company_name' => ['required', 'string', 'max:191'],
@@ -43,10 +46,12 @@ class AgentApplicationController extends Controller
             'city' => ['required', 'string', 'max:100'],
             'state' => ['required', 'string', 'max:100'],
             'consent' => ['accepted'],
-            'documents' => ['required', 'array'],
-            'documents.pan' => ['required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
+            'marketing_consent' => ['nullable', 'boolean'],
+            // Instant accounts may add documents later (Business verification).
+            'documents' => [$instant ? 'nullable' : 'required', 'array'],
+            'documents.pan' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
             'documents.gst' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
-            'documents.id_proof' => ['required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
+            'documents.id_proof' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
             'documents.address_proof' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
             'documents.iata' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
         ], ['consent.accepted' => 'Please agree to the terms and privacy policy.']);
@@ -73,14 +78,132 @@ class AgentApplicationController extends Controller
             return $app;
         });
 
+        if ($instant) {
+            [$tenant, $agent] = DB::transaction(fn () => $this->createAgentAccount($app->fresh('documents'), null, false));
+            $agent->forceFill(['signup_type' => 'agent', 'terms_accepted_at' => now(), 'marketing_consent' => (bool) ($d['marketing_consent'] ?? false)])->save();
+            $privacy = app(\App\Domains\Privacy\Services\PrivacyService::class);
+            $privacy->log($agent, 'terms', true, $request);
+            if ($agent->marketing_consent) {
+                $privacy->setMarketing($agent, true, $request);
+            }
+            $this->alertStaff($app, true);
+            $engagement = app(\App\Domains\Engagement\Services\EngagementService::class);
+            dispatch(fn () => $engagement->welcome($agent))->afterResponse();
+
+            return response()->json([
+                'data' => ['id' => $app->id, 'status' => $app->status, 'instant' => true, 'verification' => data_get($tenant->config, 'signup.kyc')],
+                'user' => new \App\Http\Resources\UserResource($agent->fresh()),
+                'token' => $agent->issueApiToken(),
+                'message' => 'Your partner account is ready. Finish business verification to start booking.',
+            ], 201);
+        }
+
+        $this->alertStaff($app, false);
+
+        return response()->json(['data' => ['id' => $app->id, 'status' => $app->status], 'message' => 'Thank you. We will check your documents and email you when your account is ready, usually within one working day.'], 201);
+    }
+
+    protected function alertStaff(AgentApplication $app, bool $instant): void
+    {
         try {
             app(NotificationService::class)->alertStaff('staff_alert', [
-                'booking_code' => 'Agent sign-up', 'reason' => "New agent application from {$app->company_name} ({$app->email}). Review it in Admin settings → Agent sign-ups.",
+                'booking_code' => 'Agent sign-up', 'reason' => $instant
+                    ? "New agent account {$app->company_name} ({$app->email}) created instantly. Check its documents in Admin settings → Agent sign-ups; it cannot book until verified."
+                    : "New agent application from {$app->company_name} ({$app->email}). Review it in Admin settings → Agent sign-ups.",
             ]);
         } catch (\Throwable) {
         }
+    }
 
-        return response()->json(['data' => ['id' => $app->id, 'status' => $app->status], 'message' => 'Thank you. We will check your documents and email you when your account is ready, usually within one working day.'], 201);
+    /**
+     * The agent's own account (tenant under the brand they signed up on +
+     * login). $verified: documents already checked (staff approval).
+     *
+     * @return array{0: Tenant, 1: User}
+     */
+    protected function createAgentAccount(AgentApplication $app, ?User $reviewer, bool $verified, array $expiry = []): array
+    {
+        $tenant = app(TenantService::class)->createTenant([
+            'type' => Tenant::TYPE_AGENT, 'name' => $app->company_name, 'status' => Tenant::STATUS_ACTIVE,
+            'business_registration_no' => $app->gstin, 'pan' => $app->pan,
+            'support_email' => $app->email, 'support_phone' => $app->phone,
+            'business_address' => trim($app->address."\n".$app->city.', '.$app->state),
+        ], Tenant::query()->findOrFail($app->parent_tenant_id));
+        if (! $verified) {
+            $tenant->forceFill(['config' => array_merge($tenant->config ?? [], ['signup' => ['instant' => true, 'kyc' => $this->kycStateFor($app)]])])->save();
+        }
+        $agent = User::query()->create([
+            'tenant_id' => $tenant->id, 'name' => $app->contact_name, 'email' => $app->email, 'phone' => $app->phone,
+            'password_hash' => $app->password_hash, 'role' => User::ROLE_AGENT, 'status' => User::STATUS_ACTIVE,
+        ]);
+        foreach ($app->documents as $doc) {
+            $doc->update(['tenant_id' => $tenant->id] + ($verified ? ['status' => 'verified', 'expires_on' => $expiry[$doc->type] ?? $doc->expires_on] : []));
+        }
+        $app->update(['tenant_id' => $tenant->id, 'user_id' => $agent->id]
+            + ($verified ? ['status' => 'approved', 'reviewed_by' => $reviewer?->id, 'reviewed_at' => now()] : []));
+
+        return [$tenant, $agent];
+    }
+
+    /** awaiting_documents until PAN and ID proof are in, then pending (staff check). */
+    protected function kycStateFor(AgentApplication $app): string
+    {
+        $types = $app->documents()->pluck('type')->all();
+
+        return in_array('pan', $types, true) && in_array('id_proof', $types, true) ? 'pending' : 'awaiting_documents';
+    }
+
+    /** Business verification for an agent who signed up instantly. */
+    public function verification(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->role === User::ROLE_AGENT && $user->tenant, 403);
+        $user->load('tenant'); // read the agency's current state
+        $app = AgentApplication::query()->where('tenant_id', $user->tenant_id)->latest('id')->first();
+        $state = data_get($user->tenant->config, 'signup.kyc') ?? 'verified';
+        $docs = KycDocument::query()->where('tenant_id', $user->tenant_id)->latest('id')->get()->unique('type')->values();
+        $canBook = $state === 'verified' || (bool) app(\App\Domains\Settings\Services\SettingsService::class)->value('engagement', 'agent_signup.book_before_verification', false);
+
+        return response()->json(['data' => [
+            'status' => $state, 'can_book' => $canBook, 'company_name' => $user->tenant->name,
+            'pan' => $user->tenant->pan, 'gstin' => $user->tenant->business_registration_no,
+            'rejection_reason' => $state === 'rejected' ? $app?->rejection_reason : null,
+            'required' => ['pan', 'id_proof'],
+            'types' => collect(KycDocument::TYPES)->except('other')->map(fn ($label, $type) => ['type' => $type, 'label' => $label, 'required' => in_array($type, ['pan', 'id_proof'], true)])->values(),
+            'documents' => $docs->map(fn ($d) => ['id' => $d->id, 'type' => $d->type, 'label' => KycDocument::TYPES[$d->type] ?? $d->type, 'status' => $d->status ?: 'pending', 'uploaded_at' => $d->created_at]),
+        ]]);
+    }
+
+    public function uploadVerification(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->role === User::ROLE_AGENT && $user->tenant, 403);
+        $user->load('tenant');
+        $state = data_get($user->tenant->config, 'signup.kyc');
+        abort_unless(in_array($state, ['awaiting_documents', 'pending', 'rejected'], true), 422, 'Your business is already verified.');
+        $request->validate([
+            'documents' => ['required', 'array', 'min:1'],
+            'documents.*' => ['file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
+        ]);
+        $files = collect($request->file('documents', []))->only(array_keys(KycDocument::TYPES));
+        abort_if($files->isEmpty(), 422, 'Choose at least one document.');
+        $app = AgentApplication::query()->where('tenant_id', $user->tenant_id)->latest('id')->firstOrFail();
+        DB::transaction(function () use ($files, $app, $user) {
+            foreach ($files as $type => $file) {
+                $path = $file->store('kyc/'.$app->id, 'local');
+                $m = MediaFile::query()->create(['tenant_id' => null, 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'is_public' => false]);
+                KycDocument::query()->create(['agent_application_id' => $app->id, 'tenant_id' => $user->tenant_id, 'type' => $type, 'media_file_id' => $m->id]);
+            }
+            $next = $this->kycStateFor($app);
+            $app->update(['status' => 'pending', 'rejection_reason' => null]);
+            $t = $user->tenant;
+            $t->forceFill(['config' => array_replace_recursive($t->config ?? [], ['signup' => ['kyc' => $next]])])->save();
+        });
+        if (data_get($user->tenant->fresh()->config, 'signup.kyc') === 'pending') {
+            $this->alertStaff($app->fresh(), true);
+        }
+
+        return $this->verification($request);
     }
 
     public function index(Request $request)
@@ -101,32 +224,30 @@ class AgentApplicationController extends Controller
         ])]]);
     }
 
-    public function approve(Request $request, int $id, TenantService $tenants)
+    public function approve(Request $request, int $id)
     {
         $user = $request->user();
         $app = $this->scoped($user)->where('status', 'pending')->findOrFail($id);
         $d = $request->validate(['credit_limit' => ['nullable', 'numeric', 'min:0'], 'expiry' => ['nullable', 'array'], 'expiry.*' => ['nullable', 'date']]);
 
-        [$tenant, $agent] = DB::transaction(function () use ($app, $tenants, $user, $d) {
-            $tenant = $tenants->createTenant([
-                'type' => Tenant::TYPE_AGENT, 'name' => $app->company_name, 'status' => Tenant::STATUS_ACTIVE,
-                'business_registration_no' => $app->gstin, 'pan' => $app->pan,
-                'support_email' => $app->email, 'support_phone' => $app->phone,
-                'business_address' => trim($app->address."\n".$app->city.', '.$app->state),
-            ], Tenant::query()->findOrFail($app->parent_tenant_id));
-            $agent = User::query()->create([
-                'tenant_id' => $tenant->id, 'name' => $app->contact_name, 'email' => $app->email, 'phone' => $app->phone,
-                'password_hash' => $app->password_hash, 'role' => User::ROLE_AGENT, 'status' => User::STATUS_ACTIVE,
-            ]);
-            foreach ($app->documents as $doc) {
-                $doc->update(['tenant_id' => $tenant->id, 'status' => 'verified', 'expires_on' => $d['expiry'][$doc->type] ?? $doc->expires_on]);
-            }
-            $app->update(['status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'tenant_id' => $tenant->id, 'user_id' => $agent->id]);
+        // Signed up instantly: the account exists, approving verifies it.
+        if ($app->tenant_id && ($tenant = Tenant::query()->find($app->tenant_id))) {
+            abort_if(data_get($tenant->config, 'signup.kyc') === 'awaiting_documents', 422, 'PAN and ID proof have not been uploaded yet.');
+            DB::transaction(function () use ($app, $tenant, $user, $d) {
+                KycDocument::query()->where('tenant_id', $tenant->id)->get()->each(fn ($doc) => $doc->update(['status' => 'verified', 'expires_on' => $d['expiry'][$doc->type] ?? $doc->expires_on]));
+                $app->update(['status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
+                $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'verified', 'verified_at' => now()->toIso8601String()]])])->save();
+            });
+            $this->mail($app->email, 'Your business is verified', "Hello {$app->contact_name},\n\nGood news: {$app->company_name} is verified. You can now book flights, hotels, buses and holidays at partner fares and earn commission on every booking.\n\nThank you.");
 
-            return [$tenant, $agent];
-        });
+            return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $app->user_id], 'message' => 'Verified. The agent can book now.']);
+        }
+
+        [$tenant, $agent] = DB::transaction(fn () => $this->createAgentAccount($app, $user, true, (array) ($d['expiry'] ?? [])));
+        $agent->forceFill(['signup_type' => 'agent'])->save();
 
         $this->mail($app->email, 'Your agent account is ready', "Hello {$app->contact_name},\n\nYour agent account for {$app->company_name} is approved. Sign in with {$app->email} and the password you chose when you applied.\n\nThank you.");
+        app(\App\Domains\Engagement\Services\EngagementService::class)->welcome($agent);
 
         return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $agent->id], 'message' => 'Approved. The agent can sign in now.']);
     }
@@ -137,6 +258,13 @@ class AgentApplicationController extends Controller
         $app = $this->scoped($user)->where('status', 'pending')->findOrFail($id);
         $d = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $app->update(['status' => 'rejected', 'rejection_reason' => $d['reason'], 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
+        if ($app->tenant_id && ($tenant = Tenant::query()->find($app->tenant_id))) {
+            $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'rejected']])])->save();
+            KycDocument::query()->where('tenant_id', $tenant->id)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'verified'))->update(['status' => 'rejected']);
+            $this->mail($app->email, 'About your business verification', "Hello {$app->contact_name},\n\nWe could not verify {$app->company_name} yet:\n\n{$d['reason']}\n\nSign in and open Business verification to upload the corrected documents. Your account stays open in the meantime.");
+
+            return response()->json(['message' => 'Rejected. The agent has been emailed the reason and can upload new documents.']);
+        }
         $this->mail($app->email, 'About your agent application', "Hello {$app->contact_name},\n\nWe could not approve your agent application for {$app->company_name}:\n\n{$d['reason']}\n\nYou are welcome to apply again with the corrected details.");
 
         return response()->json(['message' => 'Rejected. The applicant has been emailed the reason.']);

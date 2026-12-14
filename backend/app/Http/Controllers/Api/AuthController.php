@@ -79,7 +79,7 @@ class AuthController extends Controller
         $referrer = ! empty($data['referral_code'])
             ? User::query()->where('tenant_id', $tenant->id)->where('referral_code', strtoupper(trim($data['referral_code'])))->value('id')
             : null;
-        $user->forceFill(['terms_accepted_at' => now(), 'marketing_consent' => (bool) ($data['marketing_consent'] ?? false), 'referred_by_user_id' => $referrer])->save();
+        $user->forceFill(['terms_accepted_at' => now(), 'marketing_consent' => (bool) ($data['marketing_consent'] ?? false), 'referred_by_user_id' => $referrer, 'signup_type' => 'customer'])->save();
         $privacy = app(\App\Domains\Privacy\Services\PrivacyService::class);
         $privacy->log($user, 'terms', true, $request);
         if ($user->marketing_consent) {
@@ -87,6 +87,10 @@ class AuthController extends Controller
         }
 
         $token = $user->issueApiToken();
+
+        // Customer journeys: the welcome email goes out straight away.
+        $engagement = app(\App\Domains\Engagement\Services\EngagementService::class);
+        dispatch(fn () => $engagement->welcome($user))->afterResponse();
 
         return response()->json([
             'user' => new UserResource($user),

@@ -385,7 +385,7 @@ class QuoteController extends Controller
         return Pdf::loadView('pdf.quote', [
             'quote' => $quote->load('items'),
             'view' => $this->clientView($quote),
-            'brandName' => $t?->legal_name ?? $t?->name ?? 'FyndMyTrip',
+            'brandName' => \App\Support\TenantMailBranding::brandName($t),
             'logo' => \App\Support\PdfBranding::resolveLogo($t),
             'tenant' => $t,
             'generatedAt' => now()->format('d M Y, h:i A'),
