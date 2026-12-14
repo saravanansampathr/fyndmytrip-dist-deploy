@@ -56,7 +56,12 @@ class SyncDemoHotelPhotos extends Command
     public function handle(): int
     {
         $commit = (bool) $this->option('commit');
-        $used = [];
+        // Commons file used for each saved photo, so a partial re-run never
+        // picks a photo another demo hotel already shows.
+        $sourcesFile = 'hotel-media/demo/sources.json';
+        $sources = $this->option('refresh') ? [] : (json_decode((string) (Storage::disk('public')->get($sourcesFile) ?? ''), true) ?: []);
+        $sources = array_filter($sources, fn ($t, $path) => Storage::disk('public')->exists($path), ARRAY_FILTER_USE_BOTH);
+        $used = array_fill_keys(array_values($sources), true);
         $codes = array_keys(MockHotelSupplierAdapter::CONTENT);
         foreach ($codes as $pi => $code) {
             $content = MockHotelSupplierAdapter::contentFor($code, 'Goa');
@@ -87,10 +92,12 @@ class SyncDemoHotelPhotos extends Command
 
                     continue;
                 }
+                $sources[$path] = $pick['title'];
                 $credits[basename($path)] = $pick['author'].' · '.$pick['licence'].' · Wikimedia Commons';
             }
             if ($commit) {
                 Storage::disk('public')->put($dir.'/credits.json', json_encode($credits, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                Storage::disk('public')->put($sourcesFile, json_encode($sources, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
             }
         }
         $this->info($commit ? 'Photos saved.' : 'Dry run: add --commit to download.');
