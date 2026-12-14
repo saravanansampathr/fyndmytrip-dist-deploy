@@ -31,9 +31,20 @@ return [
         'offer_code' => 'Promotions: coupon code',
         'pay_url' => 'Payment pending: link to finish paying',
         'hold_expires' => 'Payment pending: when the held fare is released',
+        'otp' => 'Sign-in code: the 6-digit one-time code',
+        'minutes' => 'Sign-in code: minutes the code stays valid',
     ],
 
     'events' => [
+        'login_otp' => [
+            'label' => 'Sign-in code (Login with OTP)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => '{{otp}} is your {{brand_name}} sign-in code',
+                'body' => "Hello {{customer_name}},\n\nYour one-time sign-in code is: {{otp}}\n\nIt works once and expires in {{minutes}} minutes. Never share it with anyone: {{brand_name}} staff will never ask for it.\n\nIf you did not try to sign in, you can ignore this email. Your account is safe.\n\n{{brand_name}}",
+            ],
+            'sms' => ['body' => '{{otp}} is your {{brand_name}} sign-in code. Valid {{minutes}} min. Do not share it with anyone.'],
+        ],
         'booking_confirmed' => [
             'label' => 'Booking confirmed (paid)',
             'audience' => 'customer',

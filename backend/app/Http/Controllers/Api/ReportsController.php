@@ -340,6 +340,7 @@ class ReportsController extends Controller
         abort_unless($user->hasPermission($permission), 403, 'Missing required permission: '.$permission);
 
         $bookingModel = Booking::withoutTenantScope()->findOrFail($booking);
+        $this->guardImported($bookingModel, $user);
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
@@ -431,6 +432,7 @@ class ReportsController extends Controller
         ]);
 
         $bookingModel = Booking::withoutTenantScope()->findOrFail($booking);
+        $this->guardImported($bookingModel, $user);
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
@@ -557,6 +559,7 @@ class ReportsController extends Controller
         ]);
 
         $bookingModel = Booking::withoutTenantScope()->findOrFail($booking);
+        $this->guardImported($bookingModel, $user);
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
@@ -602,6 +605,7 @@ class ReportsController extends Controller
         ]);
 
         $bookingModel = Booking::withoutTenantScope()->findOrFail($booking);
+        $this->guardImported($bookingModel, $user);
 
         $tenantIds = $this->resolveTenantIds($request, $user);
         abort_unless($tenantIds === null || in_array($bookingModel->tenant_id, $tenantIds, true), 403, 'That booking is outside your reporting scope.');
@@ -1347,5 +1351,15 @@ class ReportsController extends Controller
     protected function authorizeViewPayments(User $user): void
     {
         abort_unless($user->hasPermission('wallet.view'), 403, 'Missing required permission: wallet.view');
+    }
+
+    /**
+     * A booking made on the old portal (legacy:import) was paid there, so a
+     * refund, date change, reissue or status change could move money twice.
+     * Only FyndMyTrip staff may act on one, deliberately.
+     */
+    protected function guardImported(Booking $booking, $user): void
+    {
+        abort_if($booking->isImported() && ! $user->isPlatformStaff(), 422, 'This booking was made on our old website. Please ask FyndMyTrip support to change, cancel or refund it.');
     }
 }

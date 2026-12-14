@@ -164,6 +164,16 @@ class AuthController extends Controller
             ]);
         }
 
+        return $this->finishSignIn($user, $data['two_factor_code'] ?? null, $throttleKey, $accountKey, $lockSeconds, $security, 'password');
+    }
+
+    /**
+     * The part of signing in that is the same for a password and a one-time
+     * code: account status, the authenticator-app code when 2FA is on, then
+     * the token.
+     */
+    protected function finishSignIn(User $user, ?string $twoFactorCode, string $throttleKey, string $accountKey, int $lockSeconds, array $security, string $method)
+    {
         if ($user->status !== User::STATUS_ACTIVE) {
             throw ValidationException::withMessages([
                 'email' => ["This account is currently {$user->status} and cannot sign in."],
@@ -172,14 +182,14 @@ class AuthController extends Controller
 
         $twoFactor = app(\App\Domains\Auth\Services\TwoFactorService::class);
         if ($twoFactor->isEnabled($user)) {
-            if (empty($data['two_factor_code'])) {
+            if (empty($twoFactorCode)) {
                 return response()->json([
                     'message' => 'Enter the 6-digit code from your authenticator app.',
                     'two_factor_required' => true,
                     'errors' => ['two_factor_code' => ['Enter the 6-digit code from your authenticator app.']],
                 ], 422);
             }
-            if (! $twoFactor->attempt($user, $data['two_factor_code'])) {
+            if (! $twoFactor->attempt($user, $twoFactorCode)) {
                 RateLimiter::hit($throttleKey, $lockSeconds);
                 RateLimiter::hit($accountKey, $lockSeconds * 3);
                 \App\Support\Security\SecurityEvents::record('2fa_failed', ['email' => $user->email], $user->id, $user->tenant_id);
@@ -194,7 +204,8 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
         $user->forceFill(['last_login_at' => now()])->save();
-        \App\Support\Security\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role], $user->id, $user->tenant_id);
+        // Only one-time-code sign-ins are marked (the log never mentions passwords).
+        \App\Support\Security\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role] + ($method === 'otp' ? ['method' => 'otp'] : []), $user->id, $user->tenant_id);
 
         $token = $user->issueApiToken();
 
@@ -206,6 +217,153 @@ class AuthController extends Controller
             'two_factor_setup_required' => ! $twoFactor->isEnabled($user)
                 && in_array($user->role, (array) $security['require_2fa_roles'], true),
         ]);
+    }
+
+    /**
+     * "Login with OTP", step 1: send a 6-digit code to the account's email
+     * or mobile. Works for accounts without a password too (people moved
+     * over from the old portal). Same answer whether or not the account
+     * exists, so it cannot be used to find out who has an account. Limits:
+     * the route's per-address throttle and bot check, then per email /
+     * number a gap between codes and a cap per hour.
+     */
+    public function requestOtp(Request $request)
+    {
+        abort_unless((bool) config('security.otp_login.enabled'), 404);
+        $data = $request->validate([
+            'login' => ['required', 'string', 'max:191'],
+            'tenant_uuid' => ['nullable', 'uuid'],
+        ]);
+        [$via, $id] = $this->otpIdentifier($data['login']);
+
+        $generic = response()->json([
+            'message' => $via === 'phone'
+                ? 'If this mobile number has an account, we have sent a 6-digit code by SMS (and to the email on the account).'
+                : 'If this email has an account, we have sent a 6-digit code to it.',
+            'resend_after' => (int) config('security.otp_login.resend_seconds'),
+        ]);
+
+        $gapKey = 'otp-gap:'.$id;
+        $hourKey = 'otp-hour:'.$id;
+        if (RateLimiter::tooManyAttempts($gapKey, 1)) {
+            $s = RateLimiter::availableIn($gapKey);
+
+            return response()->json(['message' => "Please wait {$s} seconds before asking for another code.", 'resend_after' => $s], 429);
+        }
+        if (RateLimiter::tooManyAttempts($hourKey, max(1, (int) config('security.otp_login.per_hour')))) {
+            $m = (int) ceil(RateLimiter::availableIn($hourKey) / 60);
+            \App\Support\Security\SecurityEvents::record('otp_limit', ['login' => $id]);
+
+            return response()->json(['message' => "Too many codes asked for. Please try again in {$m} minute(s), or sign in with your password."], 429);
+        }
+        RateLimiter::hit($gapKey, max(1, (int) config('security.otp_login.resend_seconds')));
+        RateLimiter::hit($hourKey, 3600);
+
+        $user = $this->otpCandidates($request, $via, $id, $data['tenant_uuid'] ?? null)
+            ->first(fn (User $u) => $u->status === User::STATUS_ACTIVE && ! $u->is_guest);
+        if ($user) {
+            $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
+            $sent = app(\App\Domains\Auth\Services\LoginOtpService::class)->issue($user, $site, $via, $request->ip());
+            \App\Support\Security\SecurityEvents::record($sent ? 'otp_sent' : 'otp_not_sent', ['login' => $id, 'channels' => $sent], $user->id, $user->tenant_id);
+        }
+
+        return $generic;
+    }
+
+    /**
+     * "Login with OTP", step 2: the code signs the account in. Wrong codes
+     * count towards the same lock as wrong passwords.
+     */
+    public function verifyOtp(Request $request)
+    {
+        abort_unless((bool) config('security.otp_login.enabled'), 404);
+        $data = $request->validate([
+            'login' => ['required', 'string', 'max:191'],
+            'code' => ['required', 'string', 'max:12'],
+            'tenant_uuid' => ['nullable', 'uuid'],
+            'two_factor_code' => ['nullable', 'string', 'max:20'],
+        ]);
+        [$via, $id] = $this->otpIdentifier($data['login']);
+
+        $security = app(\App\Domains\Settings\Services\SettingsService::class)->get('security');
+        $maxAttempts = max(1, (int) $security['login_max_attempts']);
+        $lockSeconds = max(1, (int) $security['login_lockout_minutes']) * 60;
+        $throttleKey = 'login:'.$id.'|'.$request->ip();
+        $accountKey = 'login-account:'.$id;
+        $accountMax = $maxAttempts * max(1, (int) config('security.account_lock_multiplier', 3));
+        if (RateLimiter::tooManyAttempts($throttleKey, $maxAttempts) || RateLimiter::tooManyAttempts($accountKey, $accountMax)) {
+            $minutes = (int) ceil(max(RateLimiter::availableIn($throttleKey), RateLimiter::availableIn($accountKey)) / 60);
+            \App\Support\Security\SecurityEvents::record('login_locked', ['login' => $id]);
+
+            return response()->json([
+                'message' => "Too many sign-in attempts. Please try again in {$minutes} minute(s).",
+                'errors' => ['code' => ["Too many sign-in attempts. Please try again in {$minutes} minute(s)."]],
+            ], 429);
+        }
+
+        $candidates = $this->otpCandidates($request, $via, $id, $data['tenant_uuid'] ?? null);
+        $otp = app(\App\Domains\Auth\Services\LoginOtpService::class);
+        // Authenticator app on and its code not given yet: ask for it and
+        // keep the one-time code, so the person does not need a new one.
+        $peek = empty($data['two_factor_code']) ? $otp->verify($candidates, $data['code'], false) : null;
+        if ($peek && $peek->status === User::STATUS_ACTIVE && app(\App\Domains\Auth\Services\TwoFactorService::class)->isEnabled($peek)) {
+            return response()->json([
+                'message' => 'Enter the 6-digit code from your authenticator app.',
+                'two_factor_required' => true,
+                'errors' => ['two_factor_code' => ['Enter the 6-digit code from your authenticator app.']],
+            ], 422);
+        }
+        $user = $otp->verify($candidates, $data['code']);
+        if (! $user) {
+            RateLimiter::hit($throttleKey, $lockSeconds);
+            RateLimiter::hit($accountKey, $lockSeconds * 3);
+            \App\Support\Security\SecurityEvents::record('otp_failed', ['login' => $id], $candidates->first()?->id, $candidates->first()?->tenant_id);
+            throw ValidationException::withMessages([
+                'code' => ['That code is not valid or has expired. Ask for a new code and try again.'],
+            ]);
+        }
+        RateLimiter::clear($accountKey);
+
+        return $this->finishSignIn($user, $data['two_factor_code'] ?? null, $throttleKey, $accountKey, $lockSeconds, $security, 'otp');
+    }
+
+    /** @return array{0: 'email'|'phone', 1: string} how the person identified themselves, normalised */
+    protected function otpIdentifier(string $login): array
+    {
+        $login = trim($login);
+        if (str_contains($login, '@')) {
+            if (! filter_var($login, FILTER_VALIDATE_EMAIL)) {
+                throw ValidationException::withMessages(['login' => ['Enter a valid email address or mobile number.']]);
+            }
+
+            return ['email', Str::lower($login)];
+        }
+        $variants = \App\Domains\Tenancy\Services\BrandAccess::phoneVariants($login);
+        if (! $variants) {
+            throw ValidationException::withMessages(['login' => ['Enter a valid email address or mobile number.']]);
+        }
+        $digits = preg_replace('/\D/', '', $login);
+        // One key per number however it was typed (+91 / 0 / spaces).
+        $key = preg_match('/^(?:0|91)?([6-9]\d{9})$/', $digits, $m) ? '91'.$m[1] : $digits;
+
+        return ['phone', 'tel:'.$key];
+    }
+
+    /** Accounts this site's sign-in may use for that email or number (same rules as password sign-in). */
+    protected function otpCandidates(Request $request, string $via, string $id, ?string $tenantUuid)
+    {
+        $onlyTenantId = null;
+        if ($tenantUuid) {
+            $onlyTenantId = Tenant::query()->where('uuid', $tenantUuid)->value('id');
+            abort_if(! $onlyTenantId, 422, 'Unknown tenant.');
+        }
+        $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
+        $access = app(\App\Domains\Tenancy\Services\BrandAccess::class);
+        $app = \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request);
+
+        return $via === 'email'
+            ? $access->candidates($id, $site, $app, $onlyTenantId)
+            : $access->candidatesByPhone(substr($id, 4), $site, $app, $onlyTenantId);
     }
 
     public function logout(Request $request)
