@@ -218,12 +218,12 @@ async function busSeatsAndPay(p, name) {
       // the floating Filters button never sits on the search form
       await go(page, '/hotels'); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
       await page.evaluate(() => { const f = document.querySelector('form.fpu-search'); window.scrollTo(0, f.getBoundingClientRect().bottom + scrollY - innerHeight + 30); }); await page.waitForTimeout(500);
-      const fab = await page.evaluate(() => { const fb = document.querySelector('.fmt-filter-fab'); if (!fb) return 'no fab'; const b = fb.getBoundingClientRect(), f = document.querySelector('form.fpu-search').getBoundingClientRect(); const over = f.top < b.bottom && f.bottom > b.top; return !over || getComputedStyle(fb).pointerEvents === 'none' ? true : 'Filters covers the form'; });
+      const fab = await page.evaluate(() => { const fb = document.querySelector('.fmt-filter-fab'); if (!fb) return document.querySelector('.fhx-head') ? true : 'no fab'; /* hotel pages: Filters is an in-page button, nothing floats over the form */ const b = fb.getBoundingClientRect(), f = document.querySelector('form.fpu-search').getBoundingClientRect(); const over = f.top < b.bottom && f.bottom > b.top; return !over || getComputedStyle(fb).pointerEvents === 'none' ? true : 'Filters covers the form'; });
       check('phone hotel results: Filters button steps aside over the search form', fab === true, fab);
       // results lines read "11 Dec 2026", never 2026-12-11
       for (const path of ['/cabs', '/hotels', '/cruises', '/activities', '/insurance']) {
         await go(page, path); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
-        const line = await page.locator('p.text-sm.text-slate-500', { hasText: / of \d+ / }).first().innerText().catch(() => '');
+        const line = path === '/hotels' ? await page.locator('.fhx-head p').first().innerText().catch(() => '') : await page.locator('p.text-sm.text-slate-500', { hasText: / of \d+ / }).first().innerText().catch(() => '');
         check(`${path} results line shows readable dates`, line !== '' && !/\d{4}-\d{2}-\d{2}/.test(line), line);
       }
     }
