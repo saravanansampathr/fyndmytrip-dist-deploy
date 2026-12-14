@@ -46,6 +46,8 @@ python3 "$ROOT/tools/mobile-apps/patch_mobile_apps.py" "$TMP/out"
 python3 "$ROOT/tools/loyalty/patch_loyalty.py" "$TMP/out"
 # Service pages: one menu, phone stepper, landing page per service, hotel/bus cards, holiday hero.
 python3 "$ROOT/tools/service-pages/patch_service_pages.py" "$TMP/out"
+# Hotels like a top OTA: one card per hotel (list / 3 / 4 columns), filters, property page, checkout summary.
+python3 "$ROOT/tools/hotel-ux/patch_hotel_ux.py" "$TMP/out"
 # Home polish: landmark route cards, live hotel rows, live SEO footer, chat button out of the way.
 python3 "$ROOT/tools/home-polish/patch_home_polish.py" "$TMP/out"
 # International card markup: fee dialog before Stripe + admin rules page.
@@ -60,6 +62,10 @@ python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
 # SEO in the app: live titles per page, destination and visa-country routes.
 python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
+# Import / Export on every list page (Excel, CSV, PDF; import with checks) + API client for page tools.
+python3 "$ROOT/tools/data-transfer/patch_data_transfer.py" "$TMP/out"
+# ID cards and business cards (/id-cards) + public QR check page (/verify-card/:token).
+python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.

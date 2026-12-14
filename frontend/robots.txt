@@ -28,6 +28,7 @@ Disallow: /group-desk
 Disallow: /holiday-pricing
 Disallow: /hotel-group-bookings
 Disallow: /hotels/checkout
+Disallow: /id-cards
 Disallow: /insurance/checkout
 Disallow: /loyalty-programme
 Disallow: /manage-trip
@@ -59,6 +60,7 @@ Disallow: /support-tickets
 Disallow: /tenants
 Disallow: /theme-preview
 Disallow: /theme-studio
+Disallow: /verify-card
 Disallow: /wallet
 Disallow: /webhooks
 Disallow: /wishlist

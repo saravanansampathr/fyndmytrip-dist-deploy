@@ -109,6 +109,10 @@ def patch_bundle(s):
         ("` ·`,` `,s.city,` · `,s.activity_date]", "` ·`,` `,s.city,` · `,fmtPaxFmt(s.activity_date)]", 'activity results date'),
         ("` →`,` `,oe.destination,` (`,oe.departure_date,`)`]", "` →`,` `,oe.destination,` (`,fmtPaxFmt(oe.departure_date),`)`]", 'flight leg date'),
     ]:
+        # The hotel layer (tools/hotel-ux) replaces the hotel results header with
+        # its own, which already shows readable dates.
+        if label == 'hotel results dates' and 'FmtHxResults' in s and old not in s:
+            continue
         s = sub_once(s, old, new, label)
 
     # ---- flights search page: "+ Add return" in one way
