@@ -27,6 +27,7 @@
 #  18. Service pages: one menu after login, landing page per service, hotel/bus cards, holiday photos, steppers
 #  19. International card markup: admin rules, fee shown before Stripe on portal + storefront, totals
 #  20. Passport upload: international flight / insurance / visa on the portal and storefront, staff page, phone
+#  21. Search UX: bus one way / round trip, "+ Add return", travel-date calendar, bus round trip end to end, sticky service bar
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -78,3 +79,4 @@ echo "== service pages (one menu, landing per service, hotel/bus cards, holiday 
 echo "== international card markup (admin rules, portal fee dialog in USD, storefront fee note in EUR)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_card_fee_e2e.js"
 echo "== passport upload (portal flight, insurance, visa, staff page, storefront guest + member, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_passport_e2e.js"
 echo "== supplier holiday import + fixed departures (supplier price + 10%, travel-date search, departures on cards, book-by, cut-off)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; (cd "$BACKEND_DIR" && CACHE_STORE=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan holiday:import "$ROOT/e2e/holiday-import/sample_feed.json" --supplier=journeymeister --share-on-platform-site --commit >/dev/null); node "$ROOT/e2e/ui_holiday_departures_e2e.js"
+echo "== search UX (bus one way / round trip, + Add return, calendar, full bus round trip, sticky service bar, desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/search_ux_e2e.js"

@@ -104,6 +104,11 @@ def main():
                     'n===e.id&&(0,U.jsx)(Zse,{product:e})]})]},e.id))})',
                     '(0,U.jsx)(FmtResultList,{k:`visa`,n:i.data?.data.length||0,children:i.data?.data.map(e=>(0,U.jsx)(FmtVisaCard,{p:e,open:n===e.id,onDetails:()=>r(n===e.id?null:e.id),applying:fmtVa===e.id,onApply:()=>fmtVaS(fmtVa===e.id?null:e.id),Apply:FmtVisaApply},e.id))})', 'visa list')
 
+    # Holiday search finds destinations, cities and routes too (the API matches them).
+    s = sub_once(s, '(0,U.jsx)(`input`,{placeholder:`Search by name`,value:d,onChange:e=>f(e.target.value),',
+                 '(0,U.jsx)(`input`,{placeholder:`Search destination, city or package`,"aria-label":`Search holidays`,value:d,onChange:e=>f(e.target.value),',
+                 'holiday search box')
+
     # --- write ---------------------------------------------------------------
     css = (HERE / 'service_pages.css').read_text(encoding='utf-8')
     css_name = f'fmt-svc-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

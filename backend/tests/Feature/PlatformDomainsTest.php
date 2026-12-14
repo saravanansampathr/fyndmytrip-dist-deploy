@@ -38,6 +38,18 @@ class PlatformDomainsTest extends TestCase
         }
     }
 
+    public function test_master_shows_fyndmytrip_and_the_one_site_logo_partners_their_own(): void
+    {
+        $this->master->update(['name' => 'FyndMyTrip (Master)', 'logo_url' => 'https://old.example/old-logo.png']);
+        $this->getJson('/api/whitelabel/current', ['X-Storefront-Host' => 'fyndmytrip.com'])
+            ->assertOk()->assertJsonPath('data.name', 'FyndMyTrip')->assertJsonPath('data.logo_url', null);
+
+        Tenant::where('subdomain', 'acme')->update(['logo_url' => 'https://acme.example/logo.png']);
+        $this->app->forgetInstance(\App\Domains\Tenancy\Services\TenantContext::class);
+        $this->flushHeaders()->getJson('/api/whitelabel/current', ['X-Storefront-Host' => 'acme.fyndmytrip.com'])
+            ->assertOk()->assertJsonPath('data.logo_url', 'https://acme.example/logo.png');
+    }
+
     public function test_partner_subdomains_still_resolve_and_unknown_ones_do_not_become_master(): void
     {
         $this->getJson('/api/whitelabel/current', ['X-Storefront-Host' => 'acme.fyndmytrip.com'])

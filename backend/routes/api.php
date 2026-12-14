@@ -105,6 +105,7 @@ Route::middleware('tenant')->group(function () {
     // Must be registered before '/packages/{slug}' — otherwise the
     // wildcard route below would greedily match "filters" as a slug.
     Route::get('/packages/filters', [HolidayPackageSearchController::class, 'filters']);
+    Route::get('/packages/destinations', [HolidayPackageSearchController::class, 'destinations']);
     Route::get('/packages/{slug}', [HolidayPackageSearchController::class, 'show']);
     Route::get('/packages/{slug}/itinerary.pdf', [HolidayPackagePdfController::class, 'download']);
     // "Once customers enquired email need to go with details" — a public

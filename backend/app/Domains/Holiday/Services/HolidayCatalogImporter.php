@@ -54,7 +54,7 @@ class HolidayCatalogImporter
 
     /**
      * @param  array<int, array<string, mixed>>  $rows
-     * @param  array{supplier: string, commit?: bool, markup?: string, status?: string, images_licensed?: bool, mirror_images?: bool, reset_markup?: bool, pause_missing?: bool, tenant_id?: ?int, share_on_platform_site?: bool}  $options
+     * @param  array{supplier: string, commit?: bool, curate_photos?: bool, markup?: string, status?: string, images_licensed?: bool, mirror_images?: bool, reset_markup?: bool, pause_missing?: bool, tenant_id?: ?int, share_on_platform_site?: bool}  $options
      * @return array{created: int, updated: int, unchanged: int, paused: int, errors: array<int, string>, packages: array<int, array<string, mixed>>, committed: bool}
      */
     public function import(array $rows, array $options): array
@@ -271,7 +271,16 @@ class HolidayCatalogImporter
         $contentChanged = $this->syncTiers($package, $item, $pct) || $contentChanged;
         $contentChanged = $this->syncRates($package, $item) || $contentChanged;
         $contentChanged = $this->syncDays($package, $item) || $contentChanged;
-        if ($images) {
+        if ($images && ! empty($options['curate_photos'])) {
+            // Supplier photos, then only the sharp ones (topped up with
+            // licensed destination photos); changed only if the result differs.
+            $before = [$package->cover_image_url, $package->media->map(fn ($m) => [$m->url, $m->caption])->values()->all()];
+            $this->syncMedia($package, $images);
+            $package->unsetRelation('media');
+            app(HolidayPhotoCurator::class)->applyTo($package->refresh());
+            $package->load('media');
+            $contentChanged = $before !== [$package->cover_image_url, $package->media->map(fn ($m) => [$m->url, $m->caption])->values()->all()] || $contentChanged;
+        } elseif ($images) {
             $contentChanged = $this->syncMedia($package, $images) || $contentChanged;
         }
 

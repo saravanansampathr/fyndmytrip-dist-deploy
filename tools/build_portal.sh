@@ -62,6 +62,10 @@ python3 "$ROOT/tools/holiday-booking/patch_holiday_booking.py" "$TMP/out"
 python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
+# Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.
+python3 "$ROOT/tools/search-ux/patch_search_ux.py" "$TMP/out"
+# One FyndMyTrip logo everywhere (brand/ -> logo.png, logo-light.png).
+python3 "$ROOT/tools/brand/apply_brand.py" "$TMP/out"
 # List kit: S.No, totals, rows per page 25/50/100/custom, pager, date/status/user/search filters on every table.
 python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
