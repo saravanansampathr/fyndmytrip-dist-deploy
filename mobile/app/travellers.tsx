@@ -17,6 +17,8 @@ import { ServiceIcon } from '../src/components/ServiceIcon';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
+const TITLE_GENDER: Record<string, string> = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
+
 export default function Travellers() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
   const svc = SERVICES[key || 'flight'];
@@ -45,7 +47,14 @@ export default function Travellers() {
 
   if (!pick || pick.svc !== svc.key) return <Empty title="Please start your search again" />;
 
-  const set = (i: number, k: string, v: string) => setPeople((pp) => pp.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
+  // Picking a title also picks the matching gender, as OTA forms do (it can
+  // still be changed); Dr says nothing about gender, so it leaves it alone.
+  const set = (i: number, k: string, v: string) => setPeople((pp) => pp.map((p, j) => {
+    if (j !== i) return p;
+    const next = { ...p, [k]: v };
+    if (k === 'title' && 'gender' in p && TITLE_GENDER[v]) next.gender = TITLE_GENDER[v];
+    return next;
+  }));
   const canGuest = !!svc.guest;
 
   const submit = async () => {

@@ -51,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'partner.api' => \App\Http\Middleware\AuthenticatePartnerApi::class,
             'captcha' => \App\Http\Middleware\VerifyCaptcha::class,
             'booking.lock' => \App\Http\Middleware\SerializeBookingPayments::class,
+            'hold.limit' => \App\Http\Middleware\LimitSupplierHolds::class,
         ]);
 
         $middleware->statefulApi();

@@ -38,10 +38,25 @@ class EmailRenderer
         $ok = fn ($v) => is_string($v) && preg_match('/^#[0-9a-fA-F]{6}$/', $v) ? $v : null;
 
         return $base + [
-            'logo_url' => $tenant?->logo_url ?: null,
+            'logo_url' => $tenant?->logo_url ?: self::masterLogo($tenant),
             'primary_color' => $ok($theme['primary_color'] ?? null) ?? '#1e1c66',
             'accent_color' => $ok($theme['accent_color'] ?? null) ?? '#e11d48',
         ];
+    }
+
+    /**
+     * FyndMyTrip's own emails use the one FyndMyTrip wordmark (brand/, the
+     * white-on-navy copy served as /logo-light.png on the website), so the
+     * logo is the same in emails, on the website and in the app.
+     */
+    protected static function masterLogo(?Tenant $tenant): ?string
+    {
+        if ($tenant && $tenant->type !== Tenant::TYPE_MASTER) {
+            return null;
+        }
+        $site = config('services.platform.site_url') ?: config('app.frontend_url');
+
+        return $site ? rtrim($site, '/').'/logo-light.png' : null;
     }
 
     public function render(string $event, string $subject, string $text, array $vars, array $brand): string

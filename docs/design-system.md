@@ -102,6 +102,30 @@ keep theirs), a search bar on Home, offer carousel with dots, photo holiday
 cards, route cards, an active-tab pill and messages that appear at the top
 so they never cover Pay or Continue.
 
+## Search layer (December 2026)
+
+`tools/search-ux` runs right after the premium layer in `tools/build_portal.sh`.
+
+- **Trip type.** Bus has a One way / Round trip toggle (`FmtTripType`). In one way the
+  return column shows "+ Add return" (`FmtAddReturn`); tapping it switches to round trip
+  and opens the return calendar. Flights (search page and every home box) show the same
+  "+ Add return" in one way. A round trip cannot be searched without a return date.
+- **Calendar.** Every travel date inside a search box (and the holiday Travel from/to)
+  opens our calendar: two months on desktop, a one-month bottom sheet on phones, chips
+  (Today, Tomorrow, Day after, This weekend; for a return: Same day, Next day, +2 days,
+  +1 week; for hotel check-out: 1/2/3 nights, 1 week), range shading, keyboard (arrows,
+  Enter, Escape), past days disabled, `min`/`max` respected. Picking a start date opens
+  the end date next and moves it if it would fall before the start. It sets the value
+  like typing does, so React keeps the state. Birth, passport, checkout, admin and
+  partner date fields keep the normal field.
+- **Sticky service bar.** Once the service icons scroll under the header, a bar with the
+  same icons stays under the sticky header (desktop and phone). Its links forward the
+  click to the real tab, then go back to the search box.
+- **Tiles.** A tile with two dates (or a date and "+ Add return") gets `.fsx-dates`: two
+  captioned columns, short dates ("9 Dec ’26"). The Search button text is centred.
+
+Tests: `e2e/search_ux_e2e.js` (also in `e2e/run.sh`).
+
 ## Emails
 
 Every message in Admin settings → Messages is sent as branded HTML plus the
