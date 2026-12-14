@@ -390,7 +390,10 @@ class SecurityHardeningTest extends TestCase
         $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
             'api/partner/v1/openapi.json', 'api/partner/v1/docs', 'api/bot-check', 'api/bot-check/widget',
             // Public read-only SEO data for the website (throttled; guest prices only).
-            'api/seo/page', 'api/seo/sitemap'];
+            'api/seo/page', 'api/seo/sitemap',
+            // QR on staff ID cards: says valid / expired / revoked with name and
+            // company only, never email (throttled 30/min, 40-char random token).
+            'api/staff-cards/verify/{token}'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();
