@@ -22,8 +22,11 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false, tabBarActiveTintColor: C.primary, tabBarInactiveTintColor: '#7b8496',
-      tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
-      tabBarStyle: { height: 66 + ins.bottom, paddingTop: 7, paddingBottom: Math.max(ins.bottom, 8), borderTopWidth: 0, backgroundColor: '#fff', ...elevate(3) },
+      // An explicit line height keeps the descenders of "My Trips" and
+      // "Bookings" inside the bar (they were cut to "Mv Trips", "Bookinas").
+      tabBarLabelStyle: { fontSize: 11, lineHeight: 15, fontWeight: '700', marginTop: 2 },
+      tabBarItemStyle: { paddingBottom: 2 },
+      tabBarStyle: { height: 70 + ins.bottom, paddingTop: 7, paddingBottom: Math.max(ins.bottom, 10), borderTopWidth: 0, backgroundColor: '#fff', ...elevate(3) },
       sceneStyle: { backgroundColor: C.bg },
     }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: icon('home', 'home-outline') }} />

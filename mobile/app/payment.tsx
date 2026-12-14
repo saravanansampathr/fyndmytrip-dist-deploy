@@ -49,14 +49,24 @@ export default function Payment() {
   useEffect(() => {
     (async () => {
       if (!hasSession) { setErr('Your session has ended. Please start the booking again.'); return; }
+      let loaded: any = null;
       try {
         const saved = flow.booking && String(flow.booking.booking.id) === String(id) ? flow.booking.booking : null;
         const bk = svc.base ? (await api('GET', `${svc.base}/${id}`)).data : saved; // packages and visas have no single-booking GET
         if (!bk) throw new Error('Please start the booking again.');
         if (bk.status !== 'held') { router.replace({ pathname: '/done', params: { svc: svc.key, id: String(id) } }); return; }
-        setB(bk);
+        setB(bk); loaded = bk;
       } catch (e: any) { setErr(e.message); }
-      if (user) { try { setWallet((await api('GET', '/wallet')).data); } catch { /* no wallet */ } }
+      if (user) {
+        try {
+          const w = (await api('GET', '/wallet')).data;
+          setWallet(w);
+          // Agents pay from their wallet (and credit) almost every time:
+          // choose it for them when it covers the booking.
+          const need = Number(loaded?.total_amount || 0);
+          if (partner && need > 0 && !loaded?.is_international && Number(w.available_to_spend ?? w.balance ?? 0) >= need) setMethod((m) => m || 'fmt_wallet');
+        } catch { /* no wallet */ }
+      }
     })();
   }, []);
 
