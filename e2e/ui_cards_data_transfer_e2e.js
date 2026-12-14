@@ -27,6 +27,11 @@ async function login(page, email) {
   await page.goto(FE + '/login'); await page.fill('input[type=email]', email); await page.fill('input[type=password]', 'password');
   await Promise.all([page.waitForLoadState('networkidle'), page.click('button[type=submit]')]); await page.waitForTimeout(800);
 }
+// Close reloads the page when an import saved something; wait for that reload so the next goto does not race it.
+async function closeDialog(page) {
+  await Promise.all([page.waitForEvent('load', { timeout: 8000 }).catch(() => {}), modal(page).locator('button:has-text("Close")').click()]);
+  await page.waitForLoadState('domcontentloaded').catch(() => {});
+}
 async function go(page, p) { await page.goto(FE + p); await page.waitForLoadState('networkidle', { timeout: 45000 }); await page.waitForTimeout(700); }
 async function api(page, method, url, body) {
   return page.evaluate(async ([m, u, b]) => { try { const r = await window.FMTApi.request({ method: m, url: u, data: b }); return { status: r.status, data: r.data }; } catch (e) { return { status: e.response && e.response.status, data: e.response && e.response.data }; } }, [method, url, body]);
@@ -114,7 +119,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   f = await download(page, () => page.click('[data-testid=fmt-dt-results]'));
   const res = Object.values(xlsxRows(f))[0];
   check('results file: saved + skipped rows', res.filter(r => r[1] === 'Saved').length === 2 && res.filter(r => r[1] === 'Skipped').length === 1, JSON.stringify(res));
-  await modal(page).locator('button:has-text("Close")').click(); await page.waitForLoadState('networkidle');
+  await closeDialog(page);
   // Update by ID from an Excel file written by openpyxl (deflated, shared strings).
   const xIn = path.join(TMP, 'rules-update.xlsx');
   writeXlsx(xIn, [['id', 'Name', 'module', 'rule_type', 'applies_to_role', 'percentage', 'Amount'], [a.id, 'E2E import A renamed', 'flight', 'percentage', 'b2c', 6, ''], ['', 'E2E bad server', 'flight', 'flat_per_destination', 'b2c', '', 100]]);
@@ -129,8 +134,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   after = (await api(page, 'get', '/markup-rules', null)).data.data;
   check('update by ID changed the rule', after.find(r => r.id === a.id).name === 'E2E import A renamed' && Number(after.find(r => r.id === a.id).config.percentage) === 6);
   check('server refusal shown per row', /1 saved, 1 failed/.test(doneTxt) && /Why it failed/.test(doneTxt), doneTxt.slice(0, 300));
-  // Close reloads the page when something was saved; wait for that before moving on.
-  await Promise.all([page.waitForEvent('load', { timeout: 15000 }).catch(() => {}), modal(page).locator('button:has-text("Close")').click()]);
+  await closeDialog(page);
 
   // ---------------------------------------------------------------- import: users (temporary passwords)
   await go(page, '/tenants/3/users');
@@ -144,7 +148,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   f = await download(page, () => page.click('[data-testid=fmt-dt-results]'));
   const ures = Object.values(xlsxRows(f))[0];
   check('results file has each temporary password', ures[0].includes('Temporary password') && ures.slice(1).every(r => r[4] && String(r[4]).length >= 10), JSON.stringify(ures[0]));
-  await modal(page).locator('button:has-text("Close")').click();
+  await closeDialog(page);
 
   // ---------------------------------------------------------------- import: inventory kinds + visa
   await go(page, '/admin/inventory');
@@ -157,7 +161,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   await page.waitForSelector('[data-testid=fmt-dt-results]:not([hidden])', { timeout: 30000 });
   const buses = (await api(page, 'get', '/inventory/buses', null)).data.data;
   check('inventory import goes to the chosen kind', buses.some(x => x.title === 'Chennai Bengaluru sleeper' && x.origin === 'Chennai'), JSON.stringify(buses).slice(0, 200));
-  await modal(page).locator('button:has-text("Close")').click();
+  await closeDialog(page);
 
   await go(page, '/admin/visa-products');
   await page.click('[data-testid=fmt-dt-import]');
@@ -169,7 +173,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   const visas = (await api(page, 'get', '/visa-products?per_page=200', null)).data.data;
   const sg = visas.find(v => v.visa_type === 'E2E 30 days tourist');
   check('visa import with a list column', sg && Array.isArray(sg.documents_required) && sg.documents_required.length === 2, JSON.stringify(sg && sg.documents_required));
-  await modal(page).locator('button:has-text("Close")').click();
+  await closeDialog(page);
 
   // ---------------------------------------------------------------- ID & business cards (admin)
   await go(page, '/id-cards');
@@ -292,7 +296,7 @@ const modal = page => page.locator('[data-testid=fmt-dt-modal]');
   await page.waitForSelector('[data-testid=fmt-dt-results]:not([hidden])', { timeout: 30000 });
   const trav = (await api(page, 'get', '/my/travellers', null)).data.data;
   check('customer imported own travellers', trav.filter(t => /Kumar/.test(t.last_name)).length === 2 && trav.some(t => t.dob && t.dob.startsWith('1988-05-12')), JSON.stringify(trav).slice(0, 200));
-  await modal(page).locator('button:has-text("Close")').click(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
+  await closeDialog(page); await page.waitForTimeout(800);
   check('customer: Export on own list', await page.locator('[data-testid=fmt-dt-export]').count() === 1);
   await go(page, '/id-cards');
   check('customer: no cards', await page.locator('.fc-p').count() === 0);

@@ -100,8 +100,12 @@ class WhiteLabelController extends Controller
 
         return response()->json([
             'data' => [
-                'name' => $tenant?->name ?: config('app.name'),
-                'logo_url' => $tenant?->logo_url ?: null,
+                // "FyndMyTrip (Master)" is an internal label: customers see "FyndMyTrip".
+                'name' => trim(preg_replace('/\s*\((master|default)\)\s*$/i', '', (string) ($tenant?->name ?: config('app.name')))),
+                // FyndMyTrip itself always shows the one wordmark the site ships
+                // (brand/ -> /logo.png), the same as the app and the emails;
+                // only white-label partners bring their own logo.
+                'logo_url' => $tenant && $tenant->type !== Tenant::TYPE_MASTER ? ($tenant->logo_url ?: null) : null,
                 'domain' => ltrim($domain, '.'),
                 'theme' => $tenant?->config['theme'] ?? null,
                 'icon_style' => $tenant?->config['icon_style'] ?? null,

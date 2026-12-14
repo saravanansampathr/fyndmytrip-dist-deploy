@@ -86,7 +86,7 @@ var FMT_SVC_CFG={
  holiday:{h1:`Holiday packages`,lead:`Hand-crafted trips with hotels, transfers and sightseeing — honeymoons, family holidays, beaches and the hills, priced per person.`,
   usps:[`Stays, transfers & sightseeing`,`Day-wise itinerary`,`Download as PDF`],late:!0,
   sections:[
-   {type:`tiles`,title:`Explore by destination`,sub:`Our most-booked holidays in India and abroad.`,items:[[`Goa`,`goa`],[`Kashmir`,`kashmir`],[`Kerala`,`kerala`],[`Bali`,`bali`],[`Dubai`,`dubai`],[`Thailand`,`phuket`],[`Singapore`,`singapore`],[`Vietnam`,`phu-quoc`]].map(([c,art])=>({title:c,sub:`${c} packages`,art,search:c}))},
+   {type:`dest`,title:`Explore by destination`,sub:`Our most-booked holidays in India and abroad.`,items:[[`Goa`,`goa`],[`Kashmir`,`kashmir`],[`Kerala`,`kerala`],[`Bali`,`bali`],[`Dubai`,`dubai`],[`Thailand`,`phuket`],[`Singapore`,`singapore`],[`Vietnam`,`phu-quoc`]].map(([c,art])=>({title:c,sub:`${c} packages`,art,search:c}))},
    {type:`chips`,title:`Holidays by theme`,items:[`Honeymoon`,`Family`,`Beach`,`Hill Station`,`Backwaters`,`City Break`],href:c=>`/packages?category=${encodeURIComponent(c)}`},
    {type:`steps`,title:`How booking a holiday works`,items:[[`Pick a package`,`Compare itineraries, hotels and inclusions.`],[`Choose a date`,`Seasonal and fixed-departure prices shown per person.`],[`Add travellers`,`Adults, children and infants priced separately.`],[`Confirm`,`Pay in full or the advance, and get your vouchers.`]]},
    {type:`features`,title:`Why book a holiday with us`,items:[[`🗓️`,`Day-by-day plans`,`Know exactly what each day holds before you book.`],[`🏨`,`Handpicked stays`,`Hotel category shown on every package.`],[`👨‍👩‍👧‍👦`,`Group prices`,`Travelling 10 or more? Group slabs lower the per-person price.`],[`🧾`,`Clear inclusions`,`What is included and what is not, side by side.`]]},
@@ -127,11 +127,25 @@ function fmtFillSearch(q){let i=document.querySelector(`.ota-search-card input[t
  i.scrollIntoView({behavior:`smooth`,block:`center`});i.focus()}
 function fmtToSearch(){let c=document.querySelector(`.ota-search-card`);c&&c.scrollIntoView({behavior:`smooth`,block:`start`});let i=c&&c.querySelector(`input,select`);i&&setTimeout(()=>i.focus({preventScroll:!0}),400)}
 
+// "Explore by destination": the destinations that have packages, each with a
+// sharp photo of the place (credited) from GET /packages/destinations; the
+// static list with our artwork shows until it loads or if it can't.
+function FmtDestTiles({s:s,head:head}){let[d,setD]=(0,x.useState)(null);
+ (0,x.useEffect)(()=>{let live=!0;K.get(`/packages/destinations`).then(r=>{let rows=r.data?.data||[];live&&rows.length&&setD(rows)}).catch(()=>{});return()=>{live=!1}},[]);
+ let items=d?d.slice(0,12).map(r=>({title:r.title,sub:`${r.packages} ${r.packages===1?`package`:`packages`}${r.scope===`international`?` · abroad`:``}`,img:r.image_url,credit:r.image_credit,art:null,search:r.title,key:r.key})):s.items;
+ return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-dest`},head,fmtH(`div`,{className:`fsp-tiles fsp-dest`},items.map(t=>{
+  let src=t.img||fmtArtFor(t.title,t.art||`beach`),props=t.img?{...fmtImgSet(t.img,`(max-width: 640px) 62vw, 300px`)}:{"data-fsp-art":`1`};
+  return fmtH(`button`,{key:t.key||t.title,type:`button`,className:`fsp-tile${t.img?` is-photo`:``}`,"data-place":t.title,"data-testid":`fsp-dest-tile`,title:t.credit||void 0,onClick:()=>fmtFillSearch(t.search)},
+   fmtH(`img`,{src,alt:t.img?t.title:``,loading:`lazy`,...props}),
+   fmtH(`span`,{className:`fsp-tile-t`},fmtH(`strong`,{},t.title),fmtH(`small`,{},t.sub)),
+   t.credit&&fmtH(`small`,{className:`fsp-tile-credit`},t.credit.replace(/^Photo: /,``).replace(/, via Wikimedia Commons$/,` · Wikimedia`)))})))}
+
 function FmtLandSection({s:s,svc:svc}){
  let head=fmtH(`div`,{className:`fsp-ls-head`},fmtH(`h2`,{className:`fsp-ls-h`},s.title),s.sub&&fmtH(`p`,{className:`fsp-ls-sub`},s.sub));
  if(s.type===`tiles`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-tiles`},s.items.map(t=>{
   let body=[fmtH(`img`,{key:`i`,src:fmtArtUrl(t.art),alt:``,loading:`lazy`,"data-fsp-art":`1`}),fmtH(`span`,{key:`t`,className:`fsp-tile-t`},fmtH(`strong`,{},t.title),fmtH(`small`,{},t.sub))];
   return t.to?fmtH(Mn,{key:t.title,to:t.to,className:`fsp-tile`},...body):fmtH(`button`,{key:t.title,type:`button`,className:`fsp-tile`,onClick:()=>t.search?fmtFillSearch(t.search):fmtToSearch()},...body)})));
+ if(s.type===`dest`)return fmtH(FmtDestTiles,{s,head});
  if(s.type===`chips`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-chips`},s.items.map(c=>s.href?fmtH(`a`,{key:c,href:s.href(c),className:`fsp-chip`},c):fmtH(`button`,{key:c,type:`button`,className:`fsp-chip`,onClick:()=>fmtToSearch()},c))));
  if(s.type===`features`||s.type===`cards`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`ul`,{className:`fsp-feats${s.type===`cards`?` is-cards`:``}`},s.items.map(([ic,t,d])=>fmtH(`li`,{key:t,className:`fsp-feat`},fmtH(`span`,{className:`fsp-feat-ic`,"aria-hidden":`true`},ic),fmtH(`strong`,{},t),fmtH(`p`,{},d)))));
  if(s.type===`steps`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`ol`,{className:`fsp-steps`},s.items.map(([t,d],i)=>fmtH(`li`,{key:t},fmtH(`span`,{className:`fsp-steps-n`,"aria-hidden":`true`},i+1),fmtH(`strong`,{},t),fmtH(`p`,{},d)))));
@@ -187,10 +201,17 @@ function FmtBusHead({o:o,data:d,best:best,fmt:$,margin:margin,open:open,onSeats:
 // ---- holiday package detail hero -----------------------------------------------
 var FMT_PKG_INC=[[/flight|airfare|air ticket/,`✈️`,`Flights`],[/hotel|stay|resort|houseboat|accommodation|night/,`🏨`,`Stay`],[/breakfast|meal|dinner|lunch/,`🍽️`,`Meals`],[/cab|car|transfer|pick-?up|drop|coach/,`🚐`,`Transfers`],[/tour|sightseeing|safari|ride|visit|cruise|show/,`📸`,`Sightseeing`],[/visa/,`🛂`,`Visa`]];
 function fmtPkgIncluded(p){let inc=(p.inclusions||[]).join(` `).toLowerCase();return FMT_PKG_INC.filter(([r])=>r.test(inc))}
+// Our holiday photos have an 800px card copy next to them ("x-w800.jpg"):
+// cards and thumbnails load that, big photos the full 2048px one, and an
+// image falls back to the full photo if the copy is missing.
+function fmtCardSrc(u){return/\/storage\/holiday-media\/.+\.(jpe?g|png|webp)$/i.test(u||``)&&!/-w800\.\w+$/.test(u)?u.replace(/\.(jpe?g|png|webp)$/i,`-w800.$1`):null}
+function fmtImgSet(u,sizes){let c=fmtCardSrc(u);return c?{srcSet:`${c} 800w, ${u} 2048w`,sizes:sizes||`(max-width: 640px) 100vw, 400px`,onError:e=>{let t=e.currentTarget;if(t.getAttribute(`srcset`)){t.removeAttribute(`srcset`);t.src=u}}}:{}}
+function fmtThumbSrc(u){return fmtCardSrc(u)||u}
+function fmtPhotoCredit(p,u){let m=(p.media||[]).find(m=>m&&m.url===u&&/^Photo: /.test(m.caption||``));return m?m.caption:null}
 function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
- stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url);
+ stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url&&m.url!==p.cover_image_url);
  return fmtH(`div`,{className:`fsp-ph`,"data-testid":`fsp-package-hero`,"data-place":`${p.destination_city||``} ${p.name}`},
-  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name}),
+  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name,...fmtImgSet(img,`(max-width: 1100px) 100vw, 1100px`)}),fmtPhotoCredit(p,img)&&fmtH(`small`,{className:`fsp-ph-credit`,"data-testid":`photo-credit`},fmtPhotoCredit(p,img)),
    fmtH(`div`,{className:`fsp-ph-over`},
     fmtH(`div`,{className:`fsp-ph-badges`},fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold`},`Fixed departure`),p.category&&fmtH(`span`,{className:`fsp-badge`},p.category),p.package_type&&fmtH(`span`,{className:`fsp-badge fsp-cap`},p.package_type)),
     fmtH(`h1`,{className:`fsp-ph-title`},p.name),stops.length>0&&fmtH(`p`,{className:`fsp-ph-route`},stops.map((s,i)=>fmtH(`span`,{key:i},s))))),
@@ -250,7 +271,7 @@ function FmtResultList({k:k,n:n,children:c}){let[v,setV]=(0,x.useState)(()=>fmtV
 function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
  return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},
-  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`}),
+  fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`,...fmtImgSet(img)}),
    fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold fsp-pc-fd`},`Fixed departure`)),
   fmtH(`div`,{className:`fsp-pc-body`},
    p.category&&fmtH(`span`,{className:`fsp-pc-cat`},p.category),

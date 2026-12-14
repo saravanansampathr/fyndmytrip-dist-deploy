@@ -61,7 +61,9 @@ class HolidayPhotosAndTravellersTest extends TestCase
         $folder = \App\Domains\Holiday\Services\HolidayImageMirror::folder('journeymeister');
         $this->assertStringContainsString("/storage/holiday-media/{$folder}/", $p->cover_image_url);
         $this->assertStringNotContainsString('journeymeister', $p->cover_image_url);
-        $this->assertCount(2, Storage::disk('public')->allFiles("holiday-media/{$folder}"));
+        // Each photo plus its 800px card copy.
+        $this->assertCount(4, Storage::disk('public')->allFiles("holiday-media/{$folder}"));
+        $this->assertCount(2, preg_grep('/-w800\./', Storage::disk('public')->allFiles("holiday-media/{$folder}")));
 
         // Re-import: same file reused, nothing downloaded again, nothing changes.
         Http::fake(fn () => throw new \RuntimeException('should not download again'));
@@ -125,7 +127,7 @@ class HolidayPhotosAndTravellersTest extends TestCase
 
         $small = \App\Domains\Holiday\Services\HolidayImageMirror::shrink($big, 'image/jpeg');
         $this->assertLessThan(strlen($big), strlen($small));
-        $this->assertSame(1600, getimagesizefromstring($small)[0]);
+        $this->assertSame(\App\Domains\Holiday\Services\HolidayImageMirror::MAX_WIDTH, getimagesizefromstring($small)[0]);
         $this->assertSame('tiny', \App\Domains\Holiday\Services\HolidayImageMirror::shrink('tiny', 'image/jpeg'));
     }
 }
