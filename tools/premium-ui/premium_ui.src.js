@@ -20,10 +20,10 @@ function fpuDateField(inp){
  if(!inp.dataset.fpu){inp.dataset.fpu=`1`;inp.classList.add(`fpu-date-in`);
   if(getComputedStyle(par).position===`static`)par.style.position=`relative`;
   let o=document.createElement(`span`);o.className=`fpu-date`;o.setAttribute(`aria-hidden`,`true`);par.appendChild(o);inp._fpuO=o;
-  inp.addEventListener(`click`,()=>{try{inp.showPicker&&inp.showPicker()}catch(_){}});
+  inp.addEventListener(`click`,()=>{if(inp.dataset.fsxCal)return;try{inp.showPicker&&inp.showPicker()}catch(_){}});
   inp.addEventListener(`input`,()=>fpuDateField(inp));inp.addEventListener(`change`,()=>fpuDateField(inp))}
  let o=inp._fpuO;if(!o||!o.isConnected)return;
- let big=!!inp.closest(`.fpu-search`),f=fpuDate(inp.value,big&&!!inp.closest(`.fpu-tileN`)),key=(inp.value||``)+big+inp.offsetTop+`/`+inp.offsetLeft+`/`+inp.offsetWidth+`/`+inp.offsetHeight+inp.disabled;
+ let big=!!inp.closest(`.fpu-search`),f=fpuDate(inp.value,big&&!!inp.closest(`.fpu-tileN,.fsx-dates`)),key=(inp.value||``)+big+inp.offsetTop+`/`+inp.offsetLeft+`/`+inp.offsetWidth+`/`+inp.offsetHeight+inp.disabled;
  if(o._k===key)return;o._k=key;
  o.className=`fpu-date`+(big?` fpu-date--big`:``)+(f?``:` is-empty`)+(inp.disabled?` is-off`:``);
  o.style.top=inp.offsetTop+`px`;o.style.left=inp.offsetLeft+`px`;o.style.width=inp.offsetWidth+`px`;o.style.height=inp.offsetHeight+`px`;
