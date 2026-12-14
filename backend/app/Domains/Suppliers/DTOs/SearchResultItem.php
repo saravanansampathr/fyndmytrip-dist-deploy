@@ -77,6 +77,12 @@ namespace App\Domains\Suppliers\DTOs;
  * singular fields) with synthetic offset times; BusInventoryItem (which
  * only has one admin-entered point of each) emits a single-item list so
  * the frontend always gets an array to render, real or not.
+ *
+ * hotelContent/roomContent — hotel-only, optional: whatever property and
+ * room details a hotel supplier sends with its rates (photos, amenities,
+ * description, address, policies; room size, bed, view, room photos).
+ * Keys follow App\Domains\Hotels\Services\HotelContentService, which
+ * layers them over sensible defaults so every hotel page is complete.
  */
 final class SearchResultItem
 {
@@ -116,6 +122,8 @@ final class SearchResultItem
         public readonly ?string $busBrand = null,
         public readonly ?array $boardingPoints = null,
         public readonly ?array $droppingPoints = null,
+        public readonly ?array $hotelContent = null,
+        public readonly ?array $roomContent = null,
     ) {}
 
     public function toArray(): array
@@ -155,6 +163,8 @@ final class SearchResultItem
             'bus_brand' => $this->busBrand,
             'boarding_points' => $this->boardingPoints,
             'dropping_points' => $this->droppingPoints,
+            'hotel_content' => $this->hotelContent,
+            'room_content' => $this->roomContent,
         ];
     }
 }
