@@ -43,7 +43,15 @@ class SyncDemoHotelPhotos extends Command
 
     private const LICENCES = '/^(cc0|public domain|pd|cc by(-sa)? [1-4]\.0)/i';
 
-    private const SKIP = '/\b(people|wedding|protest|crowd|portrait|selfie|man|woman|child|construction|fire|demolition|ruin|map|plan|logo|drawing|poster)\b/i';
+    private const SKIP = '/\b(people|wedding|protest|crowd|portrait|selfie|man|woman|child|construction|fire|demolition|ruin|map|plan|logo|drawing|poster|haunted|museum|mus[ée]e|reservoir|historic|DPLA|written|signage|text)\b|\b1[5-9]\d\d\b/iu';
+
+    /** Words the file title must contain for a slot (a hotel front must be a hotel, not any building). */
+    private const MUST = [
+        'exterior' => '/\b(hotel|resort|palace|haveli|inn|lodge)\b/i',
+        'restaurant' => '/\b(hotel|resort|inn)\b/i',
+        'spa' => '/\bspa\b/i',
+        'gym' => '/\b(gym|fitness)\b/i',
+    ];
 
     public function handle(): int
     {
@@ -103,7 +111,8 @@ class SyncDemoHotelPhotos extends Command
             foreach (($res['query']['pages'] ?? []) as $p) {
                 $ii = $p['imageinfo'][0] ?? null;
                 $title = (string) ($p['title'] ?? '');
-                if (! $ii || isset($used[$title]) || preg_match(self::SKIP, $title)) {
+                if (! $ii || isset($used[$title]) || preg_match(self::SKIP, $title)
+                    || (isset(self::MUST[$slot]) && ! preg_match(self::MUST[$slot], $title))) {
                     continue;
                 }
                 $meta = $ii['extmetadata'] ?? [];
