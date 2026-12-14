@@ -66,6 +66,8 @@ python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 python3 "$ROOT/tools/search-ux/patch_search_ux.py" "$TMP/out"
 # One FyndMyTrip logo everywhere (brand/ -> logo.png, logo-light.png).
 python3 "$ROOT/tools/brand/apply_brand.py" "$TMP/out"
+# Page fixes from the page-by-page audit: confirm before delete, no marketing kit for customers, Indian money format.
+python3 "$ROOT/tools/page-fixes/patch_page_fixes.py" "$TMP/out"
 # List kit: S.No, totals, rows per page 25/50/100/custom, pager, date/status/user/search filters on every table.
 python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"

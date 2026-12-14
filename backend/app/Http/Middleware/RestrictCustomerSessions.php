@@ -54,6 +54,8 @@ class RestrictCustomerSessions
         // Help & support (own tickets only, see SupportTicketController).
         [['GET', 'POST'], '#^support-tickets$#'],
         [['GET'], '#^support-tickets/\d+$#'],
+        // The tickets screen asks who can be assigned; travellers get an empty list.
+        [['GET'], '#^support-tickets/assignable-users$#'],
         [['POST'], '#^support-tickets/\d+/replies$#'],
         // Booking and paying (ProtectCustomerBookings keeps them to own bookings).
         [['POST'], '#^coupons/validate$#'],

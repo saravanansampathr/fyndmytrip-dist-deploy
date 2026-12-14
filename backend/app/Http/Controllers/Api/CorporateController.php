@@ -81,6 +81,18 @@ class CorporateController extends Controller
     {
         $u = $request->user();
         $q = TripRequest::query()->with('requester:id,name,email')->orderByDesc('id');
+        if ($u->role === User::ROLE_PARTNER_ADMIN) {
+            // A partner sees the trip requests of its own agent companies (read-only:
+            // each company's approvers decide). Its own account is not a company.
+            $ids = app(TenantService::class)->getDescendantIdsRobust($u->tenant);
+            $q->whereIn('tenant_id', $ids);
+            if ($request->query('tenant_id')) {
+                $q->where('tenant_id', (int) $request->query('tenant_id'));
+            }
+            $this->applyListFilters($q, $request, ['user' => 'requested_by', 'search' => ['origin', 'destination', 'purpose', 'cost_center', 'module']]);
+
+            return $this->listResponse($q, $request, null, ['can_approve' => false]);
+        }
         if (! $u->isPlatformStaff()) {
             $tenant = Tenant::query()->findOrFail($u->tenant_id);
             abort_unless($this->corp->isCompany($tenant), 403, 'Corporate travel is not switched on for your account.');

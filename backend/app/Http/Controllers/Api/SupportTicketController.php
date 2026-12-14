@@ -186,7 +186,11 @@ class SupportTicketController extends Controller
     public function assignableUsers(Request $request)
     {
         $user = $request->user();
-        $this->authorizeManage($user);
+        // The tickets screen asks for this list for every role; people who
+        // cannot assign tickets simply get no names (not a 403 on every load).
+        if (! $user->hasPermission('ticket.manage')) {
+            return response()->json(['data' => []]);
+        }
 
         $tenantIds = $this->resolveTenantIds($request, $user);
 
