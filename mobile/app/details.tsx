@@ -8,7 +8,8 @@ import { SERVICES, defaults } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
-import { C, SVC_COLOR } from '../src/theme';
+import { C } from '../src/theme';
+import { ServiceIcon } from '../src/components/ServiceIcon';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
@@ -67,7 +68,7 @@ export default function Details() {
         {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 190, borderRadius: 18, marginBottom: 12 }} /> : null}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            {!img ? <View style={[st.ic, { backgroundColor: SVC_COLOR[svc.key] + '18' }]}><Ionicons name={svc.icon as any} size={22} color={SVC_COLOR[svc.key]} /></View> : null}
+            {!img ? <ServiceIcon svc={svc.key} size={44} variant="soft" /> : null}
             <View style={{ flex: 1 }}>
               <H1>{svc.title(o)}</H1>
               {svc.subtitle(o) ? <Muted>{svc.subtitle(o)}</Muted> : null}

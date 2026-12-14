@@ -12,6 +12,8 @@ import { Button, Empty, Segmented, SkeletonCards, Tag } from '../../src/componen
 import { TabHeader } from '../../src/components/Header';
 import { statusText, statusTone } from '../../src/status';
 import { C, SVC_COLOR, elevate } from '../../src/theme';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { SVC_GLYPH } from '../../src/components/ServiceIcon';
 
 export default function Trips() {
   const { user, partner, ready } = useApp();
@@ -71,7 +73,7 @@ export default function Trips() {
               return (
                 <Pressable testID="trip-row" accessibilityRole="button" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={({ pressed }) => [st.card, elevate(1), pressed && { opacity: 0.9 }]}>
                   <View style={[st.band, { backgroundColor: SVC_COLOR[key] + '12' }]}>
-                    <Ionicons name={(svc?.icon || 'briefcase') as any} size={15} color={SVC_COLOR[key]} />
+                    <MaterialCommunityIcons name={SVC_GLYPH[key] || 'briefcase'} size={16} color={SVC_COLOR[key]} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: SVC_COLOR[key], flex: 1 }}>{svc?.label}{days != null && days >= 0 && !past(r) ? ` · ${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`}` : ''}</Text>
                     <Tag text={statusText(r.status)} tone={statusTone(r.status)} />
                   </View>

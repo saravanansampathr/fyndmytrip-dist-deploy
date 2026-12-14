@@ -12,8 +12,9 @@ import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText } from '../src/status';
 import { Button, Card, Empty, H2, Muted, Row } from '../src/components/ui';
-import { C, SVC_COLOR, grad, shade } from '../src/theme';
+import { C, grad } from '../src/theme';
 import { PointsDone } from '../src/components/Points';
+import { ServiceIcon } from '../src/components/ServiceIcon';
 
 const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
 
@@ -59,7 +60,7 @@ export default function Done() {
         <View style={{ paddingHorizontal: 16, marginTop: -36 }}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <View style={[{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, grad(shade(SVC_COLOR[svc.key], 0.86), shade(SVC_COLOR[svc.key], 0.72), 160)]}><Ionicons name={svc.icon as any} size={18} color={SVC_COLOR[svc.key]} /></View>
+            <ServiceIcon svc={svc.key} size={40} />
             <H2 style={{ marginBottom: 0, flex: 1 }}>{flow.booking?.offer ? svc.title(flow.booking.offer) : svc.label}</H2>
           </View>
           <Row label="Booking ID" value={String(ref)} testID="done-ref" />

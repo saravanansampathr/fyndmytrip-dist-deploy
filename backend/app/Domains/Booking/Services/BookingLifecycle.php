@@ -124,6 +124,28 @@ class BookingLifecycle
         }
     }
 
+    /**
+     * Money actually received for this booking (successful gateway payments
+     * plus wallet debits, less wallet refunds) covers its price. Used before
+     * anything is sent to a supplier without a person looking at it.
+     */
+    public static function paidInFull(Booking $booking): bool
+    {
+        $gateway = (float) PaymentTransaction::withoutTenantScope()->where('booking_id', $booking->id)
+            ->where('status', PaymentTransaction::STATUS_SUCCESS)->sum('amount');
+        $ledger = \App\Domains\Wallet\Models\WalletLedgerEntry::query()
+            ->where('reference_type', \App\Domains\Wallet\Models\WalletLedgerEntry::REF_BOOKING_PAYMENT)
+            ->where('reference_id', $booking->id)->get(['entry_type', 'amount']);
+        $wallet = 0.0;
+        foreach ($ledger as $e) {
+            $wallet += ($e->entry_type === \App\Domains\Wallet\Models\WalletLedgerEntry::DEBIT ? 1 : -1) * (float) $e->amount;
+        }
+        // Card-fee and rounding slack of one rupee.
+        $price = (float) ($booking->total_amount > 0 ? $booking->total_amount : $booking->recalculateTotal());
+
+        return $gateway + $wallet + 1.0 >= $price;
+    }
+
     public static function wasPaid(Booking $booking): bool
     {
         return PaymentTransaction::withoutTenantScope()->where('booking_id', $booking->id)->where('status', PaymentTransaction::STATUS_SUCCESS)->exists()

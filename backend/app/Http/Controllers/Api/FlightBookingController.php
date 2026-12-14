@@ -490,13 +490,25 @@ class FlightBookingController extends Controller
                 try {
                     // Falls back to the same flight from the next supplier
                     // when this one no longer sells it (Supplier routing).
-                    $routed = $this->orchestrator->priceCheckWithFallback($tenant, $leg['supplier_code'], $leg['external_id']);
+                    // Also refuses an offer no search returned, from a
+                    // switched-off supplier or another service (409).
+                    $searched = $this->orchestrator->assertBookable($tenant, Booking::MODULE_FLIGHT, $leg['supplier_code'], $leg['external_id']);
+                    $dateProblem = $this->legDateProblem($searched, $legIndex, $data);
+                    if ($dateProblem) {
+                        return response()->json(['message' => $dateProblem], 422);
+                    }
+                    $routed = $this->orchestrator->priceCheckWithFallback($tenant, $leg['supplier_code'], $leg['external_id'], Booking::MODULE_FLIGHT);
                     $fareRule = $routed->fare;
                     $leg['supplier_code'] = $data['legs'][$legIndex]['supplier_code'] = $routed->supplierCode;
                     $leg['external_id'] = $data['legs'][$legIndex]['external_id'] = $routed->externalId;
                 } catch (SupplierException $e) {
-                    return response()->json(['message' => $e->getMessage()], 502);
+                    return $this->supplierFailed($e);
                 }
+                // Airline, flight number, route and times come from what the
+                // supplier returned in search, never from the browser: they
+                // choose the margin rule and print on the ticket.
+                $leg['segments'] = $data['legs'][$legIndex]['segments'] = $this->orchestrator->trustedSegments($leg['supplier_code'], $leg['external_id'])
+                    ?? [$this->orchestrator->trustedSegment($leg['supplier_code'], $leg['external_id'], is_array($leg['segments'][0] ?? null) ? $leg['segments'][0] : [])];
             }
 
             if (! $fareRule->isStillAvailable) {
@@ -547,7 +559,7 @@ class FlightBookingController extends Controller
             // what search-time quoted) — recorded per leg here so it can
             // override whatever the client submitted when segments are
             // persisted below, rather than trusting a client-supplied flag.
-            $legHolds[] = ['leg' => $leg, 'is_refundable' => $fareRule->isRefundable];
+            $legHolds[] = ['leg' => $leg, 'is_refundable' => $fareRule->isRefundable, 'net' => $legNet];
         }
 
         $booking = Booking::create([
@@ -651,7 +663,7 @@ class FlightBookingController extends Controller
         $legRouting = [];
         $earliestHoldExpiry = null;
 
-        foreach ($data['legs'] as $leg) {
+        foreach ($data['legs'] as $legIndex => $leg) {
             if ($leg['supplier_code'] === FlightInventoryItem::SUPPLIER_CODE) {
                 try {
                     $hold = $this->ownInventoryHold($leg['external_id']);
@@ -662,11 +674,11 @@ class FlightBookingController extends Controller
                 }
             } else {
                 try {
-                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $data['passengers']);
+                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);
                 } catch (SupplierException $e) {
-                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                    return response()->json(['message' => $e->getMessage()], 502);
+                    return $this->supplierFailed($e, $booking);
                 }
             }
 
@@ -700,6 +712,25 @@ class FlightBookingController extends Controller
             'data' => new BookingResource($booking->fresh(['passengers', 'segments'])),
             'hold_expires_at' => $earliestHoldExpiry->format(DATE_ATOM),
         ], 201);
+    }
+
+    /**
+     * The travel date sent with a hold must be the date this offer was
+     * searched for (first leg = travel_date; the return leg of a round trip
+     * = travel_date_end), so a ticket can't show a different day.
+     */
+    protected function legDateProblem(array $searched, int $legIndex, array $data): ?string
+    {
+        $expected = match (true) {
+            $legIndex === 0 => $data['travel_date'],
+            $legIndex === 1 && count($data['legs']) === 2 && ! empty($data['travel_date_end']) => $data['travel_date_end'],
+            default => null,
+        };
+        if ($expected === null || empty($searched['departure_date']) || $searched['departure_date'] === $expected) {
+            return null;
+        }
+
+        return 'The travel date does not match the flight you picked. Please search again.';
     }
 
     /**
@@ -1121,9 +1152,9 @@ class FlightBookingController extends Controller
                 try {
                     $confirmResult = $this->orchestrator->confirm($booking->tenant, $ref['supplier_code'], $ref['supplier_booking_ref']);
                 } catch (SupplierException $e) {
-                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->getMessage());
+                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
-                    return response()->json(['message' => $e->getMessage()], 502);
+                    return $this->supplierFailed($e, $booking);
                 }
             }
 

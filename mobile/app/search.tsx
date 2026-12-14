@@ -11,6 +11,8 @@ import { Recent, describe, loadRecent } from '../src/recent';
 import { SearchForm } from '../src/components/SearchForm';
 import { Card, SectionTitle } from '../src/components/ui';
 import { C, SVC_COLOR } from '../src/theme';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { SVC_GLYPH } from '../src/components/ServiceIcon';
 
 const HEAD: Record<string, string> = {
   flight: 'Fly anywhere, for less', hotel: 'Stays you will love', bus: 'Your seat, your journey', cab: 'Outstation cabs, door to door',
@@ -39,7 +41,7 @@ export default function Search() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 4 }}>
           {order.map((k) => (
             <Pressable key={k} testID={`tab-svc-${k}`} accessibilityRole="tab" accessibilityState={{ selected: k === key }} onPress={() => setKey(k)} style={[st.tab, k === key && st.tabOn]}>
-              <Ionicons name={SERVICES[k].icon as any} size={18} color={k === key ? C.primary : C.muted} />
+              <MaterialCommunityIcons name={SVC_GLYPH[k]} size={19} color={k === key ? C.primary : C.muted} />
               <Text style={[st.tabT, k === key && { color: C.primary }]}>{SERVICES[k].label}</Text>
             </Pressable>
           ))}
@@ -64,7 +66,7 @@ export default function Search() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {popular.map((pp) => (
             <Pressable key={pp.label} onPress={() => startSearch(key, pp.q)} style={st.pop} testID="search-popular">
-              <Ionicons name={svc.icon as any} size={14} color={SVC_COLOR[key]} /><Text style={{ color: C.ink, fontWeight: '600' }}>{pp.label}</Text>
+              <MaterialCommunityIcons name={SVC_GLYPH[key]} size={15} color={SVC_COLOR[key]} /><Text style={{ color: C.ink, fontWeight: '600' }}>{pp.label}</Text>
             </Pressable>
           ))}
         </View>

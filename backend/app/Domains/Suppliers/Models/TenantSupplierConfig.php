@@ -27,6 +27,9 @@ class TenantSupplierConfig extends Model
         'priority_order',
     ];
 
+    /** Decrypted keys never go out in an API response or log dump. */
+    protected $hidden = ['credentials_encrypted'];
+
     protected $casts = [
         'credentials_encrypted' => 'encrypted:array',
         'is_active' => 'boolean',

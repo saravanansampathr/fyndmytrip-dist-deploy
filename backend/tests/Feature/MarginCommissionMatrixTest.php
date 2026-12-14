@@ -51,6 +51,8 @@ class MarginCommissionMatrixTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Hundreds of holds by the same few logins: lift the per-login hold caps.
+        config(['security.hold_limits.customer' => ['open' => 10000, 'per_hour' => 10000], 'security.hold_limits.business' => ['open' => 10000, 'per_hour' => 10000]]);
         // Pricing tests: holiday GST/TCS on top are covered in Phase1LaunchTest.
         app(\App\Domains\Settings\Services\SettingsService::class)->put('tax', ['holiday_gst' => ['enabled' => false], 'tcs' => ['enabled' => false]]);
         Cache::flush();
@@ -398,7 +400,8 @@ class MarginCommissionMatrixTest extends TestCase
 
         // An agency without PAN pays the higher rate.
         $this->tenants['agent']->update(['pan' => null]);
-        $fourth = $this->payInFull($this->searchAndHold('bus', $agent)['booking']);
+        // A flight: the demo bus fare on some dates leaves a margin under 100, which caps the commission.
+        $fourth = $this->payInFull($this->searchAndHold('flight', $agent)['booking']);
         $this->assertSame('20.00', (string) CommissionCredit::query()->where('booking_id', $fourth->id)->value('tds_amount'));
         $this->record('tds', 'TDS 20% without PAN', ['tds' => '20.00']);
 

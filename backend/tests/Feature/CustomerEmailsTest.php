@@ -135,4 +135,17 @@ class CustomerEmailsTest extends TestCase
         $this->assertStringContainsString('MAA → DEL', $html);
         $this->assertStringContainsString('https://x.test/u', $html);
     }
+
+    public function test_master_emails_use_the_fyndmytrip_wordmark_and_partners_keep_their_own(): void
+    {
+        config(['services.platform.site_url' => 'https://fyndmytrip.com/']);
+        $master = $this->createMasterTenant();
+        $this->assertSame('https://fyndmytrip.com/logo-light.png', EmailRenderer::brand($master, [])['logo_url']);
+        $this->assertSame('https://fyndmytrip.com/logo-light.png', EmailRenderer::brand(null, [])['logo_url']);
+
+        $wl = $this->createChildTenant($master, 'white_label');
+        $this->assertNull(EmailRenderer::brand($wl, [])['logo_url']);
+        $wl->forceFill(['logo_url' => 'https://partner.example/logo.png'])->save();
+        $this->assertSame('https://partner.example/logo.png', EmailRenderer::brand($wl->fresh(), [])['logo_url']);
+    }
 }

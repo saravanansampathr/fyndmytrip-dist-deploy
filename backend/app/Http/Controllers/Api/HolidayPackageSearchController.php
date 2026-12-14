@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Domains\Holiday\Models\HolidayPackage;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
+use App\Domains\Holiday\Services\HolidayDestinations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
@@ -39,7 +40,8 @@ class HolidayPackageSearchController extends Controller
             ->when($request->filled('package_type'), fn ($q) => $q->where('package_type', $request->string('package_type')))
             ->when($request->filled('booking_scope'), fn ($q) => $q->where('booking_scope', $request->string('booking_scope')))
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
-            ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->string('q').'%'))
+            ->when($request->filled('q'), fn ($q) => $this->searchText($q, (string) $request->string('q')))
+            ->when($request->filled('destination'), fn ($q) => ($d = HolidayDestinations::forText((string) $request->string('destination'))) ? HolidayDestinations::constrain($q, $d) : $q->whereRaw('1 = 0'))
             ->when($request->filled('fixed_departure'), fn ($q) => $q->where('is_fixed_departure', $request->boolean('fixed_departure')))
             // Packages whose booking window has closed are no longer listed.
             ->where(fn ($q) => $q->whereNull('book_until')->orWhereDate('book_until', '>=', now()->toDateString()))
@@ -245,6 +247,41 @@ class HolidayPackageSearchController extends Controller
         }
 
         return response()->json(['message' => 'Package details sent to '.$data['email'].'.']);
+    }
+
+    /**
+     * "Explore by destination": the destinations that have packages this
+     * viewer can see, each with a sharp photo of the place and its credit.
+     */
+    public function destinations(Request $request)
+    {
+        $user = $request->user();
+        $visible = HolidayPackage::query()
+            ->where('status', HolidayPackage::STATUS_ACTIVE)
+            ->where(fn ($q) => $this->scopeVisibleTo($q, $user))
+            ->where(fn ($q) => $q->whereNull('book_until')->orWhereDate('book_until', '>=', now()->toDateString()));
+
+        return response()->json(['data' => HolidayDestinations::listFor($visible)]);
+    }
+
+    /**
+     * Search text finds packages by name, city, route or category; a
+     * destination name ("Kerala", "Thailand") finds every package there,
+     * by its cities and country.
+     */
+    protected function searchText($query, string $text)
+    {
+        $text = trim($text);
+        $d = HolidayDestinations::forText($text);
+
+        return $query->where(function ($w) use ($text, $d) {
+            $like = '%'.$text.'%';
+            $w->where('name', 'like', $like)->orWhere('destination_city', 'like', $like)
+                ->orWhere('route_summary', 'like', $like)->orWhere('category', 'like', $like);
+            if ($d) {
+                $w->orWhere(fn ($x) => HolidayDestinations::constrain($x, $d));
+            }
+        });
     }
 
     /**

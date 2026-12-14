@@ -51,6 +51,9 @@ class AiAutomationTest extends TestCase
         $this->master = $this->createMasterTenant();
         $this->admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
         $this->customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        // The robot only calls a supplier that is connected and switched on.
+        $flaky = \App\Domains\Suppliers\Models\Supplier::create(['code' => 'FLAKY', 'name' => 'Flaky', 'supported_modules' => ['flight'], 'adapter_class' => FlakyFlightSupplier::class]);
+        \App\Domains\Suppliers\Models\TenantSupplierConfig::create(['tenant_id' => $this->master->id, 'supplier_id' => $flaky->id, 'credentials_encrypted' => ['api_key' => 'x'], 'is_active' => true, 'priority_order' => 1]);
         app(SettingsService::class)->put('monitoring', ['alert_emails' => ['ops@example.com']]);
     }
 

@@ -41,19 +41,23 @@ use App\Support\BusType;
  * (applied to the offer's base net fare) plus a human-readable
  * fare_category. Seater has no differential (flat 1.0 — it's just
  * "seats"). Berth layouts (Sleeper/Seat-cum-Sleeper) get five tiers,
- * cheapest to priciest: Last row (0.85, overrides single/double
+ * cheapest to priciest: Last row (1.00, same as Double Berth; overrides single/double
  * entirely) < Double Berth/upper (1.00, the reference/base tier) <
  * Single Berth/upper (1.10) < Double Lower (1.05) < Single Lower
  * (1.20) — "lower" here means the lower deck of a full two-deck
  * Sleeper, or the single deck of a Seat-cum-Sleeper (it has no upper
  * deck to compare against, so it's priced as the lower/main tier).
+ *
+ * No tier goes below 1.00: the supplier charges us at least the offer's
+ * base net fare for any seat, so a cheaper tier would sell the seat below
+ * cost (and the orchestrator's hold-price guard would refuse the hold).
  */
 class BusSeatMapService
 {
     /** Cheapest-tier multiplier a seat_type can ever show — used for "fares start at X". */
     public function minFareMultiplier(string $seatType): float
     {
-        return $seatType === BusType::SEATER ? 1.0 : 0.85;
+        return 1.0;
     }
 
     /**
@@ -265,7 +269,7 @@ class BusSeatMapService
         // Cheapest tier, regardless of single/double — "last row like this
         // have fare difference" was named as its own category.
         if ($isLastRow) {
-            return [0.85, 'Last row'];
+            return [1.00, 'Last row'];
         }
 
         // The lower deck of a full two-deck Sleeper (or the only deck a

@@ -24,6 +24,14 @@ class CouponService
      */
     public function validate(string $code, Tenant $tenant, User $user, string $module, string $bookingAmount): Coupon
     {
+        // Coupons are a retail (B2C) offer only. Agents, sub-agents, partner
+        // staff, API users and our own staff earn commission / net fares
+        // instead, so a code is refused for them on every path (apply at
+        // review, redeem at payment) — Saravanan, 2026-12-08.
+        if ($user->role !== User::ROLE_CUSTOMER) {
+            throw new InvalidCouponException('Coupons are for customer bookings only. Business accounts get their own fares and commission instead.');
+        }
+
         $coupon = Coupon::query()
             ->where('code', $code)
             ->where(fn ($q) => $q->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))

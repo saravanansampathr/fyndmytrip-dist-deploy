@@ -1,9 +1,12 @@
-// Search results: a date strip to move the trip a day either way, result
-// cards, and Sort / Filter bottom sheets pinned at the bottom.
+// Search results the way the big OTAs show them: a date strip to move the
+// trip a day either way, sort tabs (Best / Cheapest / Fastest ...) with the
+// top price or time under each, a row of quick filters, result cards with
+// Best / Cheapest / Fastest badges, and full Sort and Filter sheets built
+// per service from the results themselves (src/filters.ts).
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
 import { SERVICES, defaults } from '../src/services';
 import { flow } from '../src/store';
@@ -11,29 +14,36 @@ import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
 import { Button, Empty, SkeletonCards, Tag } from '../src/components/ui';
 import { Sheet } from '../src/components/Sheet';
+import { RangeSlider } from '../src/components/RangeSlider';
+import { ServiceIcon } from '../src/components/ServiceIcon';
 import { addDays, dateParts, toISO } from '../src/components/pickers';
-import { C, SVC_COLOR, elevate } from '../src/theme';
+import { C, SVC_COLOR, elevate, shade } from '../src/theme';
+import {
+  ChoiceGroup, FilterState, Group, Quick, QUICK, SLOTS, SORT_META, SORT_TABS, SlotGroup, SortKey,
+  activeCount, bestScores, emptyState, groupsFor, hrs, options, passes, slotOf, sortOffers, sortsFor,
+} from '../src/filters';
 
-type Sort = 'price' | 'price-desc' | 'early' | 'late' | 'fast';
-const SLOTS: [string, string, any, number, number][] = [['early', 'Before 6 AM', 'moon-outline', 0, 6], ['morning', '6 AM – 12 PM', 'sunny-outline', 6, 12], ['afternoon', '12 PM – 6 PM', 'partly-sunny-outline', 12, 18], ['night', 'After 6 PM', 'cloudy-night-outline', 18, 24]];
-const minutes = (o: any) => Number(o.duration_minutes) || 0;
+const LIST_PREVIEW = 6;
+const TAB_LABEL: Partial<Record<SortKey, string>> = { early: 'Earliest', stars: 'Top rated', short: 'Shortest', cover: 'Top cover' };
+const mins = (o: any) => Number(o.duration_minutes) || 0;
 
 export default function Results() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
   const svc = SERVICES[key || 'flight'];
+  const groups = groupsFor(svc.key);
   const [q, setQ] = useState<Record<string, any>>(() => flow.query[svc.key] || defaults(svc));
   const [offers, setOffers] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
-  const [sort, setSort] = useState<Sort>('price');
-  const [refundable, setRefundable] = useState(false);
-  const [nonstop, setNonstop] = useState(false);
-  const [slots, setSlots] = useState<string[]>([]);
-  const [names, setNames] = useState<string[]>([]);
+  const [sort, setSort] = useState<SortKey>('best');
+  const [f, setF] = useState<FilterState>(emptyState);
   const [sheet, setSheet] = useState<'' | 'sort' | 'filter'>('');
-  const dateField = svc.fields.find((f) => f.type === 'date');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const dateField = svc.fields.find((x) => x.type === 'date');
 
   const load = () => {
     setOffers(null); setErr('');
+    // A new search has new prices and times: keep the choices, reset the sliders.
+    setF((s) => ({ ...s, price: null, max: {} }));
     api(svc.method || 'POST', svc.search, svc.body(q))
       .then((r) => { const list = svc.offers(r); flow.offers[svc.key] = list; setOffers(list); })
       .catch((e) => setErr(e.message));
@@ -44,35 +54,61 @@ export default function Results() {
     if (!dateField) return;
     const next = { ...q, [dateField.name]: d };
     // Keep the stay / trip length when the start date moves.
-    const end = svc.fields.filter((f) => f.type === 'date')[1];
+    const end = svc.fields.filter((x) => x.type === 'date')[1];
     if (end) { const len = Math.max(1, Math.round((new Date(q[end.name]).getTime() - new Date(q[dateField.name]).getTime()) / 864e5)); next[end.name] = addDays(d, len); }
     flow.query[svc.key] = next; saveRecent(svc.key, next).catch(() => {}); setQ(next);
   };
 
-  const dep = (o: any) => (svc.times ? svc.times(o).dep : '');
-  const carriers = useMemo(() => Array.from(new Set((offers || []).map((o) => String(svc.title(o))))).sort(), [offers]);
-  const list = useMemo(() => {
-    let l = (offers || []).filter((o) => (!refundable || svc.refundable(o)) && (!nonstop || !o.stops)
-      && (!slots.length || slots.some((s) => { const sl = SLOTS.find((x) => x[0] === s)!; const h = +dep(o).slice(0, 2); return h >= sl[3] && h < sl[4]; }))
-      && (!names.length || names.includes(String(svc.title(o)))));
-    l = [...l].sort((a, b) => sort === 'price' ? svc.price(a) - svc.price(b) : sort === 'price-desc' ? svc.price(b) - svc.price(a)
-      : sort === 'early' ? dep(a).localeCompare(dep(b)) : sort === 'late' ? dep(b).localeCompare(dep(a)) : minutes(a) - minutes(b));
-    return l;
-  }, [offers, sort, refundable, nonstop, slots, names]);
-  const cheapest = useMemo(() => Math.min(...(offers || []).map((o) => svc.price(o))), [offers]);
-  const fastest = useMemo(() => Math.min(...(offers || []).map(minutes).filter(Boolean)), [offers]);
-  const activeFilters = (refundable ? 1 : 0) + (nonstop ? 1 : 0) + slots.length + names.length;
+  const all = offers || [];
+  const scores = useMemo(() => bestScores(svc, all), [offers]);
+  const prices = useMemo(() => all.map((o) => svc.price(o)).filter((n) => Number.isFinite(n)), [offers]);
+  const pMin = prices.length ? Math.min(...prices) : 0;
+  const pMax = prices.length ? Math.max(...prices) : 0;
+  const pStep = Math.max(1, Math.round((pMax - pMin) / 100));
+  const filtered = useMemo(() => all.filter((o) => passes(svc, groups, f, o)), [offers, f]);
+  const list = useMemo(() => sortOffers(svc, filtered, sort, scores), [filtered, sort, scores]);
+  const n = activeCount(f);
+  const sorts = sortsFor(svc.key);
 
-  const places = svc.fields.filter((f) => f.kind).map((f) => q[f.name]).filter(Boolean).join(' → ');
+  // Badges: the best, cheapest and fastest of everything found.
+  const top = useMemo(() => {
+    if (!all.length) return { best: null, cheap: null, fast: null } as any;
+    const by = (k: SortKey) => sortOffers(svc, all, k, scores)[0];
+    return { best: all.length > 2 ? by('best') : null, cheap: by('price'), fast: all.some(mins) && svc.times ? by('fast') : null };
+  }, [offers, scores]);
+  const tabs = (SORT_TABS[svc.key] || []).filter((k) => sorts.includes(k));
+  const tabInfo = (k: SortKey) => {
+    const o = filtered.length ? sortOffers(svc, filtered, k, scores)[0] : null;
+    if (!o) return '';
+    if (k === 'fast' && mins(o)) return hrs(mins(o));
+    if (k === 'early' && svc.times) return svc.times(o).dep;
+    if (k === 'stars' && o.star_rating) return `${o.star_rating}★ from ${money(svc.price(o), o.currency)}`;
+    if (k === 'short') return `${Number(o.duration_nights ?? o.nights) || '-'} nights`;
+    if (k === 'cover' && o.coverage_amount) return `${money(o.coverage_amount, 'INR')} cover`;
+    return money(svc.price(o), o.currency);
+  };
+
+  // Filter changes.
+  const sel = (g: string) => f.sel[g] || [];
+  const toggleSel = (g: string, v: string) => setF((s) => { const cur = s.sel[g] || []; return { ...s, sel: { ...s.sel, [g]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] } }; });
+  const toggleOn = (id: string) => setF((s) => ({ ...s, on: { ...s.on, [id]: !s.on[id] } }));
+  const clearAll = () => setF(emptyState());
+  const quickOn = (x: Quick) => (x.toggle ? !!f.on[x.toggle] : sel(x.group!).includes(x.value!));
+  const quickPress = (x: Quick) => (x.toggle ? toggleOn(x.toggle) : toggleSel(x.group!, x.value!));
+  // Quick chips only for filters that match something in these results.
+  const quick = (QUICK[svc.key] || []).filter((x) => {
+    if (x.toggle) return groups.some((g) => g.kind === 'toggles' && g.items.some((t) => t.id === x.toggle && all.some(t.test)));
+    const g = groups.find((y) => y.id === x.group);
+    return !!g && g.kind === 'slots' && all.some((o) => slotOf(g.get(o)) === x.value);
+  });
+
+  const places = svc.fields.filter((x) => x.kind).map((x) => q[x.name]).filter(Boolean).join(' → ');
   const pax = svc.pax(q);
   const sub = [dateField ? dateParts(q[dateField.name]).short : '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
   const strip = dateField ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
 
-  const SORTS: [Sort, string, any][] = [['price', 'Cheapest first', 'trending-down'], ...(svc.times ? [['early', 'Earliest departure', 'sunny'], ['late', 'Latest departure', 'moon']] as [Sort, string, any][] : []), ...(svc.key === 'flight' || svc.key === 'bus' ? [['fast', 'Fastest', 'flash']] as [Sort, string, any][] : []), ['price-desc', 'Highest price', 'trending-up']];
-  const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{
         headerTitle: () => (
           <View style={{ alignItems: 'flex-start' }}>
@@ -101,115 +137,247 @@ export default function Results() {
           <FlatList
             data={list}
             keyExtractor={(o, i) => svc.id(o) + ':' + i}
-            contentContainerStyle={{ padding: 12, paddingBottom: 110 }}
-            ListHeaderComponent={<Text testID="result-count" style={{ fontWeight: '700', color: C.muted, marginBottom: 10, marginLeft: 4 }}>{list.length} {svc.label.toLowerCase()} found</Text>}
-            ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text="Try clearing the filters or another date.">{activeFilters ? <Button kind="soft" title="Clear filters" onPress={() => { setRefundable(false); setNonstop(false); setSlots([]); setNames([]); }} /> : null}</Empty>}
-            renderItem={({ item: o }) => {
-              const t = svc.times ? svc.times(o) : null;
-              const img = svc.image ? svc.image(o) : null;
-              const price = svc.price(o);
-              const title = String(svc.title(o));
-              return (
-                <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={() => router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(o) } })} style={({ pressed }) => [st.card, elevate(1), pressed && { transform: [{ scale: 0.99 }] }]}>
-                  {price === cheapest || (minutes(o) && minutes(o) === fastest && list.length > 1) ? (
-                    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
-                      {price === cheapest ? <Tag text="Cheapest" tone="ok" icon="trending-down" /> : null}
-                      {minutes(o) && minutes(o) === fastest && svc.times ? <Tag text="Fastest" tone="brand" icon="flash" /> : null}
-                    </View>
-                  ) : null}
-                  <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                    {img ? <Image source={{ uri: img }} style={st.thumb} /> : <View style={[st.thumb, { backgroundColor: SVC_COLOR[svc.key] + '18' }]}>{svc.key === 'flight' ? <Text style={{ fontWeight: '800', color: SVC_COLOR.flight }}>{title.split(' ').map((w) => w[0]).join('').slice(0, 2)}</Text> : <Ionicons name={svc.icon as any} size={20} color={SVC_COLOR[svc.key]} />}</View>}
-                    <View style={{ flex: 1 }}>
-                      <Text style={st.title} numberOfLines={2}>{title}</Text>
-                      {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
-                    </View>
-                    {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price}>{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : 'total'}</Text></View> : null}
+            contentContainerStyle={{ paddingBottom: 110 }}
+            ListHeaderComponent={all.length ? (
+              <View>
+                {tabs.length ? (
+                  <View style={st.tabs} accessibilityRole="tablist">
+                    {tabs.map((k) => { const on = sort === k; return (
+                      <Pressable key={k} onPress={() => setSort(k)} style={[st.tab, on && st.tabOn]} testID={`tab-${k}`} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                        <Text style={[st.tabT, on && { color: C.primary }]} numberOfLines={1}>{TAB_LABEL[k] || SORT_META[k].label}</Text>
+                        <Text style={[st.tabS, on && { color: C.ink }]} numberOfLines={1}>{tabInfo(k)}</Text>
+                      </Pressable>
+                    ); })}
                   </View>
-                  {t ? (
-                    <View style={st.times}>
-                      <View><Text style={st.time}>{t.dep}</Text><Text style={st.sub}>{t.from}</Text></View>
-                      <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
-                        <Text style={{ fontSize: 12, color: C.muted }}>{t.dur}</Text>
-                        <View style={st.track}><View style={st.dot} /><View style={[st.dot, { marginLeft: 'auto' }]} /></View>
-                        <Text style={{ fontSize: 11, color: o.stops ? C.warn : C.ok, fontWeight: '600' }}>{svc.key === 'flight' ? (o.stops ? `${o.stops} stop` : 'Non-stop') : ''}</Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}><Text style={st.time}>{t.arr}</Text><Text style={st.sub}>{t.to}</Text></View>
-                      <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price}>{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : 'total'}</Text></View>
-                    </View>
-                  ) : null}
-                  <View style={st.facts}>
-                    {svc.facts(o).filter((f) => svc.key !== 'flight' || !/^non-stop$|^\d+ stops?/i.test(f)).slice(0, 3).map((f) => <Text key={f} style={st.fact}>{f}</Text>)}
-                    {svc.refundable(o) ? <Tag text="Refundable" icon="shield-checkmark" /> : null}
-                  </View>
-                </Pressable>
-              );
-            }}
+                ) : null}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.quickRow} testID="quick-filters">
+                  <Pressable onPress={() => setSheet('filter')} style={[st.qchip, n ? st.qchipOn : null]} testID="quick-all" accessibilityRole="button" accessibilityLabel={`All filters${n ? `, ${n} on` : ''}`}>
+                    <MaterialCommunityIcons name="tune-variant" size={16} color={n ? C.primary : C.ink} />
+                    <Text style={[st.qchipT, n ? { color: C.primary } : null]}>Filters{n ? ` · ${n}` : ''}</Text>
+                  </Pressable>
+                  {quick.map((x) => { const on = quickOn(x); return (
+                    <Pressable key={x.label} onPress={() => quickPress(x)} style={[st.qchip, on && st.qchipOn]} testID={`quick-${x.toggle || x.group + '-' + x.value}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+                      <MaterialCommunityIcons name={x.icon as any} size={15} color={on ? C.primary : C.muted} />
+                      <Text style={[st.qchipT, on && { color: C.primary }]}>{x.label}</Text>
+                      {on ? <Ionicons name="close" size={14} color={C.primary} /> : null}
+                    </Pressable>
+                  ); })}
+                </ScrollView>
+                <View style={st.countRow}>
+                  <Text testID="result-count" style={st.count}>{list.length === all.length ? `${list.length} ${svc.label.toLowerCase()} found` : `${list.length} of ${all.length} ${svc.label.toLowerCase()}`}</Text>
+                  {n ? <Pressable onPress={clearAll} hitSlop={8} testID="clear-filters"><Text style={{ color: C.primary, fontWeight: '700', fontSize: 13 }}>Clear filters</Text></Pressable>
+                    : <Text style={{ color: C.faint, fontSize: 12 }}>{SORT_META[sort].label === 'Best' ? 'Sorted by best' : `Sorted: ${SORT_META[sort].label.toLowerCase()}`}</Text>}
+                </View>
+              </View>
+            ) : undefined}
+            ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text={all.length ? 'Loosen a filter or two to see more options.' : 'Try another date or place.'}>{n ? <Button kind="soft" title="Clear filters" onPress={clearAll} testID="empty-clear" /> : null}</Empty>}
+            renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} />}
           />
         )}
 
-      {offers && offers.length ? (
+      {all.length ? (
         <View style={[st.fab, elevate(3)]}>
-          <Pressable onPress={() => setSheet('sort')} style={st.fabBtn} testID="sort-btn" accessibilityRole="button" accessibilityLabel="Sort">
-            <Ionicons name="swap-vertical" size={18} color="#fff" /><Text style={st.fabT}>Sort</Text>
+          <Pressable onPress={() => setSheet('sort')} style={st.fabBtn} testID="sort-btn" accessibilityRole="button" accessibilityLabel={`Sort, now ${SORT_META[sort].label}`}>
+            <MaterialCommunityIcons name="sort" size={18} color="#fff" /><Text style={st.fabT}>Sort</Text>
           </Pressable>
           <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 10 }} />
-          <Pressable onPress={() => setSheet('filter')} style={st.fabBtn} testID="filter-btn" accessibilityRole="button" accessibilityLabel={`Filter${activeFilters ? `, ${activeFilters} on` : ''}`}>
-            <Ionicons name="options-outline" size={18} color="#fff" /><Text style={st.fabT}>Filter</Text>
-            {activeFilters ? <View style={st.fabBadge}><Text style={{ fontSize: 11, fontWeight: '800', color: C.navy }}>{activeFilters}</Text></View> : null}
+          <Pressable onPress={() => setSheet('filter')} style={st.fabBtn} testID="filter-btn" accessibilityRole="button" accessibilityLabel={`Filter${n ? `, ${n} on` : ''}`}>
+            <MaterialCommunityIcons name="tune-variant" size={18} color="#fff" /><Text style={st.fabT}>Filter</Text>
+            {n ? <View style={st.fabBadge}><Text style={{ fontSize: 11, fontWeight: '800', color: C.navy }}>{n}</Text></View> : null}
           </Pressable>
         </View>
       ) : null}
 
       <Sheet open={sheet === 'sort'} onClose={() => setSheet('')} title="Sort by" testID="sort-sheet">
-        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          {SORTS.map(([v, l, ic]) => (
-            <Pressable key={v} testID={`sort-${v}`} accessibilityRole="radio" accessibilityState={{ checked: sort === v }} onPress={() => { setSort(v); setSheet(''); }} style={st.opt}>
-              <Ionicons name={ic} size={20} color={sort === v ? C.primary : C.muted} />
-              <Text style={[{ flex: 1, fontSize: 15, color: C.ink }, sort === v && { fontWeight: '700' }]}>{l}</Text>
-              <Ionicons name={sort === v ? 'radio-button-on' : 'radio-button-off'} size={20} color={sort === v ? C.primary : C.faint} />
+        <ScrollView style={{ paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 8 }}>
+          {sorts.map((v) => { const m = SORT_META[v]; const on = sort === v; return (
+            <Pressable key={v} testID={`sort-${v}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setSort(v); setSheet(''); }} style={[st.opt, on && st.optOn]}>
+              <View style={[st.optIc, on && { backgroundColor: C.primary }]}><MaterialCommunityIcons name={m.icon as any} size={20} color={on ? '#fff' : C.muted} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={[{ fontSize: 15, color: C.ink, fontWeight: '600' }, on && { fontWeight: '800' }]}>{m.label}</Text>
+                <Text style={{ fontSize: 12.5, color: C.muted, marginTop: 1 }}>{m.hint}</Text>
+              </View>
+              <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.primary : C.faint} />
             </Pressable>
-          ))}
-        </View>
+          ); })}
+        </ScrollView>
       </Sheet>
 
-      <Sheet open={sheet === 'filter'} onClose={() => setSheet('')} title="Filters" testID="filter-sheet"
+      <Sheet open={sheet === 'filter'} onClose={() => setSheet('')} title={`Filters${n ? ` (${n})` : ''}`} testID="filter-sheet"
         footer={<View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button kind="ghost" title="Clear all" onPress={() => { setRefundable(false); setNonstop(false); setSlots([]); setNames([]); }} style={{ flex: 1 }} testID="filter-clear" />
-          <Button title={`Show ${list.length}`} onPress={() => setSheet('')} style={{ flex: 1.4 }} testID="filter-apply" />
+          <Button kind="ghost" title="Clear all" onPress={clearAll} style={{ flex: 1 }} testID="filter-clear" disabled={!n} />
+          <Button title={list.length ? `Show ${list.length} ${list.length === 1 ? 'result' : 'results'}` : 'No results'} onPress={() => setSheet('')} style={{ flex: 1.6 }} testID="filter-apply" />
         </View>}>
-        <ScrollView style={{ paddingHorizontal: 16 }}>
-          <Text style={st.fh}>Popular</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {svc.key === 'flight' ? <Chip on={nonstop} label="Non-stop" icon="git-commit-outline" onPress={() => setNonstop(!nonstop)} testID="flt-nonstop" /> : null}
-            <Chip on={refundable} label="Refundable" icon="shield-checkmark-outline" onPress={() => setRefundable(!refundable)} testID="flt-refund" />
-          </View>
-          {svc.times ? (<>
-            <Text style={st.fh}>Departure time</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {SLOTS.map(([v, l, ic]) => <Chip key={v} on={slots.includes(v)} label={l} icon={ic} onPress={() => toggle(slots, v, setSlots)} testID={`slot-${v}`} />)}
+        <ScrollView style={{ paddingHorizontal: 16 }} testID="filter-scroll" contentContainerStyle={{ paddingBottom: 18 }}>
+          {pMax > pMin ? (
+            <View style={st.section}>
+              <View style={st.secHead}><Text style={st.fh}>Price</Text>{f.price ? <Pressable onPress={() => setF((s) => ({ ...s, price: null }))} hitSlop={8}><Text style={st.reset}>Reset</Text></Pressable> : null}</View>
+              <View style={st.priceRow}>
+                <View style={st.priceBox}><Text style={st.priceL}>Min</Text><Text style={st.priceV} testID="price-low">{money((f.price || [pMin, pMax])[0])}</Text></View>
+                <View style={{ width: 12, height: 2, backgroundColor: C.line }} />
+                <View style={st.priceBox}><Text style={st.priceL}>Max</Text><Text style={st.priceV} testID="price-high">{money((f.price || [pMin, pMax])[1])}</Text></View>
+              </View>
+              <Histogram values={prices} lo={pMin} hi={pMax} sel={f.price || [pMin, pMax]} />
+              <RangeSlider min={pMin} max={pMax} step={pStep} low={(f.price || [pMin, pMax])[0]} high={(f.price || [pMin, pMax])[1]} testID="price-slider"
+                onChange={(lo, hi) => setF((s) => ({ ...s, price: lo <= pMin && hi >= pMax ? null : [lo, hi] }))} />
             </View>
-          </>) : null}
-          {carriers.length > 1 && carriers.length <= 20 ? (<>
-            <Text style={st.fh}>{svc.key === 'flight' ? 'Airlines' : svc.key === 'hotel' ? 'Hotels' : 'Operators'}</Text>
-            {carriers.map((n) => (
-              <Pressable key={n} onPress={() => toggle(names, n, setNames)} style={st.check} testID="filter-name" accessibilityRole="checkbox" accessibilityState={{ checked: names.includes(n) }}>
-                <Ionicons name={names.includes(n) ? 'checkbox' : 'square-outline'} size={22} color={names.includes(n) ? C.primary : C.faint} />
-                <Text style={{ flex: 1, fontSize: 15, color: C.ink }}>{n}</Text>
-                <Text style={{ color: C.muted, fontSize: 13 }}>from {money(Math.min(...(offers || []).filter((o) => String(svc.title(o)) === n).map((o) => svc.price(o))))}</Text>
-              </Pressable>
-            ))}
-          </>) : null}
-          <View style={{ height: 12 }} />
+          ) : null}
+          {groups.map((g) => <FilterGroup key={g.id} g={g} svc={svc} all={all} groups={groups} f={f} setF={setF} sel={sel(g.id)} toggleSel={toggleSel} toggleOn={toggleOn}
+            expanded={!!expanded[g.id]} expand={() => setExpanded((e) => ({ ...e, [g.id]: !e[g.id] }))} />)}
         </ScrollView>
       </Sheet>
     </View>
   );
 }
 
-function Chip({ on, label, icon, onPress, testID }: { on: boolean; label: string; icon: any; onPress: () => void; testID?: string }) {
+/** A small bar chart of how many results sit at each price, the selected band in colour. */
+function Histogram({ values, lo, hi, sel }: { values: number[]; lo: number; hi: number; sel: [number, number] }) {
+  const B = 24;
+  const bins = Array(B).fill(0);
+  for (const v of values) bins[Math.min(B - 1, Math.floor(((v - lo) / Math.max(1, hi - lo)) * B))]++;
+  const peak = Math.max(1, ...bins);
   return (
-    <Pressable onPress={onPress} testID={testID} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[st.chip, on && st.chipOn]}>
-      <Ionicons name={icon} size={16} color={on ? C.primary : C.muted} /><Text style={[{ fontSize: 14, color: C.ink }, on && { color: C.primary, fontWeight: '700' }]}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 34, gap: 2, marginTop: 14, paddingHorizontal: 13 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {bins.map((c, i) => { const at = lo + ((i + 0.5) / B) * (hi - lo); const inside = at >= sel[0] && at <= sel[1]; return <View key={i} style={{ flex: 1, height: c ? 6 + (c / peak) * 28 : 2, borderRadius: 2, backgroundColor: inside ? shade(C.primary, 0.55) : C.line }} />; })}
+    </View>
+  );
+}
+
+function FilterGroup({ g, svc, all, groups, f, setF, sel, toggleSel, toggleOn, expanded, expand }: {
+  g: Group; svc: any; all: any[]; groups: Group[]; f: FilterState; setF: React.Dispatch<React.SetStateAction<FilterState>>; sel: string[];
+  toggleSel: (g: string, v: string) => void; toggleOn: (id: string) => void; expanded: boolean; expand: () => void;
+}) {
+  if (g.kind === 'toggles') {
+    const items = g.items.filter((t) => all.some(t.test));
+    if (!items.length) return null;
+    return (
+      <View style={st.section}>
+        <Text style={st.fh}>{g.title}</Text>
+        <View style={st.wrap}>
+          {items.map((t) => { const count = all.filter((o) => passes(svc, groups, { ...f, on: { ...f.on, [t.id]: true } }, o)).length; return (
+            <Chip key={t.id} on={!!f.on[t.id]} label={t.label} icon={t.icon} count={count} onPress={() => toggleOn(t.id)} testID={`flt-${t.id}`} />
+          ); })}
+        </View>
+      </View>
+    );
+  }
+  if (g.kind === 'max') {
+    const vals = all.map(g.get).filter((v) => v > 0);
+    if (vals.length < 2) return null;
+    const lo = Math.floor(Math.min(...vals) / g.step) * g.step, hi = Math.ceil(Math.max(...vals) / g.step) * g.step;
+    if (hi <= lo) return null;
+    const cur = f.max[g.id] ?? hi;
+    return (
+      <View style={st.section}>
+        <View style={st.secHead}><Text style={st.fh}>{g.title}</Text><Text style={st.maxV} testID={`max-${g.id}`}>{cur >= hi ? 'Any' : `Up to ${g.fmt(cur)}`}</Text></View>
+        <RangeSlider single min={lo} max={hi} step={g.step} low={lo} high={cur} testID={`max-${g.id}-slider`}
+          onChange={(_l, h) => setF((s) => { const m = { ...s.max }; if (h >= hi) delete m[g.id]; else m[g.id] = h; return { ...s, max: m }; })} />
+        <View style={st.secHead}><Text style={st.edge}>{g.fmt(lo)}</Text><Text style={st.edge}>{g.fmt(hi)}</Text></View>
+      </View>
+    );
+  }
+  const opts = options(svc, groups, g as ChoiceGroup | SlotGroup, all, f);
+  if (opts.length < 2 && !sel.length) return null;
+  if (g.kind === 'slots') {
+    return (
+      <View style={st.section}>
+        <Text style={st.fh}>{g.title}{svc.times ? (g.id === 'arr' ? ` in ${svc.times(all[0]).to}` : ` from ${svc.times(all[0]).from}`) : ''}</Text>
+        <View style={st.slots}>
+          {SLOTS.map((s) => { const o = opts.find((x) => x.v === s.v); const on = sel.includes(s.v); const off = !o || !o.count; return (
+            <Pressable key={s.v} disabled={off && !on} onPress={() => toggleSel(g.id, s.v)} style={[st.slot, on && st.slotOn, off && !on && { opacity: 0.4 }]} testID={`slot-${g.id === 'dep' ? '' : g.id + '-'}${s.v}`} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: off && !on }} accessibilityLabel={`${s.label}, ${s.hint}`}>
+              <MaterialCommunityIcons name={s.icon as any} size={22} color={on ? C.primary : C.muted} />
+              <Text style={[st.slotT, on && { color: C.primary }]} numberOfLines={1}>{s.hint}</Text>
+              <Text style={st.slotP} numberOfLines={1}>{o && o.count ? money(o.min) : '—'}</Text>
+            </Pressable>
+          ); })}
+        </View>
+      </View>
+    );
+  }
+  const cg = g as ChoiceGroup;
+  if (cg.kind === 'chips') {
+    return (
+      <View style={st.section}>
+        <Text style={st.fh}>{g.title}</Text>
+        <View style={st.wrap}>
+          {opts.map((o) => <Chip key={o.v} on={sel.includes(o.v)} label={o.label} icon={cg.icon ? cg.icon(o.v) : undefined} count={o.count} onPress={() => toggleSel(g.id, o.v)} testID={`fc-${g.id}-${o.v}`} />)}
+        </View>
+      </View>
+    );
+  }
+  const shown = expanded ? opts : opts.slice(0, LIST_PREVIEW);
+  return (
+    <View style={st.section}>
+      <View style={st.secHead}><Text style={st.fh}>{g.title}</Text>{sel.length ? <Pressable onPress={() => setF((s) => ({ ...s, sel: { ...s.sel, [g.id]: [] } }))} hitSlop={8}><Text style={st.reset}>Reset</Text></Pressable> : null}</View>
+      {shown.map((o) => { const on = sel.includes(o.v); const off = !o.count && !on; return (
+        <Pressable key={o.v} onPress={() => toggleSel(g.id, o.v)} disabled={off} style={[st.check, off && { opacity: 0.4 }]} testID={g.id === 'carrier' ? 'filter-name' : `fc-${g.id}`} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: off }}>
+          <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? C.primary : C.faint} />
+          {g.id === 'carrier' && svc.key === 'flight' ? <View style={[st.av, { backgroundColor: avatarColour(o.v) }]}><Text style={st.avT}>{initials(o.v)}</Text></View> : null}
+          <Text style={{ flex: 1, fontSize: 15, color: C.ink }} numberOfLines={1}>{o.label} <Text style={{ color: C.faint, fontSize: 13 }}>({o.count})</Text></Text>
+          {o.count ? <Text style={{ color: C.muted, fontSize: 13 }}>{money(o.min)}</Text> : null}
+        </Pressable>
+      ); })}
+      {opts.length > LIST_PREVIEW ? <Pressable onPress={expand} style={{ paddingVertical: 8 }} testID={`more-${g.id}`}><Text style={{ color: C.primary, fontWeight: '700' }}>{expanded ? 'Show less' : `Show all ${opts.length}`}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+function Chip({ on, label, icon, count, onPress, testID }: { on: boolean; label: string; icon?: string; count?: number; onPress: () => void; testID?: string }) {
+  const off = !on && count === 0;
+  return (
+    <Pressable onPress={onPress} disabled={off} testID={testID} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: off }} style={[st.chip, on && st.chipOn, off && { opacity: 0.4 }]}>
+      {icon ? <MaterialCommunityIcons name={icon as any} size={16} color={on ? C.primary : C.muted} /> : null}
+      <Text style={[{ fontSize: 14, color: C.ink, fontWeight: '500' }, on && { color: C.primary, fontWeight: '700' }]}>{label}</Text>
+      {count != null ? <Text style={[st.chipN, on && { color: C.primary }]}>{count}</Text> : null}
+    </Pressable>
+  );
+}
+
+const initials = (s: string) => String(s).split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const AV = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#4f46e5', '#16a34a'];
+const avatarColour = (s: string) => AV[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
+
+function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap: any; fast: any } }) {
+  const t = svc.times ? svc.times(o) : null;
+  const img = svc.image ? svc.image(o) : null;
+  const price = svc.price(o);
+  const title = String(svc.title(o));
+  const badges: [string, 'brand' | 'ok' | 'plain', string][] = [];
+  if (o === top.best) badges.push(['Best', 'brand', 'thumbs-up']);
+  if (o === top.cheap) badges.push(['Cheapest', 'ok', 'trending-down']);
+  if (o === top.fast && o !== top.cheap) badges.push(['Fastest', 'plain', 'flash']);
+  const stars = svc.key === 'hotel' ? Number(o.star_rating) || 0 : 0;
+  return (
+    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={() => router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(o) } })}
+      style={({ pressed }) => [st.card, elevate(1), o === top.best && { borderColor: shade(C.primary, 0.6) }, pressed && { transform: [{ scale: 0.99 }] }]}>
+      {badges.length ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{badges.map(([b, tone, ic]) => <Tag key={b} text={b} tone={tone} icon={ic} />)}</View> : null}
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        {img ? <Image source={{ uri: img }} style={st.thumb} />
+          : svc.key === 'flight' || svc.key === 'bus' ? <View style={[st.thumb, { backgroundColor: avatarColour(title) }]}><Text style={{ fontWeight: '800', color: '#fff', fontSize: 15 }}>{initials(title)}</Text></View>
+          : <ServiceIcon svc={svc.key} size={44} variant="soft" />}
+        <View style={{ flex: 1 }}>
+          <Text style={st.title} numberOfLines={2}>{title}</Text>
+          {stars ? <Text style={{ color: C.gold, fontSize: 13, letterSpacing: 1 }} accessibilityLabel={`${stars} star`}>{'★'.repeat(stars)}<Text style={{ color: C.line }}>{'★'.repeat(Math.max(0, 5 - stars))}</Text></Text> : null}
+          {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
+        </View>
+        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
+      </View>
+      {t ? (
+        <View style={st.times}>
+          <View><Text style={st.time}>{t.dep}</Text><Text style={st.sub}>{t.from}</Text></View>
+          <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
+            <Text style={{ fontSize: 12, color: C.muted }}>{t.dur}</Text>
+            <View style={st.track}><View style={st.dot} />{Number(o.stops) ? <View style={[st.dot, { backgroundColor: C.warn, marginHorizontal: 'auto' }]} /> : null}<View style={[st.dot, { marginLeft: 'auto' }]} /></View>
+            <Text style={{ fontSize: 11, color: svc.key === 'flight' && o.stops ? C.warn : C.ok, fontWeight: '600' }}>{svc.key === 'flight' ? (o.stops ? `${o.stops} stop${o.layover_city ? ` · ${o.layover_city}` : ''}` : 'Non-stop') : o.bus_type || ''}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}><Text style={st.time}>{t.arr}</Text><Text style={st.sub}>{t.to}</Text></View>
+          <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : 'per seat'}</Text></View>
+        </View>
+      ) : null}
+      <View style={st.facts}>
+        {svc.facts(o).filter((x: string) => svc.key !== 'flight' || !/^non-stop$|^\d+ stops?/i.test(x)).filter((x: string) => !(svc.key === 'hotel' && (/★ hotel$|^\d+ nights?$/.test(x) || String(svc.subtitle(o)).includes(x)))).slice(0, 3).map((x: string) => <Text key={x} style={st.fact}>{x}</Text>)}
+        {svc.refundable(o) ? <Tag text={svc.key === 'flight' ? 'Refundable' : 'Free cancellation'} icon="shield-checkmark" /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -219,7 +387,18 @@ const st = StyleSheet.create({
   strip: { backgroundColor: '#fff', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.hair },
   day: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, minWidth: 64 },
   dayOn: { backgroundColor: C.primaryTint },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginBottom: 12 },
+  tabs: { flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: 12, marginTop: 12, borderRadius: 16, padding: 4, gap: 4, borderWidth: 1, borderColor: C.line },
+  tab: { flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center' },
+  tabOn: { backgroundColor: C.primaryTint },
+  tabT: { fontSize: 13, fontWeight: '800', color: C.text },
+  tabS: { fontSize: 11.5, color: C.muted, marginTop: 1, fontWeight: '600' },
+  quickRow: { paddingHorizontal: 12, gap: 8, paddingTop: 12 },
+  qchip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  qchipOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
+  qchipT: { fontSize: 13, fontWeight: '700', color: C.ink },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 14, marginBottom: 10 },
+  count: { fontWeight: '700', color: C.muted },
+  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginBottom: 12, marginHorizontal: 12, borderWidth: 1, borderColor: 'transparent' },
   thumb: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15.5, fontWeight: '700', color: C.ink },
   sub: { fontSize: 12, color: C.muted },
@@ -234,9 +413,29 @@ const st = StyleSheet.create({
   fabBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 13 },
   fabT: { color: '#fff', fontWeight: '700', fontSize: 15 },
   fabBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.hair },
-  fh: { fontSize: 15, fontWeight: '700', color: C.ink, marginTop: 16, marginBottom: 10 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 14, marginBottom: 4 },
+  optOn: { backgroundColor: C.primaryTint },
+  optIc: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  section: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.hair },
+  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  fh: { fontSize: 15.5, fontWeight: '800', color: C.ink, marginBottom: 10 },
+  reset: { color: C.primary, fontWeight: '700', fontSize: 13, marginBottom: 10 },
+  maxV: { fontSize: 13.5, fontWeight: '700', color: C.primary, marginBottom: 10 },
+  edge: { fontSize: 12, color: C.muted },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  priceBox: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  priceL: { fontSize: 11, color: C.muted, fontWeight: '600' },
+  priceV: { fontSize: 15, color: C.ink, fontWeight: '800', marginTop: 1 },
+  slots: { flexDirection: 'row', gap: 8 },
+  slot: { flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: C.line, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 4, gap: 3 },
+  slotOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
+  slotT: { fontSize: 11, fontWeight: '700', color: C.ink },
+  slotP: { fontSize: 11, color: C.muted },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
   chipOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  chipN: { fontSize: 12, color: C.faint, fontWeight: '700' },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  av: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  avT: { color: '#fff', fontSize: 10.5, fontWeight: '800' },
 });
