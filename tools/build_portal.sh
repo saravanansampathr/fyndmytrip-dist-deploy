@@ -70,6 +70,8 @@ python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
 python3 "$ROOT/tools/data-transfer/patch_data_transfer.py" "$TMP/out"
 # ID cards and business cards (/id-cards) + public QR check page (/verify-card/:token).
 python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
+# Launch readiness (/launch-readiness): what still blocks real bookings, for FyndMyTrip admins.
+python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.

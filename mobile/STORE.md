@@ -32,9 +32,10 @@ Actions → **Mobile store release** → Run workflow:
 |---|---|
 | Which store | both / android / ios |
 | Version | e.g. `1.0.0`, raise it for each public release |
-| API | the **live** API, e.g. `https://api.fyndmytrip.com/api` (the demo API is for testing only) |
-| Website domain | e.g. `fyndmytrip.com` |
-| Website URL | e.g. `https://fyndmytrip.com` |
+| API | already filled with the **live** API `https://api.fyndmytrip.com/api` |
+| Allow demo API | leave unticked. A demo API (`api-demo…`) is refused unless this is ticked, and it is only for an internal test build |
+| Website domain | already filled: `fyndmytrip.com` |
+| Website URL | already filled: `https://fyndmytrip.com` |
 
 The build number goes up by itself (the workflow's run number). Android lands as a draft on Internal testing (promote it to Production in Play Console); iOS lands in TestFlight.
 

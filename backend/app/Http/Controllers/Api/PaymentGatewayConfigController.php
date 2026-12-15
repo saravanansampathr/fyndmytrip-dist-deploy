@@ -48,7 +48,9 @@ class PaymentGatewayConfigController extends Controller
 
             return [
                 'gateway' => $gateway,
-                'label' => $labels[$gateway] ?? ucfirst($gateway),
+                'label' => ($labels[$gateway] ?? ucfirst($gateway)).(in_array($gateway, \App\Domains\Payments\Services\GatewayClient::SUPPORTED, true) ? '' : ' (coming soon: cannot take payments yet)'),
+                // Only these gateways have a working checkout (GatewayClient::SUPPORTED).
+                'can_charge' => in_array($gateway, \App\Domains\Payments\Services\GatewayClient::SUPPORTED, true),
                 'credential_fields' => $credentialFields[$gateway] ?? [],
                 'own' => $ownConfig ? $this->masked($ownConfig) : null,
                 'platform_configured' => (bool) $platformConfig,
