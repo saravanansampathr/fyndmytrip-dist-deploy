@@ -142,7 +142,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await page.locator(tid('to-payment')).click();
     await page.locator(tid('pay-total')).waitFor({ timeout: 20000 });
     await shot(page, 'a07-payment', true);
-    await page.locator(tid('pm-wallet')).click().catch(() => {});
+    await page.locator(tid('pm-fmt_wallet')).click().catch(() => {});
     await page.locator(tid('pay-btn')).click();
     await page.locator(tid('done-status')).waitFor({ timeout: 30000 });
     await shot(page, 'a08-done', true);
