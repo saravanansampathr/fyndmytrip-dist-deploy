@@ -36,6 +36,10 @@ export function Label({ children }: { children: React.ReactNode }) { return <Tex
 /** Text field with the label inside the box, like the phone's own forms. */
 export function Input({ label, value, onChangeText, testID, icon, ...rest }: { label: string; value: string; onChangeText: (v: string) => void; testID?: string; icon?: any } & React.ComponentProps<typeof TextInput>) {
   const [focus, setFocus] = useState(false);
+  // Password fields get an eye to show what was typed (typos are the most
+  // common reason a sign-in fails on a phone keyboard).
+  const secret = !!rest.secureTextEntry;
+  const [shown, setShown] = useState(false);
   return (
     <View style={[s.field, s.inputBox, focus && s.inputFocus]}>
       {icon ? <Ionicons name={icon} size={18} color={focus ? C.primary : C.faint} style={{ marginRight: 10 }} /> : null}
@@ -43,8 +47,13 @@ export function Input({ label, value, onChangeText, testID, icon, ...rest }: { l
         <Text style={[s.inLabel, focus && { color: C.primary }]}>{label}</Text>
         <TextInput testID={testID} accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholderTextColor={C.faint}
           onFocus={(e) => { setFocus(true); rest.onFocus?.(e); }} onBlur={(e) => { setFocus(false); rest.onBlur?.(e); }}
-          style={s.inText} {...rest} />
+          style={s.inText} {...rest} secureTextEntry={secret && !shown} />
       </View>
+      {secret ? (
+        <Pressable onPress={() => setShown(!shown)} hitSlop={10} accessibilityRole="button" accessibilityLabel={shown ? 'Hide password' : 'Show password'} testID={testID ? `${testID}-eye` : undefined} style={{ paddingLeft: 10, paddingVertical: 6 }}>
+          <Ionicons name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

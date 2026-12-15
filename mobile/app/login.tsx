@@ -114,7 +114,7 @@ export default function Login() {
             <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} testID="login-close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color="#fff" /></Pressable>
           </View>
           <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 22, letterSpacing: -0.4 }} accessibilityRole="header">{mode === 'login' ? (P ? 'Partner sign in' : 'Welcome back') : mode === 'otp' ? 'Sign in with a code' : mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Set a new password' : 'Reset your password'}</Text>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{P ? 'Agents, sub-agents, white-label and API partners and their staff. Same login as the partner portal.' : mode === 'register' ? 'Book faster, keep all your trips in one place and earn refunds to your wallet.' : `Sign in to ${brand.name} to see your trips and wallet.`}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>{mode === 'forgot' ? 'We will email you a code to set a new password.' : mode === 'reset' ? 'Enter the code from the email and choose a new password.' : P ? 'Agents, sub-agents, white-label and API partners and their staff. Same login as the partner portal.' : mode === 'register' ? 'Book faster, keep all your trips in one place and earn refunds to your wallet.' : `Sign in to ${brand.name} to see your trips and wallet.`}</Text>
           <View style={{ marginTop: 18 }}>
             <Segmented dark value={who} options={[['customer', 'Customer'], ['partner', 'Partner / Agent']]} onChange={(v) => { setWho(v as any); if (v === 'partner' && mode === 'register') setMode('login'); }} testID="auth-who" />
           </View>
@@ -142,6 +142,13 @@ export default function Login() {
           {mode === 'otp' ? <Button kind="link" title="Sign in with password instead" onPress={toPassword} style={{ marginTop: 4, alignSelf: 'center' }} testID="a-use-password" /> : null}
           {mode === 'reset' ? <Button kind="link" title="Send a new code" onPress={() => setMode('forgot')} style={{ marginTop: 8, alignSelf: 'center' }} testID="a-resend" /> : null}
           {mode === 'forgot' || mode === 'reset' ? <Button kind="link" title="Back to sign in" onPress={() => setMode('login')} style={{ marginTop: 4, alignSelf: 'center' }} /> : null}
+          {mode === 'register' ? (
+            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 12 }} testID="a-terms">
+              By creating an account you agree to our{' '}
+              <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/terms`)}>Terms</Text> and{' '}
+              <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/privacy`)}>Privacy policy</Text>.
+            </Text>
+          ) : null}
         </Card>
         {REPLACES_OLD_APP && (mode === 'login' || mode === 'otp') ? (
           // FyndMyTrip's own app replaced an older one in the same store
@@ -153,14 +160,23 @@ export default function Login() {
         ) : null}
         {P ? (
           <Card>
-            <H2>Not a partner yet?</H2>
-            <Muted style={{ marginBottom: 12 }}>Travel agents can apply with PAN, GSTIN and KYC documents. We review and set up your account, wallet and credit.</Muted>
-            <Button kind="ghost" title="Become a partner" icon="briefcase-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/agent-signup`)} testID="become-partner" />
+            <H2>New travel agent?</H2>
+            <Muted style={{ marginBottom: 12 }}>Create your agent account with your PAN, GSTIN (optional) and KYC documents. Once we verify them you get your wallet, credit and B2B fares, and you can sign in here.</Muted>
+            <Button kind="ghost" title="Create agent account" icon="briefcase-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/agent-signup`)} testID="become-partner" />
           </Card>
         ) : (
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 4 }}>
-            <Ionicons name="flash-outline" size={18} color={C.muted} />
-            <Muted style={{ flex: 1 }}>Booking flights, hotels, buses or holidays? You can also book as a guest without an account.</Muted>
+          <View>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 4 }}>
+              <Ionicons name="flash-outline" size={18} color={C.muted} />
+              <Muted style={{ flex: 1 }}>Booking flights, hotels, buses or holidays? You can also book as a guest without an account.</Muted>
+            </View>
+            {mode === 'register' ? (
+              <Pressable onPress={() => { setWho('partner'); setMode('login'); setNeed2fa(false); }} testID="agent-register-link" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 4, marginTop: 8 }}>
+                <Ionicons name="briefcase-outline" size={18} color={C.navy} />
+                <Text style={{ flex: 1, color: C.navy, fontWeight: '700' }}>Are you a travel agent? Create an agent account</Text>
+                <Ionicons name="chevron-forward" size={16} color={C.navy} />
+              </Pressable>
+            ) : null}
           </View>
         )}
         </View>

@@ -71,6 +71,16 @@ class MyTripsActionsTest extends TestCase
         $this->assertContains($row['status'], [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED]);
     }
 
+    public function test_my_trips_rows_name_the_lead_traveller(): void
+    {
+        $user = $this->setUpCustomer();
+        $this->hotelHold($user);
+
+        $row = $this->getJson('/api/my-bookings')->assertOk()->json('data.0');
+        $this->assertSame('Asha', $row['lead_traveller']);
+        $this->assertSame(2, $row['travellers_count']);
+    }
+
     public function test_cancelling_an_unpaid_hold_releases_it_without_charge(): void
     {
         $user = $this->setUpCustomer();

@@ -24,7 +24,9 @@ import { C, elevate, grad, shade } from '../../src/theme';
 import { ServiceIcon } from '../../src/components/ServiceIcon';
 import { ServiceStrip, useStickyAfter } from '../../src/components/StickyServices';
 
-const QUICK_SVC = ['flight', 'hotel', 'bus', 'holiday', 'cab', 'visa'];
+// Every service, in the same order as Home, so an agent can book anything
+// the account sells for a customer.
+const QUICK_SVC = Object.keys(SERVICES);
 const RANGES: [string, string][] = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter']];
 
 export default function Partner() {
@@ -81,7 +83,12 @@ export default function Partner() {
           <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 12 }} />
           <View style={{ flex: 1 }}><Text style={st.kLbl}>Credit available</Text><Text style={st.kVal}>{wallet ? money(wallet.credit_available) : '—'}</Text></View>
         </View>
-        {wallet ? <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 10 }}>Available to book {money(wallet.available_to_spend ?? wallet.balance)}{Number(wallet.credit_limit) ? ` · limit ${money(wallet.credit_limit)}` : ''}{wallet.credit_next_due_at ? ` · due ${fmtDate(wallet.credit_next_due_at)}` : ''}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 10 }}>
+          {wallet ? <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, flex: 1 }}>Available to book {money(wallet.available_to_spend ?? wallet.balance)}{Number(wallet.credit_limit) ? ` · limit ${money(wallet.credit_limit)}` : ''}{wallet.credit_next_due_at ? ` · due ${fmtDate(wallet.credit_next_due_at)}` : ''}</Text> : <View style={{ flex: 1 }} />}
+          <Pressable onPress={() => router.push('/topup')} testID="partner-topup" accessibilityRole="button" style={st.topup}>
+            <Ionicons name="add" size={16} color={C.navy} /><Text style={{ color: C.navy, fontWeight: '800', fontSize: 13 }}>Add money</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={{ paddingHorizontal: 16, marginTop: -28 }} onLayout={(e) => setBodyY(e.nativeEvent.layout.y)}>
@@ -91,7 +98,7 @@ export default function Partner() {
             {QUICK_SVC.filter((k) => !services || services.includes(k)).map((k) => (
               <Pressable key={k} style={st.quick} onPress={() => openSearch(k)} testID={`quick-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label} for a customer`}>
                 <ServiceIcon svc={k} size={44} />
-                <Text style={{ fontSize: 12, color: C.ink, marginTop: 6, fontWeight: '600' }}>{SERVICES[k].label}</Text>
+                <Text style={{ fontSize: 11.5, color: C.ink, marginTop: 6, fontWeight: '600' }} numberOfLines={1}>{SERVICES[k].label}</Text>
               </Pressable>
             ))}
           </View>
@@ -126,7 +133,7 @@ export default function Partner() {
             {recent.map((r, i) => { const k = MODULE_TO_SVC[r.module] || 'flight'; return (
               <Pressable key={r.id} testID="partner-recent" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} style={({ pressed }) => [st.row, i > 0 && { borderTopWidth: 1, borderTopColor: C.hair }, pressed && { backgroundColor: C.hair }]}>
                 <ServiceIcon svc={k} size={38} variant="soft" />
-                <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{r.summary}</Text><Muted>{r.booking_code} · {fmtDate(r.booking_date)}</Muted></View>
+                <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{r.summary}</Text><Muted numberOfLines={1}>{r.lead_traveller ? `${r.lead_traveller} · ` : ''}{r.booking_code} · {fmtDate(r.booking_date)}</Muted></View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={{ fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text><Tag text={statusText(r.status)} tone={statusTone(r.status)} /></View>
               </Pressable>
             ); })}
@@ -135,7 +142,7 @@ export default function Partner() {
 
         <Card style={{ marginTop: 18 }}>
           <H2>Manage your business</H2>
-          <Muted style={{ marginBottom: 12 }}>Markups, sub-agents and staff, wallet top-up, reports, your website and the services shared with you are in the partner portal.</Muted>
+          <Muted style={{ marginBottom: 12 }}>Markups, sub-agents and staff, reports, your website and the services shared with you are in the partner portal.</Muted>
           <Button kind="dark" title="Open partner portal" icon="open-outline" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} />
         </Card>
       </View>
@@ -153,7 +160,8 @@ const st = StyleSheet.create({
   kLbl: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
   kVal: { color: '#fff', fontSize: 21, fontWeight: '800', marginTop: 2 },
   quickWrap: { backgroundColor: '#fff', borderRadius: 20, padding: 12 },
-  quick: { width: '33.33%', alignItems: 'center', paddingVertical: 8 },
+  quick: { width: '20%', alignItems: 'center', paddingVertical: 8 },
+  topup: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
   quickIc: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warnBg, borderRadius: 14, padding: 14, marginTop: 14 },
   kpi: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 4 },

@@ -14,8 +14,9 @@ export const fromISO = (v?: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.ex
 export const addDays = (v: string, n: number) => { const d = fromISO(v); d.setDate(d.getDate() + n); return toISO(d); };
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "22 Nov" + "Sun, 2026" for a date tile. */
-export const dateParts = (v: string) => { const d = fromISO(v); return { day: `${d.getDate()} ${MON[d.getMonth()]}`, sub: `${DOW[d.getDay()]}, ${d.getFullYear()}`, short: `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}` }; };
+const DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** "22 Nov" + "Sunday" for a date tile ("Sunday, 2027" when it is next year). */
+export const dateParts = (v: string) => { const d = fromISO(v); const yr = d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : ''; return { day: `${d.getDate()} ${MON[d.getMonth()]}`, sub: `${DAY_NAME[d.getDay()]}${yr}`, short: `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}` }; };
 
 export function CalendarSheet({ open, title, value, min, onClose, onPick }: { open: boolean; title: string; value: string; min?: string; onClose: () => void; onPick: (v: string) => void }) {
   const today = toISO(new Date());
@@ -63,17 +64,20 @@ export function CalendarSheet({ open, title, value, min, onClose, onPick }: { op
 
 export function PaxSheet({ open, svcKey, q, onClose, onDone, fields }: {
   open: boolean; svcKey: string; q: Record<string, any>; onClose: () => void; onDone: (patch: Record<string, any>) => void;
-  fields: { name: string; label: string; min?: number; max?: number; type?: string; options?: [string, string][] }[];
+  fields: { name: string; label: string; min?: number; max?: number; type?: string; hint?: string; options?: [string, string][] }[];
 }) {
   const [v, setV] = useState<Record<string, any>>({});
   useEffect(() => { if (open) setV(Object.fromEntries(fields.map((f) => [f.name, q[f.name]]))); }, [open]);
   const hints: Record<string, string> = { adults: '12 years and above', guests: 'Adults and children', rooms: '', passengers: '', travellers: '' };
+  const num = (f: { name: string; min?: number }) => { const n = Number(v[f.name]); return Number.isFinite(n) && v[f.name] !== '' && v[f.name] != null ? n : (f.min ?? 1); };
+  // Each lap infant needs an adult: fewer adults also lowers the infants.
+  const change = (name: string, n: number) => setV((p) => { const next = { ...p, [name]: n }; if (name === 'adults' && 'infants' in p && +p.infants > n) next.infants = n; return next; });
   return (
     <Sheet open={open} onClose={onClose} title={svcKey === 'flight' ? 'Travellers & class' : svcKey === 'hotel' ? 'Rooms & guests' : 'Travellers'} testID="pax"
       footer={<Button title="Done" onPress={() => onDone(v)} testID="pax-done" />}>
       <ScrollView style={{ paddingHorizontal: 16 }}>
         {fields.filter((f) => f.type === 'number').map((f) => (
-          <Counter key={f.name} label={f.label} hint={hints[f.name]} value={+v[f.name] || 1} min={f.min} max={f.max} onChange={(n) => setV((p) => ({ ...p, [f.name]: n }))} testID={`f-${f.name}`} />
+          <Counter key={f.name} label={f.label} hint={f.hint ?? hints[f.name]} value={num(f)} min={f.min} max={f.name === 'infants' ? Math.min(f.max ?? 9, num({ name: 'adults' })) : f.max} onChange={(n) => change(f.name, n)} testID={`f-${f.name}`} />
         ))}
         {fields.filter((f) => f.type === 'select').map((f) => (
           <View key={f.name} style={{ marginTop: 16 }}>

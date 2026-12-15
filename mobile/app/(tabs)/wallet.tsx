@@ -4,11 +4,9 @@ import React, { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
 import { api } from '../../src/api';
 import { useApp } from '../../src/store';
 import { fmtDate, money } from '../../src/money';
-import { WEBSITE_URL } from '../../src/config';
 import { Button, Empty, Skeleton } from '../../src/components/ui';
 import { TabHeader } from '../../src/components/Header';
 import { C, elevate, grad, shade } from '../../src/theme';
@@ -16,16 +14,25 @@ import { PointsSummary, isCustomer } from '../../src/components/Points';
 
 // Ledger amounts are positive; entry_type ('credit' / 'debit') gives the sign.
 const credit = (e: any) => String(e.entry_type).toLowerCase() === 'credit';
-const label = (e: any) => String(e.remarks || (credit(e) ? 'Added to wallet' : 'Paid from wallet')).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+// Ledger remarks name a booking by its long internal reference (a UUID);
+// show the booking ID people know (FMT…) instead.
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const REF_LABEL: Record<string, string> = { topup: 'Added to wallet', booking_payment: 'Paid for a booking', refund: 'Refund', cashback: 'Cashback' };
+const ledgerLabel = (e: any, codes: Record<string, string> = {}) => {
+  const base = String(e.remarks || REF_LABEL[e.reference_type] || (credit(e) ? 'Added to wallet' : 'Paid from wallet'));
+  return base.replace(UUID, (u) => codes[u.toLowerCase()] || '').replace(/\s{2,}/g, ' ').replace(/_/g, ' ').trim().replace(/^./, (c) => c.toUpperCase());
+};
 
 export default function Wallet() {
   const { user, partner } = useApp();
   const [w, setW] = useState<any>(null);
   const [rows, setRows] = useState<any[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     if (!user) return;
     await Promise.all([
+      api('GET', '/my-bookings', { per_page: 200 }).then((r) => setCodes(Object.fromEntries((r.data || []).map((b: any) => [String(b.booking_reference).toLowerCase(), b.booking_code])))).catch(() => {}),
       api('GET', '/wallet').then((r) => setW(r.data)).catch(() => setW(null)),
       api('GET', '/wallet/statement', { per_page: 50 }).then((r) => setRows(r.data || [])).catch(() => setRows([])),
     ]);
@@ -62,7 +69,7 @@ export default function Wallet() {
               ) : <Text style={[st.bl, { marginTop: 10 }]}>Refunds from cancelled bookings are added here.</Text>}
             </View>
             {isCustomer(user) ? <PointsSummary key={user?.id} /> : null}
-            {partner ? <Button kind="ghost" icon="add-circle-outline" title="Top up in partner portal" onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/login`)} style={{ marginTop: 12 }} /> : null}
+            {partner ? <Button kind="ghost" icon="add-circle-outline" title="Add money to wallet" onPress={() => router.push('/topup')} style={{ marginTop: 12 }} testID="wallet-topup" /> : null}
             <Text style={st.h}>Transactions</Text>
             {rows === null ? <Skeleton h={60} r={14} /> : null}
           </View>
@@ -73,7 +80,7 @@ export default function Wallet() {
           return (
             <View style={[st.row, index === 0 && { borderTopLeftRadius: 16, borderTopRightRadius: 16 }, index === (rows || []).length - 1 && { borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderBottomWidth: 0 }]} testID="wallet-row">
               <View style={[st.ic, { backgroundColor: inc ? C.okBg : C.bg }]}><Ionicons name={inc ? 'arrow-down' : 'arrow-up'} size={16} color={inc ? C.ok : C.muted} /></View>
-              <View style={{ flex: 1 }}><Text style={{ color: C.ink, fontWeight: '600' }} numberOfLines={1}>{label(e)}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{fmtDate(String(e.created_at || '').slice(0, 10))}</Text></View>
+              <View style={{ flex: 1 }}><Text style={{ color: C.ink, fontWeight: '600' }} numberOfLines={2}>{ledgerLabel(e, codes)}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{fmtDate(String(e.created_at || '').slice(0, 10))}</Text></View>
               <Text style={{ fontWeight: '800', color: inc ? C.ok : C.ink }}>{inc ? '+' : '−'}{money(Math.abs(Number(e.amount)))}</Text>
             </View>
           );
