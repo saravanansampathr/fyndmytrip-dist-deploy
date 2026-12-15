@@ -4,7 +4,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults } from '../src/services';
+import { SERVICES, defaults, dur } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
@@ -16,7 +16,10 @@ export default function Details() {
   const svc = SERVICES[key || 'flight'];
   const { toast } = useApp();
   const q = flow.query[svc.key] || defaults(svc);
-  const [o, setO] = useState<any>(() => (flow.offers[svc.key] || []).find((x) => svc.id(x) === String(id)));
+  const [found, setO] = useState<any>(() => (flow.offers[svc.key] || []).find((x) => svc.id(x) === String(id)));
+  // Hotels: one card per hotel, with its room rates to choose from here.
+  const [rateId, setRateId] = useState('');
+  const o = found && found.rates ? (found.rates.find((r: any) => svc.id(r) === rateId) || found.rates[0]) : found;
   const [loading, setLoading] = useState(!o && svc.key === 'holiday');
   const [seatmap, setSeatmap] = useState<any[] | null>(null);
   const [seatErr, setSeatErr] = useState('');
@@ -49,7 +52,10 @@ export default function Details() {
   if (!o) return <Empty icon="alert-circle" title="This option is no longer available" text="Fares change often. Please search again."><Button title="Search again" onPress={() => router.dismissTo('/')} /></Empty>;
 
   const unit = svc.price(o);
-  const total = quote ? Number(quote.total_amount) : svc.perTraveller ? unit * pax : unit;
+  const units = svc.fareUnits ? svc.fareUnits(q) : pax;
+  const total = quote ? Number(quote.total_amount) : svc.perTraveller ? Math.round(unit * units * 100) / 100 : unit;
+  const legsOf = o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
+  const paxLine = svc.key === 'flight' ? [[+q.adults || 1, 'adult'], [+q.children || 0, 'child'], [+q.infants || 0, 'infant']].filter(([n]) => n).map(([n, l]) => `${n} ${l}${Number(n) > 1 ? (l === 'child' ? 'ren' : 's') : ''}`).join(', ') : '';
   const groupOffers: any[] = o.group_offers || [];
   const img = svc.image ? svc.image(o) : null;
   const toggleSeat = (n: string) => setSeats((cur) => cur.includes(n) ? cur.filter((x) => x !== n) : [...(cur.length >= pax ? cur.slice(1) : cur), n]);
@@ -78,20 +84,43 @@ export default function Details() {
             {svc.facts(o).map((f) => <Tag key={f} text={f} tone="plain" />)}
             {svc.refundable(o) ? <Tag text="Refundable" icon="shield-checkmark" /> : null}
           </View>
-          {(o.segments || []).length && svc.key !== 'hotel' ? (
-            <View style={{ marginTop: 16 }}>
-              {(o.segments || []).map((s: any, i: number) => (
+          {(o.segments || []).length && svc.key !== 'hotel' ? legsOf.map(([legName, L]) => (
+            <View key={legName || 'leg'} style={{ marginTop: 16 }} testID={legName ? `leg-${legName.toLowerCase()}` : undefined}>
+              {legName ? <Text style={{ fontWeight: '800', color: C.ink, marginBottom: 8 }}>{legName} · {L.carrier_or_provider}{L.flight_number ? ` ${L.flight_number}` : ''}</Text> : null}
+              {(L.segments || []).map((s: any, i: number) => (
                 <View key={i} style={st.seg}>
                   <View style={{ alignItems: 'center' }}><View style={st.segDot} /><View style={st.segLine} /><View style={[st.segDot, { backgroundColor: C.primary }]} /></View>
                   <View style={{ flex: 1, gap: 18 }}>
-                    <View><Text style={st.segT}>{s.departure_at ? s.departure_at.slice(11, 16) : ''}  {s.origin}</Text><Muted>{s.departure_at ? fmtDate(s.departure_at.slice(0, 10)) : ''}{s.flight_number ? ` · ${s.flight_number}` : ''}</Muted></View>
+                    <View><Text style={st.segT}>{s.departure_at ? s.departure_at.slice(11, 16) : ''}  {s.origin}</Text><Muted>{s.departure_at ? fmtDate(s.departure_at.slice(0, 10)) : ''}{s.flight_number ? ` · ${s.flight_number}` : ''}{svc.key === 'flight' && s.departure_at && s.arrival_at ? ` · ${dur(Math.round((Date.parse(s.arrival_at) - Date.parse(s.departure_at)) / 6e4))}` : ''}</Muted></View>
                     <View><Text style={st.segT}>{s.arrival_at ? s.arrival_at.slice(11, 16) : ''}  {s.destination}</Text><Muted>{s.arrival_at ? fmtDate(s.arrival_at.slice(0, 10)) : ''}</Muted></View>
                   </View>
                 </View>
               ))}
             </View>
-          ) : null}
+          )) : null}
         </Card>
+        {found?.rates && found.rates.length ? (
+          <Card testID="room-choice">
+            <H2>Choose your room</H2>
+            {found.property?.description ? <Muted style={{ marginBottom: 10 }}>{found.property.description}</Muted> : null}
+            {found.rates.map((r: any) => {
+              const on = svc.id(r) === svc.id(o);
+              return (
+                <Pressable key={svc.id(r)} onPress={() => setRateId(svc.id(r))} testID="room-opt" accessibilityRole="radio" accessibilityState={{ checked: on }} style={[st.room, on && st.roomOn]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: '700', color: C.ink }}>{r.room?.name || r.fare_basis}</Text>
+                    <Muted>{[r.meal_plan, r.room?.bed, r.room?.size_sqft ? `${r.room.size_sqft} sq ft` : ''].filter(Boolean).join(' · ')}</Muted>
+                    <Text style={{ fontSize: 12, color: r.is_refundable ? C.ok : C.muted, marginTop: 2, fontWeight: '600' }}>{r.is_refundable ? 'Free cancellation' : 'Non-refundable'}{r.seats_available ? ` · ${r.seats_available} left` : ''}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{money(svc.price(r), r.currency)}</Text>
+                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? C.primary : C.faint} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </Card>
+        ) : null}
         {svc.key === 'holiday' ? (
           <Card>
             <H2>Inclusions</H2>
@@ -151,7 +180,12 @@ export default function Details() {
         ) : null}
         <Card>
           <H2>Fare summary</H2>
-          <Row label={svc.title(o)} value={money(unit, o.currency) + (svc.perTraveller && pax > 1 ? ` × ${pax}` : '')} />
+          {o.ret ? <>
+            <Row label={`Onward fare (per adult)`} value={money(Number(o.gross_amount), o.currency)} />
+            <Row label={`Return fare (per adult)`} value={money(Number(o.ret.gross_amount), o.currency)} />
+          </> : null}
+          <Row label={svc.key === 'flight' ? `Fare for ${paxLine}` : svc.key === 'hotel' ? (o.room?.name || o.fare_basis || 'Room') : svc.title(o)} value={svc.perTraveller ? money(total, o.currency) : money(unit, o.currency)} />
+          {svc.key === 'flight' && +q.infants ? <Muted>An infant on an adult's lap pays 10% of the adult fare.</Muted> : null}
           {svc.key === 'hotel' ? <Row label="Rooms × nights" value={`${q.rooms} × ${o.nights}`} /> : null}
           {quote?.rate ? <Row label={`Price for ${fmtDate(q.travel_date)}`} value={quote.rate.label} /> : null}
           {quote?.group_pricing ? <Row label={`Group price (${quote.group_pricing.size_label})`} value={'− ' + money(quote.group_pricing.saving, o.currency)} testID="group-saving" /> : null}
@@ -162,7 +196,7 @@ export default function Details() {
           <Trust />
         </Card>
       </ScrollView>
-      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers` : 'incl. taxes'}>
+      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : ''}` : o.ret ? 'round trip' : 'incl. taxes'}>
         <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue'} icon="arrow-forward" onPress={cont} testID="continue-btn" />
       </StickyBar>
     </View>
@@ -174,6 +208,8 @@ const st = StyleSheet.create({
   liT: { color: C.text, flex: 1, fontSize: 14 },
   sub: { fontWeight: '700', color: C.ink, marginTop: 10, marginBottom: 6 },
   ic: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  room: { flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1.5, borderColor: C.line, borderRadius: 14, padding: 12, marginBottom: 8 },
+  roomOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
   seg: { flexDirection: 'row', gap: 12, marginBottom: 8 },
   segDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.faint, marginTop: 5 },
   segLine: { width: 2, flex: 1, backgroundColor: C.line, marginVertical: 2 },

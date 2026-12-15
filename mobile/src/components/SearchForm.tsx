@@ -4,8 +4,8 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Service, defaults } from '../services';
-import { AirportSheet, Button, airportCity } from './ui';
+import { Service, defaults, isRound } from '../services';
+import { AirportSheet, Button, Segmented, airportCity } from './ui';
 import { CalendarSheet, PaxSheet, PlaceSheet, addDays, dateParts } from './pickers';
 import { placesFor } from '../recent';
 import { C, T } from '../theme';
@@ -18,15 +18,34 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
   const places = svc.fields.filter((f) => f.kind);
   const dates = svc.fields.filter((f) => f.type === 'date');
   const paxFields = svc.fields.filter((f) => f.type === 'number' || f.type === 'select');
+  // Flights: one way or round trip. The return date tile stays on screen and
+  // reads "+ Add return" in one way, as on the big OTAs; tapping it turns the
+  // search into a round trip.
+  const hasTrip = svc.fields.some((f) => f.name === 'trip_type');
+  const round = hasTrip ? isRound(q) : true;
   const set = (patch: Record<string, any>) => setQ((p) => {
     const n = { ...p, ...patch };
-    // Keep an end date after its start date (check-out, trip end).
-    if (dates.length === 2) { const [a, b] = dates.map((d) => d.name); if (n[b] <= n[a]) n[b] = addDays(n[a], svc.key === 'hotel' ? 1 : 5); }
+    // Keep an end date after its start date (check-out, trip end, return).
+    if (dates.length === 2) {
+      const [a, b] = dates.map((d) => d.name);
+      if (n[b] && n[b] <= n[a]) n[b] = addDays(n[a], svc.key === 'hotel' ? 1 : svc.key === 'flight' ? 2 : 5);
+      else if (!n[b] && !dates[1].optional) n[b] = addDays(n[a], svc.key === 'hotel' ? 1 : 5);
+    }
+    if (hasTrip) n.trip_type = n.return_date ? 'round_trip' : 'one_way';
     return n;
   });
+  const setTrip = (t: string) => {
+    if (t === 'round_trip') { if (q.return_date) set({ trip_type: t }); else setOpen('return_date'); }
+    else set({ return_date: '' });
+  };
   const swap = () => { const [a, b] = places.map((f) => f.name); setQ((p) => ({ ...p, [a]: p[b], [b]: p[a] })); };
 
   const paxSummary = () => {
+    if (svc.key === 'flight') {
+      const n = (+q.adults || 1) + (+q.children || 0) + (+q.infants || 0);
+      const cls = paxFields.filter((f) => f.type === 'select').map((f) => (f.options || []).find(([v]) => v === q[f.name])?.[1]).filter(Boolean);
+      return [`${n} Traveller${n > 1 ? 's' : ''}`, ...cls].join(' · ');
+    }
     const nums = paxFields.filter((f) => f.type === 'number').map((f) => { const n = +q[f.name] || 1, one = f.label.replace(/s$/, ''); return `${n} ${n > 1 ? one + 's' : one}`; });
     const sel = paxFields.filter((f) => f.type === 'select').map((f) => (f.options || []).find(([v]) => v === q[f.name])?.[1]).filter(Boolean);
     return [...nums, ...sel].join(' · ');
@@ -52,6 +71,7 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
 
   return (
     <View>
+      {hasTrip ? <View style={{ marginBottom: 12 }}><Segmented value={round ? 'round_trip' : 'one_way'} options={[['one_way', 'One way'], ['round_trip', 'Round trip']]} onChange={setTrip} testID="trip-type" /></View> : null}
       {places.length ? (
         <View style={st.box}>
           {places.map(placeTile)}
@@ -64,12 +84,20 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
       ) : null}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
         {dates.map((f, i) => {
+          if (f.optional && !q[f.name]) return (
+            <Pressable key={f.name} testID={`f-${f.name}`} accessibilityRole="button" accessibilityLabel={`Add ${f.label.toLowerCase()} date`} onPress={() => setOpen(f.name)} style={({ pressed }) => [st.box, st.tile, { borderStyle: 'dashed' }, pressed && { backgroundColor: C.hair }]}>
+              <Text style={T.tiny}>{f.label}</Text>
+              <Text style={[st.big, { color: C.primary, fontSize: 16, marginTop: 4 }]}>+ Add {f.label.toLowerCase()}</Text>
+              <Text style={st.sub}>Book a round trip</Text>
+            </Pressable>
+          );
           const p = dateParts(q[f.name]);
           return (
             <Pressable key={f.name} testID={`f-${f.name}`} accessibilityRole="button" accessibilityLabel={`${f.label}, ${p.short}`} onPress={() => setOpen(f.name)} style={({ pressed }) => [st.box, st.tile, pressed && { backgroundColor: C.hair }]}>
               <Text style={T.tiny}>{f.label}</Text>
               <Text style={st.big}>{p.day}</Text>
               <Text style={st.sub}>{p.sub}</Text>
+              {f.optional ? <Pressable onPress={() => set({ [f.name]: '' })} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${f.label.toLowerCase()} date`} testID={`f-${f.name}-clear`} style={st.clear}><Ionicons name="close" size={14} color={C.muted} /></Pressable> : null}
             </Pressable>
           );
         })}
@@ -89,7 +117,7 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
         ? <AirportSheet key={f.name} open={open === f.name} title={i === 0 ? 'Flying from' : 'Flying to'} onClose={() => setOpen('')} onPick={(v) => { set({ [f.name]: v }); setOpen(''); }} testID={`f-${f.name}`} />
         : <PlaceSheet key={f.name} open={open === f.name} title={f.label} value={q[f.name]} placeholder={f.placeholder} popular={placesFor(svc.key, places.length === 2 ? f.name : '')} onClose={() => setOpen('')} onPick={(v) => { set({ [f.name]: v }); setOpen(''); }} testID={`f-${f.name}`} />)}
       {dates.map((f, i) => (
-        <CalendarSheet key={f.name} open={open === f.name} title={f.label} value={q[f.name]} min={i === 1 ? addDays(q[dates[0].name], 1) : undefined} onClose={() => setOpen('')} onPick={(v) => { set({ [f.name]: v }); setOpen(''); }} />
+        <CalendarSheet key={f.name} open={open === f.name} title={f.label} value={q[f.name] || (i === 1 ? addDays(q[dates[0].name], svc.key === 'flight' ? 2 : 1) : '')} min={i === 1 ? addDays(q[dates[0].name], 1) : undefined} onClose={() => setOpen('')} onPick={(v) => { set({ [f.name]: v }); setOpen(''); }} />
       ))}
       <PaxSheet open={open === 'pax'} svcKey={svc.key} q={q} fields={paxFields as any} onClose={() => setOpen('')} onDone={(patch) => { set(patch); setOpen(''); }} />
     </View>
@@ -105,4 +133,5 @@ const st = StyleSheet.create({
   sub: { fontSize: 12.5, color: C.muted, marginTop: 1 },
   swap: { position: 'absolute', right: 14, top: '50%', marginTop: -21, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   tile: { flex: 1, paddingHorizontal: 14, paddingVertical: 12 },
+  clear: { position: 'absolute', top: 10, right: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
 });

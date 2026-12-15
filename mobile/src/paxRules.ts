@@ -40,3 +40,27 @@ export function problem(list: Record<string, any>[], { passport = false, dobRequ
   return null;
 }
 export const passportNote = (last?: string) => `Passport must be valid until at least ${nice(minExpiry(last))} (6 months after your last travel date, ${nice(last || today())}).`;
+
+// Flight passenger types (same rules as TravellerRules::flightTypeProblem):
+// adult 12+ and child 2-11 on the first travel date, infant under 2 on the
+// last travel date. Children and infants must give a date of birth.
+export type PaxType = 'adult' | 'child' | 'infant';
+const ageOn = (dob: string, on: string) => {
+  const [by, bm, bd] = dob.split('-').map(Number), [y, m, d] = on.split('-').map(Number);
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+};
+export function typeLimits(type: PaxType, first?: string, last?: string): { min?: string; max?: string } {
+  if (type === 'infant') return { min: shift(last || first, -2, 0, 1), max: yesterday() };
+  if (type === 'child') return { min: shift(first, -12, 0, 1), max: shift(first, -2) };
+  return { min: '1900-01-02', max: shift(first, -12) };
+}
+export function typeProblem(type: PaxType, dob: string | undefined, first?: string, last?: string): string | null {
+  if (!dob) return type === 'adult' ? null : `Date of birth is required for a ${type}.`;
+  const f = first || today(), l = last || f;
+  if (type === 'infant' && ageOn(dob, l) >= 2) return `An infant must be under 2 years old on every travel date (up to ${nice(l)}). Book as a child instead.`;
+  if (type === 'child' && ageOn(dob, f) < 2) return 'A child must be at least 2 years old on the travel date. Book as an infant instead.';
+  if (type === 'child' && ageOn(dob, f) >= 12) return 'A child must be under 12 on the travel date. Book as an adult instead.';
+  if (type === 'adult' && ageOn(dob, f) < 12) return 'An adult must be 12 or older on the travel date. Book as a child or infant instead.';
+  return null;
+}
+export const TYPE_LABEL: Record<PaxType, string> = { adult: 'Adult', child: 'Child', infant: 'Infant' };
