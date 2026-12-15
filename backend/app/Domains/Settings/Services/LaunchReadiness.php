@@ -49,6 +49,10 @@ class LaunchReadiness
         };
         $master = Tenant::query()->where('type', Tenant::TYPE_MASTER)->first();
         $prod = app()->environment('production');
+        // The demo site also runs APP_ENV=production; it is the one hidden
+        // from Google (SEO_ALLOW_INDEXING=false). Demo payments and demo
+        // suppliers are expected there and only block on the live site.
+        $liveSite = $prod && (bool) config('seo.allow_indexing', true);
 
         // ---------------------------------------------------------- payments
         $sim = (bool) config('security.allow_simulated_payments');
@@ -63,7 +67,7 @@ class LaunchReadiness
             if ($live->isNotEmpty()) {
                 $add('payments', 'gateway', 'ok', 'Payment gateway', 'Taking real payments through '.$live->pluck('gateway')->unique()->map(fn ($g) => ucfirst($g))->implode(' and ').'.', '/gateway-settings');
             } elseif ($working->isNotEmpty()) {
-                $add('payments', 'gateway', $prod ? 'fail' : 'warn', 'Payment gateway',
+                $add('payments', 'gateway', $liveSite ? 'fail' : 'warn', 'Payment gateway',
                     ucfirst($working->first()->gateway).' has TEST keys. Customers cannot pay with real cards until the live keys (rzp_live_… / sk_live_…) are saved.', '/gateway-settings');
             } else {
                 $add('payments', 'gateway', $sim ? 'warn' : 'fail', 'Payment gateway',
@@ -82,8 +86,8 @@ class LaunchReadiness
         } catch (Throwable $e) {
             $add('payments', 'gateway', 'fail', 'Payment gateway', 'Could not read the payment gateways: '.$e->getMessage());
         }
-        $add('payments', 'simulated', $sim && $prod ? 'fail' : 'ok', 'Demo payments', $sim
-            ? ($prod ? 'Demo payments are ON at the live site: bookings are confirmed with no money taken. Set PAYMENTS_ALLOW_SIMULATED=false.' : 'Demo payments are on (fine for the demo site only).')
+        $add('payments', 'simulated', $sim && $liveSite ? 'fail' : 'ok', 'Demo payments', $sim
+            ? ($liveSite ? 'Demo payments are ON at the live site: bookings are confirmed with no money taken. Set PAYMENTS_ALLOW_SIMULATED=false.' : 'Demo payments are on (fine for the demo site only).')
             : 'Demo payments are off.');
 
         // ------------------------------------------------------------- supply
@@ -108,7 +112,7 @@ class LaunchReadiness
                     $add('supply', 'supplier_'.$module, 'ok', $label, 'Sold through '.$ready->map(fn ($c) => $c->supplier->name)->implode(', ').'.', '/supplier-connections');
                 } elseif ($own > 0) {
                     $add('supply', 'supplier_'.$module, 'ok', $label, $own.' item(s) of your own inventory on sale (no supplier API connected).', '/supplier-connections');
-                } elseif ($demo->isNotEmpty() && ! $prod) {
+                } elseif ($demo->isNotEmpty() && ! $liveSite) {
                     $add('supply', 'supplier_'.$module, 'warn', $label, 'Only the demo supplier answers searches here (fine for the demo site).', '/supplier-connections');
                 } else {
                     $why = $waiting->isNotEmpty()

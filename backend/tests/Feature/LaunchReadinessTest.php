@@ -131,4 +131,20 @@ class LaunchReadinessTest extends TestCase
         $this->assertFalse($rows['payu']['can_charge']);
         $this->assertStringContainsString('coming soon', $rows['ccavenue']['label']);
     }
+
+    public function test_demo_site_is_not_blocked_by_demo_payments_and_demo_suppliers(): void
+    {
+        $this->app['env'] = 'production';
+        config(['security.allow_simulated_payments' => true, 'seo.allow_indexing' => false]);
+        $mock = Supplier::query()->updateOrCreate(['code' => 'MOCKAIR'], ['name' => 'Demo air', 'supported_modules' => ['flight'],
+            'adapter_class' => \App\Domains\Suppliers\Adapters\MockFlightSupplierAdapter::class]);
+        TenantSupplierConfig::withoutTenantScope()->create(['tenant_id' => $this->master->id, 'supplier_id' => $mock->id, 'is_active' => true, 'credentials_encrypted' => []]);
+        $this->assertSame('ok', $this->item('simulated')['level']);
+        $this->assertSame('warn', $this->item('supplier_flight')['level']);
+
+        // The same server settings on the indexed (live) site block bookings.
+        config(['seo.allow_indexing' => true]);
+        $this->assertSame('fail', $this->item('simulated')['level']);
+        $this->assertSame('fail', $this->item('supplier_flight')['level']);
+    }
 }
