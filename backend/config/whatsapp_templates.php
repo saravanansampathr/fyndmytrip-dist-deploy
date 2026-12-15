@@ -83,7 +83,7 @@ return [
             'label' => 'Agent / partner application not approved',
             'category' => 'UTILITY',
             'header' => 'Application update',
-            'body' => "Hi {{1}}, we could not approve the partner application for {{2}} on {{3}}.\n\nReason: {{4}}\n\nYou are welcome to apply again with the corrected details.",
+            'body' => "Hi {{1}}, we could not approve the partner application for {{2}} on {{3}}.\n\nReason: {{4}}\n\nPlease sign in and send the corrected details and documents, or apply again.",
             'params' => ['customer_name', 'company_name', 'brand_name', 'reason'],
             'example' => ['Ravi', 'Sri Balaji Travels', 'FyndMyTrip', 'GST certificate is not readable'],
         ],

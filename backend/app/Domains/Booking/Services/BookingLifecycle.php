@@ -91,6 +91,10 @@ class BookingLifecycle
 
     protected function documents(Booking $booking, string $to): void
     {
+        // Old portal bookings keep the old portal's invoice; never number a new one.
+        if ($booking->isImported()) {
+            return;
+        }
         $tax = app(TaxService::class);
 
         if ($to === Booking::STATUS_TICKETED || ($to === Booking::STATUS_CONFIRMED && in_array($booking->module, self::CONFIRM_ONLY_MODULES, true))) {

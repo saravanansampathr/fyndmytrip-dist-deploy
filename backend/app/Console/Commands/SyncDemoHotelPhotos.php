@@ -43,12 +43,25 @@ class SyncDemoHotelPhotos extends Command
 
     private const LICENCES = '/^(cc0|public domain|pd|cc by(-sa)? [1-4]\.0)/i';
 
-    private const SKIP = '/\b(people|wedding|protest|crowd|portrait|selfie|man|woman|child|construction|fire|demolition|ruin|map|plan|logo|drawing|poster)\b/i';
+    private const SKIP = '/\b(people|wedding|protest|crowd|portrait|selfie|man|woman|child|construction|fire|demolition|ruin|map|plan|logo|drawing|poster|haunted|museum|mus[ée]e|reservoir|historic|DPLA|written|signage|text)\b|\b1[5-9]\d\d\b/iu';
+
+    /** Words the file title must contain for a slot (a hotel front must be a hotel, not any building). */
+    private const MUST = [
+        'exterior' => '/\b(hotel|resort|palace|haveli|inn|lodge)\b/i',
+        'restaurant' => '/\b(hotel|resort|inn)\b/i',
+        'spa' => '/\bspa\b/i',
+        'gym' => '/\b(gym|fitness)\b/i',
+    ];
 
     public function handle(): int
     {
         $commit = (bool) $this->option('commit');
-        $used = [];
+        // Commons file used for each saved photo, so a partial re-run never
+        // picks a photo another demo hotel already shows.
+        $sourcesFile = 'hotel-media/demo/sources.json';
+        $sources = $this->option('refresh') ? [] : (json_decode((string) (Storage::disk('public')->get($sourcesFile) ?? ''), true) ?: []);
+        $sources = array_filter($sources, fn ($t, $path) => Storage::disk('public')->exists($path), ARRAY_FILTER_USE_BOTH);
+        $used = array_fill_keys(array_values($sources), true);
         $codes = array_keys(MockHotelSupplierAdapter::CONTENT);
         foreach ($codes as $pi => $code) {
             $content = MockHotelSupplierAdapter::contentFor($code, 'Goa');
@@ -79,10 +92,12 @@ class SyncDemoHotelPhotos extends Command
 
                     continue;
                 }
+                $sources[$path] = $pick['title'];
                 $credits[basename($path)] = $pick['author'].' · '.$pick['licence'].' · Wikimedia Commons';
             }
             if ($commit) {
                 Storage::disk('public')->put($dir.'/credits.json', json_encode($credits, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                Storage::disk('public')->put($sourcesFile, json_encode($sources, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
             }
         }
         $this->info($commit ? 'Photos saved.' : 'Dry run: add --commit to download.');
@@ -103,7 +118,8 @@ class SyncDemoHotelPhotos extends Command
             foreach (($res['query']['pages'] ?? []) as $p) {
                 $ii = $p['imageinfo'][0] ?? null;
                 $title = (string) ($p['title'] ?? '');
-                if (! $ii || isset($used[$title]) || preg_match(self::SKIP, $title)) {
+                if (! $ii || isset($used[$title]) || preg_match(self::SKIP, $title)
+                    || (isset(self::MUST[$slot]) && ! preg_match(self::MUST[$slot], $title))) {
                     continue;
                 }
                 $meta = $ii['extmetadata'] ?? [];

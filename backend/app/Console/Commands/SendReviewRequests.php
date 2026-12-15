@@ -23,7 +23,7 @@ class SendReviewRequests extends Command
         }
         $after = max(0, (int) $settings->value('reviews', 'request_after_days', 1));
         $sent = 0;
-        Booking::withoutTenantScope()->with(['segments', 'createdBy', 'tenant'])
+        Booking::withoutTenantScope()->notImported()->with(['segments', 'createdBy', 'tenant'])
             ->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED])
             ->whereNotNull('created_by_user_id')
             ->whereRaw('COALESCE(travel_date_end, travel_date_start) <= ?', [now()->subDays($after)->toDateString()])

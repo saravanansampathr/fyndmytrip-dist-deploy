@@ -138,6 +138,33 @@ class WhatsAppAutomationTest extends TestCase
         $this->assertContains('fmt_account_welcome', $names);
     }
 
+    public function test_agent_sign_up_verification_and_rejection_reach_whatsapp(): void
+    {
+        $this->connectCloud();
+        $this->fakeGraph();
+        $form = ['company_name' => 'Sky Tours', 'contact_name' => 'Ravi Kumar', 'email' => 'sky@example.test', 'phone' => '9876543210', 'password' => 'secret123',
+            'pan' => 'ABCDE1234F', 'address' => '1 Main Rd', 'city' => 'Chennai', 'state' => 'Tamil Nadu', 'consent' => '1'];
+        $this->post('/api/agent-signup', $form, ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.instant', true);
+        $names = fn () => collect($this->sent())->map(fn ($r) => $r['template']['name'] ?? null)->all();
+        $this->assertContains('fmt_account_welcome', $names());
+
+        $agent = User::query()->where('email', 'sky@example.test')->firstOrFail();
+        Sanctum::actingAs($agent);
+        $this->post('/api/agent/verification', ['documents' => ['pan' => \Illuminate\Http\UploadedFile::fake()->create('pan.pdf', 40, 'application/pdf'), 'id_proof' => \Illuminate\Http\UploadedFile::fake()->image('id.jpg')]], ['Accept' => 'application/json'])->assertOk();
+        $appId = \App\Domains\Kyc\Models\AgentApplication::query()->where('email', 'sky@example.test')->value('id');
+
+        Sanctum::actingAs($this->staff);
+        $this->postJson("/api/admin/agent-applications/{$appId}/reject", ['reason' => 'PAN is blurred'])->assertOk();
+        $this->assertContains('fmt_agent_application_rejected', $names());
+
+        Sanctum::actingAs($agent);
+        $this->post('/api/agent/verification', ['documents' => ['pan' => \Illuminate\Http\UploadedFile::fake()->create('pan2.pdf', 40, 'application/pdf')]], ['Accept' => 'application/json'])->assertOk();
+        Sanctum::actingAs($this->staff);
+        $this->postJson("/api/admin/agent-applications/{$appId}/approve")->assertOk();
+        $this->assertContains('fmt_agent_application_approved', $names());
+        $this->assertNotContains('fmt_agent_application_received', $names()); // instant accounts skip "received"
+    }
+
     public function test_wallet_entries_go_to_the_owner(): void
     {
         $this->connectCloud();

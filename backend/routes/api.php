@@ -105,6 +105,9 @@ Route::middleware('tenant')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware(['throttle:login', 'captcha']);
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password')->middleware('captcha');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware(['throttle:10,1', 'captcha'])->name('auth.reset-password');
+    // Login with OTP: a one-time code by email / SMS instead of the password.
+    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1', 'captcha'])->name('auth.otp.request');
+    Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware(['throttle:login', 'captcha'])->name('auth.otp.verify');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
     // direct customer or an agent's own customer can look at (and an agent
@@ -204,6 +207,9 @@ Route::middleware('tenant')->group(function () {
     Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware(['throttle:public-write', 'captcha']);
     // One-click unsubscribe from offer / reminder emails (signed link in the email footer).
     Route::get('/email/unsubscribe', [\App\Http\Controllers\Api\EmailPreferencesController::class, 'unsubscribe'])->name('email.unsubscribe')->middleware(['signed', 'throttle:30,1']);
+    // Customer journeys: the tracked button in every journey email, and the open pixel.
+    Route::get('/e/c/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'click'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('engagement.click');
+    Route::get('/e/o/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'open'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:120,1');
 
     // Storefront floating chat widget's optional "smart reply" upgrade —
     // see AssistantController's docblock. Throttled separately from the
@@ -286,6 +292,19 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/pages', [\App\Http\Controllers\Api\CmsPageController::class, 'index']);
         Route::put('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'upsert']);
         Route::delete('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'destroy']);
+        // Customer journeys: sign-up emails, quiet-account follow-ups, announcements, results.
+        Route::get('/engagement', [\App\Http\Controllers\Api\EngagementController::class, 'show']);
+        Route::put('/engagement', [\App\Http\Controllers\Api\EngagementController::class, 'update']);
+        Route::post('/engagement/test', [\App\Http\Controllers\Api\EngagementController::class, 'test'])->middleware('throttle:10,1');
+        Route::get('/engagement/audience', [\App\Http\Controllers\Api\EngagementController::class, 'audience'])->middleware('throttle:60,1');
+        Route::post('/engagement/run-now', [\App\Http\Controllers\Api\EngagementController::class, 'runNow'])->middleware('throttle:5,1');
+        Route::post('/engagement/announcements', [\App\Http\Controllers\Api\EngagementController::class, 'storeAnnouncement']);
+        Route::put('/engagement/announcements/{id}', [\App\Http\Controllers\Api\EngagementController::class, 'updateAnnouncement'])->whereNumber('id');
+        Route::delete('/engagement/announcements/{id}', [\App\Http\Controllers\Api\EngagementController::class, 'destroyAnnouncement'])->whereNumber('id');
+        Route::post('/engagement/announcements/{id}/send', [\App\Http\Controllers\Api\EngagementController::class, 'sendAnnouncement'])->whereNumber('id')->middleware('throttle:10,1');
+        // Instant agent accounts: business verification documents.
+        Route::get('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'verification']);
+        Route::post('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'uploadVerification'])->middleware('throttle:10,1');
         // AI & automation: insights, auto-ticketing, workflow rules, Ask your data, own AI key.
         Route::get('/admin/ai/overview', [\App\Http\Controllers\Api\AiAutomationController::class, 'overview']);
         Route::put('/admin/ai/settings', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateSettings']);

@@ -97,7 +97,7 @@ Header: *Application update*
 > 
 > Reason: GST certificate is not readable
 > 
-> You are welcome to apply again with the corrected details.
+> Please sign in and send the corrected details and documents, or apply again.
 
 **fmt_payment_pending**: Payment pending on a held booking
 
