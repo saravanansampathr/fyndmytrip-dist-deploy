@@ -141,7 +141,9 @@ class BusBookingFlowTest extends TestCase
         $offers = $searchResponse->json('data.offers');
         $this->assertNotEmpty($offers, 'Mock bus supplier should return at least one offer.');
 
-        $offer = $offers[0];
+        // The first offer can be a small, nearly full bus (its id, and so its
+        // seat map, is random per search); book the roomiest one like the others.
+        $offer = $this->roomiestBus($offers);
         $this->assertArrayHasKey('gross_amount', $offer);
         $this->assertArrayHasKey('bus_type', $offer);
         $this->assertArrayHasKey('boarding_points', $offer);
