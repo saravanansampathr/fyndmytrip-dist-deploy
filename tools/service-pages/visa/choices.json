@@ -100,8 +100,9 @@
   "place": "Sydney Opera House"
  },
  "NZ": {
-  "file": "File:Milford Sound (New Zealand).JPG",
-  "place": "Milford Sound"
+  "file": "File:Mitre Peak, Milford Sound, New Zealand.jpg",
+  "place": "Mitre Peak, Milford Sound",
+  "focus": 0.3
  },
  "JP": {
   "file": "File:View of Mount Fuji from Ōwakudani 20211202.jpg",
