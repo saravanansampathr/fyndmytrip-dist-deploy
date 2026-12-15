@@ -29,6 +29,7 @@
 #  20. Passport upload: international flight / insurance / visa on the portal and storefront, staff page, phone
 #  21. Hotels: one card per hotel, list / 3 / 4 columns, filters, property page, checkout summary, phone
 #  22. Search UX: bus one way / round trip, "+ Add return", travel-date calendar, bus round trip end to end, sticky service bar
+#  23. Sign-up chooser (traveller / agent), business verification, Customer journeys admin, tracked links
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -83,3 +84,4 @@ echo "== supplier holiday import + fixed departures (supplier price + 10%, trave
 echo "== hotels (one card per hotel, list / 3 / 4 columns, filters, property page, checkout, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/hotel_ux_e2e.js"
 echo "== search UX (bus one way / round trip, + Add return, calendar, full bus round trip, sticky service bar, desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/search_ux_e2e.js"
 echo "== ID & business cards + import/export on list pages (6+6 designs, QR check page, Excel/CSV/PDF export, Excel/CSV import with row checks, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_cards_data_transfer_e2e.js"
+echo "== sign-up chooser + customer journeys (traveller/agent sign-up, business verification, journeys admin, announcements, tracked links, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_engagement_e2e.js"

@@ -73,14 +73,17 @@
           Need help? Write to <a href="mailto:{{ $brand['support_email'] }}" style="color:{{ $c }};">{{ $brand['support_email'] }}</a>@if(!empty($brand['support_phone'])) or call <a href="tel:{{ preg_replace('/\s+/', '', $brand['support_phone']) }}" style="color:{{ $c }};">{{ $brand['support_phone'] }}</a>@endif.<br>
           Never share your OTP, card PIN or password with anyone, including us.<br>
           @if($unsubscribe)
-            You are receiving this because you agreed to offers from {{ $brand['brand_name'] }}. <a href="{{ $unsubscribe }}" style="color:#64748b;">Unsubscribe</a>.<br>
+            {{ $unsubscribe_note ?? ('You are receiving this because you agreed to offers from '.$brand['brand_name'].'.') }} <a href="{{ $unsubscribe }}" style="color:#64748b;">Unsubscribe</a>.<br>
           @endif
-          &copy; {{ date('Y') }} {{ $brand['brand_name'] }}
+          &copy; {{ date('Y') }} {{ $brand['brand_name'] }}@if(!empty($brand['legal_name'])) &middot; a product of {{ $brand['legal_name'] }}@endif
         </td></tr>
       </table>
     </td></tr>
   </table>
 </td></tr>
 </table>
+@if(!empty($pixel))
+<img src="{{ $pixel }}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;">
+@endif
 </body>
 </html>

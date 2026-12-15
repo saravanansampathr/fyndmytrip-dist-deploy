@@ -102,6 +102,14 @@ jobs:
         env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
         run: e2e/reset_db.sh > /dev/null && node e2e/ui_passport_e2e.js
 
+      - name: Login with OTP (portal and website, moved-over account, mobile number)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/otp_login_e2e.js
+
+      - name: Sign-up chooser + customer journeys (traveller/agent sign-up, business verification, journeys admin)
+        env: { NODE_PATH: '${{ github.workspace }}/e2e/ux/node_modules' }
+        run: e2e/reset_db.sh > /dev/null && node e2e/ui_engagement_e2e.js
+
       - name: Lighthouse budgets
         run: |
           LH_DIR="$RUNNER_TEMP/lh" bash e2e/ux/serve_local.sh

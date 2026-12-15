@@ -101,6 +101,8 @@ class BotProtectionTest extends TestCase
         $this->withHeaders(self::UA)->postJson('/api/auth/login', ['email' => 'c@example.test', 'password' => 'password'])->assertStatus(422)->assertJsonPath('bot_check', true);
         $this->withHeaders(self::UA)->postJson('/api/auth/register', ['name' => 'Bot', 'email' => 'b@example.test', 'password' => 'Password123!'])->assertStatus(422)->assertJsonPath('bot_check', true);
         $this->withHeaders(self::UA)->postJson('/api/auth/reset-password', ['email' => 'c@example.test', 'token' => 'x', 'password' => 'Password123!'])->assertStatus(422)->assertJsonPath('bot_check', true);
+        $this->withHeaders(self::UA)->postJson('/api/auth/otp/request', ['login' => 'c@example.test'])->assertStatus(422)->assertJsonPath('bot_check', true);
+        $this->withHeaders(self::UA)->postJson('/api/auth/otp/verify', ['login' => 'c@example.test', 'code' => '123456'])->assertStatus(422)->assertJsonPath('bot_check', true);
         $this->withHeaders(self::UA)->postJson('/api/newsletter/subscribe', ['email' => 'b@example.test'])->assertStatus(422)->assertJsonPath('bot_check', true);
 
         $pass = $this->pass();

@@ -65,6 +65,15 @@ class InvoiceController extends Controller
 
         $this->authorizeInvoiceAccess($request, $user, $bookingModel);
 
+        if ($bookingModel->isImported()) {
+            $old = $bookingModel->metadata['legacy']['invoice_number'] ?? null;
+
+            return response()->json([
+                'message' => 'This booking was made on our old website and was invoiced there'.($old ? " (invoice no. {$old})" : '').'. Please raise a support ticket if you need a copy.',
+                'legacy_invoice_number' => $old,
+            ], 409);
+        }
+
         // An invoice only exists once a booking has actually been
         // ticketed — checked (and dated) from status history rather than
         // just the current status, since a later cancellation/refund

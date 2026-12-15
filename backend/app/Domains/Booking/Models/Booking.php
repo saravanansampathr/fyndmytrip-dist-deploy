@@ -155,6 +155,10 @@ class Booking extends Model
     protected static function booted(): void
     {
         static::creating(function (self $booking) {
+            // Agents who signed up instantly book only once their business
+            // documents are verified (Admin → Customer journeys setting).
+            \App\Domains\Engagement\Services\AgentVerificationGate::check($booking);
+
             if (empty($booking->booking_reference)) {
                 $booking->booking_reference = (string) \Illuminate\Support\Str::uuid();
             }
@@ -239,6 +243,22 @@ class Booking extends Model
                 $booking->updateQuietly(['booking_code' => $code]);
             }
         });
+    }
+
+    /**
+     * Bookings made on the old portal and brought over by legacy:import
+     * (bookings.imported_from). They are history: no reminders, review
+     * mails, loyalty points, auto-ticketing, new GST invoice numbers or
+     * online self-cancel refunds for them. Use this scope in every job.
+     */
+    public function scopeNotImported($query)
+    {
+        return $query->whereNull($query->getModel()->getTable().'.imported_from');
+    }
+
+    public function isImported(): bool
+    {
+        return ! empty($this->imported_from);
     }
 
     /** Booking::CHANNEL_* for a booking made under this tenant — see the CHANNEL_* constants' docblock. */

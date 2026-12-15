@@ -189,12 +189,12 @@
                     <img src="{{ $logo }}" class="logo-img">
                 @else
                     <div class="brand-name"><span class="fynd">fynd</span><span class="my">my</span><span class="trip">trip</span></div>
-                    <div class="brand-tag">A venture by Afynd</div>
+                    <div class="brand-tag">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null) ?? 'a product of Afynd Pvt Ltd') }}</div>
                 @endif
             </td>
             <td style="width: 40%;">
                 <div class="company-block">
-                    <strong>{{ $brandName }}</strong><br>
+                    <strong>{{ $brandName }}</strong><br>@if(\App\Support\TenantMailBranding::productOf($tenant ?? null))<span style="font-size:8px;color:#64748b;">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null)) }}</span><br>@endif
                     @if($tenant?->business_address)
                         {{ $tenant->business_address }}<br>
                     @else

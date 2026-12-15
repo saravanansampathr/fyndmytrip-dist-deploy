@@ -217,6 +217,38 @@ class SettingsService
                 // unusual, what to do.
                 'daily_briefing' => ['enabled' => false, 'hour' => 8],
             ],
+            // Customer journeys (Admin → Customer journeys): emails after
+            // sign-up and to quiet accounts, plus announcements. Offers only
+            // go to people who agreed to them; every email can be stopped
+            // with one click. See EngagementService.
+            'engagement' => [
+                'enabled' => true,
+                // Journey emails go out only in this window (local time).
+                'timezone' => 'Asia/Kolkata',
+                'send_from_hour' => 9,
+                'send_until_hour' => 20,
+                // Most offer emails one person gets in 7 days (all kinds together).
+                'max_marketing_per_week' => 3,
+                // A booking this many days after a click counts as a conversion.
+                'attribution_days' => 7,
+                // Most journey emails sent per run (every 15 minutes).
+                'batch_size' => 300,
+                // A new coupon is announced to the people it applies to.
+                'auto_announce_coupons' => true,
+                // Let the optional AI model (AI & automation) write the
+                // personal "can we help you book?" paragraph.
+                'use_ai' => true,
+                'partners_may_run_own' => true,
+                'agent_signup' => [
+                    // 'instant': the agent account is created at sign-up and
+                    // documents are checked after; 'approval': staff approve first.
+                    'mode' => 'instant',
+                    // Until documents are verified, instant agents can look
+                    // around but not book (unless this is on).
+                    'book_before_verification' => false,
+                ],
+                'steps' => \App\Domains\Engagement\Services\EngagementService::defaultSteps(),
+            ],
             // Optional: an AI model of your own for nicer wording. Nothing
             // needs it; without it every feature uses its built-in rules.
             'ai' => [
