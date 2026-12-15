@@ -102,7 +102,9 @@ class MyBookingsController extends Controller
             })
             ->orderByDesc('created_at');
 
-        $bookings = $query->paginate(min($request->integer('per_page', 25), 500));
+        // Segments give a flight its route line; the lead traveller tells an
+        // agent whose booking a row is. Loaded once for the page.
+        $bookings = $query->with(['segments', 'passengers'])->paginate(min($request->integer('per_page', 25), 500));
 
         $bookings->getCollection()->transform(function (Booking $booking) use ($user) {
             $total = $booking->total_amount && (float) $booking->total_amount > 0
@@ -131,6 +133,8 @@ class MyBookingsController extends Controller
                 // the frontend doesn't need per-module branching.
                 'travel_summary' => $this->travelSummaryFor($booking),
                 'summary' => $this->summaryFor($booking),
+                'lead_traveller' => $this->leadTravellerFor($booking),
+                'travellers_count' => $booking->passengers->count(),
                 'pdf_url' => $this->pdfUrlFor($booking),
                 'invoice_url' => $this->invoiceUrlFor($booking),
                 'from_old_portal' => $booking->isImported(),
@@ -154,7 +158,7 @@ class MyBookingsController extends Controller
         $meta = $booking->metadata ?? [];
 
         return match ($booking->module) {
-            Booking::MODULE_FLIGHT => 'Flight booking',
+            Booking::MODULE_FLIGHT => $this->flightRoute($booking) ?? 'Flight booking',
             Booking::MODULE_HOLIDAY => $meta['package_name'] ?? ($meta['route_summary'] ?? 'Holiday package'),
             Booking::MODULE_HOTEL => trim(($meta['hotel_name'] ?? 'Hotel').(($meta['city'] ?? null) ? ' · '.$meta['city'] : '')),
             Booking::MODULE_BUS => trim(($meta['origin'] ?? '—').' → '.($meta['destination'] ?? '—')),
@@ -165,6 +169,43 @@ class MyBookingsController extends Controller
             Booking::MODULE_VISA => trim(($meta['visa_type'] ?? 'Visa').(($meta['destination_country_name'] ?? null) ? ' · '.$meta['destination_country_name'] : '')),
             default => ucfirst($booking->module),
         };
+    }
+
+    /**
+     * "DEL → BOM · IndiGo" for a one-way flight, "DEL ⇄ BOM · IndiGo" for a
+     * return, "DEL → BOM → GOI" for multi-city; null without segments.
+     */
+    protected function flightRoute(Booking $booking): ?string
+    {
+        $segs = $booking->relationLoaded('segments') ? $booking->segments : $booking->segments()->get();
+        $segs = $segs->sortBy('sequence')->values();
+        if ($segs->isEmpty() || ! $segs->first()->origin) {
+            return null;
+        }
+        $stops = [$segs->first()->origin];
+        foreach ($segs as $s) {
+            if ($s->destination && end($stops) !== $s->destination) {
+                $stops[] = $s->destination;
+            }
+        }
+        $route = count($stops) === 3 && $stops[0] === $stops[2]
+            ? $stops[0].' ⇄ '.$stops[1]
+            : implode(' → ', $stops);
+        $airlines = $segs->pluck('carrier_or_provider')->filter()->unique()->values();
+
+        return $route.($airlines->count() === 1 ? ' · '.$airlines->first() : '');
+    }
+
+    /** The first traveller's name, e.g. "Meera Iyer" (null when none are saved). */
+    protected function leadTravellerFor(Booking $booking): ?string
+    {
+        $p = $booking->passengers->first();
+        if (! $p) {
+            return null;
+        }
+        $name = trim($p->first_name ? $p->first_name.' '.$p->last_name : (string) $p->name);
+
+        return $name !== '' ? $name : null;
     }
 
     /**

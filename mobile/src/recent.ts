@@ -1,7 +1,7 @@
 // Recent searches kept on the phone (also for guests), newest first, and
 // the popular places offered in the place pickers.
 import { prefs } from './storage';
-import { SERVICES } from './services';
+import { SERVICES, isRound } from './services';
 import { fmtDate } from './money';
 
 export type Recent = { svc: string; q: Record<string, any>; at: number };
@@ -29,9 +29,10 @@ export function describe(r: Recent) {
   const places = svc.fields.filter((f) => f.kind).map((f) => String(r.q[f.name] || '')).filter(Boolean);
   const date = svc.fields.find((f) => f.type === 'date');
   const pax = svc.pax(r.q);
+  const round = r.svc === 'flight' && isRound(r.q);
   return {
-    title: places.join(' → ') || svc.label,
-    sub: [date ? fmtDate(r.q[date.name]) : '', `${pax} ${r.svc === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
+    title: places.join(round ? ' ⇄ ' : ' → ') || svc.label,
+    sub: [date ? fmtDate(r.q[date.name]) + (round ? ` – ${fmtDate(r.q.return_date)}` : '') : '', `${pax} ${r.svc === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
   };
 }
 

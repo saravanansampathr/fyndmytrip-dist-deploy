@@ -3,7 +3,9 @@ import { overseas, PaxRules } from './paxRules';
 // how to build the hold request. A port of storefront/js/services.js so the
 // app books exactly the way the website does.
 export type Field = {
-  name: string; label: string; type?: 'text' | 'date' | 'number' | 'select'; placeholder?: string;
+  name: string; label: string; type?: 'text' | 'date' | 'number' | 'select' | 'hidden'; placeholder?: string;
+  /** A date that can be left empty (a flight's return date). */
+  optional?: boolean; hint?: string;
   value: any; kind?: 'place' | 'airport'; min?: number; max?: number; options?: [string, string][];
 };
 export type TravellerField = [name: string, label: string, type?: 'select' | 'number' | 'date' | 'text', options?: string[] | null, optional?: boolean];
@@ -14,6 +16,12 @@ export type Service = {
   body: (q: any) => Record<string, any>;
   offers: (r: any) => any[];
   pax: (q: any) => number;
+  /** How many fares the per-person price is paid for (a lap infant pays a share). */
+  fareUnits?: (q: any) => number;
+  /** Passenger type of traveller i: adult / child / infant (flights). */
+  paxType?: (q: any, i: number) => 'adult' | 'child' | 'infant';
+  /** Round trips: the offers of every leg (onward, return). */
+  legOffers?: (r: any) => any[][];
   id: (o: any) => string;
   price: (o: any) => number;
   refundable: (o: any) => boolean;
@@ -46,6 +54,9 @@ export const abroad = (dest?: string) => !!dest && !/^\s*(india|domestic|within 
 const clean = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, ['passport_number', 'document_number'].includes(k) ? String(v).toUpperCase() : v]));
 const nm = (f: Record<string, string>) => [f.first_name, f.last_name].filter(Boolean).join(' ');
 
+/** A flight search that asks for both directions. */
+export const isRound = (q: any) => q?.trip_type === 'round_trip' && !!q?.return_date;
+const legList = (r: any, i: number) => { const l = r?.data?.legs?.[i]; return l ? (l.offers || []).map((o: any) => ({ ...o, is_international: !!l.is_international })) : []; };
 export const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const hm = (iso?: string) => (iso || '').slice(11, 16);
 export const dur = (m?: number) => (m ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : '');
@@ -66,28 +77,49 @@ export const SERVICES: Record<string, Service> = {
       { name: 'origin', label: 'From', placeholder: 'City or airport', value: 'DEL', kind: 'airport' },
       { name: 'destination', label: 'To', placeholder: 'City or airport', value: 'BOM', kind: 'airport' },
       { name: 'departure_date', label: 'Departure', type: 'date', value: () => day(10) },
-      { name: 'adults', label: 'Travellers', type: 'number', value: 1, min: 1, max: 9 },
+      { name: 'return_date', label: 'Return', type: 'date', value: '', optional: true },
+      { name: 'trip_type', label: 'Trip', type: 'hidden', value: 'one_way' },
+      { name: 'adults', label: 'Adults', type: 'number', value: 1, min: 1, max: 9, hint: '12 years and above' },
+      { name: 'children', label: 'Children', type: 'number', value: 0, min: 0, max: 8, hint: '2 to 11 years' },
+      { name: 'infants', label: 'Infants', type: 'number', value: 0, min: 0, max: 4, hint: 'Under 2 years, on an adult\'s lap' },
       { name: 'cabin_class', label: 'Class', type: 'select', value: 'economy', options: [['economy', 'Economy'], ['premium_economy', 'Premium economy'], ['business', 'Business'], ['first', 'First']] },
     ],
-    body: (q) => ({ origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date, adults: +q.adults || 1, cabin_class: q.cabin_class }),
-    offers: (r) => (r.data.legs && r.data.legs[0] ? r.data.legs[0].offers.map((o: any) => ({ ...o, is_international: !!r.data.legs[0].is_international })) : []),
-    pax: (q) => +q.adults || 1,
-    title: (o) => o.carrier_or_provider,
-    subtitle: (o) => [o.flight_number, o.aircraft_type].filter(Boolean).join(' · '),
+    body: (q) => ({
+      origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date,
+      ...(isRound(q) ? { trip_type: 'round_trip', return_date: q.return_date } : { trip_type: 'one_way' }),
+      adults: +q.adults || 1, children: +q.children || 0, infants: +q.infants || 0, cabin_class: q.cabin_class,
+    }),
+    offers: (r) => legList(r, 0),
+    legOffers: (r) => (r.data.legs || []).map((_: any, i: number) => legList(r, i)),
+    pax: (q) => (+q.adults || 1) + (+q.children || 0) + (+q.infants || 0),
+    // Results quote the fare per adult; a child pays it too, a lap infant 10%
+    // (FlightBookingController::INFANT_FARE_FACTOR).
+    fareUnits: (q) => (+q.adults || 1) + (+q.children || 0) + 0.1 * (+q.infants || 0),
+    paxType: (q, i) => { const a = +q.adults || 1, c = +q.children || 0; return i < a ? 'adult' : i < a + c ? 'child' : 'infant'; },
+    // A round trip is the onward offer with the chosen return offer as `ret`.
+    id: (o) => String(o.external_id) + (o.ret ? '|' + o.ret.external_id : ''),
+    price: (o) => Number(o.gross_amount) + (o.ret ? Number(o.ret.gross_amount) : 0),
+    refundable: (o) => !!o.is_refundable && (!o.ret || !!o.ret.is_refundable),
+    title: (o) => (o.ret && o.ret.carrier_or_provider !== o.carrier_or_provider ? `${o.carrier_or_provider} + ${o.ret.carrier_or_provider}` : o.carrier_or_provider),
+    subtitle: (o) => (o.ret ? `Round trip · ${[o.flight_number, o.ret.flight_number].filter(Boolean).join(' / ')}` : [o.flight_number, o.aircraft_type].filter(Boolean).join(' · ')),
     times: (o) => { const s = o.segments[0], e = o.segments[o.segments.length - 1]; return { from: s.origin, to: e.destination, dep: hm(s.departure_at), arr: hm(e.arrival_at), dur: dur(o.duration_minutes) }; },
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
     // International flights ask for date of birth and passport up front; the
     // optional passport upload fills those same fields.
     traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
       ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] as TravellerField[] : [['dob', 'Date of birth (optional)', 'date', null, true]] as TravellerField[])],
-    paxRules: (o, q) => ({ passport: !!(o && o.is_international), dobRequired: !!(o && o.is_international), last: q.departure_date, who: 'Passenger' }),
+    paxRules: (o, q) => ({ passport: !!(o && o.is_international), dobRequired: !!(o && o.is_international), last: (o && o.ret && q.return_date) || q.departure_date, who: 'Passenger' }),
     passport: {
       when: (o) => !!o.is_international, date: (q) => q.departure_date,
       fields: [],
       hidden: ['document_type', 'passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
       fill: (f, s) => ({ first_name: f.first_name, last_name: f.last_name, gender: f.gender, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
     },
-    hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax.map((p) => { const x: Record<string, any> = { ...clean(p), passenger_type: 'adult' }; if (x.document_number) x.document_type = 'passport'; return x; }) }),
+    hold: (o, q, pax) => ({
+      legs: [o, o.ret].filter(Boolean).map((l: any) => ({ supplier_code: l.supplier_code, external_id: l.external_id, segments: l.segments })),
+      travel_date: q.departure_date, ...(o.ret && q.return_date ? { travel_date_end: q.return_date } : {}),
+      passengers: pax.map((p, i) => { const x: Record<string, any> = { ...clean(p), passenger_type: SERVICES.flight.paxType!(q, i) }; if (x.document_number) x.document_type = 'passport'; return x; }),
+    }),
   },
   hotel: {
     ...common, key: 'hotel', label: 'Hotels', noun: 'stay', icon: 'bed', base: '/hotels/bookings', guest: '/hotels/guest-bookings',
@@ -102,8 +134,11 @@ export const SERVICES: Record<string, Service> = {
     body: (q) => ({ city: q.city, check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: +q.rooms || 1, guests: +q.guests || 1 }),
     pax: (q) => +q.guests || 1,
     title: (o) => o.carrier_or_provider,
-    subtitle: (o) => [o.fare_basis, o.meal_plan].filter(Boolean).join(' · '),
-    facts: (o) => [`${o.star_rating || '-'}★ hotel`, o.meal_plan, `${o.nights} night${o.nights > 1 ? 's' : ''}`, `${o.seats_available} rooms left`].filter(Boolean),
+    // Results group the room rates per hotel (see results.tsx groupHotels):
+    // the card shows the area and how many room types there are.
+    subtitle: (o) => (o.property?.locality ? [o.property.locality, o.property.property_type].filter(Boolean).join(' · ') : [o.fare_basis, o.meal_plan].filter(Boolean).join(' · ')),
+    image: (o) => { const im = (o.property?.images || []).find((x: any) => x && (x.card_url || x.url)); return im ? im.card_url || im.url : null; },
+    facts: (o) => [`${o.star_rating || '-'}★ hotel`, o.rates && o.rates.length > 1 ? `${o.rates.length} room types` : o.fare_basis, o.meal_plan, `${o.nights} night${o.nights > 1 ? 's' : ''}`, o.seats_available ? `${o.seats_available} rooms left` : ''].filter(Boolean),
     traveller: [['name', 'Full name'], ['age', 'Age', 'number']],
     hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: +q.rooms || 1, guests: pax.map((p) => ({ name: p.name, age: +p.age || 30 })) }),
   },
