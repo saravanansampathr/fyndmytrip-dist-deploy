@@ -40,12 +40,17 @@ on:
       api_base:
         description: 'API the store app talks to (the LIVE API, not the demo)'
         required: true
+        default: 'https://api.fyndmytrip.com/api'
+      allow_demo_api:
+        description: 'Test build only: allow a demo API (never for a production release)'
+        type: boolean
+        default: false
       storefront_host:
-        description: 'Website domain the app belongs to, e.g. fyndmytrip.com (partner builds: from the portal)'
-        default: ''
+        description: 'Website domain the app belongs to (partner builds: from the portal)'
+        default: 'fyndmytrip.com'
       website_url:
-        description: 'Website URL for Terms, Privacy and Contact, e.g. https://fyndmytrip.com (partner builds: from the portal)'
-        default: ''
+        description: 'Website URL for Terms, Privacy and Contact (partner builds: from the portal)'
+        default: 'https://fyndmytrip.com'
       app_name:
         description: 'White-label only: app name (empty = FyndMyTrip)'
         default: ''
@@ -71,7 +76,25 @@ env:
   MOBILE_BUILD_API: ${{ inputs.api_base }}
 
 jobs:
+  # Stops a store build that would talk to the demo API: the demo has test
+  # payments and demo suppliers, so customers must never get such an app.
+  api-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The app must use the live API
+        env:
+          API: ${{ inputs.api_base }}
+          ALLOW_DEMO: ${{ inputs.allow_demo_api }}
+        run: |
+          case "$API" in https://*) ;; *) echo "::error::api_base must start with https:// ($API)"; exit 1;; esac
+          if echo "$API" | grep -Eqi '(^https://[^/]*demo|fyndmytrip\.in(/|$)|localhost|127\.0\.0\.1)' && [ "$ALLOW_DEMO" != "true" ]; then
+            echo "::error::api_base $API is a demo/test API. Use https://api.fyndmytrip.com/api, or tick 'allow_demo_api' for an internal test build only."
+            exit 1
+          fi
+          echo "App API: $API"
+
   android:
+    needs: api-check
     if: inputs.platform != 'ios'
     runs-on: ubuntu-latest
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
@@ -138,6 +161,7 @@ jobs:
           status: draft
 
   ios:
+    needs: api-check
     if: inputs.platform != 'android'
     runs-on: macos-latest
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}

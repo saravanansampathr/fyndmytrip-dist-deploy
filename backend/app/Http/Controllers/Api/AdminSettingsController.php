@@ -379,6 +379,14 @@ class AdminSettingsController extends Controller
         return response()->json(['data' => app(SystemStatus::class)->report(true)]);
     }
 
+    /** Admin → Launch readiness: what still blocks real bookings. */
+    public function launchReadiness(Request $request)
+    {
+        $this->staffOnly($request->user());
+
+        return response()->json(['data' => app(\App\Domains\Settings\Services\LaunchReadiness::class)->summary()]);
+    }
+
     protected function staffOnly(User $user): void
     {
         abort_unless($user->isPlatformStaff(), 403, 'Only platform admins can change these settings.');

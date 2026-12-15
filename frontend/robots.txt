@@ -32,6 +32,7 @@ Disallow: /hotel-group-bookings
 Disallow: /hotels/checkout
 Disallow: /id-cards
 Disallow: /insurance/checkout
+Disallow: /launch-readiness
 Disallow: /loyalty-programme
 Disallow: /manage-trip
 Disallow: /marketing-kit

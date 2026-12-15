@@ -283,6 +283,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/notification-logs', [\App\Http\Controllers\Api\AdminSettingsController::class, 'logs']);
         Route::get('/admin/gst-register', [\App\Http\Controllers\Api\AdminSettingsController::class, 'invoiceRegister']);
         Route::get('/admin/system-status', [\App\Http\Controllers\Api\AdminSettingsController::class, 'systemStatus']);
+        Route::get('/admin/launch-readiness', [\App\Http\Controllers\Api\AdminSettingsController::class, 'launchReadiness']);
         Route::get('/admin/pages', [\App\Http\Controllers\Api\CmsPageController::class, 'index']);
         Route::put('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'upsert']);
         Route::delete('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'destroy']);
