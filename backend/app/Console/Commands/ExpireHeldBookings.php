@@ -31,7 +31,7 @@ class ExpireHeldBookings extends Command
             return self::SUCCESS;
         }
         $n = 0;
-        Booking::withoutTenantScope()->where('status', Booking::STATUS_HELD)
+        Booking::withoutTenantScope()->notImported()->where('status', Booking::STATUS_HELD)
             ->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
             ->where('created_at', '<=', now()->subMinutes($minutes))
             ->orderBy('id')->chunkById(100, function ($bookings) use ($status, &$n) {

@@ -50,3 +50,7 @@ Schedule::command(\App\Console\Commands\SendAbandonedSearchEmails::class)->hourl
 // the optional morning briefing email (Admin → AI & automation).
 Schedule::command(\App\Console\Commands\RunWorkflows::class)->everyMinute()->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->withoutOverlapping();
+
+// Customer journeys: welcome / services / offer / need-help / can-we-help
+// emails, announcements and conversion tracking (Admin → Customer journeys).
+Schedule::command(\App\Console\Commands\RunCustomerJourneys::class)->everyFifteenMinutes()->withoutOverlapping();
