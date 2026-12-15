@@ -30,6 +30,31 @@ class WhatsAppEvents
         app()->runningInConsole() ? $run() : app()->terminating($run);
     }
 
+    /**
+     * Offers and reminders: only to people who agreed to offers
+     * (users.marketing_consent) and have a phone; STOP replies are
+     * checked again when sending.
+     */
+    public static function marketing(string $event, ?\App\Models\User $user, ?Tenant $tenant, array $vars = []): void
+    {
+        if (! $user || ! $user->marketing_consent || ! $user->phone || ($user->is_guest ?? false) || $user->erased_at) {
+            return;
+        }
+        self::send($event, $user->phone, $tenant, ['customer_name' => $user->name ?: 'there'] + $vars);
+    }
+
+    /** The part of a site address after the domain (for button links). */
+    public static function path(?string $url): string
+    {
+        $url = (string) $url;
+        $p = parse_url($url);
+        if ($p === false || ! isset($p['host'])) {
+            return ltrim($url, '/');
+        }
+
+        return ltrim(($p['path'] ?? '').(isset($p['query']) ? '?'.$p['query'] : '').(isset($p['fragment']) ? '#'.$p['fragment'] : ''), '/');
+    }
+
     /** Brand and support details, as customers know them. */
     public static function common(?Tenant $tenant): array
     {

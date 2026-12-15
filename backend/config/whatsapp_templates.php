@@ -133,7 +133,7 @@ return [
             'label' => 'Booking could not be completed (money taken)',
             'category' => 'UTILITY',
             'header' => 'Booking not completed',
-            'body' => "Hi {{1}}, we could not complete your {{2}} booking {{3}} ({{4}}).\n\nThe amount you paid is safe. Our team will either confirm the booking or refund you in full, and will update you here.\n\nFor help, call {{5}}.",
+            'body' => "Hi {{1}}, we could not complete your {{2}} booking {{3}} ({{4}}).\n\nThe amount you paid is safe. Our team will either confirm the booking or refund you in full, and will update you here.\n\nFor help, call {{5}} and quote your booking ID.",
             'params' => ['customer_name', 'service', 'booking_code', 'trip', 'support_phone'],
             'example' => ['Priya', 'Flight', 'FMT-FL-000123', 'Chennai → Delhi', '+91 44 4000 0000'],
         ],

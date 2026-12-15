@@ -88,6 +88,8 @@ class AuthController extends Controller
 
         $token = $user->issueApiToken();
 
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('account_welcome', $user->phone, $tenant, ['customer_name' => $user->name, 'account_path' => 'my-trips']);
+
         return response()->json([
             'user' => new UserResource($user),
             'token' => $token,

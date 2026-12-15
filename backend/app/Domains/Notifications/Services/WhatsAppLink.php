@@ -52,7 +52,7 @@ class WhatsAppLink
     protected static function cleanPath(string $path): string
     {
         $path = ltrim(trim($path), '/');
-        if ($path === '' || preg_match('#^[a-z]+:|//|\\\\#i', $path) || ! preg_match('#^[A-Za-z0-9/_\-.?=&%]*$#', $path)) {
+        if ($path === '' || preg_match('#^[a-z]+:|//|\\\\#i', $path) || ! preg_match('~^[A-Za-z0-9/_\-.?=&%#]*$~', $path)) {
             return 'my-trips';
         }
 

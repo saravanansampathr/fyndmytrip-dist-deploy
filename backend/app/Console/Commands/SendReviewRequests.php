@@ -42,6 +42,7 @@ class SendReviewRequests extends Command
                         'customer_name' => $b->createdBy->name, 'booking_code' => $b->booking_code, 'item' => $name,
                         'review_url' => $base.'/my-reviews?booking='.$b->id, 'brand_name' => $b->tenant?->name ?: 'FyndMyTrip',
                     ], $b->tenant, $b->id);
+                    \App\Domains\Notifications\Services\WhatsAppEvents::marketing('review_request', $b->createdBy, $b->tenant, ['booking_code' => $b->booking_code, 'item' => $name, 'manage_path' => 'my-reviews?booking='.$b->id]);
                     $sent++;
                 } catch (\Throwable $e) {
                     report($e);

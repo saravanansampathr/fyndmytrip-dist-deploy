@@ -97,6 +97,7 @@ class SupportTicketController extends Controller
             'raised_by_user_id' => $user->id,
         ]);
 
+        $this->whatsapp('support_ticket_created', $ticket);
         $ticket->load(['booking:id,booking_code,booking_reference,module,status', 'tenant:id,name', 'raisedBy:id,name', 'assignedTo:id,name', 'replies.user:id,name']);
 
         return (new SupportTicketResource($ticket))->response()->setStatusCode(201);
@@ -131,6 +132,7 @@ class SupportTicketController extends Controller
             'priority' => ['nullable', 'string', Rule::in(SupportTicket::PRIORITIES)],
         ]);
 
+        $wasResolved = in_array($ticketModel->status, [SupportTicket::STATUS_RESOLVED, SupportTicket::STATUS_CLOSED], true);
         if (array_key_exists('status', $data) && $data['status']) {
             $ticketModel->status = $data['status'];
             $ticketModel->resolved_at = in_array($data['status'], [SupportTicket::STATUS_RESOLVED, SupportTicket::STATUS_CLOSED], true)
@@ -151,6 +153,9 @@ class SupportTicketController extends Controller
         }
 
         $ticketModel->save();
+        if (! $wasResolved && $ticketModel->status === SupportTicket::STATUS_RESOLVED) {
+            $this->whatsapp('support_ticket_resolved', $ticketModel);
+        }
         $ticketModel->load(['booking:id,booking_code,booking_reference,module,status', 'tenant:id,name', 'raisedBy:id,name', 'assignedTo:id,name', 'replies.user:id,name']);
 
         return (new SupportTicketResource($ticketModel))->response();
@@ -177,9 +182,28 @@ class SupportTicketController extends Controller
             ]);
         });
 
+        // Our side answered: let the customer know on WhatsApp.
+        if ((int) $ticketModel->raised_by_user_id !== (int) $user->id) {
+            $this->whatsapp('support_ticket_reply', $ticketModel);
+        }
         $ticketModel->load(['booking:id,booking_code,booking_reference,module,status', 'tenant:id,name', 'raisedBy:id,name', 'assignedTo:id,name', 'replies.user:id,name']);
 
         return (new SupportTicketResource($ticketModel))->response();
+    }
+
+    protected function whatsapp(string $event, SupportTicket $ticket): void
+    {
+        $by = $ticket->raisedBy()->first();
+        $booking = $ticket->booking()->first();
+        $phone = $booking?->contact_phone ?: $by?->phone;
+        if (! $by || ! in_array($by->role, [User::ROLE_CUSTOMER, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_PARTNER_ADMIN], true)) {
+            return;
+        }
+        \App\Domains\Notifications\Services\WhatsAppEvents::send($event, $phone ?: $by->phone, $ticket->tenant()->first(), [
+            'customer_name' => $by->name,
+            'ticket_code' => '#'.$ticket->id,
+            'ticket_subject' => mb_substr((string) $ticket->subject, 0, 80),
+        ]);
     }
 
     /**

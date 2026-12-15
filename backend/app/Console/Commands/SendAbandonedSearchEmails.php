@@ -56,6 +56,11 @@ class SendAbandonedSearchEmails extends Command
                 'unsubscribe_url' => EmailPreferencesController::link($user->email),
                 'brand_name' => $brand['brand_name'], 'support_email' => $brand['support_email'], 'support_phone' => $brand['support_phone'] ?? '',
             ], $tenant);
+            \App\Domains\Notifications\Services\WhatsAppEvents::marketing('abandoned_search', $user, $tenant, [
+                'service' => ['flight' => 'flight', 'hotel' => 'hotel', 'bus' => 'bus'][$ev->module] ?? $ev->module,
+                'trip' => $ev->summary, 'travel_date' => $ev->travel_date?->format('d M Y') ?? 'your dates',
+                'search_path' => \App\Domains\Notifications\Services\WhatsAppEvents::path($this->searchUrl($ev, $tenant)),
+            ]);
             SearchEvent::query()->where('user_id', $user->id)->whereNull('emailed_at')->update(['emailed_at' => now()]);
             $n++;
         }

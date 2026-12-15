@@ -80,6 +80,8 @@ class AgentApplicationController extends Controller
         } catch (\Throwable) {
         }
 
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_received', $app->phone, $parent, ['customer_name' => $app->contact_name, 'company_name' => $app->company_name]);
+
         return response()->json(['data' => ['id' => $app->id, 'status' => $app->status], 'message' => 'Thank you. We will check your documents and email you when your account is ready, usually within one working day.'], 201);
     }
 
@@ -126,6 +128,7 @@ class AgentApplicationController extends Controller
             return [$tenant, $agent];
         });
 
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_approved', $app->phone, Tenant::query()->find($app->parent_tenant_id), ['customer_name' => $app->contact_name, 'company_name' => $app->company_name, 'login_email' => $app->email, 'login_path' => 'login']);
         $this->mail($app->email, 'Your agent account is ready', "Hello {$app->contact_name},\n\nYour agent account for {$app->company_name} is approved. Sign in with {$app->email} and the password you chose when you applied.\n\nThank you.");
 
         return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $agent->id], 'message' => 'Approved. The agent can sign in now.']);
@@ -137,6 +140,7 @@ class AgentApplicationController extends Controller
         $app = $this->scoped($user)->where('status', 'pending')->findOrFail($id);
         $d = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $app->update(['status' => 'rejected', 'rejection_reason' => $d['reason'], 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_rejected', $app->phone, Tenant::query()->find($app->parent_tenant_id), ['customer_name' => $app->contact_name, 'company_name' => $app->company_name, 'reason' => $d['reason']]);
         $this->mail($app->email, 'About your agent application', "Hello {$app->contact_name},\n\nWe could not approve your agent application for {$app->company_name}:\n\n{$d['reason']}\n\nYou are welcome to apply again with the corrected details.");
 
         return response()->json(['message' => 'Rejected. The applicant has been emailed the reason.']);

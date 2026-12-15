@@ -47,6 +47,7 @@ class CheckWishlistPrices extends Command
                                 'item_url' => rtrim($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url'), '/').$w->url,
                                 'brand_name' => $tenant?->name ?: 'FyndMyTrip',
                             ], $tenant);
+                            \App\Domains\Notifications\Services\WhatsAppEvents::marketing('wishlist_price_drop', $u, $tenant, ['item' => $w->title, 'old_price' => $w->currency.' '.number_format($old), 'new_price' => $w->currency.' '.number_format($price), 'item_path' => ltrim((string) $w->url, '/')]);
                             $w->notified_at = now();
                             $sent++;
                         } catch (\Throwable $e) {
