@@ -5,24 +5,24 @@ One app for customers (B2C) and partners (B2B), and one codebase for every white
 ## What the app does
 
 - **Home**: brand hero with greeting, currency and notifications bell, a grid of every service, your recent searches, an offers carousel, holiday packages and popular routes.
-- **Search** every service on its own screen: flights (airport sheet with swap), hotels, buses (seat map, boarding and dropping points), cabs, holiday packages, cruises, activities, travel insurance and visas. Dates come from a calendar sheet and travellers / rooms / class from a counter sheet. Recent searches are kept on the phone.
-- **Results** with a date strip (cheaper day in one tap), Cheapest / Fastest tags, a flight timeline, and a floating Sort / Filter pill that opens sheets (price, departure, duration; non-stop, refundable, departure time, airline or operator).
+- **Search** every service on its own screen: flights (one way or round trip, airport sheet with swap, adults, children 2-11 and infants under 2), hotels, buses (seat map, boarding and dropping points), cabs, holiday packages, cruises, activities, travel insurance and visas. Dates come from a calendar sheet and travellers / rooms / class from a counter sheet. Recent searches are kept on the phone.
+- **Results**: round-trip flights pick the onward flight, then the return (both shown in a leg bar, "Change" goes back); hotels show one card per hotel and the room is chosen on the hotel page. A date strip (cheaper day in one tap), Cheapest / Fastest tags, a flight timeline, and a floating Sort / Filter pill that opens sheets (price, departure, duration; non-stop, refundable, departure time, airline or operator).
 - **Promo codes** for flights on the payment screen (applied while the booking is held, total updates).
-- **Checkout**: traveller details, contact, then payment by UPI, credit or debit card, net banking, international card or the customer's wallet.
+- **Checkout**: traveller details (flights: Adult 1, Child 1, Infant 1 with their own titles, date of birth required for children and infants and checked against the same age rules as the API), contact, then payment by UPI, credit or debit card, net banking, international card or the customer's wallet.
   - Guests book flights, hotels, buses and holidays **without an account**. A guest session only opens its own booking and never signs the guest in (same rule as the website). Cabs, cruises, activities, insurance and visas need an account.
   - Real payments use the gateway set in Admin settings: Razorpay Checkout opens inside the app; Stripe opens its hosted page and the app checks with the API when the customer comes back. With no keys set, the API's simulated payment is used, like the website.
   - Prices follow the fare rule: one **Base Fare** (our markup and our GST folded in) plus the airline's own tax lines (K3 GST, fuel surcharge, other taxes). Our fee never shows as its own line.
 - **Confirmation** with booking ID, PNR / ticket numbers, ticket or voucher PDF and invoice PDF (opens the phone's share / save sheet).
-- **My Trips**: upcoming and past bookings (with days to go), pay for a held booking, download documents, cancel with the refund quote shown first (refund goes to the wallet).
+- **My Trips**: upcoming and past bookings (route and airline for flights, lead traveller, days to go). **Trip details** shows the flight itinerary with web check-in (when the window is open) and flight status, travellers, the refund tracker, the booking timeline and **Need a change?** (date change, name correction, baggage, seat/meal, assistance: sent to the support desk with the booking). Also pay for a held booking, download documents, cancel with the refund quote shown first (refund goes to the wallet).
 - **Offers** tab with every live coupon, **Wallet** tab with balance and statement, and **Notifications** (payment due, trips coming up, confirmations, refunds, new offers; built from your bookings and offers).
-- **Account**: sign in (with two-factor code if turned on), create account, forgot password, wallet balance, currency, help and legal pages, sign out, and **delete my account** (Apple and Google require this in-app).
+- **Account**: sign in with a password (show/hide eye) or a **one-time code** sent to email or mobile (with two-factor code if turned on; if the API has no code sign-in yet the app says so and goes back to password), create account, forgot password, wallet balance, currency, help and legal pages, sign out, and **delete my account** (Apple and Google require this in-app).
 - **Currency**: prices show in the currency suggested for the phone's country (INR in India, USD/AED/GBP… elsewhere) and can be changed under Account. English only.
 
 ## Customers and partners in one app
 
 The sign-in screen asks **Customer** or **Partner / Agent**. Partners use their partner-portal login. Anyone with a partner role (agent, sub-agent, white-label partner admin, partner staff, API partner staff, FyndMyTrip staff) gets:
 
-- a **Dashboard** tab (no Offers tab): wallet balance, credit available and due date, bookings / sales / commission / markup for today, this week, this month or the quarter, bookings on hold waiting for payment, quick "book for a customer" buttons, recent bookings, and a link to the partner portal for everything else (markups, sub-agents and staff, top-up, reports, website, shared services);
+- a **Dashboard** tab (no Offers tab): wallet balance, credit available and due date, bookings / sales / commission / markup for today, this week, this month or the quarter, bookings on hold waiting for payment, **Add money** (sends a bank transfer / UPI payment reference for checking, then lists each request as Being checked / Added to wallet / Rejected), "book for a customer" buttons for all 9 services, recent bookings, and a link to the partner portal for everything else (markups, sub-agents and staff, top-up, reports, website, shared services);
 - **Bookings** (instead of My Trips) for their whole account, searchable by booking ID, customer email or phone;
 - booking **for a customer**: the contact fields start empty so the ticket goes to the customer, payment from wallet **and credit**, and **Ticket without fare** on the confirmation;
 - B2B fare lines (airline fare, airline taxes, convenience fee) where their login can see the supplier cost; otherwise the same Base Fare lines as customers.
@@ -104,8 +104,10 @@ mkdir -p mobile/e2e/results && e2e/reset_db.sh
 (cd backend && CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS=http://127.0.0.1:8040 DB_CONNECTION=sqlite DB_DATABASE=$E2E_DB php artisan serve --port=8010) &
 (cd mobile && EXPO_PUBLIC_API_BASE=http://127.0.0.1:8010/api npx expo export --platform web --output-dir dist-web)
 python3 e2e/spa_server.py mobile/dist-web 8040 &
-(cd mobile && node e2e/app_e2e.js)    # 11 journeys, screenshots in e2e/results (SHOT_SCALE=2 for sharper ones, ONLY=<name> runs one)
+(cd mobile && node e2e/app_e2e.js)    # 12 journeys, screenshots in e2e/results (SHOT_SCALE=2 for sharper ones, ONLY=<name> runs one)
 (cd mobile && node e2e/store_screenshots.js)   # store screenshots into store/screenshots/
+(cd mobile && node e2e/rework_e2e.js)      # sign-in options, round trip with a child and an infant, hotel rooms, Manage trip change request, agent Add money + wallet labels
+(cd mobile && OUT=/tmp/tour FULL=1 node e2e/screen_tour.js)   # screenshots of every screen as guest, customer and agent
 (cd mobile && node e2e/filters_e2e.js)      # every Sort option and Filter really orders / narrows the results, all services
 (cd mobile && SHOTS=/tmp/sticky node e2e/sticky_header_e2e.js)   # Home and partner Dashboard keep their top bar while scrolling; service row follows (Android, small Android, iPhone)
 (cd mobile && OUT=/tmp/ui node e2e/screens_ui.js)   # phone screenshots of Home, sign-in, results, Sort and Filter sheets
