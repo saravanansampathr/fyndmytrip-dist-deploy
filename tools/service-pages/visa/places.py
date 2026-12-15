@@ -50,6 +50,5 @@ PLACES = [
     ('KZ', 'Kazakhstan', 'Kazakhstan', 'Astana', 'Asia'),
     ('RU', 'Russia', 'Russia', 'Moscow Kremlin', 'Europe'),
     ('MU', 'Mauritius', 'Mauritius', 'Le Morne Brabant', 'Africa'),
-    ('KE', 'Kenya', 'Kenya', 'Maasai Mara', 'Africa'),
     ('ZA', 'South Africa', 'South Africa', 'Table Mountain, Cape Town', 'Africa'),
 ]
