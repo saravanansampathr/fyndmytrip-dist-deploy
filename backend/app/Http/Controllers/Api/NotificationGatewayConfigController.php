@@ -129,6 +129,80 @@ class NotificationGatewayConfigController extends Controller
         return response()->json(null, 204);
     }
 
+    /**
+     * The WhatsApp template list for the connection this user manages
+     * (target=platform for platform staff, else their own): each
+     * template's text, category and Meta review status.
+     */
+    public function whatsappTemplates(Request $request)
+    {
+        $user = $request->user();
+        $this->authorizeConfigure($user);
+        $gateway = $this->whatsappGateway($user, (string) $request->query('target', 'own'), false);
+        $statuses = $gateway ? \App\Domains\Notifications\Models\WhatsAppTemplateStatus::query()->where('gateway_config_id', $gateway->id)->get()->keyBy('event') : collect();
+
+        $rows = [];
+        foreach (\App\Domains\Notifications\Services\WhatsAppTemplates::all() as $event => $def) {
+            $st = $statuses->get($event);
+            $rows[] = [
+                'event' => $event,
+                'name' => \App\Domains\Notifications\Services\WhatsAppTemplates::name($event),
+                'label' => $def['label'],
+                'category' => $def['category'],
+                'header' => $def['header'] ?? null,
+                'preview' => \App\Domains\Notifications\Services\WhatsAppTemplates::preview($def),
+                'button' => $def['button']['text'] ?? null,
+                'status' => $st?->status ?? 'NOT_SUBMITTED',
+                'meta_category' => $st?->category,
+                'rejected_reason' => $st?->rejected_reason,
+                'synced_at' => $st?->synced_at,
+                'problems' => \App\Domains\Notifications\Services\WhatsAppTemplates::lint($event, $def),
+            ];
+        }
+
+        return response()->json(['data' => $rows, 'gateway' => $gateway ? ['id' => $gateway->id, 'provider' => $gateway->provider] : null]);
+    }
+
+    /** Sends the templates not yet in the WhatsApp account to Meta for review. */
+    public function submitWhatsappTemplates(Request $request)
+    {
+        $user = $request->user();
+        $this->authorizeConfigure($user);
+        $d = $request->validate(['target' => ['nullable', 'in:own,platform'], 'events' => ['nullable', 'array'], 'events.*' => ['string', 'max:60']]);
+        $gateway = $this->whatsappGateway($user, $d['target'] ?? 'own', true);
+        try {
+            $result = app(\App\Domains\Notifications\Services\WhatsAppTemplates::class)->submitAll($gateway, $d['events'] ?? null);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $result, 'message' => 'Sent. Meta usually reviews templates within minutes to 24 hours; press Refresh status to see the result.']);
+    }
+
+    public function syncWhatsappTemplates(Request $request)
+    {
+        $user = $request->user();
+        $this->authorizeConfigure($user);
+        $gateway = $this->whatsappGateway($user, (string) $request->input('target', 'own'), true);
+        try {
+            $result = app(\App\Domains\Notifications\Services\WhatsAppTemplates::class)->sync($gateway);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $result]);
+    }
+
+    protected function whatsappGateway($user, string $target, bool $required): ?NotificationGatewayConfig
+    {
+        $tenantId = $this->resolveTenantId($user, $target === 'platform' ? 'platform' : 'own');
+        $gateway = NotificationGatewayConfig::query()->where('channel', 'whatsapp')
+            ->where(fn ($q) => $tenantId === null ? $q->whereNull('tenant_id') : $q->where('tenant_id', $tenantId))->first();
+        abort_if($required && ! $gateway, 422, 'Connect WhatsApp (WhatsApp Cloud API or wacrm) first.');
+
+        return $gateway;
+    }
+
     protected function authorizeConfigure($user): void
     {
         if (! $user->hasPermission('notification_gateway.configure')) {
