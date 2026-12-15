@@ -137,6 +137,8 @@ class MyBookingsController extends Controller
                 'travellers_count' => $booking->passengers->count(),
                 'pdf_url' => $this->pdfUrlFor($booking),
                 'invoice_url' => $this->invoiceUrlFor($booking),
+                'from_old_portal' => $booking->isImported(),
+                'old_invoice_number' => $booking->isImported() ? ($booking->metadata['legacy']['invoice_number'] ?? null) : null,
                 // My Trips actions: finish paying for a hold, or cancel.
                 'pay_path' => $booking->status === Booking::STATUS_HELD && (int) $booking->created_by_user_id === (int) $user->id
                     ? (self::PAY_PATHS[$booking->module] ?? null) : null,
@@ -313,6 +315,10 @@ class MyBookingsController extends Controller
      */
     public function invoiceUrlFor(Booking $booking): ?string
     {
+        // Old portal bookings were invoiced there (see from_old_portal below).
+        if ($booking->isImported()) {
+            return null;
+        }
         $eligible = [Booking::STATUS_TICKETED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED];
 
         // Holiday packages and visas are fulfilled by the ops team, so a

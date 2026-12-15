@@ -38,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ProtectCustomerBookings::class,
             // Traveller logins only reach traveller pages (deny by default).
             \App\Http\Middleware\RestrictCustomerSessions::class,
+            // Customer journeys: last time each person used the site or app.
+            \App\Http\Middleware\TouchLastActive::class,
         ]);
         // Refuse guests and travellers before route limits and id lookups, so a
         // back-office page answers 403 whether the record exists or not.

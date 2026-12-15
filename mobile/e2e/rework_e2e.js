@@ -79,19 +79,19 @@ async function calPick(page, field, d) {
     const typeAfter = await page.locator(tid('a-password')).getAttribute('type');
     if (typeBefore !== 'password' || (typeAfter && typeAfter !== 'text')) throw new Error(`eye toggle ${typeBefore} -> ${typeAfter}`);
     await shot(page, 'rw-01-login');
-    await click(page, 'auth-via-otp');
+    await click(page, 'a-use-otp');
     if (await page.locator(tid('a-password')).count()) throw new Error('password box still shown for one-time code');
-    await page.locator(tid('a-email')).fill('customer@fyndmytrip.com');
+    await page.locator(tid('a-otp-login')).fill('customer@fyndmytrip.com');
     await click(page, 'a-submit');
-    await page.locator(tid('a-otp')).waitFor({ timeout: 10000 });
+    await page.locator(tid('a-otp-code')).waitFor({ timeout: 10000 });
     if (sent?.login !== 'customer@fyndmytrip.com') throw new Error('otp request body ' + JSON.stringify(sent));
     const resend = await text(page, 'a-otp-resend');
-    if (!/Resend code in \d+s/.test(resend)) throw new Error('resend label ' + resend);
+    if (!/new code in \d+s/.test(resend)) throw new Error('resend label ' + resend);
     await shot(page, 'rw-02-login-otp');
-    await page.locator(tid('a-otp')).fill('000000');
+    await page.locator(tid('a-otp-code')).fill('000000');
     await click(page, 'a-submit');
     await page.getByText('That code is wrong or has expired.').first().waitFor({ timeout: 10000 });
-    await page.locator(tid('a-otp')).fill('123456');
+    await page.locator(tid('a-otp-code')).fill('123456');
     await click(page, 'a-submit');
     await page.waitForURL((u) => !u.pathname.includes('login'), { timeout: 15000 });
     // sign-up shows terms and the agent link
