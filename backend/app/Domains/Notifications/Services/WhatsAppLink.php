@@ -51,7 +51,11 @@ class WhatsAppLink
     /** A path on the site only: never another host. */
     protected static function cleanPath(string $path): string
     {
-        $path = ltrim(trim($path), '/');
+        $path = trim($path);
+        if (preg_match('#^/{2,}|^\\\\#', $path)) {
+            return 'my-trips'; // //other-host or \\other-host
+        }
+        $path = ltrim($path, '/');
         if ($path === '' || preg_match('#^[a-z]+:|//|\\\\#i', $path) || ! preg_match('~^[A-Za-z0-9/_\-.?=&%#]*$~', $path)) {
             return 'my-trips';
         }
