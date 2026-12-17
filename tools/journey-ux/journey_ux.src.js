@@ -165,3 +165,17 @@ function FmtCouponPicker({booking:b,module:m,onPick,busy,children}){let[list,set
      fmtH(`small`,{},ok?(c.discount_type===`percentage`?`Saves about ₹${fxMoney(save)} on this booking`:`Saves ₹${fxMoney(save)} on this booking`):`Book for ₹${fxMoney(c.min_booking_amount)} or more to use this`)),
     fmtH(`button`,{type:`button`,className:`fx-cp-btn`,disabled:!ok||busy,onClick:()=>onPick(c.code)},`Apply`))})))}
 function fxFareLabel(b,legs,n){if(b)return`Base fare + taxes`;let per=(legs||[]).reduce((a,l)=>a+Number(l.offer?.gross_amount||0),0);return`Fare incl. taxes (${n} × ₹${fxMoney(per)})`}
+
+// ---- bus results: quick filters (the sidebar is the bundle's own) -----------------------
+function FmtBxQuick({offers:all,filters:f,onChange:set}){all=all||[];if(all.length<2)return null;
+ let has=(fn)=>{let k=all.filter(fn).length;return k>0&&k<all.length},tog=(key,v)=>set({...f,[key]:fxToggle(f[key],v)}),
+ win=(k,t)=>all.some(o=>{let h=fxHour(o.segments?.[0]?.departure_at);return t(h)}),
+ chips=[
+  (f.acOnly||has(o=>o.is_ac))&&[`AC`,f.acOnly,()=>set({...f,acOnly:!f.acOnly,nonAcOnly:!1})],
+  (f.seatTypes.includes(`sleeper`)||has(o=>o.seat_type===`sleeper`))&&[`Sleeper`,f.seatTypes.includes(`sleeper`),()=>tog(`seatTypes`,`sleeper`)],
+  (f.seatTypes.includes(`seater`)||has(o=>o.seat_type===`seater`))&&[`Seater`,f.seatTypes.includes(`seater`),()=>tog(`seatTypes`,`seater`)],
+  (f.departureWindows.includes(`evening`)||win(`evening`,h=>h>=16&&h<20))&&[`Evening 4–8 PM`,f.departureWindows.includes(`evening`),()=>tog(`departureWindows`,`evening`)],
+  (f.departureWindows.includes(`night`)||win(`night`,h=>h>=20||h<4))&&[`Night 8 PM–4 AM`,f.departureWindows.includes(`night`),()=>tog(`departureWindows`,`night`)],
+  (f.refundableOnly||has(o=>o.is_refundable))&&[`Refundable`,f.refundableOnly,()=>set({...f,refundableOnly:!f.refundableOnly})]].filter(Boolean);
+ if(!chips.length)return null;
+ return fmtH(`div`,{className:`fx-quick`,"data-testid":`bx-quick`},fmtH(`div`,{className:`fx-chips`,role:`group`,"aria-label":`Quick filters`},chips.map(([l,on,fn])=>fmtH(`button`,{key:l,type:`button`,className:`fx-chip${on?` is-on`:``}`,"aria-pressed":on,onClick:fn},on?`✓ `:``,l))))}

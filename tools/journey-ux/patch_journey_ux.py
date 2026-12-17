@@ -85,6 +85,10 @@ def main():
     assert j - i < 1200 and s.count(end) == 1, 'coupon box'
     s = s[:i] + 'fmtH(FmtCouponPicker,{booking:l,module:`flight`,busy:ye.isPending,onPick:c=>{R(c);ye.mutate(c)}},' + s[i:j] + ')' + s[j:]
 
+    # 6. Bus results: offers strip, sort tabs and quick filters above the list.
+    s = sub_once(s, '(0,U.jsx)(FmtBusLegs,{leg:fmtLeg,onLeg:fmtOnLeg,busy:T.isPending}),',
+                 '(0,U.jsx)(FmtBusLegs,{leg:fmtLeg,onLeg:fmtOnLeg,busy:T.isPending}),(0,U.jsx)(FmtOfferStrip,{module:`bus`}),(0,U.jsx)(FmtSortTabs,{value:u,onChange:d,offers:A}),(0,U.jsx)(FmtBxQuick,{offers:c.offers,filters:f,onChange:p}),',
+                 'bus results quick filters')
     # 5. Nearby airports: the newer Delhi, Navi Mumbai and Goa airports.
     s = sub_once(s, '`Include nearby airports (e.g. BOM ⇄ PNQ, GOI ⇄ GOX)`', '`Include nearby airports (e.g. DEL ⇄ HDO / DXN, BOM ⇄ NMI / PNQ, GOI ⇄ GOX)`', 'nearby label')
     s = sub_once(s, '`Include airports close by (BOM ⇄ PNQ, GOI ⇄ GOX) to find cheaper options.`', '`Include airports close by (DEL ⇄ HDO, BOM ⇄ NMI, GOI ⇄ GOX) to find cheaper options.`', 'nearby card')

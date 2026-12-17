@@ -24,6 +24,7 @@ async function session(browser, opts) {
     try {
       const resp = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers });
       if (/\/flights\/search$/.test(req.url())) { try { st.offers = JSON.parse(await resp.text()).data.legs[0].offers; } catch (e) {} }
+      if (/\/bus\/search$/.test(req.url())) { try { const d = JSON.parse(await resp.text()).data; st.bus = d.offers || d.legs?.[0]?.offers; } catch (e) {} }
       await route.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } });
     } catch (e) { await route.abort(); }
   });
@@ -113,6 +114,21 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     check(`${label}: no sideways scroll on review`, await noSideScroll(page));
     await page.screenshot({ path: `${OUT}/journey-ux-review-${label}.png`, fullPage: true }).catch(() => {});
     check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
+    await ctx.close();
+  }
+  // Buses: sort tabs and quick filters.
+  {
+    const { ctx, page, st } = await session(browser, DESK);
+    await page.goto(FE + '/buses'); await settle(page);
+    await btn(page, /^Search buses$/).click(); await settle(page);
+    const all = st.bus || [], ac = all.filter(o => o.is_ac).length;
+    const busShown = async () => { const m = (await page.locator('body').innerText()).match(/(\d+) of (\d+) bus/); return m ? +m[1] : NaN; };
+    check('buses: sort tabs', await page.locator('[data-testid=ota-sort-tabs]').count() === 1);
+    check('buses: quick filters', await page.locator('[data-testid=bx-quick] .fx-chip').count() > 0);
+    if (ac && ac < all.length) { await page.locator('[data-testid=bx-quick] .fx-chip').filter({ hasText: /^AC$/ }).click(); await page.waitForTimeout(300); check('buses: AC chip shows AC buses only', await busShown() === ac, `${await busShown()} vs ${ac}`); }
+    await page.locator('[data-testid=ota-sort-tabs] button').nth(1).click(); await page.waitForTimeout(300);
+    const prices = (await page.locator('body').innerText()).match(/₹[\d,]+/g) || [];
+    check('buses: no JS errors', st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }
   await browser.close();
