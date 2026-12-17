@@ -108,8 +108,15 @@ class FlightBookingController extends Controller
      * search request opts in via `include_nearby_airports`.
      */
     public const NEARBY_AIRPORTS = [
-        'BOM' => ['BOM', 'PNQ'],
-        'PNQ' => ['PNQ', 'BOM'],
+        // Delhi NCR: IGI, Hindon (Ghaziabad) and Noida International (Jewar).
+        'DEL' => ['DEL', 'HDO', 'DXN'],
+        'HDO' => ['HDO', 'DEL', 'DXN'],
+        'DXN' => ['DXN', 'DEL', 'HDO'],
+        // Mumbai region: CSMIA, Navi Mumbai International and Pune.
+        'BOM' => ['BOM', 'NMI', 'PNQ'],
+        'NMI' => ['NMI', 'BOM', 'PNQ'],
+        'PNQ' => ['PNQ', 'BOM', 'NMI'],
+        // Goa: Dabolim and Mopa (Manohar International).
         'GOI' => ['GOI', 'GOX'],
         'GOX' => ['GOX', 'GOI'],
     ];
