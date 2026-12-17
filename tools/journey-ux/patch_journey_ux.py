@@ -16,6 +16,7 @@ Runs after tools/search-ux in tools/build_portal.sh:
 Every anchor is asserted, so a changed bundle fails loudly.
 """
 import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -23,6 +24,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = Path(sys.argv[1])
 MARK = '/* fyndmytrip journey UX layer'
+NEW_AIRPORTS = [
+    {'code': 'HDO', 'name': 'Hindon Airport', 'city': 'Ghaziabad (Delhi NCR)', 'country': 'India'},
+    {'code': 'DXN', 'name': 'Noida International Airport', 'city': 'Jewar (Delhi NCR)', 'country': 'India'},
+    {'code': 'NMI', 'name': 'Navi Mumbai International Airport', 'city': 'Navi Mumbai', 'country': 'India'},
+    {'code': 'GOX', 'name': 'Manohar International Airport', 'city': 'Mopa (Goa)', 'country': 'India'},
+]
 
 
 def sub_once(s, old, new, label=None):
@@ -77,6 +84,17 @@ def main():
     j = s.index(end, i) + len(end)
     assert j - i < 1200 and s.count(end) == 1, 'coupon box'
     s = s[:i] + 'fmtH(FmtCouponPicker,{booking:l,module:`flight`,busy:ye.isPending,onPick:c=>{R(c);ye.mutate(c)}},' + s[i:j] + ')' + s[j:]
+
+    # 5. Nearby airports: the newer Delhi, Navi Mumbai and Goa airports.
+    s = sub_once(s, '`Include nearby airports (e.g. BOM ⇄ PNQ, GOI ⇄ GOX)`', '`Include nearby airports (e.g. DEL ⇄ HDO / DXN, BOM ⇄ NMI / PNQ, GOI ⇄ GOX)`', 'nearby label')
+    s = sub_once(s, '`Include airports close by (BOM ⇄ PNQ, GOI ⇄ GOX) to find cheaper options.`', '`Include airports close by (DEL ⇄ HDO, BOM ⇄ NMI, GOI ⇄ GOX) to find cheaper options.`', 'nearby card')
+    ap = ROOT / 'data' / 'airports.json'
+    airports = json.loads(ap.read_text(encoding='utf-8'))
+    have = {a['code'] for a in airports}
+    for a in NEW_AIRPORTS:
+        if a['code'] not in have:
+            airports.append(a)
+    ap.write_text(json.dumps(airports, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
     # --- write ---------------------------------------------------------------
     css = (HERE / 'journey_ux.css').read_text(encoding='utf-8')
