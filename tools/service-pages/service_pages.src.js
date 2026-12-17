@@ -247,6 +247,13 @@ function FmtFlag({cc:cc,big:big}){if(!cc||!/^[A-Za-z]{2}$/.test(cc))return null;
 function fmtVisaCc(c){try{return new Intl.DisplayNames([`en`],{type:`region`}).of(c)}catch(_){return c}}
 function fmtVisaCredit(c){return String(c||``).replace(/^Photo: /,``).replace(/, via Wikimedia Commons$/,` · Wikimedia`)}
 
+// Disclaimer on every visa view: we assist with the application; the embassy
+// decides. Worded without "guaranteed"/"assured" so the no-promises check holds.
+var FMT_VISA_DISCLAIMER=`FyndMyTrip is a visa assistance service. We are not an embassy, consulate or visa officer. We check your documents and file your application, but we cannot promise approval: the embassy or immigration office decides every application based on the applicant's profile and documents.`;
+function FmtVisaDisclaimer({short:short}){return short
+ ?fmtH(`p`,{className:`fsp-visa-disc is-short`,"data-testid":`fsp-visa-disclaimer`},fmtH(`span`,{"aria-hidden":`true`},`ⓘ `),`We are not an embassy. The embassy decides every visa, and we cannot promise approval.`)
+ :fmtH(`p`,{className:`fsp-visa-disc`,role:`note`,"data-testid":`fsp-visa-disclaimer`},fmtH(`strong`,{},`Please note: `),FMT_VISA_DISCLAIMER)}
+
 // "Popular visas": one card per country, the same design for every country.
 // Countries we sell a visa for come first with the lowest price and fastest
 // processing time from GET /visa; the rest offer help from our visa desk.
@@ -258,7 +265,7 @@ function FmtVisaTiles({s:s,head:head}){let[live,setLive]=(0,x.useState)({}),[reg
  Object.keys(live).forEach(cc=>{if(!rows.some(r=>r.cc===cc))rows.push({cc,name:live[cc].name||fmtVisaCc(cc),short:live[cc].name||fmtVisaCc(cc),place:``,region:``,live:live[cc]})});
  rows.sort((a,b)=>(b.live?1:0)-(a.live?1:0));
  let shown=rows.filter(r=>reg===`All`||r.region===reg),cut=all||reg!==`All`?shown:shown.slice(0,16);
- return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-visa-tiles`},head,
+ return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-visa-tiles`},head,fmtH(FmtVisaDisclaimer,{}),
   fmtH(`div`,{className:`fsp-vt-regions`,role:`group`,"aria-label":`Filter visas by region`},FMT_VISA_REGIONS.map(r=>fmtH(`button`,{key:r,type:`button`,className:`fsp-chip${reg===r?` is-on`:``}`,"aria-pressed":reg===r,onClick:()=>setReg(r)},r))),
   fmtH(`div`,{className:`fsp-vt-grid`},cut.map(r=>fmtH(FmtVisaTile,{key:r.cc,r}))),
   !all&&reg===`All`&&shown.length>cut.length&&fmtH(`div`,{className:`fsp-vt-more`},fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setAll(!0)},`Show all ${shown.length} countries`)))}
@@ -293,8 +300,10 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
     fmtH(`div`,{className:`fsp-visa-btns`},
      fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
      fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
+   fmtH(FmtVisaDisclaimer,{short:!0}),
    applying&&Apply&&fmtH(Apply,{product:p})),
   open&&fmtH(`div`,{className:`fsp-visa-detail`,"data-testid":`fsp-visa-detail`},
+   fmtH(FmtVisaDisclaimer,{}),
    fmtH(`section`,{},fmtH(`h4`,{},`Visa at a glance`),fmtH(`dl`,{className:`fsp-visa-dl`},facts.map(([k,v])=>fmtH(x.Fragment,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v))))),
    fmtH(`section`,{},fmtH(`h4`,{},`How your application moves`),
     fmtH(`ol`,{className:`fsp-visa-tl`},steps.map(([t,d],i)=>fmtH(`li`,{key:i},fmtH(`strong`,{},t),fmtH(`small`,{},d)))),

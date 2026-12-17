@@ -252,6 +252,9 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-visa-tl li:last-child::before{background:var(--fsp-acc)}
 .fsp-visa-tl strong{display:block;font-size:14px;color:var(--fsp-ink)}
 .fsp-visa-tl small{font-size:12px;color:var(--fsp-muted)}
+.fsp-visa-disc{margin:8px 0 12px;padding:10px 12px;border:1px solid #f0c36d;border-left-width:4px;border-radius:8px;background:#fff8e6;color:#5c4400;font-size:13px;line-height:1.45}
+.fsp-visa-disc.is-short{margin:8px 0 0;padding:6px 10px;font-size:12px;border-left-width:3px}
+.fsp-visa-detail .fsp-visa-disc{grid-column:1/-1}
 .fsp-visa-note{margin:4px 0 0;font-size:12px;color:var(--fsp-muted)}
 .fsp-visa-docs,.fsp-visa-inc,.fsp-visa-exc{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:#334155}
 .fsp-visa-docs li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:#fff;border:1px solid var(--fsp-line);border-radius:10px}
