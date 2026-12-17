@@ -83,11 +83,13 @@ export const SERVICES: Record<string, Service> = {
       { name: 'children', label: 'Children', type: 'number', value: 0, min: 0, max: 8, hint: '2 to 11 years' },
       { name: 'infants', label: 'Infants', type: 'number', value: 0, min: 0, max: 4, hint: 'Under 2 years, on an adult\'s lap' },
       { name: 'cabin_class', label: 'Class', type: 'select', value: 'economy', options: [['economy', 'Economy'], ['premium_economy', 'Premium economy'], ['business', 'Business'], ['first', 'First']] },
+      { name: 'nearby', label: 'Airports', type: 'select', value: 'no', options: [['no', 'Only these airports'], ['yes', 'Include nearby airports']] },
     ],
     body: (q) => ({
       origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date,
       ...(isRound(q) ? { trip_type: 'round_trip', return_date: q.return_date } : { trip_type: 'one_way' }),
       adults: +q.adults || 1, children: +q.children || 0, infants: +q.infants || 0, cabin_class: q.cabin_class,
+      include_nearby_airports: q.nearby === 'yes',
     }),
     offers: (r) => legList(r, 0),
     legOffers: (r) => (r.data.legs || []).map((_: any, i: number) => legList(r, i)),

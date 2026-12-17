@@ -43,8 +43,8 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
   const paxSummary = () => {
     if (svc.key === 'flight') {
       const n = (+q.adults || 1) + (+q.children || 0) + (+q.infants || 0);
-      const cls = paxFields.filter((f) => f.type === 'select').map((f) => (f.options || []).find(([v]) => v === q[f.name])?.[1]).filter(Boolean);
-      return [`${n} Traveller${n > 1 ? 's' : ''}`, ...cls].join(' · ');
+      const cls = paxFields.filter((f) => f.type === 'select' && f.name !== 'nearby').map((f) => (f.options || []).find(([v]) => v === q[f.name])?.[1]).filter(Boolean);
+      return [`${n} Traveller${n > 1 ? 's' : ''}`, ...cls, ...(q.nearby === 'yes' ? ['Nearby airports'] : [])].join(' · ');
     }
     const nums = paxFields.filter((f) => f.type === 'number').map((f) => { const n = +q[f.name] || 1, one = f.label.replace(/s$/, ''); return `${n} ${n > 1 ? one + 's' : one}`; });
     const sel = paxFields.filter((f) => f.type === 'select').map((f) => (f.options || []).find(([v]) => v === q[f.name])?.[1]).filter(Boolean);
