@@ -1,0 +1,148 @@
+/* fyndmytrip results UX layer: slim sticky search bar, dense flight cards, logo colours.
+   Logo colours (measured from logo.png): pink #FF234F, navy #1E1C66. */
+:root{--frx-pink:#ff234f;--frx-pink-d:#e8173f;--frx-navy:#1e1c66;--frx-ink:#0f172a;--frx-text:#334155;--frx-muted:#5b6476;--frx-line:#e3e6ee;--frx-soft:#f6f7fb;--frx-ok:#0a7a4f;--frx-warn:#a15c00;--frx-hh:var(--fsx-hh,64px)}
+
+/* ---- one pink: the logo's own, for every button and accent ------------------------ */
+:root{--color-brand-teal:#ff234f;--color-brand-teal-dark:#e8173f;--ota-primary:#ff234f;--ota-primary-strong:#e8173f;--fmt-accent:#ff234f;--fmt-brand:#ff234f;--fhp-accent:#ff234f}
+.bg-brand-teal,.fmt-btn-p{background-color:#ff234f!important}
+.hover\:bg-brand-teal-dark:hover,.bg-brand-teal:hover{background-color:#e8173f!important}
+.text-brand-teal{color:#ff234f!important}
+.text-brand-teal-dark{color:#e8173f!important}
+.border-brand-teal{border-color:#ff234f!important}
+.ring-brand-teal,.focus\:ring-brand-teal:focus{--tw-ring-color:#ff234f!important}
+.bg-brand-teal.text-white,.bg-brand-teal .text-white{font-weight:700}
+
+/* ---- results mode: the hero and big search card fold away ------------------------- */
+html.fmt-res-mode{overflow-anchor:none}
+html.fmt-res-mode .fsp-hero{display:none!important}
+html.fmt-res-mode:not(.fmt-res-edit) .ota-search-card{display:none!important}
+html.fmt-res-mode .ota-search-card{margin-bottom:4px}
+html.fmt-res-mode div:has(>.ota-search-card){margin-top:0!important}
+html.fmt-res-mode .ota-summary{display:none!important}
+html.fmt-res-mode #fsx-svcbar{display:none!important}
+html.fmt-res-mode #root main>.max-w-7xl{padding-top:0!important}
+html.fmt-res-mode .fsp-h5>*+*{margin-top:0}
+
+/* ---- the bar ---------------------------------------------------------------------- */
+.frx-bar{width:100%;box-sizing:border-box;position:sticky;top:var(--frx-hh);z-index:35;grid-column:1/-1;align-self:start;margin:0 0 4px;background:#fff;
+ box-shadow:0 0 0 100vmax #fff,0 1px 0 100vmax var(--frx-line);clip-path:inset(0 -100vmax -1px)}
+.frx-bar-in{display:flex;align-items:center;gap:18px;min-height:58px;padding:8px 0}
+.frx-bar-route{display:flex;align-items:center;gap:10px;min-width:0;color:var(--frx-navy)}
+.frx-bar-route strong{display:flex;align-items:baseline;gap:6px;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frx-bar-route strong small{font-size:12px;font-weight:600;color:var(--frx-muted)}
+.frx-bar-arrow{color:var(--frx-pink);font-weight:700}
+.frx-bar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13.5px;color:var(--frx-text)}
+.frx-bar-meta span+span{position:relative;padding-left:14px}
+.frx-bar-meta span+span::before{content:"";position:absolute;left:0;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#b8bfcc}
+.frx-bar-btn{margin-left:auto;flex:none;border:1.5px solid var(--frx-pink);background:#fff;color:var(--frx-pink);font-weight:700;font-size:14px;border-radius:8px;padding:8px 16px;cursor:pointer;transition:background .15s,color .15s}
+.frx-bar-btn:hover,.frx-bar-btn[aria-expanded=true]{background:var(--frx-pink);color:#fff}
+.frx-bar-btn:focus-visible{outline:2px solid var(--frx-navy);outline-offset:2px}
+
+/* ---- filter rail: sticks under the bar and scrolls on its own ----------------------- */
+@media (min-width:1024px){
+ html.fmt-res-mode .lg\:sticky.lg\:self-start{top:calc(var(--frx-hh) + 70px)!important;max-height:calc(100vh - var(--frx-hh) - 86px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px}
+ html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar{width:6px}
+ html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar-thumb{background:#cfd5e1;border-radius:3px}
+}
+
+/* ---- bars above the list: tighter, one rhythm ------------------------------------- */
+html.fmt-res-mode .ota-dates,html.fmt-res-mode .ota-sort{margin-bottom:0;box-shadow:none;border-radius:10px}
+html.fmt-res-mode .ota-date.is-on,html.fmt-res-mode .ota-sort-tab.is-on{color:var(--frx-navy);background:#fff;box-shadow:inset 0 -3px 0 var(--frx-pink)}
+html.fmt-res-mode .ota-date.is-on .ota-date-d{color:var(--frx-navy);font-weight:700}
+.fx-offers{gap:8px;padding:0 0 2px}
+.fx-offer{min-width:0;max-width:none;gap:8px;padding:7px 12px 7px 8px!important;border:1px solid var(--frx-line)!important;background:#fff!important;border-radius:10px!important;box-shadow:none!important}
+.fx-offer-ic{width:26px;height:26px;font-size:13px;background:color-mix(in srgb,var(--frx-pink) 12%,#fff)!important;color:var(--frx-pink)!important}
+.fx-offer>span:last-child{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.fx-offer b{display:inline;font-size:13px}
+.fx-offer small{display:inline;font-size:12px}
+.fx-offer code{margin:0;color:var(--frx-navy);border-style:dashed}
+.fx-chip{padding:6px 12px;font-size:12.5px;border-width:1px}
+.fx-chip.is-on{border-color:var(--frx-pink);background:color-mix(in srgb,var(--frx-pink) 8%,#fff);color:var(--frx-navy)}
+
+/* ---- flight card ------------------------------------------------------------------ */
+.frx-fc{background:#fff;border:1px solid var(--frx-line);border-radius:12px;transition:border-color .15s,box-shadow .15s}
+.frx-fc:hover{border-color:#cdd3df;box-shadow:0 6px 18px -10px rgba(15,23,42,.25)}
+.frx-fc.is-best{border-color:color-mix(in srgb,var(--frx-pink) 45%,var(--frx-line))}
+.frx-fc-main{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(250px,2fr) minmax(120px,.9fr) auto;align-items:center;gap:20px;padding:16px 18px 12px}
+.frx-fc-air{display:flex;align-items:center;gap:10px;min-width:0}
+.frx-fc-air b{display:block;font-size:14px;font-weight:700;color:var(--frx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frx-fc-air small{display:block;font-size:12px;color:var(--frx-muted)}
+.frx-al{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;font-size:12.5px;font-weight:800;letter-spacing:.02em;overflow:hidden}
+.frx-al img{width:32px;height:32px;object-fit:contain}
+.frx-al.has-img{background:#fff;border:1px solid var(--frx-line)}
+.frx-al--0{background:#eef0fb;color:var(--frx-navy)}.frx-al--1{background:#fff0f3;color:#c0123a}.frx-al--2{background:#eaf6f1;color:#0a6b47}.frx-al--3{background:#fdf4e3;color:#8a5300}
+.frx-fc-trip{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+.frx-fc-pt b{display:block;font-size:20px;font-weight:700;line-height:1.15;color:var(--frx-ink);font-variant-numeric:tabular-nums}
+.frx-fc-pt b sup{font-size:11px;font-weight:700;color:var(--frx-warn);margin-left:2px;top:-.6em}
+.frx-fc-pt small{display:block;font-size:12.5px;font-weight:600;color:var(--frx-muted);margin-top:2px}
+.frx-fc-pt.is-arr{text-align:right}
+.frx-fc-dur{text-align:center;font-size:12px;color:var(--frx-muted)}
+.frx-fc-dur small{display:block}
+.frx-fc-line{display:block;position:relative;height:1px;margin:6px 0;background:#c6ccd8}
+.frx-fc-line::after{content:"";position:absolute;right:-1px;top:-3px;width:7px;height:7px;border-radius:50%;background:#c6ccd8}
+.frx-fc-line.has-stop::before{content:"";position:absolute;left:50%;top:-3px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#fff;border:1.5px solid var(--frx-warn)}
+.frx-stop{color:var(--frx-warn)!important;font-weight:600}
+.frx-ok{color:var(--frx-ok)!important;font-weight:600}
+.frx-warn{color:var(--frx-warn)!important}
+.frx-hot{color:#c0123a!important;font-weight:700}
+.frx-fc-fare{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:1px}
+.frx-price{font-size:21px;font-weight:800;color:var(--frx-ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.frx-fc-fare>small{font-size:11.5px;color:var(--frx-muted)}
+.frx-net{font-size:11.5px;color:var(--frx-muted)}
+.frx-low{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--frx-ok);background:#e9f7f0;border-radius:4px;padding:1px 6px;margin-bottom:2px}
+.frx-fc-fare .fx-deal{margin-top:3px;font-size:11.5px}
+.frx-fc-cta button{min-width:104px;justify-content:center;font-weight:700;border-radius:8px}
+.frx-fc-foot{display:flex;align-items:center;gap:12px;border-top:1px solid #eef0f5;padding:8px 18px}
+.frx-fc-facts{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:4px 0;font-size:12.5px;color:var(--frx-muted);min-width:0}
+.frx-fc-facts>span+span::before{content:"·";margin:0 8px;color:#b8bfcc;font-weight:400}
+.frx-link{margin-left:auto;flex:none;border:0;background:none;padding:2px 0;font-size:12.5px;font-weight:700;color:var(--frx-navy);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--frx-navy) 30%,transparent);text-underline-offset:3px}
+.frx-link:hover{color:var(--frx-pink)}
+.frx-link:focus-visible{outline:2px solid var(--frx-navy);outline-offset:2px;border-radius:2px}
+.frx-fc-more{border-top:1px solid #eef0f5;background:var(--frx-soft);padding:12px 18px;border-radius:0 0 12px 12px}
+.frx-fc-more dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;margin:0}
+.frx-fc-more dt{font-size:11.5px;color:var(--frx-muted)}
+.frx-fc-more dd{margin:1px 0 0;font-size:13px;font-weight:600;color:var(--frx-ink)}
+
+/* ---- bus card: same rhythm as the flight card ---------------------------------------- */
+[data-testid=fsp-bus-card]{gap:18px!important}
+.fsp-bc-op h3{font-size:15px!important;font-weight:700!important}
+.fsp-bc-op p{font-size:12.5px!important;margin:2px 0 6px!important}
+.fsp-bc-time strong{font-size:19px!important;font-weight:700!important}
+.fsp-bc-price>strong{font-size:21px!important}
+.fsp-bc-dur span::after{background:var(--frx-pink)!important}
+.fsp-bc .fsp-badge.is-gold{background:#e9f7f0!important;color:var(--frx-ok)!important;border:0!important}
+.fsp-btn{background:var(--frx-pink)!important;color:#fff!important;border-radius:8px!important;font-weight:700!important}
+.fsp-btn:hover{background:var(--frx-pink-d)!important}
+
+/* ---- phones and tablets ----------------------------------------------------------- */
+@media (max-width:1023px){
+ .frx-fc-main{grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:14px 14px 10px}
+ .frx-fc-air{grid-column:1;grid-row:1}
+ .frx-fc-fare{grid-column:2;grid-row:1}
+ .frx-fc-cta{grid-column:3;grid-row:1}
+ .frx-fc-trip{grid-column:1/-1;grid-row:2}
+ .frx-fc-cta button{min-width:0;padding:8px 14px}
+ .frx-fc-foot{padding:8px 14px;align-items:flex-start}
+ .frx-link{padding-top:0}
+ .frx-fc-more{padding:12px 14px}
+ .frx-fc-more dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html.fmt-res-mode .fmt-filter-fab{left:0!important;right:0;bottom:0!important;transform:none!important;width:100%;border-radius:0!important;justify-content:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom))!important;box-shadow:0 -6px 18px -10px rgba(15,23,42,.35)!important}
+ html.fmt-res-mode.fsx-fab-away .fmt-filter-fab{opacity:1!important;pointer-events:auto!important}
+ html.fmt-res-mode body{padding-bottom:56px}
+ html.fmt-res-mode button[title="Chat with our assistant"]{bottom:72px!important;transform:scale(.86);transform-origin:bottom right}
+}
+@media (max-width:640px){
+ .frx-bar-in{gap:4px 12px;flex-wrap:wrap;min-height:0;padding:8px 0}
+ .frx-bar-route{flex:1 1 auto}
+ .frx-bar-route strong{font-size:15px}
+ .frx-bar-route strong small{display:none}
+ .frx-bar-meta{order:3;flex-basis:100%;font-size:12.5px}
+ .frx-bar-btn{padding:5px 12px;font-size:13px;border-radius:7px}
+ .frx-fc-pt b{font-size:18px}
+ .frx-price{font-size:19px}
+ .frx-fc-trip{gap:10px}
+ .frx-fc-air small{display:none}
+ .frx-fc-air b{font-size:13px}
+ .frx-al{width:30px;height:30px}.frx-al img{width:26px;height:26px}
+}
+@media (prefers-reduced-motion:reduce){.frx-fc,.frx-bar-btn{transition:none}}
