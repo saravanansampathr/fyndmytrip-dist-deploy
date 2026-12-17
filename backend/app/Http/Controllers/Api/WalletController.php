@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\PaymentTransaction;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
@@ -13,6 +14,8 @@ use Illuminate\Http\Request;
 
 class WalletController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected WalletService $walletService) {}
 
     public function me(Request $request)
@@ -24,12 +27,7 @@ class WalletController extends Controller
     {
         $wallet = $this->resolveOwnWallet($request);
 
-        $entries = WalletLedgerEntry::query()
-            ->where('wallet_id', $wallet->id)
-            ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
-
-        return response()->json($entries);
+        return response()->json($this->statementPage($wallet, $request));
     }
 
     /**
@@ -54,12 +52,20 @@ class WalletController extends Controller
 
         $wallet = $this->resolveTenantWallet($request);
 
+        return response()->json($this->statementPage($wallet, $request));
+    }
+
+    /** One page of a wallet's ledger with the shared list filters (date, credit/debit, reference, search). */
+    private function statementPage($wallet, Request $request)
+    {
         $entries = WalletLedgerEntry::query()
             ->where('wallet_id', $wallet->id)
-            ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->when($request->filled('type'), fn ($q) => $q->whereIn('entry_type', explode(',', (string) $request->string('type'))))
+            ->when($request->filled('reference_type'), fn ($q) => $q->where('reference_type', $request->string('reference_type')))
+            ->orderByDesc('created_at')->orderByDesc('id');
+        $this->applyListFilters($entries, $request, ['status' => null, 'search' => ['remarks', 'reference_type']]);
 
-        return response()->json($entries);
+        return $entries->paginate($this->listPerPage($request));
     }
 
     /**

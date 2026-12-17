@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Commission\Models\CommissionRule;
 use App\Http\Controllers\Controller;
@@ -20,6 +21,8 @@ use Illuminate\Http\Request;
  */
 class CommissionRuleController extends Controller
 {
+    use ListsRecords;
+
     protected const MODULES = [
         Booking::MODULE_FLIGHT, Booking::MODULE_HOTEL, Booking::MODULE_BUS, Booking::MODULE_CAB,
         Booking::MODULE_HOLIDAY, Booking::MODULE_INSURANCE, Booking::MODULE_VISA, Booking::MODULE_CRUISE,
@@ -32,12 +35,13 @@ class CommissionRuleController extends Controller
 
         $rules = CommissionRule::withoutTenantScope()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
+            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
             ->orderBy('applies_to_type')
             ->orderBy('module')
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('created_at');
+        $this->applyListFilters($rules, $request, ['status' => 'is_active', 'active' => true, 'search' => ['name', 'module', 'applies_to_type', 'supplier_code']]);
 
-        return response()->json(['data' => $rules]);
+        return $this->listResponse($rules, $request);
     }
 
     public function store(Request $request)

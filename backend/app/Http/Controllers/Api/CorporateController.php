@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Corporate\Models\TripRequest;
 use App\Domains\Corporate\Services\CorporateService;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Rule;
  */
 class CorporateController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected CorporateService $corp)
     {
     }
@@ -78,6 +81,18 @@ class CorporateController extends Controller
     {
         $u = $request->user();
         $q = TripRequest::query()->with('requester:id,name,email')->orderByDesc('id');
+        if ($u->role === User::ROLE_PARTNER_ADMIN) {
+            // A partner sees the trip requests of its own agent companies (read-only:
+            // each company's approvers decide). Its own account is not a company.
+            $ids = app(TenantService::class)->getDescendantIdsRobust($u->tenant);
+            $q->whereIn('tenant_id', $ids);
+            if ($request->query('tenant_id')) {
+                $q->where('tenant_id', (int) $request->query('tenant_id'));
+            }
+            $this->applyListFilters($q, $request, ['user' => 'requested_by', 'search' => ['origin', 'destination', 'purpose', 'cost_center', 'module']]);
+
+            return $this->listResponse($q, $request, null, ['can_approve' => false]);
+        }
         if (! $u->isPlatformStaff()) {
             $tenant = Tenant::query()->findOrFail($u->tenant_id);
             abort_unless($this->corp->isCompany($tenant), 403, 'Corporate travel is not switched on for your account.');
@@ -88,9 +103,9 @@ class CorporateController extends Controller
         } elseif ($request->query('tenant_id')) {
             $q->where('tenant_id', $request->query('tenant_id'));
         }
-        $q->when($request->query('status'), fn ($q, $s) => $q->where('status', $s));
+        $this->applyListFilters($q, $request, ['user' => 'requested_by', 'search' => ['origin', 'destination', 'purpose', 'cost_center', 'module']]);
 
-        return response()->json(['data' => $q->limit(200)->get(), 'can_approve' => $u->isPlatformStaff() || $this->corp->canApprove($u, Tenant::query()->findOrFail($u->tenant_id))]);
+        return $this->listResponse($q, $request, null, ['can_approve' => $u->isPlatformStaff() || $this->corp->canApprove($u, Tenant::query()->findOrFail($u->tenant_id))]);
     }
 
     public function store(Request $request)

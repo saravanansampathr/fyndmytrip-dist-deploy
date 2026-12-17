@@ -66,7 +66,7 @@ async function session(browser, email, password = 'password') {
   await page.getByRole('button', { name: 'Check margin' }).click();
   await page.waitForSelector('[data-testid=markup-preview-result]');
   const pv = await page.locator('[data-testid=markup-preview-result]').innerText();
-  check('preview shows ₹300 margin for the chosen agent on hotels', pv.includes('₹300.00') && pv.includes('₹5300.00'), pv);
+  check('preview shows ₹300 margin for the chosen agent on hotels', pv.includes('₹300.00') && pv.includes('₹5,300.00'), pv);
   await page.screenshot({ path: OUT + '/shots/02-admin-rule-created-and-preview.png', fullPage: true });
 
   // edit flow

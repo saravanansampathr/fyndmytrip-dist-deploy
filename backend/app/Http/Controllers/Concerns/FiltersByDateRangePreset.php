@@ -38,8 +38,12 @@ trait FiltersByDateRangePreset
         $now = Carbon::now();
 
         if ($preset === 'custom') {
-            $to = $request->filled('to') ? Carbon::parse($request->string('to'))->endOfDay() : $now->copy()->endOfDay();
-            $from = $request->filled('from') ? Carbon::parse($request->string('from'))->startOfDay() : $to->copy()->subDays(29)->startOfDay();
+            $to = $request->filled('to') ? self::parseListDate('to', (string) $request->string('to'))->endOfDay() : $now->copy()->endOfDay();
+            $from = $request->filled('from') ? self::parseListDate('from', (string) $request->string('from'))->startOfDay() : $to->copy()->subDays(29)->startOfDay();
+            if ($from->gt($to)) {
+                // A reversed range is a slip of the date picker, not "nothing".
+                [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            }
 
             return [$from, $to, $preset];
         }
@@ -67,5 +71,26 @@ trait FiltersByDateRangePreset
         };
 
         return [$from, $to, $preset];
+    }
+
+    /**
+     * A list's from/to date, or a 422 that names the field: a typo in a
+     * date box must never turn into a server error.
+     */
+    protected static function parseListDate(string $field, string $value): Carbon
+    {
+        $value = trim($value);
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})([T ][0-9:.+\-Z]*)?$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            try {
+                $date = Carbon::parse($value);
+                if ($date->year >= 1900 && $date->year <= 2200) {
+                    return $date;
+                }
+            } catch (\Throwable) {
+                // fall through to the validation error
+            }
+        }
+
+        throw \Illuminate\Validation\ValidationException::withMessages([$field => "Enter the {$field} date as YYYY-MM-DD."]);
     }
 }

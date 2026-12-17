@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Services\GstService;
 use App\Domains\Notifications\Models\NotificationLog;
 use App\Domains\Notifications\Models\NotificationTemplate;
@@ -21,6 +22,8 @@ use Illuminate\Validation\Rule;
  */
 class AdminSettingsController extends Controller
 {
+    use ListsRecords;
+
     protected const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'insurance', 'visa', 'cruise', 'activity'];
 
     public function __construct(protected SettingsService $settings)
@@ -213,7 +216,7 @@ class AdminSettingsController extends Controller
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v))
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<', \Carbon\Carbon::parse($v)->addDay()))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where('label', 'like', '%'.$v.'%'));
-        $page = $q->paginate(50);
+        $page = $q->paginate($this->listPerPage($request, 50));
 
         return response()->json([
             'data' => collect($page->items())->map(fn ($l) => [
@@ -221,7 +224,7 @@ class AdminSettingsController extends Controller
                 'type' => $l->subject_type, 'subject_id' => $l->subject_id, 'label' => $l->label, 'changes' => $l->changes, 'ip' => $l->ip,
                 'user' => $l->user ? ['id' => $l->user->id, 'name' => $l->user->name, 'email' => $l->user->email] : null,
             ]),
-            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'last_page' => $page->lastPage()],
+            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage()],
             'types' => array_map('class_basename', array_keys(\App\Domains\Audit\Services\AuditTrail::WATCHED)),
         ]);
     }

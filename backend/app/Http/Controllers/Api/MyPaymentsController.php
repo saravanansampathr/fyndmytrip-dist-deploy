@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\PaymentTransaction;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -33,6 +34,8 @@ use Illuminate\Http\Request;
  */
 class MyPaymentsController extends Controller
 {
+    use ListsRecords;
+
     use FiltersByDateRangePreset;
 
     public function __construct(protected TenantService $tenantService)
@@ -63,8 +66,11 @@ class MyPaymentsController extends Controller
             $baseQuery->whereBetween('payment_transactions.created_at', [$from, $to]);
         }
 
+        if (! $request->filled('search') && $request->filled('q')) {
+            $request->query->set('search', $request->query('q'));
+        }
         $query = $baseQuery
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when($this->listStatuses($request), fn ($q, $s) => $q->whereIn('status', $s))
             ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->string('gateway')))
             ->when($request->filled('method'), fn ($q) => $q->where('method', $request->string('method')))
             ->when($request->filled('search'), function ($q) use ($request) {
@@ -77,7 +83,7 @@ class MyPaymentsController extends Controller
             ->with(['booking:id,booking_code,booking_reference,module'])
             ->orderByDesc('created_at');
 
-        $payments = $query->paginate(min($request->integer('per_page', 25), 500));
+        $payments = $query->paginate($this->listPerPage($request));
 
         $payments->getCollection()->transform(function (PaymentTransaction $txn) {
             return [

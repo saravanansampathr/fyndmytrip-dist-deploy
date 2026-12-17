@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
 use App\Http\Controllers\Controller;
@@ -26,6 +27,8 @@ use Illuminate\Validation\Rule;
  */
 class TenantUserController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected TenantService $tenantService) {}
 
     public function index(Request $request, Tenant $tenant)
@@ -34,8 +37,10 @@ class TenantUserController extends Controller
 
         $users = User::query()
             ->where('tenant_id', $tenant->id)
-            ->orderBy('name')
-            ->paginate($request->integer('per_page', 25));
+            ->when($request->filled('role'), fn ($q) => $q->where('role', $request->string('role')));
+        $this->applyListFilters($users, $request, ['search' => ['name', 'email', 'phone']]);
+        $users = $users->orderBy('name')
+            ->paginate($this->listPerPage($request));
 
         return UserResource::collection($users);
     }

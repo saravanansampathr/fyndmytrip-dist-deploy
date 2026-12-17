@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
 use App\Domains\Wallet\Models\Wallet;
@@ -33,6 +34,8 @@ use Illuminate\Validation\Rule;
  */
 class CreditController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected WalletNotificationService $notifier, protected TenantService $tenantService) {}
 
     /**
@@ -52,14 +55,15 @@ class CreditController extends Controller
             ->where('owner_type', Wallet::OWNER_USER)
             ->when($tenantIds !== null, fn ($q) => $q->whereIn('tenant_id', $tenantIds))
             ->when($request->boolean('with_credit_only'), fn ($q) => $q->where('credit_limit', '>', 0))
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $term = '%'.$request->string('search').'%';
+            ->when($request->filled('status'), fn ($q) => $q->whereIn('credit_status', $this->listStatuses($request)))
+            ->when($this->listSearchTerm($request) !== '', function ($q) use ($request) {
+                $term = '%'.$this->listSearchTerm($request).'%';
                 $q->whereHasMorph('owner', [User::class], fn ($u) => $u->where('name', 'like', $term)->orWhere('email', 'like', $term));
             })
             ->with(['owner' => fn ($q) => $q->select('id', 'name', 'email', 'role', 'tenant_id')])
             ->orderByDesc('credit_limit');
 
-        $wallets = $query->paginate($request->integer('per_page', 25));
+        $wallets = $query->paginate($this->listPerPage($request));
 
         return WalletResource::collection($wallets);
     }

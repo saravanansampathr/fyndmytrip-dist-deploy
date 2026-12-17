@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\OfflinePaymentAttachment;
 use App\Domains\Payments\Models\OfflinePaymentRequest;
 use App\Domains\Payments\Services\OfflinePaymentService;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rule;
  */
 class OfflinePaymentController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(
         protected OfflinePaymentService $offlinePaymentService,
         protected TenantService $tenantService,
@@ -52,16 +55,12 @@ class OfflinePaymentController extends Controller
             // own hierarchy) see the tenant scope resolved above, same
             // visibility model as SupportTicketController.
             ->when(! $canReview, fn ($q) => $q->where('requested_by_user_id', $user->id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('payment_mode'), fn ($q) => $q->where('payment_mode', $request->string('payment_mode')))
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $term = '%'.$request->string('search').'%';
-                $q->where('transaction_ref_number', 'like', $term);
-            })
             ->with(['requestedBy:id,name,email', 'reviewedBy:id,name', 'attachments'])
             ->orderByDesc('created_at');
+        $this->applyListFilters($query, $request, ['user' => 'requested_by_user_id', 'search' => ['transaction_ref_number', 'remarks', 'payment_mode', 'requestedBy.name', 'requestedBy.email']]);
 
-        $requests = $query->paginate($request->integer('per_page', 25));
+        $requests = $query->paginate($this->listPerPage($request));
 
         return OfflinePaymentRequestResource::collection($requests);
     }
