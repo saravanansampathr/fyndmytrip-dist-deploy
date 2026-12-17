@@ -94,7 +94,7 @@ html.fmt-res-mode .ota-date.is-on .ota-date-d{color:var(--frx-navy);font-weight:
 .frx-fc-cta button{min-width:104px;justify-content:center;font-weight:700;border-radius:8px}
 .frx-fc-foot{display:flex;align-items:center;gap:12px;border-top:1px solid #eef0f5;padding:8px 18px}
 .frx-fc-facts{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:4px 0;font-size:12.5px;color:var(--frx-muted);min-width:0}
-.frx-fc-facts>span+span::before{content:"·";margin:0 8px;color:#b8bfcc;font-weight:400}
+.frx-fc-facts>span+span::before{content:"\00b7";margin:0 8px;color:#b8bfcc;font-weight:400}
 .frx-link{margin-left:auto;flex:none;border:0;background:none;padding:2px 0;font-size:12.5px;font-weight:700;color:var(--frx-navy);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--frx-navy) 30%,transparent);text-underline-offset:3px}
 .frx-link:hover{color:var(--frx-pink)}
 .frx-link:focus-visible{outline:2px solid var(--frx-navy);outline-offset:2px;border-radius:2px}
