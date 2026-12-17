@@ -58,6 +58,20 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
     return { n: (await cards(page)).length };
   });
 
+  await check('flight nearby airports: departing and arriving airport filters, layover time', async (page) => {
+    await page.goto(APP + '/');
+    await page.locator(tid('svc-flight')).click({ timeout: 30000 });
+    await page.locator(tid('f-pax')).click(); await page.locator(tid('f-nearby-yes')).click(); await page.locator(tid('pax-done')).click();
+    if (!/Nearby airports/.test(await page.locator(tid('f-pax')).innerText())) throw new Error('summary does not say nearby airports');
+    await page.locator(tid('search-btn')).click({ timeout: 15000 });
+    await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
+    const total = (await cards(page)).length;
+    await openFilters(page);
+    const t = await page.locator(tid('filter-sheet')).innerText();
+    for (const w of ['Departing airport', 'Arriving airport', 'Layover time']) if (!t.includes(w)) throw new Error('missing ' + w);
+    return { total };
+  });
+
   await check('flight filters: non-stop, airline, slot, price, baggage, clear', async (page) => {
     await results_(page, 'flight');
     const total = (await cards(page)).length;
