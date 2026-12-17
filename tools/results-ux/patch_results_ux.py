@@ -72,7 +72,14 @@ def main():
         t = f.read_text(encoding='utf-8')
         n = recolor(t)
         if n != t:
-            f.write_text(n, encoding='utf-8')  # names keep their hash; content-only colour swap
+            # new content gets a new name, so browsers that cached the old file fetch this one
+            base = f.name.rsplit('-', 1)[0]
+            nn = f'{base}-{hashlib.sha256(n.encode()).hexdigest()[:8]}.css'
+            (assets / nn).write_text(n, encoding='utf-8')
+            f.unlink()
+            assert f.name in html or f.name in s, f'{f.name}: not linked anywhere'
+            html = html.replace(f.name, nn)
+            s = s.replace(f.name, nn)
 
     # --- write ---------------------------------------------------------------
     css = (HERE / 'results_ux.css').read_text(encoding='utf-8')
