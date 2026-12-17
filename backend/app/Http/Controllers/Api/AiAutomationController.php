@@ -124,7 +124,10 @@ class AiAutomationController extends Controller
     {
         $this->staff($request->user());
 
-        return response()->json(['data' => WorkflowRule::query()->orderByDesc('is_enabled')->orderBy('id')->get(), 'meta' => [
+        $rules = WorkflowRule::query()->orderByDesc('is_enabled')->orderBy('id')->get();
+
+        return response()->json(['data' => $rules, 'meta' => [
+            'total' => $rules->count(),
             'triggers' => WorkflowEngine::TRIGGERS,
             'actions' => WorkflowEngine::ACTIONS,
             'recipes' => collect(WorkflowEngine::recipes())->map(fn ($r) => ['recipe' => $r['recipe'], 'name' => $r['name'], 'trigger' => $r['trigger'],

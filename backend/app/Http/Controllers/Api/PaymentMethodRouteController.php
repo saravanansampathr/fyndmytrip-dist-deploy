@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\PaymentMethodRoute;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ use Illuminate\Http\Request;
  */
 class PaymentMethodRouteController extends Controller
 {
+    use ListsRecords;
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -23,8 +26,9 @@ class PaymentMethodRouteController extends Controller
         $routes = PaymentMethodRoute::query()
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
             ->orderBy('payment_method')
-            ->orderBy('priority')
-            ->paginate($request->integer('per_page', 25));
+            ->orderBy('priority');
+        $this->applyListFilters($routes, $request, ['status' => 'is_active', 'active' => true, 'search' => ['payment_method', 'gateway']]);
+        $routes = $routes->paginate($this->listPerPage($request));
 
         return response()->json($routes);
     }

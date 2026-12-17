@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Holiday\Models\HolidayPackage;
 use App\Domains\Pricing\Models\GroupPriceSlab;
@@ -28,6 +29,8 @@ use Illuminate\Validation\ValidationException;
  */
 class GroupPricingController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected GroupPricingService $groups) {}
 
     public function index(Request $request)
@@ -37,14 +40,15 @@ class GroupPricingController extends Controller
             ->with('owner:id,name,type')
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
             ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
-            ->orderBy('module')->orderBy('product_id')->orderBy('min_pax')
-            ->get();
+            ->orderBy('module')->orderBy('product_id')->orderBy('min_pax');
+        $this->applyListFilters($slabs, $request, ['status' => 'is_active', 'active' => true, 'search' => ['name', 'module']]);
+        $slabs = $slabs->limit(5000)->get();
 
         $packages = HolidayPackage::query()->when(! $user->isPlatformStaff(), fn ($q) => $q->where(fn ($w) => $w->whereNull('tenant_id')->orWhere('tenant_id', $user->tenant_id)))
             ->orderBy('name')->limit(500)->get(['id', 'name']);
         $visas = VisaProduct::query()->orderBy('destination_country_name')->limit(500)->get(['id', 'destination_country_name', 'visa_type']);
 
-        return response()->json(['data' => $slabs->map(fn ($s) => $this->present($s, $packages, $visas))->values(), 'options' => [
+        return response()->json(['data' => $slabs->map(fn ($s) => $this->present($s, $packages, $visas))->values(), 'meta' => ['total' => $slabs->count()], 'options' => [
             'modules' => collect(MarkupRuleController::MODULE_LABELS)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'price_types' => collect(GroupPriceSlab::TYPE_LABELS)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'audiences' => collect(MarkupRule::ROLE_LABELS)->map(fn ($label, $value) => compact('value', 'label'))->values(),

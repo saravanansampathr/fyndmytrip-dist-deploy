@@ -312,6 +312,19 @@ class SecurityHardeningTest extends TestCase
 
     // ---- Abuse limits ---------------------------------------------------
 
+    public function test_route_limits_keep_their_own_count(): void
+    {
+        // Browsing (SEO calls on every page) must not use up the 5-a-minute
+        // agent sign-up allowance: each route counts its own requests.
+        for ($i = 0; $i < 8; $i++) {
+            $this->getJson('/api/seo/sitemap')->assertOk();
+        }
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/agent-signup', [])->assertStatus(422);
+        }
+        $this->postJson('/api/agent-signup', [])->assertStatus(429);
+    }
+
     public function test_public_searches_are_rate_limited(): void
     {
         config(['security.rate_limits.search_per_minute' => 3]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingEvent;
 use App\Domains\Booking\Models\RefundTransaction;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  */
 class FailedBookingController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected BookingStatusService $status, protected RefundService $refunds)
     {
     }
@@ -52,7 +55,7 @@ class FailedBookingController extends Controller
             ->where('status', Booking::STATUS_HELD)->get()
             ->each(fn ($b) => $rows->push($this->row($b, 'abandoned')));
 
-        return response()->json(['data' => $rows->sortByDesc('updated_at')->values()]);
+        return $this->listCollection($rows->sortByDesc('updated_at')->values(), $request, ['date' => 'updated_at', 'status' => 'kind', 'search' => ['booking_code', 'account', 'contact_email', 'contact_phone', 'module']]);
     }
 
     /** Issue by hand: record the ticket/PNR numbers got from the supplier and confirm the booking. */

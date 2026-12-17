@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Suppliers\Models\MarkupRule;
 use App\Domains\Suppliers\Services\MarkupService;
@@ -40,6 +41,8 @@ use Illuminate\Validation\ValidationException;
  */
 class MarkupRuleController extends Controller
 {
+    use ListsRecords;
+
     public const PERMISSION = 'markup.manage';
 
     /** Read-only access — sub-agents share their Agent's tenant, so they may see but not change its margins. */
@@ -98,10 +101,10 @@ class MarkupRuleController extends Controller
             ->when(! empty($filters['target_tenant_id']), fn ($q) => $q->where('target_tenant_id', $filters['target_tenant_id']))
             ->orderBy('module')
             ->orderBy('applies_to_role')
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('created_at');
+        $this->applyListFilters($rules, $request, ['status' => 'is_active', 'active' => true, 'search' => ['name', 'module', 'origin', 'destination', 'supplier_code']]);
 
-        return response()->json(['data' => $rules]);
+        return $this->listResponse($rules, $request);
     }
 
     public function store(Request $request)

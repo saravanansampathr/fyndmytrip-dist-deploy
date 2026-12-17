@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Pricing\Models\OwnMarkupRule;
 use App\Domains\Pricing\Services\OwnMarkupService;
@@ -22,6 +23,8 @@ use Illuminate\Http\Request;
  */
 class OwnMarkupController extends Controller
 {
+    use ListsRecords;
+
     public const PARTNER_ROLES = [User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_API_USER];
 
     public function __construct(protected OwnMarkupService $service)
@@ -36,10 +39,12 @@ class OwnMarkupController extends Controller
 
         $rules = OwnMarkupRule::withoutTenantScope()->where('tenant_id', $tenantId)
             ->when(! $this->isAccountAdmin($user), fn ($q) => $q->where(fn ($w) => $w->whereNull('user_id')->orWhere('user_id', $user->id)))
-            ->orderByDesc('id')->get();
+            ->when($request->filled('module'), fn ($q) => $q->where('module', $request->string('module')))
+            ->orderByDesc('id');
+        $this->applyListFilters($rules, $request, ['status' => 'is_active', 'active' => true, 'user' => 'user_id', 'search' => ['name', 'module']]);
         $users = User::query()->where('tenant_id', $tenantId)->whereIn('role', self::PARTNER_ROLES)->orderBy('name')->get(['id', 'name', 'email', 'role']);
 
-        return response()->json(['data' => $rules, 'users' => $users, 'types' => OwnMarkupRule::TYPES]);
+        return $this->listResponse($rules, $request, null, ['users' => $users, 'types' => OwnMarkupRule::TYPES]);
     }
 
     public function store(Request $request)

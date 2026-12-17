@@ -60,7 +60,7 @@ class ContentController extends Controller
             ->when($request->query('type'), fn ($q, $t) => $q->where('type', $t))
             ->orderBy('type')->orderBy('sort_order')->orderByDesc('id')->get();
 
-        return response()->json(['data' => $items->map(fn ($i) => $this->present($i, true)), 'types' => ContentItem::TYPES, 'modules' => Tenant::ALL_MODULES]);
+        return response()->json(['data' => $items->map(fn ($i) => $this->present($i, true)), 'meta' => ['total' => $items->count()], 'types' => ContentItem::TYPES, 'modules' => Tenant::ALL_MODULES]);
     }
 
     public function store(Request $request)

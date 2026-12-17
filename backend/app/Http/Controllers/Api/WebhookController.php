@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Webhooks\Models\WebhookDelivery;
 use App\Domains\Webhooks\Models\WebhookEndpoint;
@@ -19,11 +20,16 @@ use Illuminate\Validation\ValidationException;
  */
 class WebhookController extends Controller
 {
+    use ListsRecords;
+
     public function index(Request $request)
     {
         $tenant = $this->tenant($request);
 
-        return response()->json(['data' => WebhookEndpoint::query()->where('tenant_id', $tenant->id)->latest('id')->get()->map(fn ($e) => $this->present($e)), 'events' => WebhookDispatcher::EVENTS]);
+        $q = WebhookEndpoint::query()->where('tenant_id', $tenant->id)->latest('id');
+        $this->applyListFilters($q, $request, ['status' => 'is_active', 'active' => true, 'search' => ['url']]);
+
+        return $this->listResponse($q, $request, fn ($e) => $this->present($e), ['events' => WebhookDispatcher::EVENTS]);
     }
 
     public function store(Request $request)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Payments\Models\CardFeeRule;
 use App\Domains\Payments\Services\CardFeeService;
@@ -16,6 +17,8 @@ use Illuminate\Http\Request;
  */
 class CardFeeRuleController extends Controller
 {
+    use ListsRecords;
+
     public const MODULES = [
         Booking::MODULE_FLIGHT, Booking::MODULE_HOTEL, Booking::MODULE_BUS, Booking::MODULE_CAB,
         Booking::MODULE_HOLIDAY, Booking::MODULE_INSURANCE, Booking::MODULE_VISA, Booking::MODULE_CRUISE, Booking::MODULE_ACTIVITY,
@@ -25,8 +28,10 @@ class CardFeeRuleController extends Controller
     {
         $this->guard($request);
 
-        return response()->json([
-            'data' => CardFeeRule::query()->orderByRaw('module IS NULL DESC')->orderBy('module')->orderByRaw('currency IS NULL DESC')->orderBy('currency')->get(),
+        $rules = CardFeeRule::query()->orderByRaw('module IS NULL DESC')->orderBy('module')->orderByRaw('currency IS NULL DESC')->orderBy('currency');
+        $this->applyListFilters($rules, $request, ['status' => 'is_active', 'active' => true, 'search' => ['module', 'currency', 'audience', 'payment_method', 'notes']]);
+
+        return $this->listResponse($rules, $request, null, [
             'options' => [
                 'modules' => self::MODULES,
                 'currencies' => app(CurrencyService::class)->enabled(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Auth\Models\ApiPartnerCredential;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\RefundTransaction;
@@ -42,6 +43,8 @@ use Illuminate\Validation\Rule;
  */
 class PartnerFinanceController extends Controller
 {
+    use ListsRecords;
+
     public const MANAGER_ROLES = [User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT];
 
     public function __construct(protected TenantService $tenants, protected SettingsService $settings)
@@ -190,8 +193,11 @@ class PartnerFinanceController extends Controller
 
         $rows = collect()->concat($pending)->concat($stuck)->concat($failed)->concat($refunding)->concat($refundOpen)->concat($cancelled)->values();
 
-        return response()->json([
-            'data' => $rows,
+        if ($request->filled('module')) {
+            $rows = $rows->where('module', (string) $request->query('module'))->values();
+        }
+
+        return $this->listCollection($rows, $request, ['date' => 'updated_at', 'status' => 'queue', 'search' => ['booking_code', 'account', 'supplier', 'module']], [
             'counts' => $rows->countBy('queue'),
             'meta' => ['note' => 'Pending payment = held, not paid yet. Awaiting ticket = paid but not ticketed after 30 minutes. Failed (paid) needs a manual issue or refund (Admin settings → Failed bookings).'],
         ]);
@@ -258,7 +264,7 @@ class PartnerFinanceController extends Controller
         return response()->json([
             'data' => $rows,
             'totals' => ['balance' => (string) $rows->sum(fn ($r) => (float) $r['balance']), 'accounts' => $rows->count(), 'low' => $rows->where('low', true)->count()],
-            'meta' => ['low_balance_below' => $low],
+            'meta' => ['low_balance_below' => $low, 'total' => $rows->count()],
         ]);
     }
 

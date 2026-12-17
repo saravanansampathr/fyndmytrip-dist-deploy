@@ -1,0 +1,51 @@
+/* fyndmytrip list kit: S.No, totals, page size, pager and filters on portal tables */
+table.lk-table { --lk-start: 0; }
+table.lk-table > tbody { counter-reset: lk-sno var(--lk-start); }
+table.lk-table > thead > tr:last-child::before {
+  content: 'S.No'; display: table-cell; vertical-align: bottom; white-space: nowrap;
+  padding: .5rem .75rem; font: inherit; font-weight: 600; color: inherit; text-align: left;
+  border-bottom: inherit;
+}
+table.lk-table > thead > tr:not(:last-child)::before { content: ''; display: table-cell; }
+table.lk-table > tbody > tr:not([data-lk-off])::before {
+  counter-increment: lk-sno; content: counter(lk-sno); display: table-cell; vertical-align: middle;
+  padding: .5rem .75rem; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .8125rem;
+}
+table.lk-table > tbody > tr:has(> td[colspan]:only-child)::before { content: ''; counter-increment: none; }
+table.lk-table > tfoot > tr::before { content: ''; display: table-cell; }
+table.lk-table tr[data-lk-off] { display: none !important; }
+/* Tables that already number their rows (#) keep their own column. */
+table.lk-table.lk-own-sno > thead > tr::before, table.lk-table.lk-own-sno > tbody > tr::before { content: none; display: none; }
+
+.lk-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; margin: 0 0 .75rem; font-size: .8125rem; color: #334155; }
+.lk-bar input, .lk-bar select {
+  height: 2.25rem; border: 1px solid #cbd5e1; border-radius: .5rem; padding: 0 .6rem; background: #fff; color: #0f172a; font-size: .8125rem;
+}
+.lk-bar input:focus, .lk-bar select:focus { outline: 2px solid #0ea5a4; outline-offset: 1px; border-color: transparent; }
+.lk-bar .lk-search { min-width: 14rem; flex: 0 1 18rem; }
+.lk-bar label { display: flex; flex-direction: column; gap: .2rem; }
+.lk-bar label > .lk-lbl { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; color: #64748b; font-weight: 600; }
+.lk-bar .lk-size { flex-direction: row; align-items: center; gap: .4rem; }
+.lk-bar .lk-size > .lk-lbl { text-transform: none; letter-spacing: 0; font-size: .8125rem; font-weight: 500; }
+.lk-bar .lk-custom { width: 5.5rem; }
+.lk-bar .lk-spacer { flex: 1 1 auto; }
+.lk-bar .lk-clear, .lk-foot button {
+  height: 2.25rem; padding: 0 .75rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; color: #1e293b; cursor: pointer; font-size: .8125rem;
+}
+.lk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-top: .75rem; font-size: .8125rem; color: #475569; }
+.lk-foot b { color: #0f172a; }
+.lk-foot .lk-muted, .lk-bar .lk-muted { color: #94a3b8; }
+.lk-foot .lk-sums { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.lk-foot .lk-pages { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.lk-foot .lk-pages button { height: 2rem; min-width: 2rem; padding: 0 .55rem; }
+.lk-foot .lk-pages button.lk-cur { background: #1e1c66; color: #fff; border-color: #1e1c66; }
+.lk-foot .lk-pages button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 640px) {
+  .lk-bar .lk-search { flex: 1 1 100%; min-width: 0; }
+  .lk-bar label { flex: 1 1 45%; }
+  .lk-bar .lk-spacer { display: none; }
+  .lk-foot { flex-direction: column; align-items: flex-start; }
+}
+@media print { .lk-bar, .lk-foot .lk-pages { display: none; } }
+/* Date boxes: plain text, whatever other layers do to labels. */
+.lk-bar input[type=date] { text-transform: none; min-width: 9.5rem; }

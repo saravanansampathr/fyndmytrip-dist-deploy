@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Exceptions\MaxHierarchyDepthExceededException;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 
 class TenantController extends Controller
 {
+    use ListsRecords;
+
     public function __construct(protected TenantService $tenantService) {}
 
     /**
@@ -31,8 +34,10 @@ class TenantController extends Controller
         // lift here — a plain query() is correct, unlike scoped models.
         $children = Tenant::query()
             ->where('parent_tenant_id', $parentId)
-            ->orderBy('name')
-            ->paginate($request->integer('per_page', 25));
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')));
+        $this->applyListFilters($children, $request, ['search' => ['name', 'legal_name', 'subdomain', 'custom_domain', 'support_email']]);
+        $children = $children->orderBy('name')
+            ->paginate($this->listPerPage($request));
 
         return TenantResource::collection($children);
     }

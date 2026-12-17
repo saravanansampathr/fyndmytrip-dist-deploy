@@ -107,7 +107,7 @@ async function ctaCovers(page) {
   const errors = [];
   for (const [dev, opts] of [['desktop', { viewport: { width: 1366, height: 860 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     const ctx = await browser.newContext(opts);
-    await ctx.route(/api-demo\.fyndmytrip\.in\/api\//, (r) => {
+    await ctx.route(/api(-demo)?\.fyndmytrip\.(in|com)\/api\//, (r) => {
       const p = new URL(r.request().url()).pathname.replace(/^\/api/, '');
       const body = STUB[p];
       return body ? r.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 404, json: { message: 'Not found' }, headers: { 'access-control-allow-origin': '*' } });
