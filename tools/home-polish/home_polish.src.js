@@ -45,22 +45,42 @@ function FmtHotelLive(){let[d,setD]=(0,x.useState)({top:[],newest:[],deals:[]});
   d.newest.length>0&&sec(`fhp-new-hotels`,`Newly added`,`Fresh stays on FyndMyTrip.`,fmtH(`div`,{className:`fhp-rail`},d.newest.map(h=>fmtH(FmtHotelCardMini,{key:`n`+h.id,h,tag:`New`})))))}
 
 // ---- footer: live destinations for search engines and people ------------------
-var FMT_INTL_ROUTES=[[`DEL`,`DXB`,`Delhi`,`Dubai`],[`BOM`,`DXB`,`Mumbai`,`Dubai`],[`MAA`,`SIN`,`Chennai`,`Singapore`],[`DEL`,`SIN`,`Delhi`,`Singapore`],[`DEL`,`BKK`,`Delhi`,`Bangkok`],[`BOM`,`LHR`,`Mumbai`,`London`],[`HYD`,`DXB`,`Hyderabad`,`Dubai`],[`BLR`,`DXB`,`Bengaluru`,`Dubai`]];
+// "Explore": up to 10 links in each column, every one to a page search engines
+// can index: holiday destinations in India and abroad (GET /packages/destinations,
+// linked to their /holidays/<place>-tour-packages page from the sitemap), visas
+// (live visa pages first, then popular visa countries), and the flight, bus and
+// hotel landing pages that the "Popular routes" block below does not list.
+var FMT_FOOT_MAX=10;
+function fmtFootSlug(t){return String(t||``).toLowerCase().normalize(`NFKD`).replace(/[̀-ͯ]/g,``).replace(/[^a-z0-9]+/g,`-`).replace(/^-|-$/g,``)}
 function fmtCountry(code){try{return new Intl.DisplayNames([`en`],{type:`region`}).of(String(code).toUpperCase())}catch(_){return code}}
-function FmtFooterLive(){let[d,setD]=(0,x.useState)({hol:[],visa:[]});
+var FMT_COUNTRY_NAMES=null;
+function fmtIsCountry(t){if(!FMT_COUNTRY_NAMES){FMT_COUNTRY_NAMES=new Set([`dubai`,`bali`,`phuket`,`bangkok`,`london`,`paris`,`europe`,`schengen`,`uae`,`usa`]);try{let dn=new Intl.DisplayNames([`en`],{type:`region`}),A=`ABCDEFGHIJKLMNOPQRSTUVWXYZ`;for(let a of A)for(let b of A){let n=dn.of(a+b);n&&n!==a+b&&FMT_COUNTRY_NAMES.add(n.toLowerCase())}}catch(_){}FMT_COUNTRY_NAMES.delete(`india`)}
+ return FMT_COUNTRY_NAMES.has(String(t).toLowerCase())}
+function FmtFooterLive(){let[d,setD]=(0,x.useState)({dest:[],visa:[],paths:null});
  (0,x.useEffect)(()=>{let live=!0;
-  K.get(`/packages`,{params:{per_page:100}}).then(r=>{let n={};(r.data?.data||[]).forEach(p=>{let c=p.destination_country;if(c)n[c]=(n[c]||0)+1});live&&setD(v=>({...v,hol:Object.entries(n).sort((a,b)=>b[1]-a[1]).slice(0,12)}))}).catch(()=>{});
-  K.get(`/visa`,{params:{per_page:100}}).then(r=>{let seen={},out=[];(r.data?.data||[]).forEach(v=>{if(v.destination_country&&!seen[v.destination_country]){seen[v.destination_country]=1;out.push([v.destination_country,v.destination_country_name||fmtCountry(v.destination_country)])}});live&&setD(x2=>({...x2,visa:out.slice(0,12)}))}).catch(()=>{});
+  K.get(`/packages/destinations`).then(r=>{live&&setD(v=>({...v,dest:r.data?.data||[]}))}).catch(()=>{});
+  K.get(`/seo/sitemap`).then(r=>{let set=new Set((r.data?.data?.urls||[]).map(u=>u.path));live&&setD(v=>({...v,paths:set}))}).catch(()=>{});
+  K.get(`/visa`,{params:{per_page:100}}).then(r=>{let seen={},out=[];(r.data?.data||[]).forEach(v=>{let c=String(v.destination_country||``).toUpperCase();if(c&&!seen[c]){seen[c]=1;out.push([c,v.destination_country_name||fmtCountry(c)])}});live&&setD(x2=>({...x2,visa:out}))}).catch(()=>{});
   return()=>{live=!1}},[]);
- let col=(title,items)=>items.length?fmtH(`details`,{className:`fhp-fcol`,open:!0},fmtH(`summary`,{},title),fmtH(`ul`,{},items)):null;
- let li=(k,to,label)=>fmtH(`li`,{key:k},fmtH(Mn,{to},label));
- return fmtH(`nav`,{className:`fhp-flive`,"aria-label":`Explore destinations`},
+ let has=p=>d.paths&&d.paths.has(p);
+ let holLink=t=>{let p=`/holidays/${fmtFootSlug(t)}-tour-packages`;return has(p)?p:`/packages?q=${encodeURIComponent(t)}`};
+ let seoHol=d.paths?[...d.paths].filter(p=>/^\/holidays\/[a-z0-9-]+-tour-packages$/.test(p)).map(p=>{let slug=p.slice(10,-14);return[slug,p,slug.split(`-`).map(w=>w[0].toUpperCase()+w.slice(1)).join(` `)]}):[];
+ let dest=k=>{let rows=d.dest.filter(r=>k===`intl`?r.scope===`international`:r.scope!==`international`).sort((a,b)=>(b.packages||0)-(a.packages||0)).map(r=>[r.key||r.title,holLink(r.title),`${r.title} tour packages`]);
+  seoHol.forEach(([slug,p,t])=>{if(rows.length<FMT_FOOT_MAX&&fmtIsCountry(t)===(k===`intl`)&&!rows.some(r=>r[1]===p||fmtFootSlug(r[2]).startsWith(slug+`-tour`)))rows.push([slug,p,`${t} tour packages`])});return rows.slice(0,FMT_FOOT_MAX)};
+ let visa=d.visa.map(([c,n])=>{let p=`/visa/${fmtFootSlug(n)}-visa`;return[c,has(p)?p:`/visa?q=${encodeURIComponent(n)}`,`${n} visa`]});
+ (typeof FMT_VISA_PLACES!==`undefined`?FMT_VISA_PLACES:[]).forEach(v=>{if(visa.length<FMT_FOOT_MAX&&!visa.some(r=>r[0]===v.cc))visa.push([v.cc,`/visa?q=${encodeURIComponent(v.name)}`,`${v.short.replace(/ \(.*/,``)} visa`])});
+ // Landing pages compiled into the bundle (tools/seo/seo_data.py); the first
+ // 10 flights, 6 buses and 6 hotels are already in "Popular routes".
+ let pages=Object.entries(FMT_SEO.pages||{}).filter(([,v])=>v.kind),kind=k=>pages.filter(([,v])=>v.kind===k);
+ let fl=kind(`flight`),intl=/ to (Dubai|Singapore|London|Bangkok|Abu Dhabi|Kuala Lumpur|Doha|Muscat|Colombo|Kathmandu|Male|Hong Kong|Tokyo|Paris|Frankfurt|New York|Toronto|Sydney) /;
+ let flIntl=fl.filter(([,v])=>intl.test(v.h1+` `)),flDom=fl.filter(([,v],i)=>!intl.test(v.h1+` `)&&i>=10);
+ let rows=a=>a.slice(0,FMT_FOOT_MAX).map(([p,v])=>[p,p,v.h1]);
+ let cols=[[`Holidays in India`,dest(`india`)],[`International holidays`,dest(`intl`)],[`Visa for`,visa.slice(0,FMT_FOOT_MAX)],
+  [`International flights`,rows(flIntl)],[`Domestic flights`,rows(flDom)],[`Bus routes`,rows(kind(`bus`).slice(6))],[`Hotels by city`,rows(kind(`hotel`).slice(6))]].filter(c=>c[1].length);
+ let li=([k,to,label])=>fmtH(`li`,{key:k},fmtH(Mn,{to},label));
+ return fmtH(`nav`,{className:`fhp-flive`,"aria-label":`Explore destinations`,"data-testid":`fhp-explore`},
   fmtH(`h2`,{},`Explore`),
-  fmtH(`div`,{className:`fhp-fgrid`},
-   col(`Holiday packages`,d.hol.map(([c,n])=>li(c,`/packages?destination_country=${c}`,`${fmtCountry(c)} holidays (${n})`))),
-   col(`Visa for`,d.visa.map(([c,name])=>li(c,`/visa?q=${encodeURIComponent(name)}`,`${name} visa`))),
-   col(`International flights`,FMT_INTL_ROUTES.map(([f,t,a,b])=>li(f+t,fmtFlightPath({from:f,to:t,fromLabel:a,toLabel:b}),`${a} to ${b} flights`))),
-   col(`Book online`,[[`/flights`,`Cheap flight tickets`],[`/hotels`,`Hotel booking`],[`/buses`,`Bus tickets`],[`/cabs`,`Outstation cabs`],[`/packages`,`Holiday packages`],[`/cruises`,`Cruise holidays`],[`/activities`,`Things to do`],[`/insurance`,`Travel insurance`],[`/visa`,`Visa services`]].map(([to,l])=>li(to,to,l)))))}
+  fmtH(`div`,{className:`fhp-fgrid`,style:{"--fhp-cols":cols.length}},cols.map(([title,items])=>fmtH(`details`,{key:title,className:`fhp-fcol`,open:!0},fmtH(`summary`,{},title),fmtH(`ul`,{},items.map(li))))))}
 
 // On a phone the footer columns fold; on wider screens they stay open.
 (function(){try{let q=0,f=()=>{q=0;let w=window.innerWidth<640;document.querySelectorAll(`.fhp-fcol`).forEach(d=>{if(!d.dataset.fhpTouched)d.open=!w})},soon=()=>{q||(q=requestAnimationFrame(f))};

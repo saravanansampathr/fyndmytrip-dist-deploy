@@ -106,6 +106,7 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
     check('visa: every card has a picture', vImg.n >= 3 && vImg.bad.length === 0, JSON.stringify(vImg));
     await vc.first().locator('.fsp-visa-more').click(); await page.waitForTimeout(300);
     const vd = await page.locator('[data-testid=fsp-visa-detail]').innerText().catch(() => '');
+    check('visa: not-an-embassy notice on the page, next to Apply and in details', await page.locator('[data-testid=fsp-visa-disclaimer]').count() >= 3 && /not an embassy/i.test(vd) && /cannot promise approval/i.test(vd), await page.locator('[data-testid=fsp-visa-disclaimer]').count());
     check('visa: details show timeline and documents checklist', /How your application moves/i.test(vd) && /Documents checklist/i.test(vd) && /Passport/.test(vd), vd.slice(0, 200));
     const body = await page.locator('main').innerText();
     check('visa: no money-back or guaranteed-visa promises', !/money[ -]?back|100\s*%|guaranteed|assured/i.test(body), (body.match(/.{0,40}(money[ -]?back|100\s*%|guaranteed|assured).{0,40}/i) || [''])[0]);

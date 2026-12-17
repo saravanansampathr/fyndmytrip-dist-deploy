@@ -11,6 +11,7 @@ FmtServiceTabs/FmtRecent from ota-ui):
 Every anchor is asserted, so a changed bundle fails loudly.
 """
 import hashlib
+import json
 import re
 import shutil
 import sys
@@ -36,6 +37,19 @@ def sub_between(s, start, end, new, label):
     return s[:i] + new + s[j + len(end):]
 
 
+def visa_places():
+    """Popular visa countries for the Visa page, with photo credits."""
+    sys.path.insert(0, str(HERE / 'visa'))
+    from places import PLACES
+    photos = json.loads((HERE / 'visa' / 'photos.json').read_text(encoding='utf-8'))
+    out = []
+    for cc, name, short, place, region in PLACES:
+        ph = photos.get(cc)
+        out.append({'cc': cc, 'name': name, 'short': short, 'place': place, 'region': region,
+                    'photo': bool(ph), 'credit': ph['credit'] if ph else None})
+    return out
+
+
 def main():
     assets = ROOT / 'assets'
     html_p = ROOT / 'index.html'
@@ -49,6 +63,7 @@ def main():
         assert need in s, f'{need} missing: run booking-ux and ota-ui first'
 
     src = (HERE / 'service_pages.src.js').read_text(encoding='utf-8').strip()
+    src = 'var FMT_VISA_PLACES=' + json.dumps(visa_places(), ensure_ascii=False, separators=(',', ':')) + ';\n' + src
     s = sub_once(s, 'function Use(){', src + '\nfunction Use(){')
 
     # 1. Booking stepper (flights, hotels, buses, cabs, ... checkout).
@@ -115,6 +130,12 @@ def main():
     (assets / css_name).write_text(css, encoding='utf-8')
     art = ROOT / 'img' / 'art'
     art.mkdir(parents=True, exist_ok=True)
+    # Popular visa photos (tools/service-pages/visa/make_visa_photos.py) and flags.
+    for sub, pat in (('img', '*.jpg'), ('flags', '*.svg')):
+        dst = ROOT / 'img' / ('visa' if sub == 'img' else 'flags')
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in (HERE / 'visa' / sub).glob(pat):
+            shutil.copy(f, dst / f.name)
     for f in (HERE / 'art').glob('*.svg'):
         shutil.copy(f, art / f.name)
     # City landmark drawings (tools/home-polish/make_landmarks.py) as lm-<city>.
