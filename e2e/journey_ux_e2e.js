@@ -44,6 +44,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     const all = st.offers, n = all.length;
     check(`${label}: search returned flights`, n > 2, n);
     check(`${label}: offers strip shows the active coupon codes`, await page.locator('[data-testid=fx-offers] .fx-offer').count() > 0);
+    check(`${label}: best code shown under flight prices`, await page.locator('[data-testid=fx-deal]').count() > 0);
     check(`${label}: quick filter chips`, await page.locator('[data-testid=fx-quick] .fx-chip').count() > 0);
     check(`${label}: count line shows all flights`, await shown(page) === n, await shown(page));
     if (label === 'phone') {
@@ -94,6 +95,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     if (label === 'phone') { await page.locator('.fx-itin-t').click(); await page.waitForTimeout(200); }
     check(`${label}: itinerary lists baggage and cancellation`, /Check-in baggage|No check-in baggage/.test(await page.locator('[data-testid=fx-itin]').innerText()) && /refundable/i.test(await page.locator('[data-testid=fx-itin]').innerText()));
     check(`${label}: "Good to know" notes`, await page.locator('[data-testid=fx-info]').isVisible());
+    check(`${label}: trip summary shows the best offer`, await page.locator('[data-testid=fx-best-offer]').count() === 1);
     check(`${label}: fare line shows travellers × fare`, /Fare incl\. taxes \(1 × ₹/.test(await page.locator('body').innerText()));
     await page.fill('#guest_name', 'Asha Rao').catch(() => {}); await page.fill('#contact_email', 'asha@example.com'); await page.fill('#contact_phone', '9876543210');
     await page.fill('#first-name-0', 'Asha'); await page.fill('#last-name-0', 'Rao');
@@ -113,6 +115,17 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     }
     check(`${label}: no sideways scroll on review`, await noSideScroll(page));
     await page.screenshot({ path: `${OUT}/journey-ux-review-${label}.png`, fullPage: true }).catch(() => {});
+    if (label === 'desktop') {
+      // Local demo gateway only (no real payment): confirmation shows "Complete your trip".
+      await btn(page, /^(Pay|Proceed to payment gateway)/).click(); await settle(page);
+      await btn(page, /UPI/).click(); await page.waitForTimeout(300);
+      await btn(page, /completed payment/).click(); await settle(page);
+      await page.getByText(/Booking confirmed/).first().waitFor({ timeout: 15000 }).catch(() => {});
+      const cross = page.locator('[data-testid=fx-cross]');
+      check('desktop: confirmation offers "Complete your trip"', await cross.count() === 1);
+      const href = await cross.locator('a').first().getAttribute('href').catch(() => '');
+      check('desktop: hotel link carries the destination city and dates', /\/hotels\?city=Mumbai&check_in=\d{4}-\d\d-\d\d&check_out=/.test(href || ''), href);
+    }
     check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }

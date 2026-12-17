@@ -93,6 +93,14 @@ def main():
     s = sub_once(s, '(0,U.jsxs)(`section`,{children:[(0,U.jsxs)(`div`,{className:`mb-4 flex items-center justify-between`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Featured holiday packages`})',
                  '!k.isLoading&&te.length===0?null:(0,U.jsxs)(`section`,{children:[(0,U.jsxs)(`div`,{className:`mb-4 flex items-center justify-between`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Featured holiday packages`})',
                  'home featured packages')
+    # 8. Deals: best code under each flight price, a teaser in the trip summary,
+    #    "Complete your trip" on the flight confirmation.
+    s = sub_once(s, '(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,children:`per adult`})]})})',
+                 '(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,children:`per adult`}),(0,U.jsx)(FxDealHint,{amount:e.gross_amount,module:`flight`})]})})', 'flight card deal')
+    s = sub_once(s, 'i,(0,U.jsx)(FmtSummaryTrust,{})]})}function S7(', 'i,!n?.coupon_code&&(0,U.jsx)(FxBestOffer,{amount:s,module:`flight`}),(0,U.jsx)(FmtSummaryTrust,{})]})}function S7(', 'trip summary best offer')
+    s = sub_once(s, '(0,U.jsx)(FmtNextSteps,{booking:l,service:`flight`}),', '(0,U.jsx)(FmtNextSteps,{booking:l,service:`flight`}),(0,U.jsx)(FmtFxCross,{legs:Ce,service:`flight`}),', 'flight cross-sell')
+    # 9. Hotel results: the offers strip above the list.
+    s = sub_once(s, 'fmtH(`div`,{className:`fhx-main`},', 'fmtH(`div`,{className:`fhx-main`},fmtH(FmtOfferStrip,{module:`hotel`}),', 'hotel offers strip')
     # 5. Nearby airports: the newer Delhi, Navi Mumbai and Goa airports.
     s = sub_once(s, '`Include nearby airports (e.g. BOM ⇄ PNQ, GOI ⇄ GOX)`', '`Include nearby airports (e.g. DEL ⇄ HDO / DXN, BOM ⇄ NMI / PNQ, GOI ⇄ GOX)`', 'nearby label')
     s = sub_once(s, '`Include airports close by (BOM ⇄ PNQ, GOI ⇄ GOX) to find cheaper options.`', '`Include airports close by (DEL ⇄ HDO, BOM ⇄ NMI, GOI ⇄ GOX) to find cheaper options.`', 'nearby card')

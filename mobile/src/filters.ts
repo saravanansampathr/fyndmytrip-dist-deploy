@@ -64,6 +64,7 @@ const COVER: Record<string, string> = { '25L': '₹25 lakh +', '10L': '₹10 –
 const nightsBucket = (o: any) => { const n = Number(o.duration_nights ?? o.nights) || 0; return n <= 3 ? '1-3' : n <= 5 ? '4-5' : n <= 7 ? '6-7' : '8+'; };
 const NIGHTS: Record<string, string> = { '1-3': 'Up to 3 nights', '4-5': '4 – 5 nights', '6-7': '6 – 7 nights', '8+': '8 nights +' };
 
+const layoverOf = (o: any) => (o.segments || []).reduce((a: number, s: any) => a + (Number(s.layover_minutes) || 0), 0);
 const refundToggle = (label = 'Refundable') => ({ id: 'refundable', label, icon: 'shield-check-outline', test: (o: any) => !!o.is_refundable });
 const durMax = (title = 'Journey time'): MaxGroup => ({ id: 'duration', title, kind: 'max', get: (o) => Number(o.duration_minutes) || 0, fmt: hrs, step: 15 });
 
@@ -84,6 +85,10 @@ export const GROUPS: Record<string, Group[]> = {
     { id: 'bag', title: 'Check-in baggage', kind: 'chips', get: bag, label: (v) => `${v} kg`, order: byNum },
     { id: 'fare', title: 'Fare type', kind: 'chips', get: (o) => o.fare_basis ? cap(o.fare_basis) : null },
     { id: 'via', title: 'Layover city', kind: 'list', get: (o) => (Number(o.stops) ? o.layover_city : null) },
+    { id: 'layover', title: 'Layover time', kind: 'max', get: layoverOf, fmt: hrs, step: 15 },
+    // Shown only when the search included nearby airports (more than one airport at an end).
+    { id: 'from', title: 'Departing airport', kind: 'list', get: (o) => o.segments?.[0]?.origin || null },
+    { id: 'to', title: 'Arriving airport', kind: 'list', get: (o) => { const s = o.segments || []; return s[s.length - 1]?.destination || null; } },
   ],
   hotel: [
     { id: 'popular', title: 'Popular filters', kind: 'toggles', items: [

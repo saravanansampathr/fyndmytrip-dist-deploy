@@ -179,3 +179,20 @@ function FmtBxQuick({offers:all,filters:f,onChange:set}){all=all||[];if(all.leng
   (f.refundableOnly||has(o=>o.is_refundable))&&[`Refundable`,f.refundableOnly,()=>set({...f,refundableOnly:!f.refundableOnly})]].filter(Boolean);
  if(!chips.length)return null;
  return fmtH(`div`,{className:`fx-quick`,"data-testid":`bx-quick`},fmtH(`div`,{className:`fx-chips`,role:`group`,"aria-label":`Quick filters`},chips.map(([l,on,fn])=>fmtH(`button`,{key:l,type:`button`,className:`fx-chip${on?` is-on`:``}`,"aria-pressed":on,onClick:fn},on?`✓ `:``,l))))}
+
+// ---- deals: best code per price, sidebar teaser, "complete your trip" ---------------------
+var fxCpP=null,fxCpList=null;
+function fxCoupons(){return fxCpP||=K.get(`/coupons/active`).then(r=>fxCpList=r.data?.data||[]).catch(()=>{fxCpP=null;return[]})}
+function fxBestDeal(list,m,amt){let best=null;for(let c of list||[]){if(c.applicable_modules?.length&&!c.applicable_modules.includes(m))continue;if(+c.min_booking_amount>amt)continue;let v=c.discount_type===`percentage`?Math.round(amt*(+c.value)/100):Math.min(+c.value,amt);if(v>0&&(!best||v>best.v))best={c,v}}return best}
+function useFxCoupons(){let[l,setL]=(0,x.useState)(fxCpList);(0,x.useEffect)(()=>{let live=!0;fxCpList||fxCoupons().then(v=>live&&setL(v));return()=>{live=!1}},[]);return l}
+function FxDealHint({amount,module:m}){let l=useFxCoupons(),d=fxBestDeal(l,m,+amount||0);return d?fmtH(`div`,{className:`fx-deal`,"data-testid":`fx-deal`},`₹${fxMoney(d.v)} off with `,fmtH(`b`,{},d.c.code)):null}
+function FxBestOffer({amount,module:m}){let l=useFxCoupons(),d=fxBestDeal(l,m,+amount||0);return d?fmtH(`div`,{className:`fx-best`,"data-testid":`fx-best-offer`},fmtH(`span`,{"aria-hidden":`true`},`🎁`),fmtH(`div`,{},fmtH(`b`,{},`Save ₹${fxMoney(d.v)} with ${d.c.code}`),fmtH(`small`,{},`Apply it on the review step.`))):null}
+function fxAddDays(d,n){let t=new Date(String(d).slice(0,10)+`T00:00:00`);if(isNaN(t))return``;t.setDate(t.getDate()+n);return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,`0`)}-${String(t.getDate()).padStart(2,`0`)}`}
+function FmtFxCross({legs,service:svc}){let[,force]=(0,x.useState)(0);(0,x.useEffect)(()=>{fxAirports||fxLoadAirports().then(()=>force(n=>n+1))},[]);
+ let last=(legs||[])[0]?.offer,segs=last?.segments||[],z=segs[segs.length-1]||{},code=z.destination,city=(fxCity(code)||``).replace(/\s*\(.*\)\s*$/,``),day=String(z.arrival_at||``).slice(0,10),intl=!!last?.is_international,
+ ret=(legs||[]).length>1?String((legs[legs.length-1].offer?.segments||[])[0]?.departure_at||``).slice(0,10):``,out=ret&&ret>day?ret:fxAddDays(day,2),
+ items=[city&&day&&[`🏨`,`Hotels in ${city}`,`Stays near the airport and city centre for your dates.`,`/hotels?`+new URLSearchParams({city,check_in:day,check_out:out,rooms:`1`,guests:`2`})],
+  [`🚕`,`Airport cab`,`Book a ride from the airport so it is waiting when you land.`,`/cabs`],
+  [`🛡️`,`Travel insurance`,`Cover for delays, lost baggage and medical needs.`,`/insurance`],
+  intl&&[`🛂`,`Visa`,`Check the visa you need and apply online.`,`/visa`]].filter(Boolean);
+ return fmtH(`div`,{className:`fx-cross`,"data-testid":`fx-cross`},fmtH(`h3`,{},`Complete your trip`),fmtH(`div`,{className:`fx-cross-g`},items.map(([ic,t,d,to])=>fmtH(Mn,{key:t,to,className:`fx-cross-i`},fmtH(`span`,{"aria-hidden":`true`},ic),fmtH(`div`,{},fmtH(`b`,{},t),fmtH(`small`,{},d)),fmtH(`i`,{"aria-hidden":`true`},`→`)))))}
