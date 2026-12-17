@@ -141,3 +141,7 @@
 .fx-cross-i b{display:block;font-size:14px;color:var(--ota-ink)}
 .fx-cross-i small{display:block;font-size:12px;color:var(--ota-text-3)}
 .fx-cross-i i{font-style:normal;color:var(--ota-primary-strong);font-weight:700}
+/* the confirmation hides the block right after "What happens next" (booking-ux); keep the
+   old block hidden and show "Complete your trip" last */
+.fmt-confirm>.fmt-hero+.fmt-next+.fx-cross{display:block;order:100}
+.fmt-confirm>.fmt-hero+.fmt-next+.fx-cross+div,.fmt-confirm>.fmt-hero+.fmt-next+.fx-cross+div+p{display:none}

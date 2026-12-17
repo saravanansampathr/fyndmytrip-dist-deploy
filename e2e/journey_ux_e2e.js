@@ -43,9 +43,9 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     await btn(page, /^Search flights$/).click(); await settle(page);
     const all = st.offers, n = all.length;
     check(`${label}: search returned flights`, n > 2, n);
-    check(`${label}: offers strip shows the active coupon codes`, await page.locator('[data-testid=fx-offers] .fx-offer').count() > 0);
-    check(`${label}: best code shown under flight prices`, await page.locator('[data-testid=fx-deal]').count() > 0);
-    check(`${label}: quick filter chips`, await page.locator('[data-testid=fx-quick] .fx-chip').count() > 0);
+    check(`${label}: offers strip shows the active coupon codes`, await page.locator('[data-testid=fx-offers] .fx-offer').first().isVisible());
+    check(`${label}: best code shown under flight prices`, await page.locator('[data-testid=fx-deal]').first().isVisible());
+    check(`${label}: quick filter chips`, await page.locator('[data-testid=fx-quick] .fx-chip').first().isVisible());
     check(`${label}: count line shows all flights`, await shown(page) === n, await shown(page));
     if (label === 'phone') {
       check('phone: filters hidden until the Filters button', !(await page.locator('[data-testid=fx-filters]').isVisible()));
@@ -91,11 +91,11 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     check(`${label}: no sideways scroll on results`, await noSideScroll(page));
     // Book the first flight, traveller page.
     await btn(page, /^Book$/).click(); await settle(page);
-    check(`${label}: checkout shows the full itinerary`, await page.locator('[data-testid=fx-itin]').count() === 1);
+    check(`${label}: checkout shows the full itinerary`, await page.locator('[data-testid=fx-itin]').isVisible());
     if (label === 'phone') { await page.locator('.fx-itin-t').click(); await page.waitForTimeout(200); }
     check(`${label}: itinerary lists baggage and cancellation`, /Check-in baggage|No check-in baggage/.test(await page.locator('[data-testid=fx-itin]').innerText()) && /refundable/i.test(await page.locator('[data-testid=fx-itin]').innerText()));
     check(`${label}: "Good to know" notes`, await page.locator('[data-testid=fx-info]').isVisible());
-    check(`${label}: trip summary shows the best offer`, await page.locator('[data-testid=fx-best-offer]').count() === 1);
+    check(`${label}: trip summary shows the best offer`, await page.locator('[data-testid=fx-best-offer]').isVisible());
     check(`${label}: fare line shows travellers × fare`, /Fare incl\. taxes \(1 × ₹/.test(await page.locator('body').innerText()));
     await page.fill('#guest_name', 'Asha Rao').catch(() => {}); await page.fill('#contact_email', 'asha@example.com'); await page.fill('#contact_phone', '9876543210');
     await page.fill('#first-name-0', 'Asha'); await page.fill('#last-name-0', 'Rao');
@@ -122,7 +122,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
       await btn(page, /completed payment/).click(); await settle(page);
       await page.getByText(/Booking confirmed/).first().waitFor({ timeout: 15000 }).catch(() => {});
       const cross = page.locator('[data-testid=fx-cross]');
-      check('desktop: confirmation offers "Complete your trip"', await cross.count() === 1);
+      check('desktop: confirmation offers "Complete your trip"', await cross.count() === 1 && await cross.isVisible());
       const href = await cross.locator('a').first().getAttribute('href').catch(() => '');
       check('desktop: hotel link carries the destination city and dates', /\/hotels\?city=Mumbai&check_in=\d{4}-\d\d-\d\d&check_out=/.test(href || ''), href);
     }
