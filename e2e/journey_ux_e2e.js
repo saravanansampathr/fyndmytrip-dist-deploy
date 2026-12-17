@@ -116,6 +116,23 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }
+  // Round trip: the return leg gets its own filters (from the other city) and they start clear.
+  {
+    const { ctx, page, st } = await session(browser, DESK);
+    await page.goto(FE + '/flights'); await settle(page);
+    await page.locator('[data-testid=add-return]').click(); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await page.waitForTimeout(200);
+    await btn(page, /^Search flights$/).click(); await settle(page);
+    const F = page.locator('[data-testid=fx-filters]');
+    await F.locator('[data-testid=fx-stop-0]').click(); await page.waitForTimeout(300);
+    await btn(page, /^Book$|^Select$/).click(); await settle(page);
+    const t = await page.locator('body').innerText();
+    check('round trip: return leg shown after the onward flight', /Leg 2 of 2/.test(t), t.slice(0, 300));
+    check('round trip: return leg filters start clear', !(await F.locator('.fx-badge').count()));
+    check('round trip: return leg filters depart from the return city', /Departure from Mumbai/.test(await F.innerText()), (await F.innerText()).slice(0, 200));
+    check('round trip: no JS errors', st.errors.length === 0, st.errors.join(' | '));
+    await ctx.close();
+  }
   // Buses: sort tabs and quick filters.
   {
     const { ctx, page, st } = await session(browser, DESK);

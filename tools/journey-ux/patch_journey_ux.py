@@ -89,6 +89,10 @@ def main():
     s = sub_once(s, '(0,U.jsx)(FmtBusLegs,{leg:fmtLeg,onLeg:fmtOnLeg,busy:T.isPending}),',
                  '(0,U.jsx)(FmtBusLegs,{leg:fmtLeg,onLeg:fmtOnLeg,busy:T.isPending}),(0,U.jsx)(FmtOfferStrip,{module:`bus`}),(0,U.jsx)(FmtSortTabs,{value:u,onChange:d,offers:A}),(0,U.jsx)(FmtBxQuick,{offers:c.offers,filters:f,onChange:p}),',
                  'bus results quick filters')
+    # 7. Home: no empty "Featured holiday packages" block when there are none.
+    s = sub_once(s, '(0,U.jsxs)(`section`,{children:[(0,U.jsxs)(`div`,{className:`mb-4 flex items-center justify-between`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Featured holiday packages`})',
+                 '!k.isLoading&&te.length===0?null:(0,U.jsxs)(`section`,{children:[(0,U.jsxs)(`div`,{className:`mb-4 flex items-center justify-between`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Featured holiday packages`})',
+                 'home featured packages')
     # 5. Nearby airports: the newer Delhi, Navi Mumbai and Goa airports.
     s = sub_once(s, '`Include nearby airports (e.g. BOM ⇄ PNQ, GOI ⇄ GOX)`', '`Include nearby airports (e.g. DEL ⇄ HDO / DXN, BOM ⇄ NMI / PNQ, GOI ⇄ GOX)`', 'nearby label')
     s = sub_once(s, '`Include airports close by (BOM ⇄ PNQ, GOI ⇄ GOX) to find cheaper options.`', '`Include airports close by (DEL ⇄ HDO, BOM ⇄ NMI, GOI ⇄ GOX) to find cheaper options.`', 'nearby card')
