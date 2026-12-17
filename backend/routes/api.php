@@ -79,28 +79,28 @@ Route::get('/health', function () {
 // booking for the next half hour. See App\Support\Security\BotGuard.
 Route::get('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'config']);
 // What the QR code on a staff / agent ID card opens (StaffCardController::verify).
-Route::get('/staff-cards/verify/{token}', [\App\Http\Controllers\Api\StaffCardController::class, 'verify'])->middleware('throttle:30,1');
+Route::get('/staff-cards/verify/{token}', [\App\Http\Controllers\Api\StaffCardController::class, 'verify'])->middleware('throttle:30,1,get-staff-cards-verify-token');
 Route::get('/bot-check/widget', [\App\Http\Controllers\Api\BotCheckController::class, 'widget']);
-Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'pass'])->middleware('throttle:20,1');
+Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 'pass'])->middleware('throttle:20,1,post-bot-check');
 
 // Search-engine data for the public website (titles, descriptions, structured
 // data, sitemap). The site comes from the host name, never from the signed-in
 // account; the website's seo.php calls these server to server and caches them.
-Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1');
-Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1');
+Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1,get-seo-page');
+Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1,get-seo-sitemap');
 
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 
 Route::middleware('tenant')->group(function () {
-    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('auth.register')->middleware('captcha');
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');
     // Website pages edited in Admin settings → Pages (privacy, terms...).
     Route::get('/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'show']);
     Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login')->middleware(['throttle:login', 'captcha']);
-    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1')->name('auth.forgot-password')->middleware('captcha');
-    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware(['throttle:10,1', 'captcha'])->name('auth.reset-password');
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1,post-auth-forgot-password')->name('auth.forgot-password')->middleware('captcha');
+    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware(['throttle:10,1,post-auth-reset-password', 'captcha'])->name('auth.reset-password');
     // Login with OTP: a one-time code by email / SMS instead of the password.
-    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1', 'captcha'])->name('auth.otp.request');
+    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1,post-auth-otp-request', 'captcha'])->name('auth.otp.request');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware(['throttle:login', 'captcha'])->name('auth.otp.verify');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
@@ -183,8 +183,8 @@ Route::middleware('tenant')->group(function () {
     // its uploader (account or one-time X-Passport-Token) and staff. See
     // PassportScanController.
     Route::post('/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'store'])->middleware(['throttle:public-write', 'captcha']);
-    Route::get('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1');
-    Route::get('/passport-scans/{uuid}/file', [\App\Http\Controllers\Api\PassportScanController::class, 'file'])->whereUuid('uuid')->middleware('throttle:60,1');
+    Route::get('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1,get-passport-scans-uuid');
+    Route::get('/passport-scans/{uuid}/file', [\App\Http\Controllers\Api\PassportScanController::class, 'file'])->whereUuid('uuid')->middleware('throttle:60,1,get-passport-scans-uuid-file');
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
@@ -200,10 +200,10 @@ Route::middleware('tenant')->group(function () {
     // NewsletterController::subscribe()'s docblock.
     Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware(['throttle:public-write', 'captcha']);
     // One-click unsubscribe from offer / reminder emails (signed link in the email footer).
-    Route::get('/email/unsubscribe', [\App\Http\Controllers\Api\EmailPreferencesController::class, 'unsubscribe'])->name('email.unsubscribe')->middleware(['signed', 'throttle:30,1']);
+    Route::get('/email/unsubscribe', [\App\Http\Controllers\Api\EmailPreferencesController::class, 'unsubscribe'])->name('email.unsubscribe')->middleware(['signed', 'throttle:30,1,get-email-unsubscribe']);
     // Customer journeys: the tracked button in every journey email, and the open pixel.
-    Route::get('/e/c/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'click'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('engagement.click');
-    Route::get('/e/o/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'open'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:120,1');
+    Route::get('/e/c/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'click'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1,get-e-c-token')->name('engagement.click');
+    Route::get('/e/o/{token}', [\App\Http\Controllers\Api\EngagementController::class, 'open'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:120,1,get-e-o-token');
 
     // Storefront floating chat widget's optional "smart reply" upgrade —
     // see AssistantController's docblock. Throttled separately from the
@@ -211,26 +211,26 @@ Route::middleware('tenant')->group(function () {
     // slice of the configured Gemini key's free quota; status() is cheap
     // and unthrottled so the widget can check it on every page load.
     Route::get('/assistant/status', [AssistantController::class, 'status']);
-    Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware(['throttle:20,1', 'captcha']);
+    Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware(['throttle:20,1,post-assistant-chat', 'captcha']);
 
     // Storefront footer's app badges + certification logos — see
     // PlatformSettingsController::publicSettings()'s docblock for why this
     // is a separate no-auth route rather than relaxing /platform-settings.
     Route::get('/platform-settings/public', [PlatformSettingsController::class, 'publicSettings']);
     // Quotation link a travel agent shares with a client (no sign-in).
-    Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1');
-    Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1');
+    Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1,get-public-quotes-token');
+    Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1,get-public-quotes-token-pdf');
     Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware(['throttle:public-write', 'captcha']);
     // Verified traveller reviews (approved only) for a package, hotel, airline or bus operator.
-    Route::get('/public/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'publicIndex'])->middleware('throttle:60,1');
-    Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware(['throttle:10,1', 'captcha']);
+    Route::get('/public/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'publicIndex'])->middleware('throttle:60,1,get-public-reviews');
+    Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware(['throttle:10,1,post-public-reviews-id-helpful', 'captcha']);
 
     // The resolved tenant's own name/logo/theme for every pre-login or
     // guest page — StorefrontHeader and the Login/Register/Forgot-/Reset-
     // Password screens — see WhiteLabelController::current()'s docblock.
     Route::get('/whitelabel/current', [WhiteLabelController::class, 'current']);
     // The GitHub build of a partner app reads its branding here (X-Build-Token = MOBILE_BUILD_TOKEN).
-    Route::get('/mobile-build/{key}', [\App\Http\Controllers\Api\MobileAppController::class, 'ciBuildConfig'])->where('key', '[A-Za-z0-9-]{2,64}')->middleware('throttle:30,1');
+    Route::get('/mobile-build/{key}', [\App\Http\Controllers\Api\MobileAppController::class, 'ciBuildConfig'])->where('key', '[A-Za-z0-9-]{2,64}')->middleware('throttle:30,1,get-mobile-build-key');
     // Which services and inventories this account (signed-in user's
     // account, else the site being visited) can sell. Used by the partner
     // portal, storefronts and the mobile app to hide what is switched off.
@@ -240,7 +240,7 @@ Route::middleware('tenant')->group(function () {
     Route::get('/content', [\App\Http\Controllers\Api\ContentController::class, 'index']);
     Route::get('/fare-alerts/stop/{token}', [\App\Http\Controllers\Api\FareAlertController::class, 'stop'])->where('token', '[A-Za-z0-9]{40}');
     Route::get('/media/{id}/{name?}', [\App\Http\Controllers\Api\ContentController::class, 'media'])->whereNumber('id');
-    Route::post('/agent-signup', [\App\Http\Controllers\Api\AgentApplicationController::class, 'store'])->middleware('throttle:5,1')->middleware('captcha');
+    Route::post('/agent-signup', [\App\Http\Controllers\Api\AgentApplicationController::class, 'store'])->middleware('throttle:5,1,post-agent-signup')->middleware('captcha');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
@@ -254,11 +254,11 @@ Route::middleware('tenant')->group(function () {
         Route::get('/staff-cards', [\App\Http\Controllers\Api\StaffCardController::class, 'index']);
         Route::get('/staff-cards/render', [\App\Http\Controllers\Api\StaffCardController::class, 'render']);
         Route::put('/staff-cards/{user}', [\App\Http\Controllers\Api\StaffCardController::class, 'update'])->whereNumber('user');
-        Route::post('/staff-cards/{user}/photo', [\App\Http\Controllers\Api\StaffCardController::class, 'photo'])->whereNumber('user')->middleware('throttle:30,1');
+        Route::post('/staff-cards/{user}/photo', [\App\Http\Controllers\Api\StaffCardController::class, 'photo'])->whereNumber('user')->middleware('throttle:30,1,post-staff-cards-user-photo');
         Route::delete('/staff-cards/{user}/photo', [\App\Http\Controllers\Api\StaffCardController::class, 'removePhoto'])->whereNumber('user');
         Route::post('/staff-cards/{user}/{action}', [\App\Http\Controllers\Api\StaffCardController::class, 'action'])->whereNumber('user')->whereIn('action', ['revoke', 'reinstate', 'new-qr']);
-        Route::get('/privacy/export', [\App\Http\Controllers\Api\PrivacyController::class, 'export'])->middleware('throttle:5,1');
-        Route::post('/privacy/delete-account', [\App\Http\Controllers\Api\PrivacyController::class, 'destroy'])->middleware('throttle:5,1');
+        Route::get('/privacy/export', [\App\Http\Controllers\Api\PrivacyController::class, 'export'])->middleware('throttle:5,1,get-privacy-export');
+        Route::post('/privacy/delete-account', [\App\Http\Controllers\Api\PrivacyController::class, 'destroy'])->middleware('throttle:5,1,post-privacy-delete-account');
 
         // Two-factor login for the signed-in user.
         Route::get('/auth/two-factor', [\App\Http\Controllers\Api\TwoFactorController::class, 'show']);
@@ -279,7 +279,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/notification-templates', [\App\Http\Controllers\Api\AdminSettingsController::class, 'templates']);
         Route::put('/admin/notification-templates', [\App\Http\Controllers\Api\AdminSettingsController::class, 'saveTemplate']);
         Route::delete('/admin/notification-templates/{event}/{channel}', [\App\Http\Controllers\Api\AdminSettingsController::class, 'resetTemplate']);
-        Route::post('/admin/notification-templates/test', [\App\Http\Controllers\Api\AdminSettingsController::class, 'testTemplate'])->middleware('throttle:10,1');
+        Route::post('/admin/notification-templates/test', [\App\Http\Controllers\Api\AdminSettingsController::class, 'testTemplate'])->middleware('throttle:10,1,post-admin-notification-templates-test');
         Route::get('/admin/notification-logs', [\App\Http\Controllers\Api\AdminSettingsController::class, 'logs']);
         Route::get('/admin/gst-register', [\App\Http\Controllers\Api\AdminSettingsController::class, 'invoiceRegister']);
         Route::get('/admin/system-status', [\App\Http\Controllers\Api\AdminSettingsController::class, 'systemStatus']);
@@ -290,24 +290,24 @@ Route::middleware('tenant')->group(function () {
         // Customer journeys: sign-up emails, quiet-account follow-ups, announcements, results.
         Route::get('/engagement', [\App\Http\Controllers\Api\EngagementController::class, 'show']);
         Route::put('/engagement', [\App\Http\Controllers\Api\EngagementController::class, 'update']);
-        Route::post('/engagement/test', [\App\Http\Controllers\Api\EngagementController::class, 'test'])->middleware('throttle:10,1');
-        Route::get('/engagement/audience', [\App\Http\Controllers\Api\EngagementController::class, 'audience'])->middleware('throttle:60,1');
-        Route::post('/engagement/run-now', [\App\Http\Controllers\Api\EngagementController::class, 'runNow'])->middleware('throttle:5,1');
+        Route::post('/engagement/test', [\App\Http\Controllers\Api\EngagementController::class, 'test'])->middleware('throttle:10,1,post-engagement-test');
+        Route::get('/engagement/audience', [\App\Http\Controllers\Api\EngagementController::class, 'audience'])->middleware('throttle:60,1,get-engagement-audience');
+        Route::post('/engagement/run-now', [\App\Http\Controllers\Api\EngagementController::class, 'runNow'])->middleware('throttle:5,1,post-engagement-run-now');
         Route::post('/engagement/announcements', [\App\Http\Controllers\Api\EngagementController::class, 'storeAnnouncement']);
         Route::put('/engagement/announcements/{id}', [\App\Http\Controllers\Api\EngagementController::class, 'updateAnnouncement'])->whereNumber('id');
         Route::delete('/engagement/announcements/{id}', [\App\Http\Controllers\Api\EngagementController::class, 'destroyAnnouncement'])->whereNumber('id');
-        Route::post('/engagement/announcements/{id}/send', [\App\Http\Controllers\Api\EngagementController::class, 'sendAnnouncement'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::post('/engagement/announcements/{id}/send', [\App\Http\Controllers\Api\EngagementController::class, 'sendAnnouncement'])->whereNumber('id')->middleware('throttle:10,1,post-engagement-announcements-id-send');
         // Instant agent accounts: business verification documents.
         Route::get('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'verification']);
-        Route::post('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'uploadVerification'])->middleware('throttle:10,1');
+        Route::post('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'uploadVerification'])->middleware('throttle:10,1,post-agent-verification');
         // AI & automation: insights, auto-ticketing, workflow rules, Ask your data, own AI key.
         Route::get('/admin/ai/overview', [\App\Http\Controllers\Api\AiAutomationController::class, 'overview']);
         Route::put('/admin/ai/settings', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateSettings']);
         Route::put('/admin/ai/provider', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateProvider']);
-        Route::post('/admin/ai/provider/test', [\App\Http\Controllers\Api\AiAutomationController::class, 'testProvider'])->middleware('throttle:10,1');
-        Route::post('/admin/ai/ask', [\App\Http\Controllers\Api\AiAutomationController::class, 'ask'])->middleware('throttle:30,1');
+        Route::post('/admin/ai/provider/test', [\App\Http\Controllers\Api\AiAutomationController::class, 'testProvider'])->middleware('throttle:10,1,post-admin-ai-provider-test');
+        Route::post('/admin/ai/ask', [\App\Http\Controllers\Api\AiAutomationController::class, 'ask'])->middleware('throttle:30,1,post-admin-ai-ask');
         Route::get('/admin/ai/briefing', [\App\Http\Controllers\Api\AiAutomationController::class, 'briefing']);
-        Route::post('/admin/ai/run-now', [\App\Http\Controllers\Api\AiAutomationController::class, 'runNow'])->middleware('throttle:10,1');
+        Route::post('/admin/ai/run-now', [\App\Http\Controllers\Api\AiAutomationController::class, 'runNow'])->middleware('throttle:10,1,post-admin-ai-run-now');
         Route::get('/admin/ai/rules', [\App\Http\Controllers\Api\AiAutomationController::class, 'rules']);
         Route::post('/admin/ai/rules', [\App\Http\Controllers\Api\AiAutomationController::class, 'storeRule']);
         Route::put('/admin/ai/rules/{rule}', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateRule'])->whereNumber('rule');
@@ -332,17 +332,17 @@ Route::middleware('tenant')->group(function () {
         Route::put('/tenants/{tenant}/users/{user}/rights', [TenantUserController::class, 'rights']);
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
-        Route::post('/loyalty/redeem', [\App\Http\Controllers\Api\LoyaltyController::class, 'redeem'])->middleware('throttle:10,1');
+        Route::post('/loyalty/redeem', [\App\Http\Controllers\Api\LoyaltyController::class, 'redeem'])->middleware('throttle:10,1,post-loyalty-redeem');
         Route::get('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'bookingOptions'])->whereNumber('booking');
-        Route::put('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'applyToBooking'])->whereNumber('booking')->middleware(['throttle:30,1', 'booking.lock']);
+        Route::put('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'applyToBooking'])->whereNumber('booking')->middleware(['throttle:30,1,put-loyalty-bookings-booking', 'booking.lock']);
         Route::delete('/loyalty/bookings/{booking}', [\App\Http\Controllers\Api\LoyaltyController::class, 'applyToBooking'])->whereNumber('booking')->middleware('booking.lock');
         Route::get('/loyalty/programme', [\App\Http\Controllers\Api\LoyaltyController::class, 'programme']);
         Route::put('/loyalty/programme', [\App\Http\Controllers\Api\LoyaltyController::class, 'updateProgramme']);
         Route::get('/admin/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminOverview']);
         Route::get('/admin/loyalty/customers', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminCustomers']);
-        Route::post('/admin/loyalty/adjust', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminAdjust'])->middleware('throttle:60,1');
+        Route::post('/admin/loyalty/adjust', [\App\Http\Controllers\Api\LoyaltyController::class, 'adminAdjust'])->middleware('throttle:60,1,post-admin-loyalty-adjust');
         Route::get('/fare-alerts', [\App\Http\Controllers\Api\FareAlertController::class, 'index']);
-        Route::post('/fare-alerts', [\App\Http\Controllers\Api\FareAlertController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/fare-alerts', [\App\Http\Controllers\Api\FareAlertController::class, 'store'])->middleware('throttle:20,1,post-fare-alerts');
         Route::delete('/fare-alerts/{id}', [\App\Http\Controllers\Api\FareAlertController::class, 'destroy'])->whereNumber('id');
         Route::get('/marketing-tags', [\App\Http\Controllers\Api\MarketingTagsController::class, 'show']);
         Route::put('/marketing-tags', [\App\Http\Controllers\Api\MarketingTagsController::class, 'update']);
@@ -351,21 +351,21 @@ Route::middleware('tenant')->group(function () {
         Route::put('/corporate/companies/{tenant}', [\App\Http\Controllers\Api\CorporateController::class, 'updateSettings']);
         Route::get('/corporate/companies/{tenant}/statement', [\App\Http\Controllers\Api\CorporateController::class, 'statement']);
         Route::get('/corporate/trip-requests', [\App\Http\Controllers\Api\CorporateController::class, 'index']);
-        Route::post('/corporate/trip-requests', [\App\Http\Controllers\Api\CorporateController::class, 'store'])->middleware('throttle:30,1');
+        Route::post('/corporate/trip-requests', [\App\Http\Controllers\Api\CorporateController::class, 'store'])->middleware('throttle:30,1,post-corporate-trip-requests');
         Route::post('/corporate/trip-requests/{tripRequest}/{decision}', [\App\Http\Controllers\Api\CorporateController::class, 'decide'])->whereIn('decision', ['approve', 'reject']);
         Route::post('/corporate/trip-requests/{tripRequest}/link', [\App\Http\Controllers\Api\CorporateController::class, 'link']);
         // Fraud checks and offline / imported bookings.
         Route::get('/admin/fraud-flags', [\App\Http\Controllers\Api\FraudController::class, 'index']);
         Route::put('/admin/fraud-flags/{flag}', [\App\Http\Controllers\Api\FraudController::class, 'update']);
-        Route::post('/offline-bookings', [\App\Http\Controllers\Api\OfflineBookingController::class, 'store'])->middleware('throttle:60,1');
-        Route::post('/offline-bookings/import', [\App\Http\Controllers\Api\OfflineBookingController::class, 'import'])->middleware('throttle:10,1');
+        Route::post('/offline-bookings', [\App\Http\Controllers\Api\OfflineBookingController::class, 'store'])->middleware('throttle:60,1,post-offline-bookings');
+        Route::post('/offline-bookings/import', [\App\Http\Controllers\Api\OfflineBookingController::class, 'import'])->middleware('throttle:10,1,post-offline-bookings-import');
         Route::get('/offline-bookings/template', [\App\Http\Controllers\Api\OfflineBookingController::class, 'template']);
         // Content (banners, offers, FAQ, SEO) and agent applications.
         Route::get('/admin/content', [\App\Http\Controllers\Api\ContentController::class, 'adminIndex']);
         Route::post('/admin/content', [\App\Http\Controllers\Api\ContentController::class, 'store']);
         Route::put('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'update']);
         Route::delete('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'destroy']);
-        Route::post('/admin/media', [\App\Http\Controllers\Api\ContentController::class, 'upload'])->middleware('throttle:30,1');
+        Route::post('/admin/media', [\App\Http\Controllers\Api\ContentController::class, 'upload'])->middleware('throttle:30,1,post-admin-media');
         Route::get('/admin/agent-applications', [\App\Http\Controllers\Api\AgentApplicationController::class, 'index']);
         Route::get('/admin/agent-applications/{id}', [\App\Http\Controllers\Api\AgentApplicationController::class, 'show'])->whereNumber('id');
         Route::post('/admin/agent-applications/{id}/approve', [\App\Http\Controllers\Api\AgentApplicationController::class, 'approve'])->whereNumber('id');
@@ -376,9 +376,9 @@ Route::middleware('tenant')->group(function () {
         Route::post('/webhooks', [\App\Http\Controllers\Api\WebhookController::class, 'store']);
         Route::put('/webhooks/{webhook}', [\App\Http\Controllers\Api\WebhookController::class, 'update']);
         Route::delete('/webhooks/{webhook}', [\App\Http\Controllers\Api\WebhookController::class, 'destroy']);
-        Route::post('/webhooks/{webhook}/test', [\App\Http\Controllers\Api\WebhookController::class, 'test'])->middleware('throttle:10,1');
+        Route::post('/webhooks/{webhook}/test', [\App\Http\Controllers\Api\WebhookController::class, 'test'])->middleware('throttle:10,1,post-webhooks-webhook-test');
         Route::get('/webhooks/{webhook}/deliveries', [\App\Http\Controllers\Api\WebhookController::class, 'deliveries']);
-        Route::post('/webhook-deliveries/{delivery}/retry', [\App\Http\Controllers\Api\WebhookController::class, 'retry'])->middleware('throttle:20,1');
+        Route::post('/webhook-deliveries/{delivery}/retry', [\App\Http\Controllers\Api\WebhookController::class, 'retry'])->middleware('throttle:20,1,post-webhook-deliveries-delivery-retry');
         // Business reports (CSV with ?format=csv).
         Route::get('/business-reports/profit', [\App\Http\Controllers\Api\BusinessReportsController::class, 'profit']);
         Route::get('/business-reports/sales', [\App\Http\Controllers\Api\BusinessReportsController::class, 'sales']);
@@ -406,9 +406,9 @@ Route::middleware('tenant')->group(function () {
         // White-label partner apps (Play Store / App Store), see MobileAppController.
         Route::get('/tenants/{tenant}/mobile-app', [\App\Http\Controllers\Api\MobileAppController::class, 'show']);
         Route::put('/tenants/{tenant}/mobile-app', [\App\Http\Controllers\Api\MobileAppController::class, 'update']);
-        Route::post('/tenants/{tenant}/mobile-app/assets', [\App\Http\Controllers\Api\MobileAppController::class, 'upload'])->middleware('throttle:30,1');
+        Route::post('/tenants/{tenant}/mobile-app/assets', [\App\Http\Controllers\Api\MobileAppController::class, 'upload'])->middleware('throttle:30,1,post-tenants-tenant-mobile-app-assets');
         Route::delete('/tenants/{tenant}/mobile-app/screenshots/{media}', [\App\Http\Controllers\Api\MobileAppController::class, 'removeScreenshot'])->whereNumber('media');
-        Route::post('/tenants/{tenant}/mobile-app/submit', [\App\Http\Controllers\Api\MobileAppController::class, 'submit'])->middleware('throttle:10,1');
+        Route::post('/tenants/{tenant}/mobile-app/submit', [\App\Http\Controllers\Api\MobileAppController::class, 'submit'])->middleware('throttle:10,1,post-tenants-tenant-mobile-app-submit');
         Route::get('/tenants/{tenant}/mobile-app/build-config', [\App\Http\Controllers\Api\MobileAppController::class, 'buildConfig']);
         Route::get('/admin/mobile-apps', [\App\Http\Controllers\Api\MobileAppController::class, 'index']);
 
@@ -426,7 +426,7 @@ Route::middleware('tenant')->group(function () {
         // Analytics & operations hub: analytics, global search (Ctrl+K) and
         // the group desk (every group request, all services).
         Route::get('/analytics/overview', [\App\Http\Controllers\Api\AnalyticsController::class, 'overview']);
-        Route::get('/admin/search', \App\Http\Controllers\Api\GlobalSearchController::class)->middleware('throttle:60,1');
+        Route::get('/admin/search', \App\Http\Controllers\Api\GlobalSearchController::class)->middleware('throttle:60,1,get-admin-search');
         Route::get('/group-desk', [\App\Http\Controllers\Api\GroupDeskController::class, 'desk']);
 
         Route::get('/reports/summary', [ReportsController::class, 'summary']);
@@ -524,28 +524,28 @@ Route::middleware('tenant')->group(function () {
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
         Route::get('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'index']);
-        Route::post('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'store'])->middleware('throttle:60,1');
+        Route::post('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'store'])->middleware('throttle:60,1,post-quotes');
         Route::get('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'show'])->whereNumber('id');
         Route::put('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'update'])->whereNumber('id');
         Route::delete('/quotes/{id}', [\App\Http\Controllers\Api\QuoteController::class, 'destroy'])->whereNumber('id');
         Route::post('/quotes/{id}/duplicate', [\App\Http\Controllers\Api\QuoteController::class, 'duplicate'])->whereNumber('id');
-        Route::post('/quotes/{id}/send', [\App\Http\Controllers\Api\QuoteController::class, 'send'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('/quotes/{id}/send', [\App\Http\Controllers\Api\QuoteController::class, 'send'])->whereNumber('id')->middleware('throttle:30,1,post-quotes-id-send');
         Route::get('/quotes/{id}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'pdf'])->whereNumber('id');
         Route::get('/my-bookings/{booking}/manage', [\App\Http\Controllers\Api\ManageTripController::class, 'show'])->whereNumber('booking');
-        Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1');
+        Route::post('/my-bookings/{booking}/change-requests', [\App\Http\Controllers\Api\ManageTripController::class, 'requestChange'])->whereNumber('booking')->middleware('throttle:20,1,post-my-bookings-booking-change-requests');
         // Saved travellers (co-travellers) for one-tap checkout.
         Route::get('/admin/passport-scans', [\App\Http\Controllers\Api\PassportScanController::class, 'index']);
         Route::get('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'index']);
-        Route::post('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'store'])->middleware('throttle:60,1');
+        Route::post('/my/travellers', [\App\Http\Controllers\Api\SavedTravellerController::class, 'store'])->middleware('throttle:60,1,post-my-travellers');
         Route::put('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'update'])->whereNumber('id');
         Route::post('/my/travellers/{id}/used', [\App\Http\Controllers\Api\SavedTravellerController::class, 'touch'])->whereNumber('id');
         Route::delete('/my/travellers/{id}', [\App\Http\Controllers\Api\SavedTravellerController::class, 'destroy'])->whereNumber('id');
         // Reviews of finished trips and the wishlist (with package price-drop emails).
         Route::get('/my/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'my']);
-        Route::post('/my/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'store'])->middleware('throttle:20,1');
-        Route::put('/my/reviews/{id}', [\App\Http\Controllers\Api\ReviewController::class, 'update'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/my/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'store'])->middleware('throttle:20,1,post-my-reviews');
+        Route::put('/my/reviews/{id}', [\App\Http\Controllers\Api\ReviewController::class, 'update'])->whereNumber('id')->middleware('throttle:20,1,put-my-reviews-id');
         Route::get('/my/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'index']);
-        Route::post('/my/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'store'])->middleware('throttle:60,1');
+        Route::post('/my/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'store'])->middleware('throttle:60,1,post-my-wishlist');
         Route::patch('/my/wishlist/{id}', [\App\Http\Controllers\Api\WishlistController::class, 'update'])->whereNumber('id');
         Route::delete('/my/wishlist/{id}', [\App\Http\Controllers\Api\WishlistController::class, 'destroy'])->whereNumber('id');
         Route::get('/admin/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'adminIndex']);
@@ -612,17 +612,17 @@ Route::middleware('tenant')->group(function () {
         // email accounts or its own (PartnerGatewayController).
         Route::get('/my/gateways', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myShow']);
         Route::put('/my/gateways/settings', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myUpdateSettings']);
-        Route::post('/my/gateways/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySavePayment'])->middleware('throttle:20,1');
-        Route::post('/my/gateways/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySaveMessaging'])->middleware('throttle:20,1');
-        Route::post('/my/gateways/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myTest'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::post('/my/gateways/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySavePayment'])->middleware('throttle:20,1,post-my-gateways-payment');
+        Route::post('/my/gateways/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySaveMessaging'])->middleware('throttle:20,1,post-my-gateways-messaging');
+        Route::post('/my/gateways/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myTest'])->whereNumber('id')->middleware('throttle:10,1,post-my-gateways-kind-id-test');
         Route::delete('/my/gateways/{kind}/{id}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'myRemove'])->whereNumber('id');
         Route::get('/my/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'mySettlements']);
         Route::get('/admin/partner-gateways', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminIndex']);
         Route::get('/admin/partner-gateways/{tenant}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminShow'])->whereNumber('tenant');
         Route::put('/admin/partner-gateways/{tenant}/settings', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminUpdateSettings'])->whereNumber('tenant');
-        Route::post('/admin/partner-gateways/{tenant}/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSavePayment'])->whereNumber('tenant')->middleware('throttle:30,1');
-        Route::post('/admin/partner-gateways/{tenant}/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSaveMessaging'])->whereNumber('tenant')->middleware('throttle:30,1');
-        Route::post('/admin/partner-gateways/{tenant}/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminTest'])->whereNumber('tenant')->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/admin/partner-gateways/{tenant}/payment', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSavePayment'])->whereNumber('tenant')->middleware('throttle:30,1,post-admin-partner-gateways-tenant-payment');
+        Route::post('/admin/partner-gateways/{tenant}/messaging', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSaveMessaging'])->whereNumber('tenant')->middleware('throttle:30,1,post-admin-partner-gateways-tenant-messaging');
+        Route::post('/admin/partner-gateways/{tenant}/{kind}/{id}/test', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminTest'])->whereNumber('tenant')->whereNumber('id')->middleware('throttle:20,1,post-admin-partner-gateways-tenant-kind-id-test');
         Route::delete('/admin/partner-gateways/{tenant}/{kind}/{id}', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminRemove'])->whereNumber('tenant')->whereNumber('id');
         Route::get('/admin/gateway-settlements', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminSettlements']);
         Route::post('/admin/gateway-settlements/{settlement}/mark-paid', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminMarkSettled'])->whereNumber('settlement');
