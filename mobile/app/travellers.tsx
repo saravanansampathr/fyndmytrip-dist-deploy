@@ -33,9 +33,22 @@ export default function Travellers() {
   const q = pick?.query || {};
   const rules: paxr.PaxRules = svc.paxRules && pick ? svc.paxRules(pick.offer, q) : {};
   const last = rules.last || q.trip_end_date || q.departure_date || q.travel_date || q.check_out_date;
+  // Flights with children/infants: each passenger has a type (adult, child,
+  // infant) with its own titles and date-of-birth rules.
+  const typeOf = (i: number): paxr.PaxType | null => (svc.paxType && pick ? svc.paxType(pick.query, i) : null);
+  const fieldsFor = (i: number): TravellerField[] => {
+    const t = typeOf(i);
+    if (!t) return fields;
+    return fields.map((f) => {
+      if (f[0] === 'title' && f[3]) return [f[0], f[1], f[2], t === 'adult' ? ['Mr', 'Mrs', 'Ms', 'Dr'] : ['Master', 'Miss'], f[4]] as TravellerField;
+      if (f[0] === 'dob' && t !== 'adult') return ['dob', 'Date of birth', 'date'] as TravellerField;
+      return f;
+    });
+  };
+  const first = q.departure_date || q.travel_date;
   const [people, setPeople] = useState<Record<string, string>[]>(() => Array.from({ length: count }, (_, i) => {
     const p: Record<string, string> = {};
-    for (const [name, , type, opts] of fields) p[name] = type === 'select' && opts ? opts[0] : '';
+    for (const [name, , type, opts] of fieldsFor(i)) p[name] = type === 'select' && opts ? opts[0] : '';
     for (const name of pp?.hidden || []) if (!(name in p)) p[name] = '';
     if (i === 0 && user && !partner) { p.name = user.name; p.first_name = user.name.split(' ')[0]; p.last_name = user.name.split(' ').slice(1).join(' '); }
     return p;
@@ -56,10 +69,22 @@ export default function Travellers() {
     return next;
   }));
   const canGuest = !!svc.guest;
+  // "Adult 1 (lead)", "Child 1", "Infant 1"; other services number everyone.
+  const heading = (i: number) => {
+    const t = typeOf(i);
+    if (!t) return `${svc.key === 'hotel' ? 'Guest' : svc.key === 'visa' ? 'Applicant' : 'Traveller'} ${i + 1}`;
+    return `${paxr.TYPE_LABEL[t]} ${people.slice(0, i + 1).filter((_, j) => typeOf(j) === t).length}`;
+  };
+  const typeNote: Record<string, string> = { child: '2 to 11 years on the travel date', infant: 'Under 2 for the whole trip, travels on an adult\'s lap' };
 
   const submit = async () => {
-    const required = fields.filter(([n, , t, , optional]) => t !== 'select' && !optional && !['date_of_birth', 'nationality'].includes(n)).map(([n]) => n);
-    if (people.some((p) => required.some((n) => !String(p[n] || '').trim()))) { toast("Please fill in every traveller's details."); return; }
+    const required = (i: number) => fieldsFor(i).filter(([n, , t, , optional]) => t !== 'select' && !optional && !['date_of_birth', 'nationality'].includes(n)).map(([n]) => n);
+    if (people.some((p, i) => required(i).some((n) => !String(p[n] || '').trim()))) { toast("Please fill in every traveller's details."); return; }
+    for (let i = 0; i < people.length; i++) {
+      const t = typeOf(i);
+      const why = t && paxr.typeProblem(t, people[i].dob, first, last);
+      if (why) { toast(`${heading(i)}: ${why}`); return; }
+    }
     const bad = paxr.problem(people, rules);
     if (bad) { toast(bad); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast('Please enter a valid contact email.'); return; }
@@ -105,16 +130,19 @@ export default function Travellers() {
           <Card key={i}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={16} color={C.primaryDark} /></View>
-              <H2 style={{ marginBottom: 0 }}>{svc.key === 'hotel' ? 'Guest' : svc.key === 'visa' ? 'Applicant' : 'Traveller'} {i + 1}{i === 0 ? ' (lead)' : ''}</H2>
+              <View style={{ flex: 1 }} testID={`p${i}-heading`}>
+                <H2 style={{ marginBottom: 0 }}>{heading(i)}{i === 0 ? ' (lead)' : ''}</H2>
+                {typeNote[typeOf(i) || ''] ? <Muted style={{ fontSize: 12 }}>{typeNote[typeOf(i) || '']}</Muted> : null}
+              </View>
             </View>
             {i === 0 && rules.passport ? <Muted style={{ marginBottom: 10, color: '#92400e' }}>{paxr.passportNote(last)}</Muted> : null}
             {pp ? <PassportScan module={svc.key} travelDate={pp.date(pick.query)} testID={`p${i}-passport`}
               onConfirm={(f, scan) => setPeople((all) => all.map((x, j) => (j === i ? { ...x, ...Object.fromEntries(Object.entries(pp.fill(f, scan)).filter(([k, v]) => v != null && k in x).map(([k, v]) => [k, String(v)])) } : x)))}
               onRemove={() => set(i, 'passport_scan_id', '')} /> : null}
-            {fields.map(([name, label, type, opts]) => type === 'select' && opts
+            {fieldsFor(i).map(([name, label, type, opts]) => type === 'select' && opts
               ? <Choice key={name} label={label} value={p[name]} options={opts.map((o) => [o, pretty(o)])} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
               : type === 'date'
-                ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} {...paxr.limits(name, last)} />
+                ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} {...(typeOf(i) && name === 'dob' ? paxr.typeLimits(typeOf(i)!, first, last) : paxr.limits(name, last))} />
                 : <Input key={name} label={label} value={p[name]} onChangeText={(v) => set(i, name, v)} testID={`p${i}-${name}`} keyboardType={type === 'number' ? 'number-pad' : 'default'} autoCapitalize={name.includes('passport') || name === 'document_number' ? 'characters' : 'words'} />)}
           </Card>
         ))}

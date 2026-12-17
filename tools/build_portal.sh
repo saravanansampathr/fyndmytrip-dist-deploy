@@ -56,6 +56,10 @@ python3 "$ROOT/tools/card-fees/patch_card_fees.py" "$TMP/out"
 python3 "$ROOT/tools/pax-rules/patch_pax_rules.py" "$TMP/out"
 # Passport upload with auto-check (after traveller rules: fills the boxes they draw).
 python3 "$ROOT/tools/passport/patch_passport.py" "$TMP/out"
+# Login with OTP on the sign-in page (before bot-check, which renames the bundle).
+python3 "$ROOT/tools/otp-login/patch_otp_login.py" "$TMP/out"
+# Sign-up chooser (traveller / travel agent), business verification, Customer journeys admin.
+python3 "$ROOT/tools/engagement/patch_engagement.py" "$TMP/out"
 # Bot check: every API call carries the human pass; a refused call renews it once.
 python3 "$ROOT/tools/bot-check/patch_bot_check.py" "$TMP/out"
 # Holiday booking: traveller type/title/names/gender, phone country code, whole-rupee prices.
@@ -66,6 +70,8 @@ python3 "$ROOT/tools/seo/patch_seo_client.py" "$TMP/out"
 python3 "$ROOT/tools/data-transfer/patch_data_transfer.py" "$TMP/out"
 # ID cards and business cards (/id-cards) + public QR check page (/verify-card/:token).
 python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
+# Launch readiness (/launch-readiness): what still blocks real bookings, for FyndMyTrip admins.
+python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.

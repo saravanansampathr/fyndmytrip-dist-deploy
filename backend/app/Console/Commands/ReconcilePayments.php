@@ -38,7 +38,7 @@ class ReconcilePayments extends Command
             $alerted++;
         }
 
-        $stuck = Booking::withoutTenantScope()->where('status', Booking::STATUS_CONFIRMED)
+        $stuck = Booking::withoutTenantScope()->notImported()->where('status', Booking::STATUS_CONFIRMED)
             ->whereNotIn('module', BookingLifecycle::CONFIRM_ONLY_MODULES)
             ->where('updated_at', '<=', now()->subMinutes(30))->where('updated_at', '>=', now()->subDays(3))->get();
         foreach ($stuck as $booking) {

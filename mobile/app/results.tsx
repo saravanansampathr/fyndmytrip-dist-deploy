@@ -8,7 +8,7 @@ import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults } from '../src/services';
+import { SERVICES, defaults, isRound } from '../src/services';
 import { flow } from '../src/store';
 import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
@@ -26,6 +26,31 @@ import {
 const LIST_PREVIEW = 6;
 const TAB_LABEL: Partial<Record<SortKey, string>> = { early: 'Earliest', stars: 'Top rated', short: 'Shortest', cover: 'Top cover' };
 const mins = (o: any) => Number(o.duration_minutes) || 0;
+// "6 visas found", "17 insurance plans found".
+const NOUN: Record<string, [string, string]> = {
+  flight: ['flight', 'flights'], hotel: ['hotel', 'hotels'], bus: ['bus', 'buses'], cab: ['cab', 'cabs'], holiday: ['holiday', 'holidays'],
+  cruise: ['cruise', 'cruises'], activity: ['activity', 'activities'], insurance: ['insurance plan', 'insurance plans'], visa: ['visa', 'visas'],
+};
+const noun = (k: string, n: number) => (NOUN[k] || [k, k])[n === 1 ? 0 : 1];
+
+/**
+ * Hotels: the API returns one offer per room rate. Show one card per hotel
+ * (its cheapest rate, with every rate under `rates` for the room choice on
+ * the next screen) and attach the hotel's content (photos, area, highlights).
+ */
+function groupHotels(r: any, list: any[]) {
+  const props = r?.data?.properties || {};
+  const by = new Map<string, any[]>();
+  for (const o of list) {
+    const k = String(o.property_key || o.carrier_or_provider);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k)!.push({ ...o, property: props[o.property_key] || null });
+  }
+  return [...by.values()].map((rates) => {
+    rates.sort((a, b) => Number(a.gross_amount) - Number(b.gross_amount));
+    return { ...rates[0], rates, is_refundable: rates.some((x) => x.is_refundable) };
+  });
+}
 
 export default function Results() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
@@ -38,24 +63,45 @@ export default function Results() {
   const [f, setF] = useState<FilterState>(emptyState);
   const [sheet, setSheet] = useState<'' | 'sort' | 'filter'>('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Round-trip flights: pick the onward flight, then the return one.
+  const round = svc.key === 'flight' && isRound(q);
+  const [legs, setLegs] = useState<any[][]>([]);
+  const [leg, setLeg] = useState(0);
+  const [onward, setOnward] = useState<any>(null);
   const dateField = svc.fields.find((x) => x.type === 'date');
 
   const load = () => {
-    setOffers(null); setErr('');
+    setOffers(null); setErr(''); setLeg(0); setOnward(null);
     // A new search has new prices and times: keep the choices, reset the sliders.
     setF((s) => ({ ...s, price: null, max: {} }));
     api(svc.method || 'POST', svc.search, svc.body(q))
-      .then((r) => { const list = svc.offers(r); flow.offers[svc.key] = list; setOffers(list); })
+      .then((r) => {
+        const lists = round && svc.legOffers ? svc.legOffers(r) : [svc.offers(r)];
+        if (svc.key === 'hotel') lists[0] = groupHotels(r, lists[0]);
+        setLegs(lists);
+        flow.offers[svc.key] = lists[0]; setOffers(lists[0]);
+      })
       .catch((e) => setErr(e.message));
   };
   useEffect(load, [key, q]);
+
+  const toLeg = (n: number, picked: any) => {
+    setOnward(picked); setLeg(n); setOffers(legs[n] || []);
+    setF(emptyState()); setSort('best');
+  };
+  const choose = (o: any) => {
+    if (round && leg === 0) { toLeg(1, o); return; }
+    const pick = round ? { ...onward, ret: o } : o;
+    if (round) flow.offers[svc.key] = [pick];
+    router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(pick) } });
+  };
 
   const moveDate = (d: string) => {
     if (!dateField) return;
     const next = { ...q, [dateField.name]: d };
     // Keep the stay / trip length when the start date moves.
     const end = svc.fields.filter((x) => x.type === 'date')[1];
-    if (end) { const len = Math.max(1, Math.round((new Date(q[end.name]).getTime() - new Date(q[dateField.name]).getTime()) / 864e5)); next[end.name] = addDays(d, len); }
+    if (end && q[end.name]) { const len = Math.max(1, Math.round((new Date(q[end.name]).getTime() - new Date(q[dateField.name]).getTime()) / 864e5)); next[end.name] = addDays(d, len); }
     flow.query[svc.key] = next; saveRecent(svc.key, next).catch(() => {}); setQ(next);
   };
 
@@ -102,10 +148,10 @@ export default function Results() {
     return !!g && g.kind === 'slots' && all.some((o) => slotOf(g.get(o)) === x.value);
   });
 
-  const places = svc.fields.filter((x) => x.kind).map((x) => q[x.name]).filter(Boolean).join(' → ');
+  const places = svc.fields.filter((x) => x.kind).map((x) => q[x.name]).filter(Boolean).join(round ? ' ⇄ ' : ' → ');
   const pax = svc.pax(q);
-  const sub = [dateField ? dateParts(q[dateField.name]).short : '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-  const strip = dateField ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
+  const sub = [dateField ? dateParts(q[dateField.name]).short + (round ? ' – ' + dateParts(q.return_date).short : '') : '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  const strip = dateField && leg === 0 ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -131,6 +177,23 @@ export default function Results() {
         </View>
       ) : null}
 
+      {round && offers ? (
+        <View style={st.legBar} testID="leg-bar">
+          {[0, 1].map((i) => {
+            const on = leg === i;
+            const from = i === 0 ? q.origin : q.destination, to = i === 0 ? q.destination : q.origin;
+            const d = i === 0 ? q.departure_date : q.return_date;
+            const chosen = i === 0 && onward && leg === 1;
+            return (
+              <Pressable key={i} onPress={() => (i === 0 && leg === 1 ? toLeg(0, null) : null)} disabled={!(i === 0 && leg === 1)} testID={`leg-${i}`} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[st.legTab, on && st.legTabOn]}>
+                <Text style={[st.legK, on && { color: C.primary }]}>{i === 0 ? 'Onward' : 'Return'} · {dateParts(d).short}</Text>
+                <Text style={st.legV} numberOfLines={1}>{from} → {to}</Text>
+                {chosen ? <Text style={{ fontSize: 11.5, color: C.ok, fontWeight: '700' }} numberOfLines={1}>✓ {onward.carrier_or_provider} {svc.times?.(onward).dep} · Change</Text> : <Text style={{ fontSize: 11.5, color: C.muted }}>{on ? 'Choose a flight' : i === 1 ? 'Next' : ''}</Text>}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       {err ? <Empty icon="cloud-offline-outline" title="We couldn't search right now" text={err}><Button title="Try again" onPress={load} /></Empty>
         : offers === null ? <SkeletonCards testID="results-loading" />
         : (
@@ -164,14 +227,14 @@ export default function Results() {
                   ); })}
                 </ScrollView>
                 <View style={st.countRow}>
-                  <Text testID="result-count" style={st.count}>{list.length === all.length ? `${list.length} ${svc.label.toLowerCase()} found` : `${list.length} of ${all.length} ${svc.label.toLowerCase()}`}</Text>
+                  <Text testID="result-count" style={st.count}>{list.length === all.length ? `${list.length} ${noun(svc.key, list.length)} found` : `${list.length} of ${all.length} ${noun(svc.key, all.length)}`}</Text>
                   {n ? <Pressable onPress={clearAll} hitSlop={8} testID="clear-filters"><Text style={{ color: C.primary, fontWeight: '700', fontSize: 13 }}>Clear filters</Text></Pressable>
                     : <Text style={{ color: C.faint, fontSize: 12 }}>{SORT_META[sort].label === 'Best' ? 'Sorted by best' : `Sorted: ${SORT_META[sort].label.toLowerCase()}`}</Text>}
                 </View>
               </View>
             ) : undefined}
             ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text={all.length ? 'Loosen a filter or two to see more options.' : 'Try another date or place.'}>{n ? <Button kind="soft" title="Clear filters" onPress={clearAll} testID="empty-clear" /> : null}</Empty>}
-            renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} />}
+            renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} onPress={() => choose(o)} extra={round && leg === 1 && onward ? Number(onward.gross_amount) : 0} />}
           />
         )}
 
@@ -337,7 +400,7 @@ const initials = (s: string) => String(s).split(/\s+/).filter((w) => /^[A-Za-z]/
 const AV = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#4f46e5', '#16a34a'];
 const avatarColour = (s: string) => AV[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
 
-function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap: any; fast: any } }) {
+function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top: { best: any; cheap: any; fast: any }; onPress: () => void; extra?: number }) {
   const t = svc.times ? svc.times(o) : null;
   const img = svc.image ? svc.image(o) : null;
   const price = svc.price(o);
@@ -348,7 +411,7 @@ function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap
   if (o === top.fast && o !== top.cheap) badges.push(['Fastest', 'plain', 'flash']);
   const stars = svc.key === 'hotel' ? Number(o.star_rating) || 0 : 0;
   return (
-    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={() => router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(o) } })}
+    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={onPress}
       style={({ pressed }) => [st.card, elevate(1), o === top.best && { borderColor: shade(C.primary, 0.6) }, pressed && { transform: [{ scale: 0.99 }] }]}>
       {badges.length ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{badges.map(([b, tone, ic]) => <Tag key={b} text={b} tone={tone} icon={ic} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -360,7 +423,7 @@ function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap
           {stars ? <Text style={{ color: C.gold, fontSize: 13, letterSpacing: 1 }} accessibilityLabel={`${stars} star`}>{'★'.repeat(stars)}<Text style={{ color: C.line }}>{'★'.repeat(Math.max(0, 5 - stars))}</Text></Text> : null}
           {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
         </View>
-        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
+        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
       </View>
       {t ? (
         <View style={st.times}>
@@ -371,7 +434,7 @@ function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap
             <Text style={{ fontSize: 11, color: svc.key === 'flight' && o.stops ? C.warn : C.ok, fontWeight: '600' }}>{svc.key === 'flight' ? (o.stops ? `${o.stops} stop${o.layover_city ? ` · ${o.layover_city}` : ''}` : 'Non-stop') : o.bus_type || ''}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}><Text style={st.time}>{t.arr}</Text><Text style={st.sub}>{t.to}</Text></View>
-          <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per person' : 'per seat'}</Text></View>
+          <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : 'per seat'}</Text>{extra ? <Text style={{ fontSize: 11, color: C.ok, fontWeight: '700' }} testID="card-round-total">{money(price + extra, o.currency)} round trip</Text> : null}</View>
         </View>
       ) : null}
       <View style={st.facts}>
@@ -383,6 +446,11 @@ function ResultCard({ svc, o, top }: { svc: any; o: any; top: { best: any; cheap
 }
 
 const st = StyleSheet.create({
+  legBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.hair },
+  legTab: { flex: 1, borderWidth: 1.5, borderColor: C.line, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7 },
+  legTabOn: { borderColor: C.primary, backgroundColor: C.primaryTint },
+  legK: { fontSize: 11, fontWeight: '700', color: C.muted },
+  legV: { fontSize: 14.5, fontWeight: '800', color: C.ink, marginTop: 1 },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: C.primaryTint },
   strip: { backgroundColor: '#fff', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.hair },
   day: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, minWidth: 64 },

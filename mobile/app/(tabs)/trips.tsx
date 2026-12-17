@@ -79,6 +79,12 @@ export default function Trips() {
                   </View>
                   <View style={{ padding: 14 }}>
                     <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }} numberOfLines={2}>{r.summary}</Text>
+                    {r.lead_traveller ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }} testID="trip-lead">
+                        <Ionicons name="person-outline" size={14} color={C.muted} />
+                        <Text style={st.meta} numberOfLines={1}> {r.lead_traveller}{r.travellers_count > 1 ? ` +${r.travellers_count - 1}` : ''}</Text>
+                      </View>
+                    ) : null}
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
                       <Ionicons name="calendar-outline" size={14} color={C.muted} />
                       <Text style={st.meta}> {fmtDate(r.travel_date_start) || fmtDate(r.booking_date)}</Text>

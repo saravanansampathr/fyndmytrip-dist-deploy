@@ -53,8 +53,8 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   await ctx.close();
 
   ({ ctx, page, errors } = await open(browser));
-  await page.goto(FE + '/login'); check('login links to agent sign-up', await seen(page, 'Travel agent? Apply'));
-  await page.goto(FE + '/agent-signup'); check('agent sign-up form', await seen(page, 'Become a travel agent'));
+  await page.goto(FE + '/login'); check('login links to agent sign-up', await seen(page, "I'm a travel agent"));
+  await page.goto(FE + '/agent-signup'); check('agent sign-up form', await seen(page, 'Agency / company name'));
   await page.screenshot({ path: OUT + '/shots/p2-agent-signup.png', fullPage: true });
   check('no page errors (public)', errors.length === 0, errors.join(' | '));
   await ctx.close();

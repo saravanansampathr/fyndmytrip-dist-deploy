@@ -104,7 +104,10 @@ class SecurityAudit
         }
 
         try {
-            $test = PaymentGatewayConfig::withoutGlobalScopes()->where('is_active', true)->get()
+            // Only gateways with a working checkout are judged on their keys;
+            // PayU / Cashfree / CCAvenue cannot take payments yet (LaunchReadiness says so).
+            $test = PaymentGatewayConfig::withoutGlobalScopes()->where('is_active', true)
+                ->whereIn('gateway', \App\Domains\Payments\Services\GatewayClient::SUPPORTED)->get()
                 ->filter(fn ($c) => ! app(\App\Domains\Payments\Services\GatewayClient::class)->isLive($c));
             $add($test->isNotEmpty() && $prod ? 'fail' : ($test->isNotEmpty() ? 'warn' : 'ok'), 'test_gateway_keys', $test->isNotEmpty()
                 ? 'Payment gateway(s) with TEST keys: '.$test->pluck('gateway')->unique()->implode(', ').'. Test cards cannot confirm bookings on the live server; enter the live keys (rzp_live_..., sk_live_...).'

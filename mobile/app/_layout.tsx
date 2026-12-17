@@ -29,6 +29,7 @@ export default function RootLayout() {
           <Stack.Screen name="done" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="trip" options={{ title: 'Trip details' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+          <Stack.Screen name="topup" options={{ title: 'Add money' }} />
           <Stack.Screen name="login" options={{ headerShown: false, presentation: 'modal' }} />
         </Stack>
       </AppProvider>

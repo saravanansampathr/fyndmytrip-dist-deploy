@@ -37,10 +37,17 @@ class TenantMailBranding
 {
     public static function resolve(?Tenant $tenant): array
     {
-        $brandName = $tenant?->legal_name ?? $tenant?->name ?? 'FyndMyTrip';
+        // Customers see the brand (FyndMyTrip, or the partner's trading name),
+        // never the company's legal/billing name; that one is only the
+        // "a product of …" line in the footer (and invoices, which read the
+        // tenant directly). "(Master)"/"(Default)" are admin labels, not brand.
+        $clean = fn ($v) => trim((string) preg_replace('/\s*\((master|default)\)\s*$/i', '', (string) $v));
+        $brandName = $clean($tenant?->name) ?: ($clean($tenant?->legal_name) ?: 'FyndMyTrip');
+        $legal = trim((string) $tenant?->legal_name);
 
         return [
             'brand_name' => $brandName,
+            'legal_name' => $legal !== '' && strcasecmp($legal, $brandName) !== 0 ? $legal : null,
             // Display name only — see class docblock for why the address
             // itself still points at the platform's own authenticated
             // sending domain rather than the tenant's.
@@ -49,6 +56,20 @@ class TenantMailBranding
             'support_email' => $tenant?->support_email ?? config('mail.from.address'),
             'support_phone' => $tenant?->support_phone,
         ];
+    }
+
+    /** The customer-facing brand (never the legal/billing name). */
+    public static function brandName(?Tenant $tenant): string
+    {
+        return self::resolve($tenant)['brand_name'];
+    }
+
+    /** "a product of AFYND PRIVATE LIMITED" when the company name differs from the brand. */
+    public static function productOf(?Tenant $tenant): ?string
+    {
+        $l = self::resolve($tenant)['legal_name'];
+
+        return $l ? 'a product of '.$l : null;
     }
 
     /**

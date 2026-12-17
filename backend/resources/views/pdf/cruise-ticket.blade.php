@@ -116,12 +116,12 @@
                     <img src="{{ $logo }}" class="logo-img">
                 @else
                     <div class="brand-name"><span class="fynd">fynd</span><span class="my">my</span><span class="trip">trip</span></div>
-                    <div class="brand-tag">A venture by Afynd</div>
+                    <div class="brand-tag">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null) ?? 'a product of Afynd Pvt Ltd') }}</div>
                 @endif
             </td>
             <td style="width: 40%;">
                 <div class="company-block">
-                    <strong>{{ $brandName }}</strong><br>
+                    <strong>{{ $brandName }}</strong><br>@if(\App\Support\TenantMailBranding::productOf($tenant ?? null))<span style="font-size:8px;color:#64748b;">{{ ucfirst(\App\Support\TenantMailBranding::productOf($tenant ?? null)) }}</span><br>@endif
                     @if($tenant?->business_address)
                         {{ $tenant->business_address }}<br>
                     @else
@@ -235,7 +235,7 @@
     @include('pdf.partials.brand-footer', ['socialLinks' => $socialLinks ?? [], 'qrDataUri' => $qrDataUri ?? null, 'playStoreUrl' => $playStoreUrl ?? null, 'appStoreUrl' => $appStoreUrl ?? null, 'brandName' => $brandName])
 
     <div class="footer">
-        {{ $brandName }} · {{ $tenant?->business_address ?? '17, Gandhi Road, Alwarthirunagar' }} · {{ $tenant?->support_phone ?? '+91-9840594820' }} · {{ $tenant?->support_email ?? 'care@fyndmytrip.com' }}<br>
+        {{ $brandName }}@if(\App\Support\TenantMailBranding::productOf($tenant ?? null)) ({{ \App\Support\TenantMailBranding::productOf($tenant ?? null) }})@endif · {{ $tenant?->business_address ?? '17, Gandhi Road, Alwarthirunagar' }} · {{ $tenant?->support_phone ?? '+91-9840594820' }} · {{ $tenant?->support_email ?? 'care@fyndmytrip.com' }}<br>
         This is a computer-generated ticket and does not require a signature · Generated on {{ $generatedAt }}
     </div>
 </body>

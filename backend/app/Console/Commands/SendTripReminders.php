@@ -16,7 +16,7 @@ class SendTripReminders extends Command
     public function handle(NotificationService $notify): int
     {
         $n = 0;
-        Booking::withoutTenantScope()->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED])
+        Booking::withoutTenantScope()->notImported()->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED])
             ->whereDate('travel_date_start', now()->addDay()->toDateString())
             ->orderBy('id')->chunkById(100, function ($rows) use ($notify, &$n) {
                 foreach ($rows as $b) {

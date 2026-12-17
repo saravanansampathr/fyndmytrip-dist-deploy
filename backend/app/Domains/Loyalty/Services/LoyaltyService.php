@@ -262,7 +262,7 @@ class LoyaltyService
     {
         $n = 0;
         $today = now()->startOfDay();
-        Booking::withoutTenantScope()->with(['createdBy.tenant'])
+        Booking::withoutTenantScope()->notImported()->with(['createdBy.tenant'])
             ->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED])
             ->whereNotNull('created_by_user_id')
             ->whereIn('created_by_user_id', User::query()->select('id')->where('role', User::ROLE_CUSTOMER)->where(fn ($q) => $q->where('is_guest', false)->orWhereNull('is_guest')))
@@ -587,7 +587,7 @@ class LoyaltyService
         if (! self::eligible($user)) {
             return ['points' => 0, 'bookings' => []];
         }
-        $rows = Booking::withoutTenantScope()->where('created_by_user_id', $user->id)
+        $rows = Booking::withoutTenantScope()->notImported()->where('created_by_user_id', $user->id)
             ->whereIn('status', [Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED])
             ->whereNotIn('id', LoyaltyPoint::query()->select('booking_id')->where('user_id', $user->id)->where('reason', 'earn')->whereNotNull('booking_id'))
             ->whereRaw('COALESCE(travel_date_end, travel_date_start, DATE(created_at)) >= ?', [now()->subDays(45)->toDateString()])

@@ -40,6 +40,8 @@ window.addEventListener('resize', hdrHeight);
 if (window.ResizeObserver) new ResizeObserver(hdrHeight).observe(document.getElementById('hdr'));
 
 async function route() {
+  // Pages opened inside the site so far: sign-in goes back only to one of them.
+  window.__fmtPages = (window.__fmtPages || 0) + 1;
   const { parts, query } = parseHash();
   const [page = '', svc, id] = parts;
   ctx.query = query;
