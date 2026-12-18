@@ -211,9 +211,9 @@ async function busSeatsAndPay(p, name) {
       await shot(page, 'phone-bus-3-roundtrip');
       check('phone: round trip fits without sideways scroll', await noSideScroll(page) && await page.inputValue('#bus-return-date') !== '');
       for (const [path] of SERVICES) { await go(page, path); check(`phone ${path}: no sideways scroll`, await noSideScroll(page)); }
-      // results: the "DEL → BOM · Modify" card stays on top of the banner and can be tapped
+      // results: the slim "Delhi → Mumbai · Modify search" bar stays on top and can be tapped
       await go(page, '/flights'); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2500);
-      const mod = await page.evaluate(() => { const e = [...document.querySelectorAll('button')].find(x => x.innerText.trim() === 'Modify' && x.offsetParent); if (!e) return 'no Modify'; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const at = document.elementFromPoint(b.x + b.width / 2, b.y + 6); return at === e || e.contains(at) ? true : String(at && at.className).slice(0, 60); });
+      const mod = await page.evaluate(() => { const e = [...document.querySelectorAll('button')].find(x => /^Modify( search)?$/.test(x.innerText.trim()) && x.offsetParent); if (!e) return 'no Modify'; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const at = document.elementFromPoint(b.x + b.width / 2, b.y + 6); return at === e || e.contains(at) ? true : String(at && at.className).slice(0, 60); });
       check('phone flight results: Modify not hidden behind the banner', mod === true, mod);
       // the floating Filters button never sits on the search form
       await go(page, '/hotels'); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);

@@ -1,6 +1,6 @@
 /* fyndmytrip booking UX layer (see booking_ux.src.js). Uses the portal's
    brand colour variables so white-label themes carry through. */
-:root{--fmt-navy:var(--color-brand-navy,#1e1c66);--fmt-accent:var(--color-brand-teal,#e11d48);--fmt-gold:var(--color-brand-gold,#d4a017);--fmt-ok:#047857;--fmt-ok-bg:#ecfdf5;--fmt-line:#e2e8f0;--fmt-muted:#64748b;--fmt-soft:#f8fafc}
+:root{--fmt-navy:var(--color-brand-navy,#1e1c66);--fmt-accent:var(--color-brand-teal,#ff234f);--fmt-gold:var(--color-brand-gold,#d4a017);--fmt-ok:#047857;--fmt-ok-bg:#ecfdf5;--fmt-line:#e2e8f0;--fmt-muted:#64748b;--fmt-soft:#f8fafc}
 
 /* ---- confirmation ---- */
 .fmt-confirm{display:flex;flex-direction:column}

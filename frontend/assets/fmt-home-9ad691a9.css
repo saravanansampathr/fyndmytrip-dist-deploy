@@ -1,6 +1,6 @@
 /* fyndmytrip home polish layer (see home_polish.src.js). Brand colours come
    from the portal's CSS variables / Tailwind brand classes' values. */
-:root{--fhp-ink:#1b2559;--fhp-muted:#64748b;--fhp-line:#e2e8f0;--fhp-accent:var(--fmt-brand,#e11d48)}
+:root{--fhp-ink:#1b2559;--fhp-muted:#64748b;--fhp-line:#e2e8f0;--fhp-accent:var(--fmt-brand,#ff234f)}
 
 /* chat button steps aside while a search form is on screen */
 button[title="Chat with our assistant"]{transition:opacity .2s,transform .2s}

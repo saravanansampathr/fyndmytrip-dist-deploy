@@ -62,12 +62,12 @@ async function noSideScroll(p, name) {
       check(`${kind} results: date strip`, await p.getByTestId('ota-date-strip').isVisible());
       check(`${kind} results: sort tabs`, await p.getByTestId('ota-sort-tabs').isVisible());
       if (kind === 'phone') {
-        check('phone results: search folds into a summary', await p.getByTestId('ota-search-summary').isVisible());
+        check('phone results: search folds into a slim bar', await p.getByTestId('frx-bar').isVisible() && !(await p.locator('.ota-search-card').isVisible()));
         await noSideScroll(p, 'results');
       }
       // Cheapest tab sorts by price.
       await p.getByTestId('ota-sort-tabs').getByText('Cheapest').click(); await p.waitForTimeout(300);
-      const prices = await p.locator('div.text-xl.font-bold.text-brand-navy').allInnerTexts();
+      const prices = await p.locator('.frx-price').allInnerTexts();
       const nums = prices.slice(0, 5).map((t) => parseFloat(t.replace(/[^\d.]/g, '')));
       check(`${kind} results: Cheapest tab sorts by price`, nums.length > 1 && nums.every((v, i) => !i || v >= nums[i - 1]), nums.join(','));
       await axe(p, `${kind}:results`);

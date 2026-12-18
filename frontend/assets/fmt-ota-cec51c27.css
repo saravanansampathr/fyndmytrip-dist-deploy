@@ -5,7 +5,7 @@
    token names live in storefront/css/ota-tokens.css. */
 @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
- --ota-primary:var(--color-brand-teal,#ff234f);--ota-primary-strong:var(--color-brand-teal-dark,#e01141);
+ --ota-primary:var(--color-brand-teal,#ff234f);--ota-primary-strong:var(--color-brand-teal-dark,#e8173f);
  --ota-ink:var(--color-brand-navy,#1e1c66);--ota-accent:var(--color-brand-gold,#d99a1f);
  --ota-text:#0f172a;--ota-text-2:#475569;--ota-text-3:#64748b;--ota-line:#e2e8f0;--ota-surface:#fff;--ota-canvas:#f5f7fb;--ota-soft:#f8fafc;
  --ota-ok:#047857;--ota-ok-bg:#ecfdf5;--ota-warn:#b45309;--ota-warn-bg:#fffbeb;--ota-err:#b91c1c;--ota-err-bg:#fef2f2;
@@ -125,13 +125,13 @@ body{font-family:var(--ota-font);font-feature-settings:"cv11","ss01";-webkit-fon
    every tenant's theme still drives the colours. */
 .text-slate-400{color:#64748b!important}
 .placeholder\:text-slate-400::placeholder,::placeholder{color:#6b7a90}
-.bg-brand-teal{background-color:var(--color-brand-teal-dark,#e01141)!important}
-.text-brand-teal{color:var(--color-brand-teal-dark,#e01141)!important}
-.text-brand-teal-dark{color:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 82%,#000)!important}
+.bg-brand-teal{background-color:var(--color-brand-teal-dark,#e8173f)!important}
+.text-brand-teal{color:var(--color-brand-teal-dark,#e8173f)!important}
+.text-brand-teal-dark{color:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 82%,#000)!important}
 .text-white\/50,.text-white\/60{color:rgba(255,255,255,.78)!important}
-.fmt-btn-p{background:var(--color-brand-teal-dark,#e01141)!important}
+.fmt-btn-p{background:var(--color-brand-teal-dark,#e8173f)!important}
 .border-brand-teal .text-slate-400,[class*="bg-brand-teal/"] .text-slate-400{color:#475569!important}
-:root{--fmt-accent:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 86%,#000);--ota-primary-strong:color-mix(in srgb,var(--color-brand-teal-dark,#e01141) 86%,#000)}
+:root{--fmt-accent:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 86%,#000);--ota-primary-strong:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 86%,#000)}
 .text-brand-gold-dark{color:color-mix(in srgb,var(--color-brand-gold-dark,#b87e12) 62%,#000)!important}
 .ota-sort-tab.is-on small{color:#475569}
 
