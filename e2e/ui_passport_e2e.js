@@ -87,7 +87,7 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     const holds = posts(p, /\/api\/flights\/bookings$/);
     await portalLogin(p, 'customer@fyndmytrip.com');
     await p.goto(FE + '/flights/delhi-to-dubai-flights'); await settle(p);
-    await click(p, /^Search flights$/); await click(p, /^Book$/);
+    if (await p.locator('button').filter({ hasText: /^Search flights$/ }).filter({ visible: true }).count()) await click(p, /^Search flights$/); await click(p, /^Book$/);
     check('flight DEL→DXB: passport upload offered', (await p.locator('[data-testid=passport-upload]').count()) === 1);
     await p.screenshot({ path: path.join(OUT, '01-flight-upload.png') });
     const t0 = Date.now();
@@ -172,7 +172,7 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     const ctx = await context(browser); const p = await ctx.newPage(); watch(p);
     await portalLogin(p, 'customer@fyndmytrip.com');
     await p.goto(FE + '/flights'); await settle(p);
-    await click(p, /^Search flights$/); await click(p, /^Book$/);
+    if (await p.locator('button').filter({ hasText: /^Search flights$/ }).filter({ visible: true }).count()) await click(p, /^Search flights$/); await click(p, /^Book$/);
     check('domestic flight DEL→BOM: no passport upload', (await p.locator('[data-testid=passport-upload]').count()) === 0);
     await ctx.close();
   }
