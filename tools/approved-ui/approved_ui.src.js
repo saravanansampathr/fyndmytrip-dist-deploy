@@ -1,0 +1,170 @@
+/* fyndmytrip approved UI layer (Dec 2026): the 12 approved FyndMyTrip designs (D01-D12) as a
+ * template family. FMT_AP_T (templates.json, injected by patch_approved_ui.py) lists 24
+ * templates: 4 for FyndMyTrip's own site and 20 for white-label partners. The active template
+ * comes from /whitelabel/current (template_id); <html data-ap=...> attributes then switch the
+ * header, home layout, search card, results density, footer and B2B shell (approved_ui.css),
+ * and the palette rules per template id colour every button, link and accent. A partner's own
+ * theme colours (White-label settings > Theme) still win over the template's palette.
+ * ?ap=<id> previews a template in this browser only (?ap=0 ends the preview). */
+var FMT_AP_T=__FMT_AP_TEMPLATES__,FMT_AP_BY={},FMT_AP_DEFAULT=101;FMT_AP_T.forEach(t=>FMT_AP_BY[t.id]=t);
+var FMT_AP_PHOTO={tropic:{cc:`MV`,place:`Maldives`},lake:{cc:`ID`,place:`Bali`},sunset:{cc:`GR`,place:`Santorini`}};
+var FMT_AP_IC={plane:`M22 2 9 15M22 2l-6 20-7-7-7-3 20-10Z`,shield:`M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7zM8 12l3 3 5-6`,ticket:`M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v12`,coins:`M4 7c0-2 4-4 8-4s8 2 8 4-4 4-8 4-8-2-8-4Zm0 0v5c0 2 4 4 8 4s8-2 8-4V7M4 12v5c0 2 4 4 8 4s8-2 8-4v-5`,search:`M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z`,arrow:`M4 12h16m-6-6 6 6-6 6`,user:`M20 21v-2a8 8 0 0 0-16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z`,home:`M3 10 12 3l9 7v11h-6v-7H9v7H3z`,wallet:`M3 5h18v15H3zM21 10h-6v5h6`,check:`m5 12 4 4L19 6`,headset:`M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v7H3zM17 12h4v7h-4z`,calendar:`M4 5h16v16H4zM4 10h16M8 3v4m8-4v4`,heart:`M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z`,map:`M12 22s8-7 8-13a8 8 0 0 0-16 0c0 6 8 13 8 13Zm2-13a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z`,lock:`M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4`,bolt:`M13 2 4 14h7l-1 8 9-12h-7z`,phone:`M7 2h10v20H7zM11 18h2`,percent:`M19 5 5 19M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z`,gift:`M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4 9 8 12 8Zm0 0s2-5 4.5-4S15 8 12 8Z`,refresh:`M20 11a8 8 0 0 0-14-5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14 5l2-2m0 4v-4h-4`,x:`M6 6l12 12M18 6 6 18`,download:`M12 3v12m-5-5 5 5 5-5M4 21h16`,users:`M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 10v-2a4 4 0 0 0-3-3.9M17 3.1a4 4 0 0 1 0 7.8`,layers:`m12 3 9 5-9 5-9-5zM3 13l9 5 9-5`,grid:`M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z`};
+function FmtApIc({n:n,s:s}){return fmtH(`svg`,{viewBox:`0 0 24 24`,width:s||20,height:s||20,fill:`none`,stroke:`currentColor`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":`true`,className:`ap-ic`},fmtH(`path`,{d:FMT_AP_IC[n]||FMT_AP_IC.arrow}))}
+
+// ---- which template is live ---------------------------------------------------------------
+function fmtApPreviewId(){try{let q=new URLSearchParams(location.search);if(q.has(`ap`)){let v=+q.get(`ap`)||0;v&&FMT_AP_BY[v]?sessionStorage.setItem(`fmt.ap.preview`,String(v)):sessionStorage.removeItem(`fmt.ap.preview`)}
+ if(location.pathname===`/theme-preview`){let v=+q.get(`template`)||0;if(FMT_AP_BY[v])return v}
+ let s=+sessionStorage.getItem(`fmt.ap.preview`)||0;return FMT_AP_BY[s]?s:0}catch(_){return 0}}
+function fmtApResolve(w){let pv=fmtApPreviewId();if(pv)return FMT_AP_BY[pv];
+ if(!w){try{let l=+localStorage.getItem(`fmt.ap.last`)||0;if(l===-1)return null;if(FMT_AP_BY[l])return FMT_AP_BY[l]}catch(_){}return FMT_AP_BY[FMT_AP_DEFAULT]}
+ let id=+w.template_id||0;if(FMT_AP_BY[id])return FMT_AP_BY[id];
+ // An API from before this layer sends no template_family and gives the master's default
+ // (template 1) to FyndMyTrip and its own agents: they get FyndMyTrip's approved default.
+ if(!w.template_family&&!w.logo_url&&(id===1||!id))return FMT_AP_BY[FMT_AP_DEFAULT];
+ return null}
+function useFmtAp(){let q=Pf(),[,force]=(0,x.useState)(0);
+ (0,x.useEffect)(()=>{let f=()=>force(n=>n+1);window.addEventListener(`fmt-ap`,f);return()=>window.removeEventListener(`fmt-ap`,f)},[]);
+ return fmtApResolve(q.data||null)}
+var FMT_AP_FONTS={poppins:`Poppins:wght@400;500;600;700;800`,manrope:`Manrope:wght@400;500;600;700;800`,quicksand:`Quicksand:wght@400;500;600;700`,lexend:`Lexend:wght@400;500;600;700;800`,playfair:`Playfair+Display:wght@600;700;800`},fmtApFontDone={};
+function fmtApFont(f){let g=FMT_AP_FONTS[f];if(!g||fmtApFontDone[f])return;fmtApFontDone[f]=1;let l=document.createElement(`link`);l.rel=`stylesheet`;l.href=`https://fonts.googleapis.com/css2?family=${g}&display=swap`;document.head.appendChild(l)}
+function fmtApApply(t){let h=document.documentElement,d=h.dataset;
+ if(!t){[`ap`,`apHome`,`apSearch`,`apResults`,`apHeader`,`apFooter`,`apB2b`].forEach(k=>delete d[k]);h.classList.remove(`ap`);return}
+ d.ap=String(t.id);fmtApFont(t.font);d.apHome=t.home;d.apSearch=t.search;d.apResults=t.results;d.apHeader=t.header;d.apFooter=t.footer;d.apB2b=t.b2b;h.classList.add(`ap`)}
+// Before React draws anything: the last template this browser saw (no flash of the old look).
+(function(){try{fmtApApply(fmtApResolve(null))}catch(_){}})();
+function FmtApRoot(){let q=Pf(),w=q.data||null,t=fmtApResolve(w),loc=ft();
+ (0,x.useEffect)(()=>{fmtApApply(t);try{w&&!fmtApPreviewId()&&localStorage.setItem(`fmt.ap.last`,String(t?t.id:-1))}catch(_){};window.dispatchEvent(new Event(`fmt-ap`))},[t&&t.id,!!w,loc.search]);
+ return t?fmtH(FmtApTabBar,{}):null}
+
+// ---- small pieces ---------------------------------------------------------------------------
+function fmtApMoney(v){let n=Math.round(+v||0);return`₹`+n.toLocaleString(`en-IN`)}
+function fmtApPhoto(key){let p=FMT_AP_PHOTO[key]||FMT_AP_PHOTO.tropic,v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null,b=`/img/visa/`+p.cc.toLowerCase();
+ return{src:`${b}-800.jpg`,srcSet:`${b}-800.jpg 800w, ${b}.jpg 1280w`,place:v&&v.place||p.place,credit:v&&v.credit?fmtVisaCredit(v.credit):``}}
+function fmtApServices(){return($f||[]).filter(s=>s&&s.module)}
+function fmtApSvcWords(){let l=fmtApServices().map(s=>s.label);return l.length>2?l.slice(0,-1).join(`, `)+` and more`:l.join(` and `)}
+var FMT_AP_MOD={flight:`Flight`,hotel:`Hotel`,bus:`Bus`,cab:`Cab`,holiday:`Holiday`,package:`Holiday`,cruise:`Cruise`,activity:`Activity`,insurance:`Insurance`,visa:`Visa`};
+var FMT_AP_MOD_IC={flight:`plane`,hotel:`home`,bus:`ticket`,cab:`map`,holiday:`heart`,insurance:`shield`,visa:`ticket`};
+
+// ---- home hero ------------------------------------------------------------------------------
+function FmtApHero(P){let t=useFmtAp(),Base=P.Base;if(!t)return fmtH(Base,P);
+ let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(t.img),home=location.pathname===`/`||location.pathname===`/theme-preview`;
+ let H={
+  d01:[null,`Book Flights, Hotels and More`,`Best travel options · Great prices · Easy booking on ${br}`],
+  d04:[null,fmtH(x.Fragment,null,`Plan · Book · Travel with `,fmtH(`span`,{className:`ap-brandword`},br)),`${fmtApSvcWords()}`],
+  d11:[`Explore · Book · Travel`,fmtH(x.Fragment,null,`Discover the World with `,fmtH(`span`,{className:`ap-brandword`},br)),`${fmtApSvcWords()}, all in one place`],
+  d02:[null,`Plan · Book · Travel`,`${fmtApSvcWords()} on ${br}`]}[t.home]||[null,P.title,P.subtitle];
+ let eyebrow=H[0],title=H[1],sub=H[2];
+ if(land){eyebrow=null;title=land.h1;sub=land.lead}else if(!home){title=P.title;sub=P.subtitle}
+ let inBand=t.home===`d01`||t.home===`d04`,search=fmtH(`div`,{className:`ap-search`},P.children,t.home===`d04`&&fmtH(FmtApTrending,{}));
+ let photo=fmtH(`img`,{className:`ap-hero-img`,src:ph.src,srcSet:ph.srcSet,sizes:t.home===`d01`?`(max-width: 1024px) 100vw, 40vw`:`100vw`,alt:``,"aria-hidden":`true`,loading:`eager`,fetchpriority:`high`});
+ let credit=ph.credit&&fmtH(`span`,{className:`ap-credit`},`${ph.place} · ${ph.credit}`);
+ return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}`,"data-testid":`ap-hero`},
+  fmtH(`div`,{className:`ap-hero-band`},
+   t.home!==`d01`&&photo,
+   fmtH(`div`,{className:`ap-hero-copy`},eyebrow&&fmtH(`p`,{className:`ap-eyebrow`},eyebrow),fmtH(`h1`,null,title),sub&&fmtH(`p`,{className:`ap-sub`},sub),inBand&&search),
+   t.home===`d01`&&fmtH(`div`,{className:`ap-hero-promo`},photo,fmtH(`div`,{className:`ap-hero-promo-t`},fmtH(`b`,null,`Plan your next getaway`),fmtH(`span`,null,`Flights · Hotels · Holidays at great prices`),fmtH(Mn,{to:`/packages`,className:`ap-btn ap-btn-cta`},`Explore Holidays`,fmtH(FmtApIc,{n:`arrow`,s:16})))),
+   credit),
+  !inBand&&search)}
+
+function FmtApTrending(){let r=(typeof sm!==`undefined`?sm:[]).slice(0,5);if(!r.length)return null;
+ return fmtH(`div`,{className:`ap-trending`},fmtH(`span`,null,`Trending:`),r.map(x1=>fmtH(Mn,{key:x1.from+x1.to,to:fmtFlightPath(x1)},`${x1.fromLabel} ↔ ${x1.toLabel}`)))}
+
+// ---- home sections under the hero ----------------------------------------------------------
+function FmtApHomeSections({coupons:coupons,packages:packages,routes:routes}){let t=useFmtAp();if(!t)return null;
+ let offers=fmtH(FmtApOffers,{coupons:coupons||[],t:t}),dest=fmtH(FmtApDest,{packages:packages||[],routes:routes||[],t:t}),recent=fmtH(FmtApRecent,{routes:routes||[],t:t}),trust=fmtH(FmtApTrust,{}),app=fmtH(FmtApAppBand,{});
+ let body={
+  d01:[offers,fmtH(`div`,{className:`ap-row ap-row--dr`,key:`r`},dest,recent),trust],
+  d04:[offers,fmtH(`div`,{className:`ap-row ap-row--rd`,key:`r`},recent,dest),trust],
+  d11:[trust,dest,offers,app],
+  d02:[trust,offers,dest,recent]}[t.home]||[offers,dest,recent,trust];
+ return fmtH(`div`,{className:`ap-home ap-home--${t.home}`,"data-testid":`ap-home`},body.map((b,i)=>b&&fmtH(x.Fragment,{key:i},b)))}
+
+function fmtApOfferLine(c){let mods=(c.applicable_modules||[]).map(m=>FMT_AP_MOD[m]).filter(Boolean),on=mods.length===1?`on ${mods[0]} bookings`:mods.length?`on ${mods.join(` & `)}`:`on any booking`;
+ return{big:c.discount_type===`percentage`?`Flat ${+c.value}% OFF`:`Flat ${fmtApMoney(c.value)} OFF`,on,min:+c.min_booking_amount>0?`Bookings over ${fmtApMoney(c.min_booking_amount)}`:``,mod:(c.applicable_modules||[])[0]||``}}
+function FmtApOffers({coupons:coupons,t:t}){let[copied,setCopied]=(0,x.useState)(``),list=coupons.slice(0,t.home===`d11`?3:4);if(!list.length)return null;
+ let copy=c=>{try{navigator.clipboard?.writeText(c)}catch(_){}setCopied(c);setTimeout(()=>setCopied(``),1800)};
+ let banner=t.home===`d11`;
+ return fmtH(`section`,{className:`ap-sec ap-offers${banner?` is-banner`:``}`,"aria-labelledby":`ap-offers-h`,"data-testid":`ap-offers`},
+  fmtH(`div`,{className:`ap-sec-head`},fmtH(`h2`,{id:`ap-offers-h`},banner?`Exclusive Deals & Offers`:fmtH(x.Fragment,null,`Offers for `,fmtH(`span`,null,`Your Next Trip`))),fmtH(Mn,{to:`/offers`,className:`ap-more`},`View All Offers`,fmtH(FmtApIc,{n:`arrow`,s:16}))),
+  fmtH(`div`,{className:`ap-offer-row`},list.map((c,i)=>{let o=fmtApOfferLine(c),ph=banner?fmtApPhoto([`sunset`,`lake`,`tropic`][i%3]):null;
+   return fmtH(`button`,{key:c.code,type:`button`,className:`ap-offer`,onClick:()=>copy(c.code),title:`Copy code ${c.code}`},
+    ph&&fmtH(`img`,{className:`ap-offer-img`,src:ph.src,alt:``,"aria-hidden":`true`,loading:`lazy`}),
+    !banner&&fmtH(`span`,{className:`ap-offer-ic`},fmtH(FmtApIc,{n:FMT_AP_MOD_IC[o.mod]||`percent`,s:26})),
+    fmtH(`span`,{className:`ap-offer-t`},fmtH(`b`,null,o.big),fmtH(`small`,null,o.on),o.min&&fmtH(`small`,{className:`ap-offer-min`},o.min),fmtH(`span`,{className:`ap-code`},`Use code: `,fmtH(`code`,null,copied===c.code?`Copied ✓`:c.code))))})))}
+
+var FMT_AP_DOM=/^(DEL|BOM|BLR|MAA|CCU|HYD|GOI|GOX|COK|AMD|PNQ|JAI|LKO|IXC|SXR|TRV|IXB|PAT|BBI|GAU|VNS|ATQ|IDR|NAG|IXZ|IXE|IXM|CJB|TRZ|VTZ|RPR|IXR|DED|IXJ|UDR|JDH|STV|BDQ|HBX|KUU)$/;
+function FmtApDest({packages:packages,routes:routes,t:t}){
+ let tabs=[[`popular`,`Popular`],[`domestic`,`Domestic`],[`international`,`International`]];packages.length&&tabs.push([`holidays`,`Holidays`]);
+ let[tab,setTab]=(0,x.useState)(`popular`),cards;
+ if(tab===`holidays`)cards=packages.slice(0,6).map(p=>({k:`p`+p.id,to:`/packages/${p.slug||p.id}`,img:p.cover_image_url||fmtLandmark(null,p.destination_city),title:p.destination_city||p.name,sub:p.name||``,price:+p.sell_price||0,word:`Holidays from`}));
+ else{let r=routes.filter(x1=>tab===`popular`||(tab===`domestic`)===(FMT_AP_DOM.test(x1.from)&&FMT_AP_DOM.test(x1.to)));
+  let seen={};r=r.filter(x1=>!seen[x1.to]&&(seen[x1.to]=1));
+  cards=r.slice(0,t.home===`d11`?6:5).map(x1=>({k:x1.from+x1.to,to:fmtFlightPath(x1),img:fmtLandmark(x1.to,x1.toLabel),title:x1.toLabel,sub:`From ${x1.fromLabel} (${x1.from})`,word:`View fares`}))}
+ return fmtH(`section`,{className:`ap-sec ap-dest`,"aria-labelledby":`ap-dest-h`,"data-testid":`ap-dest`},
+  fmtH(`div`,{className:`ap-sec-head`},fmtH(`h2`,{id:`ap-dest-h`},{d04:`Get Inspired for Your Next Trip`,d11:`Plan Your Next Getaway`,d02:`Inspiration for Your Next Trip`}[t.home]||`Explore Top Destinations`),
+   fmtH(`div`,{className:`ap-tabs`,role:`tablist`,"aria-label":`Destinations`},tabs.map(([k,l])=>fmtH(`button`,{key:k,type:`button`,role:`tab`,"aria-selected":tab===k,className:tab===k?`is-on`:``,onClick:()=>setTab(k)},l)))),
+  cards.length?fmtH(`div`,{className:`ap-dest-row`,style:{"--n":Math.max(4,cards.length)}},cards.map(c=>fmtH(Mn,{key:c.k,to:c.to,className:`ap-dest-card`},
+   fmtH(`img`,{src:c.img,alt:``,loading:`lazy`}),
+   fmtH(`span`,{className:`ap-dest-t`},fmtH(`b`,null,c.title),c.sub&&fmtH(`small`,null,c.sub),fmtH(`em`,null,c.price?`${c.word} ${fmtApMoney(c.price)}`:c.word)),
+   fmtH(`span`,{className:`ap-go`,"aria-hidden":`true`},fmtH(FmtApIc,{n:`arrow`,s:16}))))):fmtH(`p`,{className:`ap-empty`},`No routes here yet.`))}
+
+function FmtApRecent({routes:routes,t:t}){let nav=ht(),[list,setList]=(0,x.useState)(()=>fmtRecentAll().slice(0,3));
+ let clear=()=>{try{localStorage.setItem(FMT_RECENT_KEY,`[]`)}catch(_){}setList([])};
+ let rows=list.length?list.map(r=>{let l=fmtRecentLabel(r.svc,r.payload||{});return{k:r.title+r.at,svc:r.svc,title:l.title,sub:l.sub,go:()=>fmtRunSearch(r.svc,r.payload,nav)}})
+  :routes.slice(0,3).map(x1=>({k:x1.from+x1.to,svc:`flight`,title:`${x1.from} → ${x1.to}`,sub:`${x1.fromLabel} to ${x1.toLabel}`,to:fmtFlightPath(x1)}));
+ return fmtH(`section`,{className:`ap-sec ap-recent`,"aria-labelledby":`ap-recent-h`,"data-testid":`ap-recent`},
+  fmtH(`div`,{className:`ap-sec-head`},fmtH(`h2`,{id:`ap-recent-h`},list.length?`Recent Searches`:`Popular Searches`),list.length?fmtH(`button`,{type:`button`,className:`ap-more`,onClick:clear},`Clear All`):null),
+  fmtH(`ul`,{className:`ap-recent-list`},rows.map(r=>fmtH(`li`,{key:r.k},
+   fmtH(`span`,{className:`ap-recent-ic`},fmtH(Hp,{module:r.svc,className:`h-5 w-5`})),
+   fmtH(`span`,{className:`ap-recent-t`},fmtH(`b`,null,r.title),r.sub&&fmtH(`small`,null,r.sub)),
+   r.to?fmtH(Mn,{to:r.to,className:`ap-btn ap-btn-ghost`},`Search`):fmtH(`button`,{type:`button`,className:`ap-btn ap-btn-ghost`,onClick:r.go},`Search Again`)))))}
+
+function FmtApTrust(){let items=[[`coins`,`Best fares`,`Taxes included, no surprises`],[`lock`,`Easy & secure booking`,`UPI, cards and netbanking`],[`bolt`,`Instant confirmation`,`E-tickets in seconds`],[`headset`,`24x7 support`,`Call, chat and email`],[`phone`,`Manage bookings`,`Change or cancel online`]];
+ return fmtH(`section`,{className:`ap-trust`,"aria-label":`Why book with us`,"data-testid":`ap-trust`},items.map(([i,a,b])=>fmtH(`div`,{key:a},fmtH(`span`,{className:`ap-trust-ic`},fmtH(FmtApIc,{n:i,s:24})),fmtH(`span`,null,fmtH(`b`,null,a),fmtH(`small`,null,b)))))}
+
+// "Get the app" only with real store links (Admin settings or the partner's live app).
+function FmtApAppBand(){let q=Pf(),[ps,setPs]=(0,x.useState)(null);
+ (0,x.useEffect)(()=>{let live=!0;K.get(`/platform-settings/public`).then(r=>live&&setPs(r.data?.data||null)).catch(()=>{});return()=>{live=!1}},[]);
+ let w=q.data||{},app=w.mobile_app||{},al=(ps&&ps.app_links)||{},play=app.play_store_url||al.play_store_url,ios=app.app_store_url||al.app_store_url;
+ if(!play&&!ios)return null;let br=fmtBrandInfo().name;
+ return fmtH(`section`,{className:`ap-appband`,"data-testid":`ap-appband`},fmtH(`div`,null,fmtH(`h2`,null,`Take ${br} wherever you go`),fmtH(`p`,null,`Book flights, hotels, holidays and more on the app. Manage and track your trips on the go.`)),
+  fmtH(`div`,{className:`ap-stores`},play&&fmtH(`a`,{href:play,target:`_blank`,rel:`noreferrer`,className:`ap-store`},`Get it on Google Play`),ios&&fmtH(`a`,{href:ios,target:`_blank`,rel:`noreferrer`,className:`ap-store`},`Download on the App Store`)))}
+
+// ---- phones: bottom bar on public pages (D07) ----------------------------------------------
+var FMT_AP_TAB_PAGES=/^\/(?:|offers|packages|flights|hotels|buses|cabs|visa|insurance|activities|cruises|contact-us|my-bookings|login|register|theme-preview)$/;
+function FmtApTabBar(){let loc=ft(),u=Xs(e=>e.auth.user);let p=loc.pathname.replace(/\/+$/,``)||`/`;
+ let on=FMT_AP_TAB_PAGES.test(p)&&!(u&&![`customer`].includes(u.role));
+ (0,x.useEffect)(()=>{document.documentElement.classList.toggle(`ap-tabbar-on`,on)},[on]);
+ if(!on)return null;
+ let tabs=[[`/`,`home`,`Home`],[`/my-bookings`,`ticket`,`My Trips`],[`/offers`,`percent`,`Offers`],[`/contact-us`,`headset`,`Support`],[u?`/my-account`:`/login`,`user`,`Account`]];
+ return fmtH(`nav`,{className:`ap-tabbar`,"aria-label":`Main`,"data-testid":`ap-tabbar`},tabs.map(([to,i,l])=>fmtH(Mn,{key:l,to:to,className:`ap-tab${p===to?` is-on`:``}`},fmtH(FmtApIc,{n:i,s:22}),fmtH(`span`,null,l))))}
+
+// ---- B2B: agent and partner dashboard top (D10) ---------------------------------------------
+var FMT_AP_B2B=[`agent`,`sub_agent`,`partner_admin`,`staff_user`];
+function FmtApAgentTop(){let t=useFmtAp(),u=Xs(e=>e.auth.user),nav=ht(),[w,setW]=(0,x.useState)(null),[bk,setBk]=(0,x.useState)(null),[mk,setMk]=(0,x.useState)(null),[cm,setCm]=(0,x.useState)(null);
+ let b2b=u&&FMT_AP_B2B.includes(u.role);
+ (0,x.useEffect)(()=>{if(!t||!b2b)return;let live=!0;
+  K.get(`/wallet`).then(r=>live&&setW(r.data?.data||{})).catch(()=>live&&setW({}));
+  K.get(`/my-bookings`,{params:{per_page:5}}).then(r=>live&&setBk((r.data?.data)||[])).catch(()=>live&&setBk([]));
+  K.get(`/markup-rules`,{params:{per_page:50}}).then(r=>live&&setMk(r.data?.data||[])).catch(()=>live&&setMk([]));
+  K.get(`/commission-rules`,{params:{per_page:50}}).then(r=>live&&setCm(r.data?.data||[])).catch(()=>live&&setCm([]));
+  return()=>{live=!1}},[t&&t.id,b2b]);
+ if(!t||!b2b)return null;
+ let first=String(u.name||``).split(` `)[0],lim=+(w&&w.credit_limit)||0,used=+(w&&w.credit_used)||0,pct=lim?Math.min(100,Math.round((lim-used)/lim*100)):0;
+ let rate=l=>{let p=(l||[]).map(r=>+(r.value??r.percentage??r.amount??0)).filter(n=>n>0);return p.length?`Up to ${Math.max(...p)}${(l[0].type||l[0].value_type||``).includes(`flat`)?``:`%`}`:null};
+ let qa=[[`/flights`,`plane`,`New Booking`],[`/my-bookings`,`ticket`,`Reprint Ticket`],[`/my-bookings`,`x`,`Cancel Booking`],[`/my-bookings`,`refresh`,`Refund Status`],[`/my-bookings`,`download`,`Download Invoice`],[`/tenants`,`users`,`Sub-Agents`]];
+ return fmtH(`section`,{className:`ap-b2b`,"data-testid":`ap-agent-top`},
+  fmtH(`div`,{className:`ap-b2b-hero`},fmtH(`img`,{className:`ap-hero-img`,src:fmtApPhoto(`lake`).src,alt:``,"aria-hidden":`true`}),
+   fmtH(`div`,{className:`ap-b2b-hero-t`},fmtH(`p`,{className:`ap-eyebrow`},`Welcome, ${first}`),fmtH(`h2`,{className:`ap-b2b-h`},`Book & Manage Travel for Your Customers`),fmtH(`p`,null,`${fmtApSvcWords()} at your agent fares`)),
+   fmtH(`nav`,{className:`ap-b2b-svc`,"aria-label":`New booking`},fmtApServices().map(s=>fmtH(Mn,{key:s.to,to:s.to,className:`ap-b2b-svc-a`},fmtH(Hp,{module:s.module,className:`h-5 w-5`}),fmtH(`span`,null,s.label))))),
+  fmtH(`div`,{className:`ap-kpis`},
+   fmtH(`div`,{className:`ap-kpi`},fmtH(`span`,{className:`ap-kpi-ic is-blue`},fmtH(FmtApIc,{n:`wallet`,s:22})),fmtH(`span`,null,fmtH(`small`,null,`Wallet Balance`),fmtH(`b`,null,w?fmtApMoney(w.balance):`…`),fmtH(Mn,{to:`/wallet`,className:`ap-pill-ok`},`+ Add Money`))),
+   fmtH(`div`,{className:`ap-kpi`},fmtH(`span`,{className:`ap-kpi-ic is-violet`},fmtH(FmtApIc,{n:`layers`,s:22})),fmtH(`span`,null,fmtH(`small`,null,`Credit Limit`),fmtH(`b`,null,w?(lim?fmtApMoney(lim):`Not set`):`…`),fmtH(`small`,null,lim?`Available: ${fmtApMoney(w.credit_available)}`:`Ask your account manager`)),lim?fmtH(`span`,{className:`ap-ring`,style:{"--p":pct},"aria-label":`${pct}% available`},`${pct}%`):null),
+   fmtH(`div`,{className:`ap-kpi`},fmtH(`span`,{className:`ap-kpi-ic is-pink`},fmtH(FmtApIc,{n:`percent`,s:22})),fmtH(`span`,null,fmtH(`small`,null,`Your Markup`),fmtH(`b`,null,mk?rate(mk)||`Not set`:`…`),fmtH(Mn,{to:`/markup-rules`,className:`ap-link`},`Manage Markup →`))),
+   fmtH(`div`,{className:`ap-kpi`},fmtH(`span`,{className:`ap-kpi-ic is-gold`},fmtH(FmtApIc,{n:`coins`,s:22})),fmtH(`span`,null,fmtH(`small`,null,`Your Commission`),fmtH(`b`,null,cm?rate(cm)||`Not set`:`…`),fmtH(Mn,{to:`/commission-rules`,className:`ap-link`},`View Slab →`)))),
+  fmtH(`div`,{className:`ap-b2b-row`},
+   fmtH(`div`,{className:`ap-card ap-bk`},fmtH(`div`,{className:`ap-sec-head`},fmtH(`h2`,null,`Recent Bookings`),fmtH(Mn,{to:`/my-bookings`,className:`ap-more`},`View All`,fmtH(FmtApIc,{n:`arrow`,s:16}))),
+    bk&&bk.length?fmtH(`div`,{className:`ap-table-w`},fmtH(`table`,{className:`ap-table`},fmtH(`thead`,null,fmtH(`tr`,null,[`Booking ID`,`Service`,`Trip`,`Amount`,`Status`].map(h=>fmtH(`th`,{key:h},h)))),
+     fmtH(`tbody`,null,bk.slice(0,5).map(b=>fmtH(`tr`,{key:b.id||b.uuid},fmtH(`td`,null,fmtH(Mn,{to:`/my-bookings`},b.booking_reference||b.reference||`#${b.id}`)),fmtH(`td`,null,FMT_AP_MOD[b.module]||b.module||``),fmtH(`td`,null,b.summary||b.title||b.description||``),fmtH(`td`,null,fmtApMoney(b.total_amount??b.amount)),fmtH(`td`,null,fmtH(`span`,{className:`ap-status is-${String(b.status||``).toLowerCase()}`},String(b.status||``).replace(/_/g,` `))))))))
+    :fmtH(`p`,{className:`ap-empty`},bk?`No bookings yet. Start one from New Booking.`:`Loading…`)),
+   fmtH(`div`,{className:`ap-card ap-qa`},fmtH(`h2`,null,`Quick Actions`),fmtH(`div`,{className:`ap-qa-grid`},qa.filter(a=>a[0]!==`/tenants`||[`agent`,`partner_admin`].includes(u.role)).map(([to,i,l])=>fmtH(Mn,{key:l,to:to,className:`ap-qa-a`},fmtH(`span`,null,fmtH(FmtApIc,{n:i,s:22})),l))))))}

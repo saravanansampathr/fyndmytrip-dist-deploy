@@ -30,6 +30,7 @@
 #  21. Hotels: one card per hotel, list / 3 / 4 columns, filters, property page, checkout summary, phone
 #  22. Search UX: bus one way / round trip, "+ Add return", travel-date calendar, bus round trip end to end, sticky service bar
 #  23. Sign-up chooser (traveller / agent), business verification, Customer journeys admin, tracked links
+#  24. Approved designs: 24 templates on desktop + phone, bottom bar, D10 agent dashboard
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,3 +87,4 @@ echo "== hotels (one card per hotel, list / 3 / 4 columns, filters, property pag
 echo "== search UX (bus one way / round trip, + Add return, calendar, full bus round trip, sticky service bar, desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/search_ux_e2e.js"
 echo "== ID & business cards + import/export on list pages (6+6 designs, QR check page, Excel/CSV/PDF export, Excel/CSV import with row checks, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_cards_data_transfer_e2e.js"
 echo "== sign-up chooser + customer journeys (traveller/agent sign-up, business verification, journeys admin, announcements, tracked links, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_engagement_e2e.js"
+echo "== approved designs (24 templates on desktop + phone, bottom bar, D10 agent dashboard, filters kept)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/approved_ui_e2e.js"
