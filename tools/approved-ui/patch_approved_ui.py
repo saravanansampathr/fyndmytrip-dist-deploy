@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Approved UI layer for the compiled portal (Dec 2026). Saravanan approved 12 FyndMyTrip
+designs (D01-D12) and asked to "use the UI for desktop, app, mobile, b2b as well", with 20+
+templates in this style for tenants, the best few kept for FyndMyTrip itself:
+
+- templates.json (make_templates.py): 24 templates, 4 for FyndMyTrip (logo colours) and 20 for
+  white-label partners. Each is a set of choices (home layout D01/D04/D11/D02, search card,
+  results density, header, footer, B2B shell) plus a palette, never only a recolour.
+- Home: the approved hero for the template (FmtApHero), then offers from the live coupon codes,
+  destinations (popular routes and live holiday packages), recent searches, the trust strip and,
+  only with real store links, the app band (FmtApHomeSections).
+- Phones: the D07 bottom bar on public pages (FmtApTabBar).
+- B2B dashboard (agents, sub-agents, partner admins): the D10 top - welcome, service shortcuts,
+  wallet / credit / markup / commission cards from the live API, recent bookings, quick actions.
+- Results keep every filter and sort of the journey and results layers; only density and colours
+  follow the template.
+
+Runs last among the UI layers, after tools/results-ux, in tools/build_portal.sh:
+    python3 tools/approved-ui/patch_approved_ui.py <built frontend dir>
+Every anchor is asserted, so a changed bundle fails loudly.
+"""
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path(sys.argv[1])
+MARK = '/* fyndmytrip approved UI layer'
+FONTS = {
+    'inter': "'Inter', ui-sans-serif, system-ui, sans-serif",
+    'poppins': "'Poppins', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    'manrope': "'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    'quicksand': "'Quicksand', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    'lexend': "'Lexend', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    'playfair': "'Inter', ui-sans-serif, system-ui, sans-serif",  # body stays Inter; headings below
+}
+
+
+def sub_once(s, old, new, label=None):
+    n = s.count(old)
+    assert n == 1, f'{label or old[:80]!r}: expected 1, found {n}'
+    return s.replace(old, new)
+
+
+def shade(hex_, t):
+    n = int(hex_[1:], 16)
+    ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    ch = [round(c + (255 - c) * t) if t >= 0 else round(c * (1 + t)) for c in ch]
+    return '#' + ''.join(f'{c:02x}' for c in ch)
+
+
+def palette_css(templates):
+    out = ['\n/* ---- palettes, one rule per template (generated from templates.json) ---- */']
+    for t in templates:
+        cta, ink = t['cta'], t['ink']
+        cta_d = shade(cta, -0.09)
+        v = {
+            '--color-brand-teal': cta, '--color-brand-teal-dark': cta_d, '--color-brand-navy': ink,
+            '--ota-primary': cta, '--ota-primary-strong': cta_d, '--ota-ink': ink,
+            '--frx-pink': cta, '--frx-pink-d': cta_d, '--frx-navy': ink,
+            '--ap-accent': t['accent'], '--ap-bg': t['bg'], '--ap-r': f"{t['radius']}px",
+            '--ap-font': FONTS[t['font']],
+        }
+        out.append(f'html[data-ap="{t["id"]}"]{{' + ';'.join(f'{k}:{val}' for k, val in v.items()) + '}')
+        if t['font'] == 'playfair':
+            out.append(f'html[data-ap="{t["id"]}"] :is(h1,h2,.ap-hero-promo-t b){{font-family:\'Playfair Display\',Georgia,serif;letter-spacing:0}}')
+    return '\n'.join(out) + '\n'
+
+
+def main():
+    assets = ROOT / 'assets'
+    html_p = ROOT / 'index.html'
+    html = html_p.read_text(encoding='utf-8')
+    main_name = re.search(r'/assets/(index-[A-Za-z0-9_-]+\.js)', html).group(1)
+    s = (assets / main_name).read_text(encoding='utf-8')
+    if MARK in s:
+        print('approved UI patch already applied')
+        return
+    for need in ('function fmtH(', 'function FmtRecent(', 'function fmtRunSearch(', 'function fmtLandmark(',
+                 'function fmtVisaPlace(', 'function FmtFlightCard(', 'var FMT_RECENT_KEY='):
+        assert need in s, f'{need} missing: run the earlier layers first'
+
+    templates = json.loads((HERE / 'templates.json').read_text(encoding='utf-8'))
+    src = (HERE / 'approved_ui.src.js').read_text(encoding='utf-8').strip()
+    src = src.replace('__FMT_AP_TEMPLATES__', json.dumps([{k: t[k] for k in (
+        'id', 'name', 'audience', 'ref', 'home', 'search', 'results', 'header', 'footer', 'b2b', 'img', 'font')} for t in templates],
+        separators=(',', ':')))
+    s = sub_once(s, 'function Use(){', src + '\nfunction Use(){')
+
+    # 1. Home hero: the template's approved hero around the same search card.
+    s = sub_once(s, '(0,U.jsx)(MY,{eyebrow:`Flights · Hotels · Holidays · Buses & more`',
+                 '(0,U.jsx)(FmtApHero,{Base:MY,eyebrow:`Flights · Hotels · Holidays · Buses & more`', 'home hero')
+    # 2. Home sections right under the hero.
+    s = sub_once(s, '(0,U.jsx)(FmtRecent,{})]})})}),',
+                 '(0,U.jsx)(FmtRecent,{})]})})}),(0,U.jsx)(FmtApHomeSections,{coupons:I,packages:ee,routes:sm}),', 'home sections')
+    # 3. Root: html attributes for the live template + the phone bottom bar (public and portal shells).
+    n = s.count('(0,U.jsx)(FmtBrandSync,{})')
+    assert n == 2, f'brand sync mounts: {n}'
+    s = s.replace('(0,U.jsx)(FmtBrandSync,{})', '(0,U.jsx)(FmtBrandSync,{}),(0,U.jsx)(FmtApRoot,{})')
+    # 4. B2B dashboard: the D10 top above the command center.
+    s = sub_once(s, 'fmtH(`section`,{className:`fmt-cc`,"data-testid":`fmt-command-center`},',
+                 'fmtH(`section`,{className:`fmt-cc`,"data-testid":`fmt-command-center`},fmtH(FmtApAgentTop,{}),', 'b2b dashboard')
+
+    # --- write ------------------------------------------------------------------------------
+    css = (HERE / 'approved_ui.css').read_text(encoding='utf-8') + palette_css(templates)
+    css_name = f'fmt-approved-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'
+    (assets / css_name).write_text(css, encoding='utf-8')
+    new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
+    for chunk in sorted(assets.glob('*.js')):
+        if chunk.name == main_name:
+            continue
+        c = chunk.read_text(encoding='utf-8')
+        if main_name in c:
+            n2 = c.replace(main_name, new_main)
+            base = chunk.name.rsplit('-', 1)[0]
+            nn = f'{base}-{hashlib.sha256(n2.encode()).hexdigest()[:8]}.js'
+            (assets / nn).write_text(n2, encoding='utf-8')
+            chunk.unlink()
+            s = s.replace(chunk.name, nn)
+    (assets / main_name).unlink()
+    (assets / new_main).write_text(s, encoding='utf-8')
+    html = html.replace(main_name, new_main)
+    html = html.replace('</head>', f'    <link rel="stylesheet" href="/assets/{css_name}">\n  </head>', 1)
+    html_p.write_text(html, encoding='utf-8')
+    (ROOT / 'approved-templates.json').write_text(json.dumps(templates, indent=1) + '\n', encoding='utf-8')
+    print(f'approved UI patch applied: {new_main} {css_name}')
+
+
+if __name__ == '__main__':
+    main()

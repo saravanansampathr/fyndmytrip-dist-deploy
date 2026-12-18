@@ -86,6 +86,8 @@ python3 "$ROOT/tools/page-fixes/patch_page_fixes.py" "$TMP/out"
 python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 # Results UX: slim sticky search bar after a search, dense OTA-style flight cards, logo pink only.
 python3 "$ROOT/tools/results-ux/patch_results_ux.py" "$TMP/out"
+# Approved UI: the 12 approved designs as 24 templates (home, phone bottom bar, B2B dashboard, palettes).
+python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
