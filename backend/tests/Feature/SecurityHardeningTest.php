@@ -406,7 +406,10 @@ class SecurityHardeningTest extends TestCase
             'api/seo/page', 'api/seo/sitemap',
             // QR on staff ID cards: says valid / expired / revoked with name and
             // company only, never email (throttled 30/min, 40-char random token).
-            'api/staff-cards/verify/{token}'];
+            'api/staff-cards/verify/{token}',
+            // WhatsApp: Meta's and wacrm's signed webhooks (HMAC checked in the
+            // controller) and the signed button links in our templates.
+            'api/webhooks/whatsapp', 'api/webhooks/wacrm', 'api/wa/{code}'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

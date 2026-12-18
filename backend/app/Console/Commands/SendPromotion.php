@@ -18,7 +18,7 @@ use Illuminate\Console\Command;
  */
 class SendPromotion extends Command
 {
-    protected $signature = 'promotions:send {--tenant= : Tenant id (default: the master tenant)} {--title=} {--text=} {--code=} {--url=} {--dry-run} {--limit=5000}';
+    protected $signature = 'promotions:send {--tenant= : Tenant id (default: the master tenant)} {--title=} {--text=} {--code=} {--url=} {--dry-run} {--limit=5000} {--whatsapp : Also send the WhatsApp offer (fmt_promotion) to customers who agreed to offers}';
 
     protected $description = 'Email an offer to subscribers and customers who agreed to offers';
 
@@ -35,6 +35,12 @@ class SendPromotion extends Command
             ->map(fn ($e) => strtolower(trim($e)))->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->take((int) $this->option('limit'));
 
         $this->info(($this->option('dry-run') ? 'Would send to ' : 'Sending to ').$emails->count().' people.');
+        $waUsers = $this->option('whatsapp')
+            ? User::query()->where('tenant_id', $tenant?->id)->where('marketing_consent', true)->whereNull('erased_at')->whereNotNull('phone')->where('is_guest', false)->limit((int) $this->option('limit'))->get()
+            : collect();
+        if ($this->option('whatsapp')) {
+            $this->info(($this->option('dry-run') ? 'Would send ' : 'Sending ').$waUsers->count().' WhatsApp offers (people who replied STOP are skipped).');
+        }
         if ($this->option('dry-run')) {
             return self::SUCCESS;
         }
@@ -48,6 +54,13 @@ class SendPromotion extends Command
                 'manage_url' => $url, 'unsubscribe_url' => EmailPreferencesController::link($email),
                 'brand_name' => $brand['brand_name'], 'support_email' => $brand['support_email'], 'support_phone' => $brand['support_phone'] ?? '',
             ], $tenant);
+        }
+
+        foreach ($waUsers as $u) {
+            \App\Domains\Notifications\Services\WhatsAppEvents::marketing('promotion', $u, $tenant, [
+                'offer_text' => $this->option('text'), 'offer_code' => $this->option('code') ?: 'no code needed',
+                'offer_path' => \App\Domains\Notifications\Services\WhatsAppEvents::path($this->option('url') ?: 'offers') ?: 'offers',
+            ]);
         }
 
         return self::SUCCESS;

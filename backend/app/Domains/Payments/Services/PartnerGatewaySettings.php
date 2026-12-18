@@ -41,7 +41,7 @@ class PartnerGatewaySettings
     /** Messaging providers ChannelSender can really send through. */
     public const OWN_PROVIDERS = [
         'sms' => ['msg91', 'twilio'],
-        'whatsapp' => ['gupshup', 'twilio', 'interakt'],
+        'whatsapp' => ['meta_cloud', 'wacrm', 'gupshup', 'twilio', 'interakt'],
         'email' => ['ses', 'sendgrid', 'smtp'],
     ];
 

@@ -90,6 +90,7 @@ class AgentApplicationController extends Controller
                 $privacy->setMarketing($agent, true, $request);
             }
             $this->alertStaff($app, true);
+            \App\Domains\Notifications\Services\WhatsAppEvents::send('account_welcome', $agent->phone, $parent, ['customer_name' => $agent->name, 'account_path' => 'login']);
             $engagement = app(\App\Domains\Engagement\Services\EngagementService::class);
             dispatch(fn () => $engagement->welcome($agent))->afterResponse();
 
@@ -102,6 +103,7 @@ class AgentApplicationController extends Controller
         }
 
         $this->alertStaff($app, false);
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_received', $app->phone, $parent, ['customer_name' => $app->contact_name, 'company_name' => $app->company_name]);
 
         return response()->json(['data' => ['id' => $app->id, 'status' => $app->status], 'message' => 'Thank you. We will check your documents and email you when your account is ready, usually within one working day.'], 201);
     }
@@ -244,6 +246,7 @@ class AgentApplicationController extends Controller
                 $app->update(['status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
                 $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'verified', 'verified_at' => now()->toIso8601String()]])])->save();
             });
+            \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_approved', $app->phone, Tenant::query()->find($app->parent_tenant_id), ['customer_name' => $app->contact_name, 'company_name' => $app->company_name, 'login_email' => $app->email, 'login_path' => 'login']);
             $this->mail($app->email, 'Your business is verified', "Hello {$app->contact_name},\n\nGood news: {$app->company_name} is verified. You can now book flights, hotels, buses and holidays at partner fares and earn commission on every booking.\n\nThank you.");
 
             return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $app->user_id], 'message' => 'Verified. The agent can book now.']);
@@ -252,6 +255,7 @@ class AgentApplicationController extends Controller
         [$tenant, $agent] = DB::transaction(fn () => $this->createAgentAccount($app, $user, true, (array) ($d['expiry'] ?? [])));
         $agent->forceFill(['signup_type' => 'agent'])->save();
 
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_approved', $app->phone, Tenant::query()->find($app->parent_tenant_id), ['customer_name' => $app->contact_name, 'company_name' => $app->company_name, 'login_email' => $app->email, 'login_path' => 'login']);
         $this->mail($app->email, 'Your agent account is ready', "Hello {$app->contact_name},\n\nYour agent account for {$app->company_name} is approved. Sign in with {$app->email} and the password you chose when you applied.\n\nThank you.");
         app(\App\Domains\Engagement\Services\EngagementService::class)->welcome($agent);
 
@@ -264,6 +268,7 @@ class AgentApplicationController extends Controller
         $app = $this->scoped($user)->where('status', 'pending')->findOrFail($id);
         $d = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $app->update(['status' => 'rejected', 'rejection_reason' => $d['reason'], 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('agent_application_rejected', $app->phone, Tenant::query()->find($app->parent_tenant_id), ['customer_name' => $app->contact_name, 'company_name' => $app->company_name, 'reason' => $d['reason']]);
         if ($app->tenant_id && ($tenant = Tenant::query()->find($app->tenant_id))) {
             $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'rejected']])])->save();
             KycDocument::query()->where('tenant_id', $tenant->id)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'verified'))->update(['status' => 'rejected']);

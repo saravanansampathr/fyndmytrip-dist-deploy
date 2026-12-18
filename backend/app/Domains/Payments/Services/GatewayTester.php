@@ -43,6 +43,8 @@ class GatewayTester
             'msg91' => $this->msg91($c),
             'twilio' => $this->twilio($c),
             'gupshup' => $this->gupshup($c),
+            'meta_cloud' => $this->metaCloud($c),
+            'wacrm' => $this->wacrm($c),
             'sendgrid' => $this->sendgrid($c),
             'ses' => $this->ses($c),
             'smtp' => $this->smtp($c),
@@ -61,7 +63,11 @@ class GatewayTester
                 $isEmail = $config->channel === 'email';
                 app(ChannelSender::class)->send($config->channel, $config, $testTo, "Test message from {$brand}",
                     "This is a test message from {$brand}. Your ".($isEmail ? 'email' : strtoupper($config->channel)).' settings work.',
-                    null, ['__ordered' => [$brand]], ['from_name' => $brand]);
+                    // Cloud API: free text only reaches people who wrote to
+                    // us in the last 24 hours, so the test uses the
+                    // hello_world template Meta puts in every account.
+                    in_array($config->provider, ['meta_cloud', 'wacrm'], true) ? 'hello_world' : null,
+                    ['__ordered' => in_array($config->provider, ['meta_cloud', 'wacrm'], true) ? [] : [$brand]], ['from_name' => $brand]);
                 $result['message'] .= " Test message sent to {$testTo}.";
             } catch (Throwable $e) {
                 $result = ['ok' => false, 'message' => 'Keys look right, but the test message failed: '.$this->clean($e->getMessage(), $c), 'live' => null];
@@ -140,6 +146,29 @@ class GatewayTester
         }
 
         return $this->call(fn () => Http::timeout(15)->withHeaders(['apikey' => $c['api_key']])->acceptJson()->get('https://api.gupshup.io/sm/api/v2/wallet/balance'), 'Gupshup', true);
+    }
+
+    /** Reads the number's name from Meta: proves the token can use that number. */
+    protected function metaCloud(array $c): array
+    {
+        if (empty($c['phone_number_id']) || empty($c['access_token'])) {
+            return ['ok' => false, 'message' => 'Enter the Phone number ID and the permanent access token from Meta.', 'live' => null];
+        }
+        $version = config('whatsapp_templates.graph_version', 'v23.0');
+
+        return $this->call(fn () => Http::timeout(15)->withToken($c['access_token'])->acceptJson()
+            ->get("https://graph.facebook.com/{$version}/{$c['phone_number_id']}", ['fields' => 'display_phone_number,verified_name,quality_rating']), 'WhatsApp Cloud API', true,
+            empty($c['app_secret']) ? ' Add the App secret too, so delivery receipts can be checked.' : '');
+    }
+
+    protected function wacrm(array $c): array
+    {
+        $base = rtrim((string) ($c['base_url'] ?? ''), '/');
+        if (! preg_match('#^https://#', $base) || empty($c['api_key'])) {
+            return ['ok' => false, 'message' => 'Enter the wacrm https address and an API key with the messages:send scope.', 'live' => null];
+        }
+
+        return $this->call(fn () => Http::timeout(15)->withToken($c['api_key'])->acceptJson()->get($base.'/api/v1/me'), 'wacrm', true);
     }
 
     protected function sendgrid(array $c): array

@@ -34,6 +34,21 @@ class WalletNotificationService
         $wallet = $entry->wallet;
         $user = $this->resolveOwnerUser($wallet);
 
+        if ($user && $user->phone && ! ($user->is_guest ?? false)) {
+            $cur = (string) ($wallet->currency ?? 'INR') ?: 'INR';
+            \App\Domains\Notifications\Services\WhatsAppEvents::send(
+                $entry->entry_type === WalletLedgerEntry::CREDIT ? 'wallet_credited' : 'wallet_debited',
+                $user->phone,
+                \App\Domains\Tenancy\Models\Tenant::query()->find($wallet->tenant_id),
+                [
+                    'customer_name' => $user->name,
+                    'wallet_amount' => $cur.' '.number_format((float) $entry->amount, 2),
+                    'wallet_reason' => (self::REFERENCE_LABELS[$entry->reference_type] ?? ucfirst(str_replace('_', ' ', (string) $entry->reference_type))),
+                    'wallet_balance' => $cur.' '.number_format((float) $entry->running_balance, 2),
+                ],
+            );
+        }
+
         // Guest checkout users have no email (see GuestCheckoutService).
         if (! $user || ! $user->email) {
             return;

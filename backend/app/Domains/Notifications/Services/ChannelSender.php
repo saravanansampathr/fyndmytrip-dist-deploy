@@ -26,7 +26,7 @@ class ChannelSender
         return match ($channel) {
             'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand, $vars['__html'] ?? null),
             'sms' => $this->sms($gateway, $creds, $to, $body, $providerTemplateId, $vars),
-            'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params),
+            'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params, $vars),
             default => throw new RuntimeException("Unknown channel {$channel}"),
         };
     }
@@ -142,11 +142,15 @@ class ChannelSender
         }
     }
 
-    protected function whatsapp(NotificationGatewayConfig $gateway, array $c, string $to, string $body, ?string $templateId, array $params): ?string
+    protected function whatsapp(NotificationGatewayConfig $gateway, array $c, string $to, string $body, ?string $templateId, array $params, array $vars = []): ?string
     {
         $phone = $this->phone($to);
 
         switch ($gateway->provider) {
+            case 'meta_cloud':
+            case 'wacrm':
+                return $this->whatsappCloud($gateway, $c, $phone, $body, $templateId, $vars);
+
             case 'gupshup':
                 $source = preg_replace('/\D/', '', $c['source_number'] ?? $gateway->sender_id ?? '');
                 if ($templateId) {
@@ -196,6 +200,66 @@ class ChannelSender
             default:
                 throw new RuntimeException("WhatsApp through {$gateway->provider} is not supported.");
         }
+    }
+
+    /**
+     * WhatsApp Cloud API, directly (meta_cloud) or through a self-hosted
+     * wacrm inbox (wacrm), so every message also shows in the shared inbox.
+     * Events in config/whatsapp_templates.php go as that approved template
+     * with its values in the approved order; anything else goes as plain
+     * text, which Meta only delivers within 24 hours of the person's last
+     * message to us.
+     */
+    protected function whatsappCloud(NotificationGatewayConfig $gateway, array $c, string $phone, string $body, ?string $templateName, array $vars): ?string
+    {
+        $event = (string) ($vars['__event'] ?? '');
+        $def = $event !== '' ? WhatsAppTemplates::for($event) : null;
+        $name = $templateName ?: ($def ? WhatsAppTemplates::name($event) : null);
+        $values = $def ? WhatsAppTemplates::values($def, $vars) : null;
+        // hello_world is Meta's sample template, only in en_US.
+        $language = $name === 'hello_world' ? 'en_US' : WhatsAppTemplates::language();
+
+        if ($gateway->provider === 'wacrm') {
+            $base = rtrim((string) ($c['base_url'] ?? ''), '/');
+            if (! preg_match('#^https://#', $base) || empty($c['api_key'])) {
+                throw new RuntimeException('wacrm needs its https address and an API key with the messages:send scope.');
+            }
+            $payload = ['to' => '+'.$phone, 'name' => mb_substr((string) ($vars['customer_name'] ?? ''), 0, 80) ?: null];
+            if ($name) {
+                $params = $values ? ['body' => $values['body']] : ['body' => array_values($vars['__ordered'] ?? [])];
+                if ($values && $values['button'] !== null) {
+                    $params['buttonParams'] = ['0' => $values['button']];
+                }
+                $payload += ['type' => 'template', 'template' => ['name' => $name, 'language' => $language, 'params' => $params]];
+            } else {
+                $payload += ['type' => 'text', 'text' => $body];
+            }
+            $res = Http::timeout(20)->withToken($c['api_key'])->acceptJson()->post($base.'/api/v1/messages', array_filter($payload, fn ($v) => $v !== null));
+            $this->ensureOk($res, 'wacrm');
+
+            return $res->json('data.whatsapp_message_id') ?: $res->json('data.message_id');
+        }
+
+        if (empty($c['phone_number_id']) || empty($c['access_token'])) {
+            throw new RuntimeException('WhatsApp Cloud API needs the Phone number ID and a permanent access token.');
+        }
+        $payload = ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $phone];
+        if ($name) {
+            $components = $def
+                ? WhatsAppTemplates::sendComponents($def, $values)
+                : [['type' => 'body', 'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => (string) $v ?: '-'], array_values($vars['__ordered'] ?? []))]];
+            $payload += ['type' => 'template', 'template' => array_filter(['name' => $name, 'language' => ['code' => $language], 'components' => array_values(array_filter($components, fn ($cmp) => $cmp['parameters'] ?? null))])];
+        } else {
+            $payload += ['type' => 'text', 'text' => ['preview_url' => true, 'body' => $body]];
+        }
+        $res = Http::timeout(20)->withToken($c['access_token'])->acceptJson()
+            ->post('https://graph.facebook.com/'.config('whatsapp_templates.graph_version', 'v23.0').'/'.$c['phone_number_id'].'/messages', $payload);
+        if ($res->failed()) {
+            $err = $res->json('error');
+            throw new RuntimeException('WhatsApp Cloud API '.($err['code'] ?? $res->status()).': '.mb_substr((string) ($err['error_data']['details'] ?? $err['message'] ?? $res->body()), 0, 400));
+        }
+
+        return $res->json('messages.0.id');
     }
 
     /** Values for a provider template, in the order the placeholders appear in the text. */

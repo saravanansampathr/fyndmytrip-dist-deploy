@@ -7,7 +7,7 @@ return [
     // unlisted provider can still type it in.
     'providers' => [
         'sms' => ['msg91', 'gupshup', 'twilio'],
-        'whatsapp' => ['gupshup', 'twilio', 'interakt'],
+        'whatsapp' => ['meta_cloud', 'wacrm', 'gupshup', 'twilio', 'interakt'],
         'email' => ['ses', 'sendgrid', 'smtp'],
     ],
 
@@ -28,6 +28,25 @@ return [
         ],
         'interakt' => [
             ['key' => 'api_key', 'label' => 'API key', 'secret' => true],
+        ],
+        // WhatsApp Cloud API straight from Meta (Business Settings → WhatsApp
+        // accounts, and a System User token with whatsapp_business_messaging
+        // + whatsapp_business_management).
+        'meta_cloud' => [
+            ['key' => 'phone_number_id', 'label' => 'Phone number ID', 'secret' => false],
+            ['key' => 'waba_id', 'label' => 'WhatsApp Business Account ID', 'secret' => false],
+            ['key' => 'access_token', 'label' => 'Permanent access token (System User)', 'secret' => true],
+            ['key' => 'app_secret', 'label' => 'Meta App secret (checks delivery receipts)', 'secret' => true],
+            ['key' => 'verify_token', 'label' => 'Webhook verify token (any long random text)', 'secret' => true],
+        ],
+        // Self-hosted wacrm inbox: the portal sends through wacrm's API so
+        // every message also shows in the shared WhatsApp inbox.
+        'wacrm' => [
+            ['key' => 'base_url', 'label' => 'wacrm address', 'secret' => false, 'placeholder' => 'https://inbox.fyndmytrip.com'],
+            ['key' => 'api_key', 'label' => 'wacrm API key (messages:send)', 'secret' => true],
+            ['key' => 'webhook_secret', 'label' => 'wacrm webhook signing secret (whsec_…)', 'secret' => true],
+            ['key' => 'waba_id', 'label' => 'WhatsApp Business Account ID (only to submit templates)', 'secret' => false],
+            ['key' => 'access_token', 'label' => 'Meta access token (only to submit templates)', 'secret' => true],
         ],
         'ses' => [
             ['key' => 'access_key_id', 'label' => 'AWS access key ID', 'secret' => false],

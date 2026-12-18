@@ -30,11 +30,15 @@ class NotificationLog extends Model
         'status',
         'provider_message_id',
         'sent_at',
+        'delivered_at',
+        'read_at',
     ];
 
     protected $casts = [
         'recipient' => 'encrypted',
         'sent_at' => 'datetime',
+        'delivered_at' => 'datetime',
+        'read_at' => 'datetime',
     ];
 
     protected static function booted(): void
