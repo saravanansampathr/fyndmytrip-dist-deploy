@@ -1,6 +1,6 @@
 {
  "desktop:home": 19,
- "desktop:results": 15,
+ "desktop:results": 17,
  "desktop:travellers": 5,
  "desktop:review": 5,
  "desktop:payment": 3,
@@ -9,7 +9,7 @@
  "desktop:login": 2,
  "desktop:seo-route": 2,
  "phone:home": 18,
- "phone:results": 9,
+ "phone:results": 11,
  "phone:travellers": 4,
  "phone:review": 4,
  "phone:payment": 1,
