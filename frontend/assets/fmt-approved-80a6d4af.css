@@ -18,7 +18,6 @@ html.ap .ap-empty{color:var(--ap-muted);font-size:14px;padding:12px 0}
 /* ---- header: services in the top bar (D01/D04/D11) ---------------------------------------- */
 html.ap header.sticky{box-shadow:0 1px 0 var(--ap-line)}
 /* the approved designs show the services in the top bar too, also above the search tabs */
-@media (min-width:1024px){html.ap.fsp-one-menu header .fsp-hnav{display:flex!important;visibility:visible!important}}
 html.ap header.sticky .fsp-hnav a{color:var(--ap-ink);font-weight:500;border-radius:0;padding-left:10px;padding-right:10px;position:relative}
 html.ap header.sticky .fsp-hnav a svg{display:none}
 html.ap header.sticky .fsp-hnav a{padding:8px 9px!important;font-size:14.5px}
