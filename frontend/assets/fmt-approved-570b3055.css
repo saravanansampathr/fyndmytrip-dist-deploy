@@ -339,6 +339,33 @@ html.ap .fmt-cc{margin-top:0}
 /* Dec 19: the phone Filters button sits above the bottom tab bar, never on top of it */
 @media (max-width:1023px){html.ap.ap-tabbar-on .fmt-filter-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
 
+/* ---- Compact search card on desktop (Dec 19 review: "cards and labels are big"). Sizes follow
+   the approved D11 board and the big OTAs: one 60px row of fields, 16px values, 48px button. ---- */
+@media (min-width:1024px){
+ html.ap .fpu-search .fpu-tile{padding:8px 14px;border-radius:12px}
+ html.ap .fpu-search .fpu-tile>.uppercase,html.ap .fpu-search .fpu-tile label{font-size:11px}
+ html.ap .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){min-height:30px;font-size:16px;font-weight:700}
+ html.ap .fpu-search .fpu-tile input::placeholder{font-size:14px}
+ html.ap .fpu-search .fpu-tile button[type=button]:not([aria-label*=Swap]):not([title*=Swap]){min-height:30px;font-size:15px;font-weight:700;white-space:nowrap}
+ html.ap .fpu-search .fpu-tile :is(button[aria-label*=Swap],button[title*=Swap]){width:34px;height:34px}
+ html.ap .fpu-search .fpu-date--big b{font-size:16px;font-weight:700}
+ html.ap .fpu-search .fpu-date--big small{font-size:11px;line-height:1.2}
+ html.ap .fpu-search .fsx-addret{min-height:30px}
+ html.ap .fpu-search .fsx-addret b{font-size:14px;white-space:nowrap}
+ html.ap .fpu-search .fsx-addret small{font-size:11px;white-space:nowrap}
+ html.ap .fpu-search .fpu-cta,html.ap .fpu-search button[type=submit]{min-height:48px;align-self:center;font-size:16px!important;font-weight:700!important;padding:0 26px!important;white-space:nowrap}
+ html.ap .fpu-search .fpu-tile.fpu-tile1:not(.fsx-dates){min-width:215px!important;flex-shrink:0}
+ html.ap .fpu-search .fpu-tile.fsx-dates{flex-shrink:0}
+ html.ap .fpu-search .fpu-cta-row{align-self:center}
+ html.ap .fpu-search .fpu-cta-row .fpu-cta{height:52px;min-height:52px}
+ html.ap .fpu-search .fpu-tile *{white-space:nowrap}
+ html.ap .ota-svc-tab{font-size:13.5px}
+ html.ap .ap-hero h1,html.ap [class*=ap-hero] h1{font-size:34px;line-height:1.15}
+}
+/* Dec 19: filter headings stay on one line; assistant button never sits over the filter panel */
+.fx-live .fx-lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;letter-spacing:.04em}
+@media (min-width:1024px){html:has(.fx-lsec) button.fixed.bottom-5.left-5,html:has(.fhx-filters) button.fixed.bottom-5.left-5,html:has(aside) button.fixed.bottom-5.left-5{left:auto;right:20px}}
+
 /* ---- palettes, one rule per template (generated from templates.json) ---- */
 html[data-ap="101"]{--color-brand-teal:#ff234f;--color-brand-teal-dark:#e82048;--color-brand-navy:#1e1c66;--ota-primary:#ff234f;--ota-primary-strong:#e82048;--ota-ink:#1e1c66;--frx-pink:#ff234f;--frx-pink-d:#e82048;--frx-navy:#1e1c66;--ap-accent:#ff234f;--ap-bg:#f6f7fb;--ap-r:14px;--ap-font:'Inter', ui-sans-serif, system-ui, sans-serif}
 html[data-ap="102"]{--color-brand-teal:#ff234f;--color-brand-teal-dark:#e82048;--color-brand-navy:#1e1c66;--ota-primary:#ff234f;--ota-primary-strong:#e82048;--ota-ink:#1e1c66;--frx-pink:#ff234f;--frx-pink-d:#e82048;--frx-navy:#1e1c66;--ap-accent:#ff234f;--ap-bg:#f6f7fb;--ap-r:12px;--ap-font:'Inter', ui-sans-serif, system-ui, sans-serif}
