@@ -62,6 +62,11 @@ def main():
                  'c&&(0,U.jsxs)(`div`,{className:`grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]`,children:[(0,U.jsx)(FmtResBar,{svc:`bus`,from:c.origin,to:c.destination,date:c.departure_date,offers:c.offers}),',
                  'bus results bar')
 
+    # 4. No flights at all for the date reads differently from filters hiding them.
+    s = sub_once(s, 'children:`No flights match your filters. Try widening them.`',
+                 'children:oe.offers&&oe.offers.length?`No flights match your filters. Try widening them.`:`No flights found for this date. Try another day from the dates above.`',
+                 'empty flight list')
+
     # --- logo colours in the bundle's own styles and in every layer's CSS ------------
     def recolor(t):
         for a, b in BRAND_REDS.items():
