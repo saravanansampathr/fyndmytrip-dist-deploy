@@ -47,75 +47,68 @@ function FxSection({title,children,aside,open:o0=!0}){let[open,setOpen]=(0,x.use
 function FxCheck({on,label,sub,price,onClick,testid}){return fmtH(`label`,{className:`fx-chk${on?` is-on`:``}`,"data-testid":testid},
  fmtH(`input`,{type:`checkbox`,checked:!!on,onChange:onClick}),fmtH(`span`,{className:`fx-chk-l`},label,sub&&fmtH(`small`,{},sub)),price!=null&&price>0&&fmtH(`em`,{},`₹`+fxMoney(price)))}
 
-// ---- flight filters (replaces the bundle's sidebar; keeps .fmt-filters for the phone sheet) ----
+// ---- flight filters (Dec 19: back to the live site's panel, which Saravanan prefers: plain
+// checkbox lists under small headings, every section always shown, time of day as the live
+// Morning/Afternoon/Evening/Night bands; the extra filters sit under "More filters", closed) ----
+var FX_WIN=[[`morning`,`Morning`,`4 AM – 12 PM`],[`afternoon`,`Afternoon`,`12 PM – 4 PM`],[`evening`,`Evening`,`4 PM – 8 PM`],[`night`,`Night`,`8 PM – 4 AM`]];
+function FxLive({title,children,testid}){return fmtH(`section`,{className:`fx-lsec`,"data-testid":testid},fmtH(`h4`,{className:`fx-lh`},title),children)}
+function FxBox({on,label,onClick,testid,dim,count}){return fmtH(`label`,{className:`fx-lbox${on?` is-on`:``}${dim?` is-dim`:``}`,"data-testid":testid},
+ fmtH(`input`,{type:`checkbox`,checked:!!on,onChange:onClick}),fmtH(`span`,{},label),count!=null&&fmtH(`small`,{},`(${count})`))}
+function fxWinOf(t){let h=fxHour(t);return h>=4&&h<12?`morning`:h>=12&&h<16?`afternoon`:h>=16&&h<20?`evening`:`night`}
 function FmtFxFilters({offers:all,filters:f,onChange:set}){
- let[,force]=(0,x.useState)(0),[moreAir,setMoreAir]=(0,x.useState)(!1);
+ let[,force]=(0,x.useState)(0);
  (0,x.useEffect)(()=>{fxAirports||fxLoadAirports().then(()=>force(n=>n+1))},[]);
- all=all||[];f={...FX_EXTRA,...f};
+ all=all||[];f={...FX_EXTRA,...f};f.departureWindows=f.departureWindows||[];f.arrivalWindows=f.arrivalWindows||[];
  let up=p=>set({...f,...p}),n=fxCount(f),
- stops=fxGroupMin(all,o=>Math.min(+o.stops||0,2)),
- air=[...fxGroupMin(all,o=>o.carrier_or_provider).entries()].sort((a,b)=>a[1].min-b[1].min),
- dep=fxGroupMin(all,o=>fxSlotOf(fxSeg0(o).departure_at)),arr=fxGroupMin(all,o=>fxSlotOf(fxSegN(o).arrival_at)),
+ cnt=fn=>all.filter(fn).length,
+ air=[...fxGroupMin(all,o=>o.carrier_or_provider).entries()].sort((a,b)=>a[0].localeCompare(b[0])),
+ vias=[...fxGroupMin(all,o=>o.layover_city).entries()].sort((a,b)=>a[0].localeCompare(b[0])),
  froms=[...fxGroupMin(all,fxFrom).entries()],tos=[...fxGroupMin(all,fxTo).entries()],
- vias=[...fxGroupMin(all,o=>o.layover_city).entries()].sort((a,b)=>a[1].min-b[1].min),
  fares=[...fxGroupMin(all,o=>o.fare_basis||`Standard`).entries()],
- prices=all.map(o=>+o.gross_amount),pMin=prices.length?Math.min(...prices):0,pMax=prices.length?Math.max(...prices):0,pVal=f.maxPrice??pMax,
- durs=all.map(o=>+o.duration_minutes||0),dMin=durs.length?Math.min(...durs):0,dMax=durs.length?Math.max(...durs):0,dVal=f.maxDurationMinutes??dMax,
- lays=all.filter(o=>o.stops>0).map(fxLayover).filter(v=>v>0),lMin=lays.length?Math.min(...lays):0,lMax=lays.length?Math.max(...lays):0,lVal=f.maxLayover??lMax,
- o0=all[0]||{},origin=fxSeg0(o0).origin,dest=fxSegN(o0).destination,
- some=fn=>{let k=all.filter(fn);return k.length&&k.length<all.length?fxMin(k):null},bagMin=f.bagOnly?0:some(o=>+o.baggage_allowance_kg>0),mealMin=f.mealOnly?0:some(o=>o.meal_included),refAny=all.some(o=>o.is_refundable),refMin=f.refundableOnly?0:(some(o=>o.is_refundable)??(refAny?fxMin(all):0)),nsMin=f.stopBuckets.length===1&&f.stopBuckets[0]===0?0:some(o=>+o.stops===0),
- sameMin=f.sameDay?0:some(o=>!fxNextDay(o)),hasNext=!0,
- cityOf=c=>fxCity(c)||c,
- tiles=(key,map)=>fmtH(`div`,{className:`fx-tiles`},FX_SLOTS.map(([k,l,ic])=>{let g=map.get(k),on=f[key].includes(k);return fmtH(`button`,{key:k,type:`button`,className:`fx-tile${on?` is-on`:``}`,disabled:!g&&!on,"aria-pressed":on,onClick:()=>up({[key]:fxToggle(f[key],k)})},fmtH(`span`,{"aria-hidden":`true`},ic),fmtH(`b`,{},l),fmtH(`small`,{},g?`₹${fxMoney(g.min)}`:`—`))})),
- airShown=moreAir?air:air.slice(0,5);
- return fmtH(`div`,{className:`fx-filters fmt-filters`,"data-testid":`fx-filters`},
+ prices=all.map(o=>+o.gross_amount),pMin=prices.length?Math.floor(Math.min(...prices)):0,pMax=prices.length?Math.ceil(Math.max(...prices)):0,pVal=Math.min(pMax,Math.max(pMin,f.maxPrice??pMax)),
+ durs=all.map(o=>+o.duration_minutes||0),dMin=durs.length?Math.min(...durs):0,dMax=durs.length?Math.max(...durs):0,dVal=Math.min(dMax,Math.max(dMin,f.maxDurationMinutes??dMax)),
+ extraOn=(f.mealOnly?1:0)+(f.bagOnly?1:0)+(f.sameDay?1:0)+(f.q?1:0)+f.fromAirports.length+f.toAirports.length+f.fares.length,
+ [more,setMore]=(0,x.useState)(extraOn>0),
+ win=(key,pick)=>FX_WIN.map(([k,l,t])=>fmtH(FxBox,{key:k,on:f[key].includes(k),label:`${l} · ${t}`,count:cnt(o=>fxWinOf(pick(o))===k),dim:!cnt(o=>fxWinOf(pick(o))===k),testid:`fx-${key===`departureWindows`?`dep`:`arr`}-${k}`,onClick:()=>up({[key]:fxToggle(f[key],k)})}));
+ return fmtH(`div`,{className:`fx-filters fx-live fmt-filters`,"data-testid":`fx-filters`},
   fmtH(`div`,{className:`fx-head`},fmtH(`h3`,{},`Filters`,n?fmtH(`span`,{className:`fx-badge`},n):null),fmtH(`button`,{type:`button`,className:`fx-link`,onClick:()=>set({...v5,...FX_EXTRA}),disabled:!n},`Clear all`)),
-  fmtH(`div`,{className:`fx-search`},fmtH(`input`,{type:`search`,value:f.q,placeholder:`Flight number or airline`,"aria-label":`Search by flight number or airline`,onChange:e=>up({q:e.target.value.trim()?e.target.value:``})})),
-  fmtH(FxSection,{title:`Popular filters`},
-   nsMin!=null&&fmtH(FxCheck,{on:f.stopBuckets.length===1&&f.stopBuckets[0]===0,label:`Non-stop`,price:nsMin,testid:`fx-pop-nonstop`,onClick:()=>up({stopBuckets:f.stopBuckets.length===1&&f.stopBuckets[0]===0?[]:[0]})}),
-   fmtH(FxCheck,{on:f.refundableOnly,label:`Refundable fares only`,sub:refAny?null:`None on this route`,price:refMin,testid:`fx-pop-ref`,onClick:()=>up({refundableOnly:!f.refundableOnly})}),
-   bagMin!=null&&fmtH(FxCheck,{on:f.bagOnly,label:`Check-in baggage included`,price:bagMin,testid:`fx-pop-bag`,onClick:()=>up({bagOnly:!f.bagOnly})}),
-   mealMin!=null&&fmtH(FxCheck,{on:f.mealOnly,label:`Free meal`,price:mealMin,onClick:()=>up({mealOnly:!f.mealOnly})}),
-   hasNext&&sameMin!=null&&fmtH(FxCheck,{on:f.sameDay,label:`Arrives the same day`,sub:`Hide flights landing the next day`,price:sameMin,onClick:()=>up({sameDay:!f.sameDay})})),
-  fmtH(FxSection,{title:`Stops`},fmtH(`div`,{className:`fx-tiles is-3`},[[0,`Non-stop`],[1,`1 stop`],[2,`2+ stops`]].map(([k,l])=>{let g=stops.get(k),on=f.stopBuckets.includes(k);return fmtH(`button`,{key:k,type:`button`,className:`fx-tile${on?` is-on`:``}`,disabled:!g&&!on,"aria-pressed":on,"data-testid":`fx-stop-${k}`,onClick:()=>up({stopBuckets:fxToggle(f.stopBuckets,k)})},fmtH(`b`,{},l),fmtH(`small`,{},g?`₹${fxMoney(g.min)}`:`—`))}))),
-  fmtH(FxSection,{title:`Departure from ${cityOf(origin)}`},tiles(`depSlots`,dep)),
-  fmtH(FxSection,{title:`Arrival at ${cityOf(dest)}`},tiles(`arrSlots`,arr)),
-  all.length>0&&fmtH(FxSection,{title:`Max price`,aside:`up to ₹${fxMoney(pVal)}`},
-   fmtH(`input`,{type:`range`,className:`fx-range`,min:Math.floor(pMin),max:Math.ceil(pMax),step:50,value:Math.min(Math.ceil(pMax),Math.max(Math.floor(pMin),pVal)),"aria-label":`Maximum price`,onChange:e=>up({maxPrice:+e.target.value>=Math.ceil(pMax)?null:+e.target.value})}),
-   fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},`₹${fxMoney(pMin)}`),fmtH(`span`,{},`₹${fxMoney(pMax)}`))),
-  air.length>0&&fmtH(FxSection,{title:`Airlines`,aside:`${air.length}`},
-   airShown.map(([k,g])=>fmtH(`div`,{key:k,className:`fx-air`},fmtH(FxCheck,{on:f.airlines.includes(k),label:fmtH(`span`,{className:`fx-air-l`},fmtH(`i`,{className:`fx-mono`,"aria-hidden":`true`},fxMono(k)),k,fmtH(`small`,{},` (${g.n})`)),price:g.min,onClick:()=>up({airlines:fxToggle(f.airlines,k)})}),
-    air.length>1&&fmtH(`button`,{type:`button`,className:`fx-only`,onClick:()=>up({airlines:[k]})},`Only`))),
-   air.length>5&&fmtH(`button`,{type:`button`,className:`fx-link`,onClick:()=>setMoreAir(!moreAir)},moreAir?`Show fewer airlines`:`Show ${air.length-5} more airline${air.length-5>1?`s`:``}`)),
-  (froms.length>1||tos.length>1)&&fmtH(FxSection,{title:`Nearby airports`},
-   froms.length>1&&fmtH(`p`,{className:`fx-sub`},`Departing from`),froms.length>1&&froms.map(([k,g])=>fmtH(FxCheck,{key:`f`+k,on:f.fromAirports.includes(k),label:`${fxAirportName(k)} (${k})`,price:g.min,onClick:()=>up({fromAirports:fxToggle(f.fromAirports,k)})})),
-   tos.length>1&&fmtH(`p`,{className:`fx-sub`},`Arriving at`),tos.length>1&&tos.map(([k,g])=>fmtH(FxCheck,{key:`t`+k,on:f.toAirports.includes(k),label:`${fxAirportName(k)} (${k})`,price:g.min,onClick:()=>up({toAirports:fxToggle(f.toAirports,k)})}))),
-  fmtH(FxSection,{title:`Total travel time`,aside:`up to ${fxDur(dVal)}`},
-   dMax>dMin?fmtH(x.Fragment,{},fmtH(`input`,{type:`range`,className:`fx-range`,min:dMin,max:dMax,step:5,value:dVal,"aria-label":`Maximum travel time`,onChange:e=>up({maxDurationMinutes:+e.target.value>=dMax?null:+e.target.value})}),fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},fxDur(dMin)),fmtH(`span`,{},fxDur(dMax)))):fmtH(`p`,{className:`fx-sub`},`All flights take about ${fxDur(dMax)}.`),
-   lMax>lMin&&fmtH(x.Fragment,{},fmtH(`p`,{className:`fx-sub`},`Layover up to ${fxDur(lVal)}`),fmtH(`input`,{type:`range`,className:`fx-range`,min:lMin,max:lMax,step:5,value:lVal,"aria-label":`Maximum layover`,onChange:e=>up({maxLayover:+e.target.value>=lMax?null:+e.target.value})}),fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},fxDur(lMin)),fmtH(`span`,{},fxDur(lMax))))),
-  vias.length>0&&fmtH(FxSection,{title:`Connecting airports`},vias.map(([k,g])=>fmtH(FxCheck,{key:k,on:f.connectingAirports.includes(k),label:`Via ${fxCity(k)?`${fxCity(k)} (${k})`:k}`,sub:`${g.n} flight${g.n>1?`s`:``}`,price:g.min,onClick:()=>up({connectingAirports:fxToggle(f.connectingAirports,k)})}))),
-  fares.length>1&&fmtH(FxSection,{title:`Fare type`},fares.map(([k,g])=>fmtH(FxCheck,{key:k,on:f.fares.includes(k),label:k.charAt(0)+k.slice(1).toLowerCase(),sub:/flex/i.test(k)?`Lower change and cancellation fees`:/saver|lite|basic/i.test(k)?`Lowest price, stricter rules`:null,price:g.min,onClick:()=>up({fares:fxToggle(f.fares,k)})}))))}
+  fmtH(FxLive,{title:`Stops`,testid:`fx-sec-stops`},[[0,`Non-stop`],[1,`1 Stop`],[2,`2+ Stops`]].map(([k,l])=>fmtH(FxBox,{key:k,on:f.stopBuckets.includes(k),label:l,count:cnt(o=>Math.min(+o.stops||0,2)===k),dim:!cnt(o=>Math.min(+o.stops||0,2)===k),testid:`fx-stop-${k}`,onClick:()=>up({stopBuckets:fxToggle(f.stopBuckets,k)})}))),
+  fmtH(FxLive,{title:`Max price: ₹${fxMoney(pVal)}`,testid:`fx-sec-price`},
+   pMax>pMin?fmtH(x.Fragment,{},fmtH(`input`,{type:`range`,className:`fx-range`,min:pMin,max:pMax,step:50,value:pVal,"aria-label":`Maximum price`,onChange:e=>up({maxPrice:+e.target.value>=pMax?null:+e.target.value})}),
+    fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},`₹${fxMoney(pMin)}`),fmtH(`span`,{},`₹${fxMoney(pMax)}`))):fmtH(`p`,{className:`fx-sub`},all.length?`All fares are ₹${fxMoney(pMax)}.`:`No fares yet.`)),
+  fmtH(FxLive,{title:`Total travel time: up to ${fxDur(dVal)}`,testid:`fx-sec-duration`},
+   dMax>dMin?fmtH(x.Fragment,{},fmtH(`input`,{type:`range`,className:`fx-range`,min:dMin,max:dMax,step:5,value:dVal,"aria-label":`Maximum travel time`,onChange:e=>up({maxDurationMinutes:+e.target.value>=dMax?null:+e.target.value})}),
+    fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},fxDur(dMin)),fmtH(`span`,{},fxDur(dMax)))):fmtH(`p`,{className:`fx-sub`},`All flights take about ${fxDur(dMax)}.`)),
+  fmtH(FxLive,{title:`Connecting airports`,testid:`fx-sec-via`},vias.length?vias.map(([k,g])=>fmtH(FxBox,{key:k,on:f.connectingAirports.includes(k),label:`Via ${fxCity(k)?`${fxCity(k)} (${k})`:k}`,count:g.n,onClick:()=>up({connectingAirports:fxToggle(f.connectingAirports,k)})})):fmtH(`p`,{className:`fx-sub`},`All flights on this route are non-stop.`)),
+  fmtH(FxLive,{title:`Departure time`,testid:`fx-sec-dep`},win(`departureWindows`,o=>fxSeg0(o).departure_at)),
+  fmtH(FxLive,{title:`Arrival time`,testid:`fx-sec-arr`},win(`arrivalWindows`,o=>fxSegN(o).arrival_at)),
+  fmtH(FxLive,{title:`Airlines`,testid:`fx-sec-air`},air.length?air.map(([k,g])=>fmtH(FxBox,{key:k,on:f.airlines.includes(k),label:k,count:g.n,onClick:()=>up({airlines:fxToggle(f.airlines,k)})})):fmtH(`p`,{className:`fx-sub`},`No airlines yet.`)),
+  fmtH(FxLive,{title:`Fare`,testid:`fx-sec-ref`},fmtH(FxBox,{on:f.refundableOnly,label:`Refundable fares only`,count:cnt(o=>o.is_refundable),testid:`fx-pop-ref`,onClick:()=>up({refundableOnly:!f.refundableOnly})})),
+  fmtH(`button`,{type:`button`,className:`fx-more`,"aria-expanded":more,onClick:()=>setMore(!more),"data-testid":`fx-more`},more?`Fewer filters`:`More filters`,extraOn?` (${extraOn})`:``),
+  more&&fmtH(`div`,{className:`fx-more-b`},
+   fmtH(FxLive,{title:`Flight number`},fmtH(`div`,{className:`fx-search`},fmtH(`input`,{type:`search`,value:f.q,placeholder:`e.g. 6E 2131 or airline`,"aria-label":`Search by flight number or airline`,onChange:e=>up({q:e.target.value.trim()?e.target.value:``})}))),
+   fmtH(FxLive,{title:`Inclusions`},
+    fmtH(FxBox,{on:f.bagOnly,label:`Check-in baggage included`,count:cnt(o=>+o.baggage_allowance_kg>0),onClick:()=>up({bagOnly:!f.bagOnly})}),
+    fmtH(FxBox,{on:f.mealOnly,label:`Free meal`,count:cnt(o=>o.meal_included),onClick:()=>up({mealOnly:!f.mealOnly})}),
+    fmtH(FxBox,{on:f.sameDay,label:`Arrives the same day`,count:cnt(o=>!fxNextDay(o)),onClick:()=>up({sameDay:!f.sameDay})})),
+   (froms.length>1||tos.length>1)&&fmtH(FxLive,{title:`Nearby airports`},
+    froms.length>1&&froms.map(([k,g])=>fmtH(FxBox,{key:`f`+k,on:f.fromAirports.includes(k),label:`From ${fxAirportName(k)} (${k})`,count:g.n,onClick:()=>up({fromAirports:fxToggle(f.fromAirports,k)})})),
+    tos.length>1&&tos.map(([k,g])=>fmtH(FxBox,{key:`t`+k,on:f.toAirports.includes(k),label:`To ${fxAirportName(k)} (${k})`,count:g.n,onClick:()=>up({toAirports:fxToggle(f.toAirports,k)})}))),
+   fares.length>1&&fmtH(FxLive,{title:`Fare type`},fares.map(([k,g])=>fmtH(FxBox,{key:k,on:f.fares.includes(k),label:k.charAt(0)+k.slice(1).toLowerCase(),count:g.n,onClick:()=>up({fares:fxToggle(f.fares,k)})})))))}
 
 // ---- quick filters + applied filters above the list ------------------------------------
 function FmtFxQuick({offers:all,filters:f,onChange:set,shown}){all=all||[];f={...FX_EXTRA,...f};let up=p=>set({...f,...p}),n=fxCount(f);
- if(all.length<2&&!n)return null;
- let ns=f.stopBuckets.length===1&&f.stopBuckets[0]===0,chips=[
-  fxNarrow(all,o=>+o.stops===0,ns)&&[`Non-stop`,ns,()=>up({stopBuckets:ns?[]:[0]})],
-  fxNarrow(all,o=>o.is_refundable,f.refundableOnly)&&[`Refundable`,f.refundableOnly,()=>up({refundableOnly:!f.refundableOnly})],
-  fxNarrow(all,o=>+o.baggage_allowance_kg>0,f.bagOnly)&&[`Check-in bag`,f.bagOnly,()=>up({bagOnly:!f.bagOnly})],
-  fxNarrow(all,o=>fxSlotOf(fxSeg0(o).departure_at)===`m`,f.depSlots.includes(`m`))&&[`Morning departures`,f.depSlots.includes(`m`),()=>up({depSlots:fxToggle(f.depSlots,`m`)})],
-  fxNarrow(all,o=>fxSlotOf(fxSeg0(o).departure_at)===`n`,f.depSlots.includes(`n`))&&[`Evening departures`,f.depSlots.includes(`n`),()=>up({depSlots:fxToggle(f.depSlots,`n`)})],
-  fxNarrow(all,o=>o.meal_included,f.mealOnly)&&[`Free meal`,f.mealOnly,()=>up({mealOnly:!f.mealOnly})]].filter(Boolean),
- applied=[...f.airlines.map(a=>[a,()=>up({airlines:f.airlines.filter(x=>x!==a)})]),...f.connectingAirports.map(a=>[`Via ${a}`,()=>up({connectingAirports:f.connectingAirports.filter(x=>x!==a)})]),
+ if(!n)return null;let dw=f.departureWindows||[],aw=f.arrivalWindows||[],wl=k=>{let w=FX_WIN.find(x=>x[0]===k);return w?w[1]:k},
+ applied=[...(f.stopBuckets.length?[[f.stopBuckets.slice().sort().map(s=>[`Non-stop`,`1 Stop`,`2+ Stops`][s]).join(`, `),()=>up({stopBuckets:[]})]]:[]),
+  ...f.airlines.map(a=>[a,()=>up({airlines:f.airlines.filter(x=>x!==a)})]),...f.connectingAirports.map(a=>[`Via ${a}`,()=>up({connectingAirports:f.connectingAirports.filter(x=>x!==a)})]),
+  ...dw.map(a=>[`Departs ${wl(a)}`,()=>up({departureWindows:dw.filter(x=>x!==a)})]),...aw.map(a=>[`Arrives ${wl(a)}`,()=>up({arrivalWindows:aw.filter(x=>x!==a)})]),
   ...f.fromAirports.map(a=>[`From ${a}`,()=>up({fromAirports:f.fromAirports.filter(x=>x!==a)})]),...f.toAirports.map(a=>[`To ${a}`,()=>up({toAirports:f.toAirports.filter(x=>x!==a)})]),
-  ...f.fares.map(a=>[a,()=>up({fares:f.fares.filter(x=>x!==a)})]),...f.arrSlots.map(a=>[`Arrive ${FX_SLOTS.find(s=>s[0]===a)[1]}`,()=>up({arrSlots:f.arrSlots.filter(x=>x!==a)})]),
-  ...f.depSlots.filter(a=>a===`e`||a===`a`).map(a=>[`Depart ${FX_SLOTS.find(s=>s[0]===a)[1]}`,()=>up({depSlots:f.depSlots.filter(x=>x!==a)})]),
-  ...(f.stopBuckets.length&&!ns?[[f.stopBuckets.map(s=>[`Non-stop`,`1 stop`,`2+ stops`][s]).join(`, `),()=>up({stopBuckets:[]})]]:[]),
+  ...f.fares.map(a=>[a,()=>up({fares:f.fares.filter(x=>x!==a)})]),
+  f.refundableOnly&&[`Refundable only`,()=>up({refundableOnly:!1})],f.bagOnly&&[`Check-in bag`,()=>up({bagOnly:!1})],f.mealOnly&&[`Free meal`,()=>up({mealOnly:!1})],
   f.maxPrice!=null&&[`Up to ₹${fxMoney(f.maxPrice)}`,()=>up({maxPrice:null})],f.maxDurationMinutes!=null&&[`Under ${fxDur(f.maxDurationMinutes)}`,()=>up({maxDurationMinutes:null})],
   f.maxLayover!=null&&[`Layover under ${fxDur(f.maxLayover)}`,()=>up({maxLayover:null})],f.sameDay&&[`Same-day arrival`,()=>up({sameDay:!1})],f.q&&[`"${f.q}"`,()=>up({q:``})]].filter(Boolean);
  return fmtH(`div`,{className:`fx-quick`,"data-testid":`fx-quick`},
-  fmtH(`div`,{className:`fx-chips`,role:`group`,"aria-label":`Quick filters`},chips.map(([l,on,fn])=>fmtH(`button`,{key:l,type:`button`,className:`fx-chip${on?` is-on`:``}`,"aria-pressed":on,onClick:fn},on?`✓ `:``,l))),
-  applied.length>0&&fmtH(`div`,{className:`fx-applied`},fmtH(`span`,{},`${shown??``}${shown!=null?` of ${all.length} flights · `:``}Filters:`),applied.map(([l,fn])=>fmtH(`button`,{key:l,type:`button`,className:`fx-tag`,onClick:fn,"aria-label":`Remove filter ${l}`},l,fmtH(`i`,{"aria-hidden":`true`},`✕`))),fmtH(`button`,{type:`button`,className:`fx-link`,onClick:()=>set({...v5,...FX_EXTRA})},`Clear all`)))}
+  fmtH(`div`,{className:`fx-applied`},fmtH(`span`,{},`${shown??``}${shown!=null?` of ${all.length} flights · `:``}Filters:`),applied.map(([l,fn])=>fmtH(`button`,{key:l,type:`button`,className:`fx-tag`,onClick:fn,"aria-label":`Remove filter ${l}`},l,fmtH(`i`,{"aria-hidden":`true`},`✕`))),fmtH(`button`,{type:`button`,className:`fx-link`,onClick:()=>set({...v5,...FX_EXTRA})},`Clear all`)))}
 
 // ---- offers strip (coupons from the storefront's active offers) -------------------------
 function FmtOfferStrip({module:m}){let[list,setList]=(0,x.useState)([]),[copied,setCopied]=(0,x.useState)(``);
