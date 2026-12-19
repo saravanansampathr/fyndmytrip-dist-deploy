@@ -146,3 +146,38 @@ html.fmt-res-mode .ota-date.is-on .ota-date-d{color:var(--frx-navy);font-weight:
  .frx-al{width:30px;height:30px}.frx-al img{width:26px;height:26px}
 }
 @media (prefers-reduced-motion:reduce){.frx-fc,.frx-bar-btn{transition:none}}
+/* Dec 19: dates, terminals and local time zones on the card; full itinerary in Flight details */
+.frx-fc-pt .frx-pt-d{display:block;font-size:12px;color:var(--ota-text-2,#475569);margin-top:1px}
+.frx-fc-pt .frx-pt-a{display:block;font-size:12px;color:var(--ota-text-2,#475569)}
+.frx-fc-pt .frx-pt-a em{font-style:normal;font-weight:600;color:var(--ota-ink,#1e1c66)}
+.frx-it{border:1px solid var(--ota-line,#e2e8f0);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.frx-it-leg{padding:8px 0}
+.frx-it-air{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.frx-it-air b{display:block;font-size:14px;color:var(--ota-ink,#1e1c66)}
+.frx-it-air small{font-size:12px;color:var(--ota-text-2,#475569)}
+.frx-it-row{display:grid;grid-template-columns:1fr 110px 1fr;gap:12px;align-items:start}
+.frx-it-pt b{display:block;font-size:17px;color:var(--ota-ink,#1e1c66)}
+.frx-it-pt b em{font-style:normal;font-size:12px;font-weight:600;color:var(--ota-text-2,#475569)}
+.frx-it-pt small,.frx-it-pt span{display:block;font-size:12.5px;color:var(--ota-text-2,#475569);line-height:1.4}
+.frx-it-pt span{color:var(--ota-text,#1e293b);font-weight:500}
+.frx-it-pt.is-arr{text-align:right}
+.frx-it-mid{text-align:center;padding-top:4px}
+.frx-it-mid small{display:block;font-size:12px;color:var(--ota-text-2,#475569);margin-bottom:4px}
+.frx-it-lay{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0;padding:8px 12px;border-radius:10px;background:#fff7ed;border:1px dashed #fdba74;font-size:13px;color:#7c2d12}
+.frx-it-lay b{font-weight:600}
+.frx-it-lay .frx-warn{color:#b91c1c;font-weight:600}
+.frx-it-total{margin-top:8px;padding-top:8px;border-top:1px solid var(--ota-line,#e2e8f0);font-size:13px;color:var(--ota-text-2,#475569)}
+.frx-it-total b{color:var(--ota-ink,#1e1c66)}
+@media (max-width:640px){.frx-it-row{grid-template-columns:1fr 70px 1fr;gap:6px}.frx-it-pt b{font-size:15px}}
+/* Dec 19: once results show, the big service tabs fold away, so the header's own product links
+   (Flights, Hotels, Holidays …) come back; they hide again while "Modify search" shows the tabs. */
+html.fmt-res-mode:not(.fmt-res-edit).fsp-one-menu header .fsp-hnav{visibility:visible!important}
+@media (min-width:1024px){html.fmt-res-mode:not(.fmt-res-edit) header .fsp-hnav{display:flex!important}}
+@media (min-width:1024px){html.fmt-res-mode:not(.fmt-res-edit) header .fsp-hnav a{padding:8px 7px!important;font-size:14px}}
+@media (min-width:1024px) and (max-width:1560px){html.fmt-res-mode:not(.fmt-res-edit) header .fpu-unav-a[href="/contact-us"]{display:none}}
+/* Dec 19: on phones the "5 of 5 cabs · route · date" line keeps to one line beside the sort box */
+@media (max-width:640px){
+ .flex.items-center.justify-between:has(> div > select[aria-label="Sort by"]){gap:10px}
+ .flex.items-center.justify-between:has(> div > select[aria-label="Sort by"]) > p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .flex.items-center.justify-between:has(> div > select[aria-label="Sort by"]) > div{flex:none}
+}

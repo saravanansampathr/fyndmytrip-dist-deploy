@@ -326,3 +326,12 @@ img[data-fsp-art]{object-fit:cover}
 @media (max-width:1023px){.fsp-vt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.fsp-vt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fsp-vt-body{padding:10px}.fsp-vt-h{font-size:14px}.fsp-vt-foot{flex-direction:column;align-items:stretch}.fsp-vt-btn{width:100%}.fsp-vt-meta{font-size:12px}
  .fsp-vt-regions{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px 4px}.fsp-vt-regions .fsp-chip{flex:none}}
+/* Holiday list: load the next page of packages. */
+.fsp-rl-more{display:flex;justify-content:center;margin-top:18px}
+.fsp-rl-more button{min-height:44px;padding:10px 22px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;font-size:14px;cursor:pointer}
+.fsp-rl-more button:hover{border-color:#ff234f;color:#ff234f}
+.fsp-rl-more button:disabled{opacity:.6;cursor:wait}
+/* Visa price split: visa (government) fee and our service fee under the total. */
+.fsp-visa-split{margin:6px 0 0;display:grid;gap:2px;font-size:12px;color:#475569}
+.fsp-visa-split>div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
+.fsp-visa-split dt{margin:0}.fsp-visa-split dd{margin:0;font-weight:600;color:#0f172a}

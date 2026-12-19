@@ -31,6 +31,9 @@ NEW_AIRPORTS = [
     {'code': 'GOX', 'name': 'Manohar International Airport', 'city': 'Mopa (Goa)', 'country': 'India'},
 ]
 
+CITY_NAMES = {'MAA': 'Chennai', 'BLR': 'Bengaluru', 'TRV': 'Thiruvananthapuram', 'IXE': 'Mangaluru', 'IXM': 'Madurai',
+              'CJB': 'Coimbatore', 'PNQ': 'Pune', 'GOI': 'Goa (Dabolim)', 'VTZ': 'Visakhapatnam', 'BDQ': 'Vadodara'}
+
 
 def sub_once(s, old, new, label=None):
     n = s.count(old)
@@ -110,6 +113,9 @@ def main():
     for a in NEW_AIRPORTS:
         if a['code'] not in have:
             airports.append(a)
+    # City names as travellers know them today (shown on flight details and filters).
+    for a in airports:
+        a['city'] = CITY_NAMES.get(a['code'], a['city'])
     ap.write_text(json.dumps(airports, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
     # --- write ---------------------------------------------------------------

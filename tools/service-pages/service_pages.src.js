@@ -296,7 +296,10 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
    eta&&fmtH(`p`,{className:`fsp-visa-eta`},fmtH(`span`,{"aria-hidden":`true`},`🗓️`),fmtH(`span`,{},`Estimated by `,fmtH(`strong`,{},fspDayLabel(eta)),` if you apply today`)),
    fmtH(`ul`,{className:`fsp-visa-facts`},facts.filter(f=>f[0]!==`Visa type`).map(([k,v])=>fmtH(`li`,{key:k},fmtH(`small`,{},k),fmtH(`strong`,{},v)))),
    fmtH(`div`,{className:`fsp-visa-foot`},
-    fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`)),
+    fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`),
+     p.visa_fee!=null&&fmtH(`dl`,{className:`fsp-visa-split`,"data-testid":`fsp-visa-split`},
+      fmtH(`div`,{},fmtH(`dt`,{},`Visa fee`),fmtH(`dd`,{},`₹${Number(p.visa_fee).toLocaleString(`en-IN`)}`)),
+      fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)))),
     fmtH(`div`,{className:`fsp-visa-btns`},
      fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
      fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
@@ -315,13 +318,14 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
 
 // ---- Results as a card grid (default) or a list; the choice is remembered per service.
 function fmtViewGet(k){try{return localStorage.getItem(`fsp-view-${k}`)||`grid`}catch(e){return `grid`}}
-function FmtResultList({k:k,n:n,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),
+function FmtResultList({k:k,n:n,total:tot,more:more,busy:busy,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),
  pick=w=>{setV(w);try{localStorage.setItem(`fsp-view-${k}`,w)}catch(e){}},label={hotel:[`hotel`,`hotels`],holiday:[`package`,`packages`],visa:[`visa`,`visas`]}[k]||[`result`,`results`];
  return fmtH(`div`,{className:`fsp-rl`,"data-testid":`fsp-results-${k}`},
-  n>0&&fmtH(`div`,{className:`fsp-rl-bar`},fmtH(`span`,{},`${n} ${label[n===1?0:1]}`),
+  n>0&&fmtH(`div`,{className:`fsp-rl-bar`},fmtH(`span`,{"data-testid":`fsp-rl-count`},tot>n?`Showing ${n} of ${tot} ${label[1]}`:`${n} ${label[n===1?0:1]}`),
    fmtH(`div`,{className:`fsp-rl-tog`,role:`group`,"aria-label":`View as`},
     [[`grid`,`▦`,`Grid`],[`list`,`☰`,`List`]].map(([w,i,t])=>fmtH(`button`,{key:w,type:`button`,"aria-pressed":v===w,className:v===w?`is-on`:``,onClick:()=>pick(w)},fmtH(`span`,{"aria-hidden":`true`},i),t)))),
-  fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c))}
+  fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c),
+  more&&tot>n&&fmtH(`div`,{className:`fsp-rl-more`},fmtH(`button`,{type:`button`,"data-testid":`fsp-rl-more`,disabled:!!busy,onClick:more},busy?`Loading…`:`Show ${Math.min(12,tot-n)} more ${label[Math.min(12,tot-n)===1?0:1]}`)))}
 function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
  return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},

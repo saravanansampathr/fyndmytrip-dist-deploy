@@ -272,3 +272,6 @@ html.fhx-on .fsp-hero,html.fhx-on [data-testid=fsp-landing],html.fhx-on .fsp-h5>
  .fhx-sum-dates{grid-template-columns:1fr auto 1fr}.fhx-sum-dates>div:last-child{grid-column:1/-1}
  .fhx-lb{padding:40px 8px 8px}.fhx-lb-nav{top:40%}
 }
+/* Hotel name search: its own labelled filter at the top of the panel. */
+.fhx-fg-name .fhx-q{width:100%;box-sizing:border-box}
+.fhx-q-n{display:block;margin-top:4px;font-size:12px;color:#475569}

@@ -124,7 +124,29 @@ final class SearchResultItem
         public readonly ?array $droppingPoints = null,
         public readonly ?array $hotelContent = null,
         public readonly ?array $roomContent = null,
+        public readonly ?array $itinerary = null,
     ) {}
+
+    /** Flights only: every flight, connection, terminal and local time (see FlightItinerary). */
+    public function itineraryArray(): ?array
+    {
+        if ($this->itinerary !== null) {
+            return $this->itinerary;
+        }
+        $isFlight = false;
+        foreach ($this->segments as $seg) {
+            if (is_array($seg) && (isset($seg['flight_number']) || isset($seg['Origin']) || isset($seg['da']))) {
+                $isFlight = true;
+                break;
+            }
+        }
+
+        return $isFlight ? \App\Domains\Suppliers\Support\FlightItinerary::build($this->segments, [
+            'carrier_or_provider' => $this->carrierOrProvider, 'flight_number' => $this->flightNumber,
+            'aircraft_type' => $this->aircraftType, 'stops' => $this->stops, 'layover_city' => $this->layoverCity,
+            'duration_minutes' => $this->durationMinutes,
+        ]) : null;
+    }
 
     public function toArray(): array
     {
@@ -136,6 +158,7 @@ final class SearchResultItem
             'carrier_or_provider' => $this->carrierOrProvider,
             'fare_basis' => $this->fareBasis,
             'segments' => $this->segments,
+            'itinerary' => $this->itineraryArray(),
             'flight_number' => $this->flightNumber,
             'duration_minutes' => $this->durationMinutes,
             'stops' => $this->stops,

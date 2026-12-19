@@ -11,7 +11,7 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok, d: String(d).slic
 const DESK = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const money = t => parseFloat(String(t).replace(/[^\d.]/g, ''));
-const slot = t => { const h = new Date(t).getHours(); return h < 6 ? 'e' : h < 12 ? 'm' : h < 18 ? 'a' : 'n'; };
+const slot = t => { const h = new Date(t).getHours(); return h >= 4 && h < 12 ? 'morning' : h >= 12 && h < 16 ? 'afternoon' : h >= 16 && h < 20 ? 'evening' : 'night'; };
 
 async function session(browser, opts) {
   const ctx = await browser.newContext(opts);
@@ -45,7 +45,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     check(`${label}: search returned flights`, n > 2, n);
     check(`${label}: offers strip shows the active coupon codes`, await page.locator('[data-testid=fx-offers] .fx-offer').first().isVisible());
     check(`${label}: best code shown under flight prices`, await page.locator('[data-testid=fx-deal]').first().isVisible());
-    check(`${label}: quick filter chips`, await page.locator('[data-testid=fx-quick] .fx-chip').first().isVisible());
+    check(`${label}: no quick filter chips (live panel only)`, (await page.locator('.fx-chip').count()) === 0);
     check(`${label}: count line shows all flights`, await shown(page) === n, await shown(page));
     if (label === 'phone') {
       check('phone: filters hidden until the Filters button', !(await page.locator('[data-testid=fx-filters]').isVisible()));
@@ -53,11 +53,18 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
       check('phone: Filters button opens the new filter sheet', await page.locator('[data-testid=fx-filters]').isVisible());
     }
     const F = page.locator('[data-testid=fx-filters]');
-    // Stops tile: non-stop only.
+    // Every section the live site has, always shown, in the live order.
+    const secs = ['stops', 'price', 'duration', 'via', 'dep', 'arr', 'air', 'ref'];
+    const found = [];
+    for (const k of secs) if (await F.locator(`[data-testid=fx-sec-${k}]`).count()) found.push(k);
+    check(`${label}: every live filter section is there`, found.length === secs.length, found.join(','));
+    check(`${label}: time of day as the live Morning/Afternoon/Evening/Night bands`, (await F.locator('[data-testid^=fx-dep-]').count()) === 4 && (await F.locator('[data-testid^=fx-arr-]').count()) === 4);
+    check(`${label}: no emoji tiles or prices in the panel`, (await F.locator('.fx-tile, .fx-chk em').count()) === 0);
+    // Stops checkbox: non-stop only.
     const ns = all.filter(o => +o.stops === 0).length;
     await F.locator('[data-testid=fx-stop-0]').click(); await page.waitForTimeout(300);
     if (label === 'phone') { await page.locator('[data-testid=fmt-filter-fab]').click(); await page.waitForTimeout(300); }
-    check(`${label}: Non-stop tile shows only non-stop flights`, await shown(page) === ns, `${await shown(page)} vs ${ns}`);
+    check(`${label}: Non-stop checkbox shows only non-stop flights`, await shown(page) === ns, `${await shown(page)} vs ${ns}`);
     check(`${label}: an applied-filter tag appears`, await page.locator('.fx-applied, .fx-chip.is-on').count() > 0);
     // Clear all from the applied row / chips.
     if (label === 'phone') { await page.locator('[data-testid=fmt-filter-fab]').click(); await page.waitForTimeout(300); }
@@ -65,26 +72,30 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     if (label === 'phone') { await page.locator('[data-testid=fmt-filter-fab]').click(); await page.waitForTimeout(300); }
     check(`${label}: Clear all brings every flight back`, await shown(page) === n, await shown(page));
     if (label === 'desktop') {
-      // Departure tile "After 6 PM" (if any flight leaves then).
-      const eve = all.filter(o => slot(o.segments[0].departure_at) === 'n').length;
-      const tile = F.locator('.fx-sec').filter({ hasText: /^Departure from/ }).locator('.fx-tile').nth(3);
-      if (eve) { await tile.click(); await page.waitForTimeout(300); check('desktop: "After 6 PM" departure tile', await shown(page) === eve, `${await shown(page)} vs ${eve}`); await tile.click(); await page.waitForTimeout(300); }
-      // Airline "Only".
+      // Departure "Evening · 4 PM – 8 PM" (if any flight leaves then).
+      const eve = all.filter(o => slot(o.segments[0].departure_at) === 'evening').length;
+      const box = F.locator('[data-testid=fx-dep-evening]');
+      if (eve) { await box.click(); await page.waitForTimeout(300); check('desktop: Evening departure checkbox', await shown(page) === eve, `${await shown(page)} vs ${eve}`); await box.click(); await page.waitForTimeout(300); }
+      const nite = all.filter(o => slot(o.segments[o.segments.length - 1].arrival_at) === 'night').length;
+      const abox = F.locator('[data-testid=fx-arr-night]');
+      if (nite) { await abox.click(); await page.waitForTimeout(300); check('desktop: Night arrival checkbox', await shown(page) === nite, `${await shown(page)} vs ${nite}`); await abox.click(); await page.waitForTimeout(300); }
+      // One airline.
       const air = all[0].carrier_or_provider, nAir = all.filter(o => o.carrier_or_provider === air).length;
-      const row = F.locator('.fx-air').filter({ hasText: air }).first();
-      await row.hover(); await row.locator('.fx-only').click(); await page.waitForTimeout(300);
-      check('desktop: airline "Only" shows that airline alone', await shown(page) === nAir, `${await shown(page)} vs ${nAir}`);
+      check('desktop: every airline listed (none hidden)', (await F.locator('[data-testid=fx-sec-air] .fx-lbox').count()) === new Set(all.map(o => o.carrier_or_provider)).size);
+      await F.locator('[data-testid=fx-sec-air] .fx-lbox').filter({ hasText: air }).first().click(); await page.waitForTimeout(300);
+      check('desktop: ticking an airline shows that airline alone', await shown(page) === nAir, `${await shown(page)} vs ${nAir}`);
       // Remove it with its tag.
       await page.locator('.fx-applied .fx-tag').filter({ hasText: air }).click(); await page.waitForTimeout(300);
       check('desktop: removing the airline tag clears it', await shown(page) === n, await shown(page));
-      // Flight number search.
+      // Flight number search (under More filters).
+      await F.locator('[data-testid=fx-more]').click(); await page.waitForTimeout(200);
       const fno = all[1].flight_number;
       await F.locator('.fx-search input').fill(fno); await page.waitForTimeout(300);
       check('desktop: flight number search', await shown(page) === all.filter(o => o.flight_number === fno).length, `${await shown(page)}`);
       await F.locator('.fx-search input').fill(''); await page.waitForTimeout(300);
       // Popular "Refundable fares" when it narrows the list.
       const ref = all.filter(o => o.is_refundable).length;
-      if (ref && ref < n) { await page.locator('.fx-chip').filter({ hasText: /^Refundable$/ }).click(); await page.waitForTimeout(300); check('desktop: Refundable quick chip', await shown(page) === ref, `${await shown(page)} vs ${ref}`); await page.locator('.fx-chip').filter({ hasText: /Refundable/ }).click(); await page.waitForTimeout(300); }
+      if (ref && ref < n) { await F.locator('[data-testid=fx-pop-ref]').click(); await page.waitForTimeout(300); check('desktop: Refundable fares only', await shown(page) === ref, `${await shown(page)} vs ${ref}`); await F.locator('[data-testid=fx-pop-ref]').click(); await page.waitForTimeout(300); }
       // Sort still works with the new panel: cheapest first.
       await page.locator('select').filter({ hasText: 'Relevance' }).selectOption('price_asc'); await page.waitForTimeout(300);
     }
@@ -142,7 +153,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     const t = await page.locator('body').innerText();
     check('round trip: return leg shown after the onward flight', /Leg 2 of 2/.test(t), t.slice(0, 300));
     check('round trip: return leg filters start clear', !(await F.locator('.fx-badge').count()));
-    check('round trip: return leg filters depart from the return city', /Departure from Mumbai/.test(await F.innerText()), (await F.innerText()).slice(0, 200));
+    check('round trip: return leg shows the live filter panel', /Departure time/i.test(await F.innerText()) && /Airlines/i.test(await F.innerText()), (await F.innerText()).slice(0, 200));
     check('round trip: no JS errors', st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }

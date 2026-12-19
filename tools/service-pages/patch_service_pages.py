@@ -103,7 +103,11 @@ def main():
     # 7. Holiday list and visa list: card grid by default, list on request.
     s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:v.data?.data.map(e=>(0,U.jsxs)(X,{className:`flex flex-col overflow-hidden !p-0`',
                     'children:`View details`})]})]})]},e.id))})',
-                    '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+                    '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,total:v.data?.total||0,busy:v.isFetching,more:()=>setHdPg(e=>e+1),children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+    # Every matching package can be listed: "Show more" loads the next 12.
+    s = sub_once(s, 'v=zi({queryKey:[`packages`,_],queryFn:()=>xY(1,_)})',
+                 'fmtPk=JSON.stringify(_),[hdPg,setHdPg]=(0,x.useState)(1);(0,x.useEffect)(()=>{setHdPg(1)},[fmtPk]);let v=zi({queryKey:[`packages`,_,hdPg],queryFn:()=>xY(1,{..._,per_page:12*hdPg}),placeholderData:e=>e})',
+                 'holiday list paging')
 
     # Holiday search: travel dates / month chips (fixed departures, DMC style).
     s = sub_once(s, ',[p,m]=(0,x.useState)([]);(0,x.useEffect)(()=>{H5().then(m)',

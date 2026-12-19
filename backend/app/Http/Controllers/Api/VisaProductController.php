@@ -99,7 +99,11 @@ class VisaProductController extends Controller
             'entry_type' => ['nullable', 'in:single,multiple'],
             'validity_days' => ['nullable', 'integer', 'min:1'],
             'stay_days' => ['nullable', 'integer', 'min:1'],
-            'net_price' => ['required', 'numeric', 'gt:0'],
+            // The visa (government) fee and our service fee, set apart. When both are
+            // given the price is their sum; otherwise net price plus markup as before.
+            'government_fee' => ['nullable', 'numeric', 'min:0'],
+            'service_fee' => ['nullable', 'numeric', 'min:0'],
+            'net_price' => [$request->filled('government_fee') && $request->filled('service_fee') ? 'nullable' : 'required', 'numeric', 'gt:0'],
             'markup_percent' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['nullable', 'string', 'size:3'],
             'documents_required' => ['nullable', 'array'],
@@ -119,6 +123,13 @@ class VisaProductController extends Controller
             $data['tenant_id'] = $user->tenant_id;
         } elseif (! array_key_exists('tenant_id', $data)) {
             $data['tenant_id'] = $existing->tenant_id ?? null;
+        }
+
+        if (isset($data['government_fee'], $data['service_fee']) && $data['government_fee'] !== null && $data['service_fee'] !== null) {
+            $data['net_price'] ??= $data['government_fee'];
+            $data['sell_price'] = number_format((float) $data['government_fee'] + (float) $data['service_fee'], 2, '.', '');
+
+            return $data;
         }
 
         if (! empty($data['net_price'])) {

@@ -5,6 +5,7 @@ Disallow: /accounting
 Disallow: /accounts
 Disallow: /activities/checkout
 Disallow: /admin-settings
+Disallow: /admin/holiday-enquiries
 Disallow: /admin/holiday-packages
 Disallow: /admin/inventory
 Disallow: /admin/visa-products

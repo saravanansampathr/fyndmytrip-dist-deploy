@@ -206,4 +206,25 @@ class InsuranceBookingFlowTest extends TestCase
         $this->confirmViaWallet("/api/insurance/bookings/{$bookingId}/confirm", $bookingId)->assertOk();
         $this->assertSame(Booking::STATUS_TICKETED, $booking->fresh()->status);
     }
+
+    public function test_the_premium_follows_each_travellers_age_and_the_destination(): void
+    {
+        $master = $this->createMasterTenant();
+        $this->seedInsuranceSupplier($master->id);
+        $start = now()->addDays(10)->toDateString();
+        $end = now()->addDays(17)->toDateString();
+        $search = fn (string $dest, array $dobs) => $this->postJson('/api/insurance/search', [
+            'destination' => $dest, 'trip_start_date' => $start, 'trip_end_date' => $end, 'traveller_dobs' => $dobs,
+        ])->assertOk()->json('data');
+        $cheapest = fn (array $d) => min(array_map(fn ($o) => (float) $o['gross_amount'], $d['offers']));
+
+        $young = $search('Thailand', [now()->subYears(30)->toDateString()]);
+        $senior = $search('Thailand', [now()->subYears(66)->toDateString()]);
+        $this->assertSame([30], $young['traveller_ages']);
+        $this->assertSame('Asia & rest of world', $young['region']);
+        $this->assertGreaterThan($cheapest($young) * 2, $cheapest($senior));
+        $usa = $search('United States', [now()->subYears(30)->toDateString()]);
+        $this->assertSame('USA & Canada', $usa['region']);
+        $this->assertSame(1, $usa['travellers']);
+    }
 }

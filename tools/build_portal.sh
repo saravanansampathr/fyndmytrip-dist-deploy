@@ -88,6 +88,8 @@ python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 python3 "$ROOT/tools/results-ux/patch_results_ux.py" "$TMP/out"
 # Approved UI: the 12 approved designs as 24 templates (home, phone bottom bar, B2B dashboard, palettes).
 python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
+# Holiday desk: itinerary and inclusions, customise a package into CRM enquiries, visa fee split, insurance dates of birth.
+python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run

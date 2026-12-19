@@ -53,7 +53,7 @@ function FxCheck({on,label,sub,price,onClick,testid}){return fmtH(`label`,{class
 var FX_WIN=[[`morning`,`Morning`,`4 AM – 12 PM`],[`afternoon`,`Afternoon`,`12 PM – 4 PM`],[`evening`,`Evening`,`4 PM – 8 PM`],[`night`,`Night`,`8 PM – 4 AM`]];
 function FxLive({title,children,testid}){return fmtH(`section`,{className:`fx-lsec`,"data-testid":testid},fmtH(`h4`,{className:`fx-lh`},title),children)}
 function FxBox({on,label,onClick,testid,dim,count}){return fmtH(`label`,{className:`fx-lbox${on?` is-on`:``}${dim?` is-dim`:``}`,"data-testid":testid},
- fmtH(`input`,{type:`checkbox`,checked:!!on,onChange:onClick}),fmtH(`span`,{},label),count!=null&&fmtH(`small`,{},`(${count})`))}
+ fmtH(`input`,{type:`checkbox`,checked:!!on,onChange:onClick}),fmtH(`span`,{title:typeof label===`string`?label:void 0},label),count!=null&&fmtH(`small`,{},`(${count})`))}
 function fxWinOf(t){let h=fxHour(t);return h>=4&&h<12?`morning`:h>=12&&h<16?`afternoon`:h>=16&&h<20?`evening`:`night`}
 function FmtFxFilters({offers:all,filters:f,onChange:set}){
  let[,force]=(0,x.useState)(0);

@@ -36,7 +36,7 @@ class VisaProductSearchController extends Controller
         $products->getCollection()->each(fn (VisaProduct $p) => $this->priceForViewer($request, $p));
 
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
-            $products->getCollection()->each->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
+            $products->getCollection()->each->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref', 'service_fee']);
         }
 
         return response()->json($products);
@@ -55,7 +55,7 @@ class VisaProductSearchController extends Controller
         $this->priceForViewer($request, $visaProduct);
 
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
-            $visaProduct->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
+            $visaProduct->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref', 'service_fee']);
         }
 
         return response()->json(['data' => $visaProduct]);
@@ -88,6 +88,12 @@ class VisaProductSearchController extends Controller
             'user' => $user,
         ]);
         $product->setAttribute('sell_price', $priced['gross_amount']);
+        // Price split shown to the traveller: visa fee + our service fee = total.
+        if ($product->government_fee !== null) {
+            $gov = (float) $product->government_fee;
+            $product->setAttribute('visa_fee', number_format($gov, 2, '.', ''));
+            $product->setAttribute('our_service_fee', number_format(max(0, (float) $priced['gross_amount'] - $gov), 2, '.', ''));
+        }
 
         // Group offers for this visa ("10+ applicants: 5% off").
         $groups = app(\App\Domains\Pricing\Services\GroupPricingService::class);
