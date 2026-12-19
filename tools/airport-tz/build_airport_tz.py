@@ -13,6 +13,13 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[2]
 airports = json.loads((ROOT / 'frontend/data/airports.json').read_text())
 ours = {a['code'] for a in airports}
+# Old zone names (Asia/Calcutta, Asia/Saigon...) are links in tzdata; servers without the
+# "backward" links refuse them, so write the zone each one links to (Asia/Kolkata...).
+LINKS = {}
+for line in Path('/usr/share/zoneinfo/tzdata.zi').read_text().splitlines():
+    if line.startswith('L '):
+        _, target, link = line.split()[:3]
+        LINKS[link] = target
 tz = {}
 with open(sys.argv[1], encoding='utf-8') as f:
     for r in csv.reader(f):
@@ -22,7 +29,7 @@ with open(sys.argv[1], encoding='utf-8') as f:
                 ZoneInfo(zone)
             except Exception:
                 continue
-            tz.setdefault(code, zone)
+            tz.setdefault(code, LINKS.get(zone, zone))
 # airports OpenFlights lacks get their country's zone when every known airport there shares one
 by_country = {}
 for a in airports:

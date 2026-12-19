@@ -292,17 +292,23 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
     /** Unix time of a local time at an airport (its own time zone, UTC when unknown). */
     private function utcOf(string $airport, string $localIso): int
     {
-        $zone = config('airport_timezones.'.strtoupper($airport)) ?: 'UTC';
-
-        return (new \DateTimeImmutable($localIso, new \DateTimeZone($zone)))->getTimestamp();
+        return (new \DateTimeImmutable($localIso, $this->zoneOf($airport)))->getTimestamp();
     }
 
     /** Local time at an airport for a unix time, as "2026-12-31T22:15:00". */
     private function localOf(string $airport, int $utc): string
     {
-        $zone = config('airport_timezones.'.strtoupper($airport)) ?: 'UTC';
+        return (new \DateTimeImmutable('@'.$utc))->setTimezone($this->zoneOf($airport))->format('Y-m-d\TH:i:s');
+    }
 
-        return (new \DateTimeImmutable('@'.$utc))->setTimezone(new \DateTimeZone($zone))->format('Y-m-d\TH:i:s');
+    /** The airport's time zone; UTC when unknown or when this server lacks the zone. */
+    private function zoneOf(string $airport): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone(config('airport_timezones.'.strtoupper($airport)) ?: 'UTC');
+        } catch (\Throwable) {
+            return new \DateTimeZone('UTC');
+        }
     }
 
     private function seededInt(string $key, int $min, int $max): int
