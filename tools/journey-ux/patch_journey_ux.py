@@ -69,6 +69,9 @@ def main():
                  'var v5={airlines:[],stopBuckets:[],refundableOnly:!1,maxPrice:null,maxDurationMinutes:null,connectingAirports:[],departureWindows:[],arrivalWindows:[],depSlots:[],arrSlots:[],bagOnly:!1,mealOnly:!1,fares:[],fromAirports:[],toAirports:[],maxLayover:null,sameDay:!1,q:``}',
                  'flight filter defaults')
     s = sub_once(s, 'function b5(e,t){if(t.airlines.length>0', 'function b5(e,t){if(!fxExtra(e,t))return!1;if(t.airlines.length>0', 'flight filter match')
+    # Arrival time filter: the flight's final arrival, not the first leg's (connections).
+    s = sub_once(s, 'if(t.arrivalWindows.length>0){let n=new Date(e.segments[0].arrival_at).getHours();',
+                 'if(t.arrivalWindows.length>0){let n=new Date(e.segments[e.segments.length-1].arrival_at).getHours();', 'arrival filter last leg')
     s = sub_once(s, 'function x5({offers:e,filters:t,onChange:n}){', 'function x5(P){return fmtH(FmtFxFilters,P)}function fxOldFilters({offers:e,filters:t,onChange:n}){', 'flight filter panel')
     # 2. Results: offers strip, then date strip and sort tabs, then quick filters.
     s = sub_once(s, '(0,U.jsx)(FmtDateStrip,{date:oe.departure_date,offers:ce}),(0,U.jsx)(FmtSortTabs,{value:j,onChange:M,offers:ce}),',
