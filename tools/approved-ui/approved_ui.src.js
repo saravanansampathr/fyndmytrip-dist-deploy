@@ -55,10 +55,10 @@ function FmtApHero(P){let t=useFmtAp(),Base=P.Base;if(!t)return fmtH(Base,P);
   d02:[null,`Plan · Book · Travel`,`${fmtApSvcWords()} on ${br}`]}[t.home]||[null,P.title,P.subtitle];
  let eyebrow=H[0],title=H[1],sub=H[2];
  if(land){eyebrow=null;title=land.h1;sub=land.lead}else if(!home){title=P.title;sub=P.subtitle}
- let inBand=t.home===`d01`||t.home===`d04`,search=fmtH(`div`,{className:`ap-search`},P.children,t.home===`d04`&&fmtH(FmtApTrending,{}));
+ let inBand=t.home===`d01`||t.home===`d04`,search=fmtH(`div`,{className:`ap-search`},P.children,(t.home===`d04`||t.blend===`d04`)&&fmtH(FmtApTrending,{}));
  let photo=fmtH(`img`,{className:`ap-hero-img`,src:ph.src,srcSet:ph.srcSet,sizes:t.home===`d01`?`(max-width: 1024px) 100vw, 40vw`:`100vw`,alt:``,"aria-hidden":`true`,loading:`eager`,fetchpriority:`high`});
  let credit=ph.credit&&fmtH(`span`,{className:`ap-credit`},`${ph.place} · ${ph.credit}`);
- return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}`,"data-testid":`ap-hero`},
+ return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}${t.blend?` ap-hero--blend-${t.blend}`:``}`,"data-testid":`ap-hero`},
   fmtH(`div`,{className:`ap-hero-band`},
    t.home!==`d01`&&photo,
    fmtH(`div`,{className:`ap-hero-copy`},eyebrow&&fmtH(`p`,{className:`ap-eyebrow`},eyebrow),fmtH(`h1`,null,title),sub&&fmtH(`p`,{className:`ap-sub`},sub),inBand&&search),
@@ -75,7 +75,7 @@ function FmtApHomeSections({coupons:coupons,packages:packages,routes:routes}){le
  let body={
   d01:[offers,fmtH(`div`,{className:`ap-row ap-row--dr`,key:`r`},dest,recent),trust],
   d04:[offers,fmtH(`div`,{className:`ap-row ap-row--rd`,key:`r`},recent,dest),trust],
-  d11:[trust,dest,offers,app],
+  d11:t.blend===`d04`?[trust,offers,fmtH(`div`,{className:`ap-row ap-row--rd`,key:`r`},recent,dest),app]:[trust,dest,offers,app],
   d02:[trust,offers,dest,recent]}[t.home]||[offers,dest,recent,trust];
  return fmtH(`div`,{className:`ap-home ap-home--${t.home}`,"data-testid":`ap-home`},body.map((b,i)=>b&&fmtH(x.Fragment,{key:i},b)))}
 

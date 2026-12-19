@@ -8,6 +8,7 @@ use App\Domains\Suppliers\DTOs\BookingHoldResult;
 use App\Domains\Suppliers\DTOs\FareRuleResult;
 use App\Domains\Suppliers\DTOs\SearchRequest;
 use App\Domains\Suppliers\DTOs\SearchResultItem;
+use App\Domains\Suppliers\Support\FlightFareRules;
 use App\Domains\Suppliers\DTOs\SupplierBalance;
 use App\Domains\Suppliers\Exceptions\SupplierException;
 use Illuminate\Support\Str;
@@ -96,7 +97,8 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                 $layoverCity = null;
                 $layoverMinutes = 0;
                 $india = fn (string $c) => in_array(config('airport_timezones.'.strtoupper($c)), ['Asia/Calcutta', 'Asia/Kolkata'], true);
-                $pool = $india($request->origin) && $india($request->destination) ? self::DOMESTIC_HUBS : self::HUB_CITIES;
+                $international = ! ($india($request->origin) && $india($request->destination));
+                $pool = $international ? self::HUB_CITIES : self::DOMESTIC_HUBS;
                 $hubs = array_values(array_diff($pool, [$request->origin, $request->destination]));
 
                 if (! $isNonStop) {
@@ -205,6 +207,7 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                     seatsAvailable: $seatsAvailable,
                     aircraftType: $aircraft,
                     mealIncluded: $mealIncluded,
+                    fareRules: FlightFareRules::forFare($fareBasis, $isRefundable, $international, $baggageKg),
                 );
             }
         }
@@ -329,6 +332,8 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
     {
         $carrier = self::CARRIERS[0];
         $results = [];
+        $india = fn (string $c) => in_array(config('airport_timezones.'.strtoupper($c)), ['Asia/Calcutta', 'Asia/Kolkata'], true);
+        $international = ! ($india($request->origin) && $india($request->destination));
 
         foreach ([0, 1] as $index) {
             $flightNumber = $carrier[1].'-'.(100 + $index);
@@ -370,6 +375,7 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                 seatsAvailable: 9,
                 aircraftType: $carrier[3][0],
                 mealIncluded: $fareBasis === 'FLEX',
+                fareRules: FlightFareRules::forFare($fareBasis, $fareBasis === 'FLEX', $international, $fareBasis === 'FLEX' ? 25 : 15),
             );
         }
 

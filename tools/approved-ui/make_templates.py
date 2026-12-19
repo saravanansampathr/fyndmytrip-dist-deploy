@@ -47,9 +47,17 @@ ROWS = [
 ]
 KEYS = ['id', 'name', 'audience', 'ref', 'home', 'search', 'results', 'header', 'footer', 'b2b', 'cta', 'ink', 'accent', 'bg', 'font', 'radius', 'img', 'description']
 
+# Blends: a template that takes parts of a second design. 103 is D11 (photo hero, floating
+# pill-tab search card, picture deals, app band, dark footer) with D04's trending routes
+# under the search and recent searches beside the destinations (Saravanan, 19 Dec 2026).
+BLENDS = {103: {'blend': 'd04', 'name': 'FyndMyTrip Horizon Scenic',
+                'description': 'D11 photo hero and floating search card, with D04 trending routes and recent searches beside the destinations.'}}
+
 
 def main():
     out = [dict(zip(KEYS, r)) for r in ROWS]
+    for t in out:
+        t.update(BLENDS.get(t['id'], {}))
     ids = [t['id'] for t in out]
     assert len(set(ids)) == len(ids), 'duplicate id'
     combos = [(t['home'], t['search'], t['results'], t['header'], t['footer'], t['b2b'], t['cta']) for t in out]

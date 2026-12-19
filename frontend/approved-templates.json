@@ -41,7 +41,7 @@
  },
  {
   "id": 103,
-  "name": "FyndMyTrip Horizon",
+  "name": "FyndMyTrip Horizon Scenic",
   "audience": "admin",
   "ref": "D11",
   "home": "d11",
@@ -57,7 +57,8 @@
   "font": "poppins",
   "radius": 16,
   "img": "sunset",
-  "description": "Photo hero with the search card floating in the middle, deal banners and an app band."
+  "description": "D11 photo hero and floating search card, with D04 trending routes and recent searches beside the destinations.",
+  "blend": "d04"
  },
  {
   "id": 104,

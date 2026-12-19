@@ -69,13 +69,36 @@ function FrxItin({it}){let legs=it.legs||[];
   legs.length===1&&(it.layovers||[]).length>0&&fmtH(`div`,{className:`frx-it-lay`},fmtH(`b`,{},`Stop in ${frxCity(it.layovers[0].airport)} (${it.layovers[0].airport})`),it.layovers[0].minutes&&fmtH(`span`,{},`${frxDur(it.layovers[0].minutes)}`)),
   fmtH(`div`,{className:`frx-it-total`},`Total travel time `,fmtH(`b`,{},frxDur(it.total_minutes)),` · times are local at each airport`))}
 
+// ---- fare rules: baggage, cancellation, date change ------------------------------
+// fare_rules comes from the API (see backend FlightFareRules). A fee of null means
+// "not allowed"; the string "airline" means "as per airline, confirmed by our team".
+function frxRules(e){let r=e.fare_rules;if(r)return r;
+ return{cabin_baggage_kg:7,checkin_baggage_kg:+e.baggage_allowance_kg||0,cancellation:[{window:`Any time`,fee:e.is_refundable?`airline`:null}],date_change:[{window:`Any time`,fee:`airline`,plus_fare_difference:!0}],source:`policy`}}
+function frxFee(f,l,none){return f===null||f===void 0?none:f===`airline`?`As per airline`:+f===0?`Free`:l(f)}
+function FrxFeeTable({rows,l,none,diff}){return fmtH(`table`,{className:`frx-rt`},
+ fmtH(`thead`,{},fmtH(`tr`,{},fmtH(`th`,{},`When`),fmtH(`th`,{},`Charge per passenger`))),
+ fmtH(`tbody`,{},rows.map((r,i)=>fmtH(`tr`,{key:i},fmtH(`td`,{},r.window),fmtH(`td`,{className:r.fee===null?`frx-no`:``},frxFee(r.fee,l,none),r.fee!==null&&diff&&r.plus_fare_difference?fmtH(`small`,{},` + fare difference`):null)))))}
+function FrxRules({e,l,tab}){let r=frxRules(e);
+ if(tab===`bag`)return fmtH(`div`,{className:`frx-rules`,"data-testid":`frx-rules-baggage`},
+  fmtH(`div`,{className:`frx-bag`},fmtH(`b`,{},`${r.cabin_baggage_kg||7} kg`),fmtH(`span`,{},`Cabin bag, 1 piece`)),
+  fmtH(`div`,{className:`frx-bag`},fmtH(`b`,{},+r.checkin_baggage_kg>0?`${r.checkin_baggage_kg} kg`:`None`),fmtH(`span`,{},+r.checkin_baggage_kg>0?`Check-in bag`:`Check-in bag not included`)),
+  fmtH(`p`,{className:`frx-rnote`},`Per adult. Extra baggage can be added after booking, at the airline's price.`));
+ if(tab===`can`)return fmtH(`div`,{className:`frx-rules`,"data-testid":`frx-rules-cancel`},
+  fmtH(FrxFeeTable,{rows:r.cancellation||[],l:l,none:`No refund`}),fmtH(`p`,{className:`frx-rnote`},r.note||`Airline charges per passenger, per journey.`,` A FyndMyTrip service fee may apply.`));
+ if(tab===`chg`)return fmtH(`div`,{className:`frx-rules`,"data-testid":`frx-rules-change`},
+  fmtH(FrxFeeTable,{rows:r.date_change||[],l:l,none:`Not allowed`,diff:!0}),fmtH(`p`,{className:`frx-rnote`},`Reschedule to another date or flight of the same airline. You pay the charge plus any fare difference.`));
+ return null}
+function frxCancelBadge(e,l){let r=frxRules(e),c=(r.cancellation||[])[0];if(!c||c.fee===null)return null;return c.fee===`airline`?null:+c.fee===0?`Free cancellation`:`Cancel from ${l(c.fee)}`}
+
 // ---- flight result card ---------------------------------------------------------
 function FmtFlightCard({offer:e,onBook:t,isBestPrice:n=!1,requestedOrigin:r,requestedDestination:i,showMarkup:a=!1}){
- let[o,s]=(0,x.useState)(!1),c=e.segments?.[0]||{},last=e.segments?.[e.segments.length-1]||c,{format:l}=Zf(),u=+e.seats_available<=3,
+ let[o,s]=(0,x.useState)(!1),[tab,setTab]=(0,x.useState)(`itin`),c=e.segments?.[0]||{},last=e.segments?.[e.segments.length-1]||c,{format:l}=Zf(),u=+e.seats_available<=3,
  it=frxItin(e),g0=it.legs[0]||c,gN=it.legs[it.legs.length-1]||last,
  d=!!r&&c.origin!==r,f=!!i&&last.destination!==i,plus=frxDayDiff(g0.departure_at,gN.arrival_at),agent=a&&e.net_amount!==void 0&&e.markup_amount!==void 0,
  cabin=e.cabin_class&&typeof pf<`u`&&pf[e.cabin_class];
  let facts=[e.is_refundable?fmtH(`span`,{key:`r`,className:`frx-ok`},`Refundable`):fmtH(`span`,{key:`r`},`Non-refundable`),
+  frxCancelBadge(e,l)&&fmtH(`span`,{key:`cf`},frxCancelBadge(e,l)),
+  fmtH(`span`,{key:`cb`},`${frxRules(e).cabin_baggage_kg||7} kg cabin`),
   +e.baggage_allowance_kg>0&&fmtH(`span`,{key:`b`},`${e.baggage_allowance_kg} kg check-in`),
   e.meal_included&&fmtH(`span`,{key:`m`},`Free meal`),
   cabin&&fmtH(`span`,{key:`c`},cabin),
@@ -101,8 +124,11 @@ function FmtFlightCard({offer:e,onBook:t,isBestPrice:n=!1,requestedOrigin:r,requ
    fmtH(`div`,{className:`frx-fc-facts`},facts),
    fmtH(`button`,{type:`button`,className:`frx-link`,"aria-expanded":o,onClick:()=>s(v=>!v)},o?`Hide details`:`Flight details`)),
   o&&fmtH(`div`,{className:`frx-fc-more`},
-   fmtH(FrxItin,{it:it}),
-   fmtH(`dl`,{},
+   fmtH(`div`,{className:`frx-dtabs`,role:`tablist`,"aria-label":`Flight details`},
+    [[`itin`,`Flight`],[`bag`,`Baggage`],[`can`,`Cancellation`],[`chg`,`Date change`]].map(([k,t])=>fmtH(`button`,{key:k,type:`button`,role:`tab`,"aria-selected":tab===k,className:`frx-dtab${tab===k?` is-on`:``}`,onClick:()=>setTab(k),"data-testid":`frx-dtab-${k}`},t))),
+   tab!==`itin`&&fmtH(FrxRules,{e:e,l:l,tab:tab}),
+   tab===`itin`&&fmtH(FrxItin,{it:it}),
+   tab===`itin`&&fmtH(`dl`,{},
     fmtH(`div`,{},fmtH(`dt`,{},`Flight`),fmtH(`dd`,{},e.flight_number||`—`)),
     fmtH(`div`,{},fmtH(`dt`,{},`Aircraft`),fmtH(`dd`,{},e.aircraft_type||`—`)),
     fmtH(`div`,{},fmtH(`dt`,{},`Fare type`),fmtH(`dd`,{},e.fare_basis||`—`)),

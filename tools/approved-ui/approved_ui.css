@@ -373,3 +373,47 @@ html.ap footer img[alt=FyndMyTrip]{background:#fff;padding:6px 10px;border-radiu
  html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 2px}
  html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"] a{font-size:12px!important;min-width:0;padding:6px 0!important;white-space:nowrap;justify-content:center;text-align:center}
 }
+/* phones: compact search boxes like other travel apps; From and To side by side with the swap button */
+@media (max-width:640px){
+ html.ap .fpu-search .fpu-tile{padding:8px 12px!important;border-radius:12px}
+ html.ap .fpu-search .fpu-tile>.uppercase:empty{display:none}
+ html.ap .fpu-search .fpu-tile label,html.ap .fpu-search .fpu-tile>.uppercase{font-size:11px!important;margin-bottom:2px!important;line-height:1.3}
+ html.ap .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){min-height:30px!important;height:auto!important;font-size:15px!important;font-weight:700!important;padding-top:2px!important;padding-bottom:2px!important;white-space:nowrap;text-overflow:clip}
+ html.ap .fpu-search .fpu-tile button[aria-haspopup]{min-height:30px!important;font-size:15px!important}
+ html.ap .fpu-search .fpu-tileN>.grid{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;gap:4px!important;align-items:end!important}
+ html.ap .fpu-search .fpu-tileN>.grid>div:nth-child(2){display:flex!important;align-items:center;justify-content:center;padding-bottom:3px}
+ html.ap .fpu-search .fpu-tileN>.grid>div:nth-child(2) button{width:30px!important;height:30px!important;min-height:30px!important}
+ html.ap .fpu-search .fpu-date--big b{font-size:15px!important}
+ html.ap .fpu-search .fpu-date--big small,html.ap .fpu-search .fsx-addret small{font-size:11px!important}
+ html.ap .fpu-search .fsx-addret b{font-size:14px!important}
+ html.ap .fpu-search .fpu-cta,html.ap .fpu-search button[type=submit]{min-height:46px!important;font-size:16px!important}
+}
+@media (max-width:640px){html.ap .ap-hero h1{font-size:26px!important;line-height:1.2}}
+/* ---- home density (19 Dec): less empty space, less scrolling, nothing wraps or overlaps ---- */
+html.ap .space-y-16:has(>.ap-home)>*+*{margin-top:26px!important}
+html.ap .space-y-16:has(>.ap-home) a.rounded-full{white-space:nowrap}
+html.ap .space-y-16:has(>.ap-home)>section.divide-y{display:none!important} /* second trust row; the strip under the search says the same */
+html.ap .space-y-16:has(>.ap-home)>section.rounded-2xl{padding:18px 20px!important}
+html.ap .space-y-16:has(>.ap-home)>section h2{font-size:clamp(19px,1.7vw,24px)!important;line-height:1.25}
+html.ap .space-y-16:has(>.ap-home)>section .grid.lg\:grid-cols-4>div{padding:16px!important}
+@media (max-width:640px){
+ html.ap .space-y-16:has(>.ap-home)>*+*{margin-top:18px!important}
+ html.ap .space-y-16:has(>.ap-home)>section.rounded-2xl{padding:14px!important}
+ html.ap .space-y-16:has(>.ap-home)>section h2{font-size:19px!important}
+ /* trust strip: one swipeable row */
+ html.ap .ap-trust{display:flex!important;overflow-x:auto;gap:14px;padding:10px 12px!important;scrollbar-width:none;scroll-snap-type:x proximity}
+ html.ap .ap-trust::-webkit-scrollbar{display:none}
+ html.ap .ap-trust>div{flex:0 0 auto;scroll-snap-align:start;border:0!important;padding:0 4px!important}
+ html.ap .ap-trust small{white-space:nowrap}
+ /* holiday themes and featured packages: swipeable rows instead of long stacks */
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6,html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4{display:flex!important;overflow-x:auto;gap:12px!important;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6::-webkit-scrollbar,html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4::-webkit-scrollbar{display:none}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6>a{flex:0 0 132px;height:120px!important;min-height:0!important;scroll-snap-align:start}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4>div{flex:0 0 78%;scroll-snap-align:start;padding:12px!important}
+ /* long "why book" text: two lines per point on phones */
+ html.ap .space-y-16:has(>.ap-home) .leading-relaxed p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media (max-width:640px){html.ap .ap-dest-t b{font-size:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}html.ap .ap-dest-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}}
+html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none!important}
+/* D11 + D04 blend (template 103): a shorter photo band so the search and the first offers sit higher */
+@media (min-width:1024px){html.ap .ap-hero--blend-d04 .ap-hero-band{min-height:330px;padding:34px 48px 124px}html.ap .ap-hero--blend-d04+.ap-search,html.ap .ap-hero--blend-d04 .ap-search{margin-top:-112px}}

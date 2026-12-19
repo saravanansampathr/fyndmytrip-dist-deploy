@@ -84,8 +84,8 @@ def main():
 
     templates = json.loads((HERE / 'templates.json').read_text(encoding='utf-8'))
     src = (HERE / 'approved_ui.src.js').read_text(encoding='utf-8').strip()
-    src = src.replace('__FMT_AP_TEMPLATES__', json.dumps([{k: t[k] for k in (
-        'id', 'name', 'audience', 'ref', 'home', 'search', 'results', 'header', 'footer', 'b2b', 'img', 'font')} for t in templates],
+    keys = ('id', 'name', 'audience', 'ref', 'home', 'search', 'results', 'header', 'footer', 'b2b', 'img', 'font', 'blend')
+    src = src.replace('__FMT_AP_TEMPLATES__', json.dumps([{k: t[k] for k in keys if k in t} for t in templates],
         separators=(',', ':')))
     s = sub_once(s, 'function Use(){', src + '\nfunction Use(){')
 

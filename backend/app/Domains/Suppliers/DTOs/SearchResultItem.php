@@ -125,6 +125,8 @@ final class SearchResultItem
         public readonly ?array $hotelContent = null,
         public readonly ?array $roomContent = null,
         public readonly ?array $itinerary = null,
+        /** Flights only: baggage, cancellation and date-change rules (see FlightFareRules). */
+        public readonly ?array $fareRules = null,
     ) {}
 
     /** Flights only: every flight, connection, terminal and local time (see FlightItinerary). */
@@ -150,6 +152,8 @@ final class SearchResultItem
 
     public function toArray(): array
     {
+        $itinerary = $this->itineraryArray();
+
         return [
             'supplier_code' => $this->supplierCode,
             'external_id' => $this->externalId,
@@ -158,7 +162,10 @@ final class SearchResultItem
             'carrier_or_provider' => $this->carrierOrProvider,
             'fare_basis' => $this->fareBasis,
             'segments' => $this->segments,
-            'itinerary' => $this->itineraryArray(),
+            'itinerary' => $itinerary,
+            'fare_rules' => $this->fareRules ?? ($itinerary !== null
+                ? \App\Domains\Suppliers\Support\FlightFareRules::basic($this->isRefundable, $this->baggageAllowanceKg)
+                : null),
             'flight_number' => $this->flightNumber,
             'duration_minutes' => $this->durationMinutes,
             'stops' => $this->stops,
