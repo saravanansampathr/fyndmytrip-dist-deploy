@@ -365,3 +365,5 @@ html.ap .fmt-cc{margin-top:0}
 /* Dec 19: filter headings stay on one line; assistant button never sits over the filter panel */
 .fx-live .fx-lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;letter-spacing:.04em}
 @media (min-width:1024px){html:has(.fx-lsec) button.fixed.bottom-5.left-5,html:has(.fhx-filters) button.fixed.bottom-5.left-5,html:has(aside) button.fixed.bottom-5.left-5{left:auto;right:20px}}
+/* logo stays readable on the dark footer: white chip behind the exact logo colours */
+html.ap footer img[alt=FyndMyTrip]{background:#fff;padding:6px 10px;border-radius:8px;height:40px!important;box-sizing:border-box}
