@@ -197,3 +197,27 @@ html.fmt-res-mode:not(.fmt-res-edit).fsp-one-menu header .fsp-hnav{visibility:vi
 .frx-bag b{font-size:18px;color:var(--frx-navy,#1e1c66)}.frx-bag span{font-size:13px;color:#475569}
 .frx-rnote{margin:10px 0 0;font-size:12.5px;color:#64748b}
 @media (max-width:640px){.frx-dtabs{gap:0}.frx-dtab{flex:1 1 auto;padding:8px 4px;font-size:12.5px}.frx-rt{font-size:13px}.frx-rt th,.frx-rt td{padding:8px 6px}.frx-rt td:last-child{white-space:normal}}
+/* results pages: the filter column stays in view below the header and scrolls on its own;
+   the results column scrolls with the page */
+@media (min-width:1024px){
+ .lg\:grid-cols-\[280px_1fr\]>.lg\:sticky.lg\:top-4.lg\:self-start{top:80px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+}
+.fmt-more-scroll,.fmt-more-end{padding:14px 0;text-align:center;font-size:13px;color:#64748b}
+/* sort header row above the results: one title per column, arrow shows the direction */
+.fmt-sorthead{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.fmt-sorthead::-webkit-scrollbar{display:none}
+.fmt-sorthead-t{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#1e1c66;margin-right:8px;white-space:nowrap}
+.fmt-sorthead-b{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:0;border-radius:8px;background:none;color:#475569;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.fmt-sorthead-b:hover{background:#f1f5f9;color:#1e1c66}
+.fmt-sorthead-b.is-on{color:#ff234f;background:#fff0f3}
+.fmt-sorthead-a{font-size:15px;line-height:1}
+@media (max-width:640px){.fmt-sorthead-b{padding:6px 8px;font-size:13px}.fmt-sorthead-t{font-size:11px}}
+.fmt-sorthead-b,.fmt-sorthead-t{flex:0 0 auto}
+:has(>.fmt-sorthead){flex-wrap:wrap;row-gap:6px}
+@media (max-width:640px){:has(>.fmt-sorthead)>.fmt-sorthead{flex:1 0 100%;max-width:100%}}
+.justify-between:has(.fmt-sorthead){flex-wrap:wrap;row-gap:6px}
+.items-center:has(>.fmt-sorthead){min-width:0;max-width:100%}
+.fmt-sorthead{min-width:0;max-width:100%}
+@media (max-width:640px){.items-center:has(>.fmt-sorthead){flex:1 0 100%}}
+.fmt-sorthead-a.is-idle{color:#64748b;font-size:13px}
+.fmt-sorthead-b.is-on{color:#1e1c66;background:#fff0f3;box-shadow:inset 0 -2px 0 #ff234f}

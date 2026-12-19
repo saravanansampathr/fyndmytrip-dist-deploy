@@ -102,9 +102,9 @@ class StorefrontTemplatesTest extends TestCase
 
         $current = fn (Tenant $t) => $this->getJson('/api/whitelabel/current', $t->subdomain ? ['X-Storefront-Host' => $t->subdomain.config('tenancy.default_hosting_suffix')] : [])->json('data');
 
-        $this->assertSame(101, $current($master)['template_id']);
+        $this->assertSame(103, $current($master)['template_id']);
         Sanctum::actingAs($this->createUserForTenant($agent, User::ROLE_AGENT), ['*']);
-        $this->assertSame(101, $this->getJson('/api/whitelabel/current')->json('data.template_id'));
+        $this->assertSame(103, $this->getJson('/api/whitelabel/current')->json('data.template_id'));
         $this->app['auth']->forgetGuards();
         // A partner that never picked one keeps the original look, and so do its agents.
         $this->assertSame(1, $current($partner)['template_id']);

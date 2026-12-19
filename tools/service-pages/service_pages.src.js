@@ -318,14 +318,20 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
 
 // ---- Results as a card grid (default) or a list; the choice is remembered per service.
 function fmtViewGet(k){try{return localStorage.getItem(`fsp-view-${k}`)||`grid`}catch(e){return `grid`}}
-function FmtResultList({k:k,n:n,total:tot,more:more,busy:busy,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),
- pick=w=>{setV(w);try{localStorage.setItem(`fsp-view-${k}`,w)}catch(e){}},label={hotel:[`hotel`,`hotels`],holiday:[`package`,`packages`],visa:[`visa`,`visas`]}[k]||[`result`,`results`];
+// Long lists load more as the traveller scrolls (no pages): a marker under the list asks for the
+// next batch when it comes into view, and stops once every result is shown.
+function FmtResultList({k:k,n:n,total:tot,more:more,busy:busy,children:c}){let[v,setV]=(0,x.useState)(()=>fmtViewGet(k)),end=(0,x.useRef)(null),
+ left=more&&tot>n;
+ (0,x.useEffect)(()=>{let el=end.current;if(!el||!left||busy||typeof IntersectionObserver===`undefined`)return;
+  let io=new IntersectionObserver(es=>{es.some(e=>e.isIntersecting)&&more()},{rootMargin:`600px 0px`});io.observe(el);return()=>io.disconnect()},[left,busy,n]);
+ let pick=w=>{setV(w);try{localStorage.setItem(`fsp-view-${k}`,w)}catch(e){}},label={hotel:[`hotel`,`hotels`],holiday:[`package`,`packages`],visa:[`visa`,`visas`]}[k]||[`result`,`results`];
  return fmtH(`div`,{className:`fsp-rl`,"data-testid":`fsp-results-${k}`},
   n>0&&fmtH(`div`,{className:`fsp-rl-bar`},fmtH(`span`,{"data-testid":`fsp-rl-count`},tot>n?`Showing ${n} of ${tot} ${label[1]}`:`${n} ${label[n===1?0:1]}`),
    fmtH(`div`,{className:`fsp-rl-tog`,role:`group`,"aria-label":`View as`},
     [[`grid`,`▦`,`Grid`],[`list`,`☰`,`List`]].map(([w,i,t])=>fmtH(`button`,{key:w,type:`button`,"aria-pressed":v===w,className:v===w?`is-on`:``,onClick:()=>pick(w)},fmtH(`span`,{"aria-hidden":`true`},i),t)))),
   fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c),
-  more&&tot>n&&fmtH(`div`,{className:`fsp-rl-more`},fmtH(`button`,{type:`button`,"data-testid":`fsp-rl-more`,disabled:!!busy,onClick:more},busy?`Loading…`:`Show ${Math.min(12,tot-n)} more ${label[Math.min(12,tot-n)===1?0:1]}`)))}
+  left&&fmtH(`div`,{ref:end,className:`fsp-rl-more`},fmtH(`button`,{type:`button`,"data-testid":`fsp-rl-more`,disabled:!!busy,onClick:more},busy?`Loading more ${label[1]}…`:`Show ${Math.min(12,tot-n)} more ${label[Math.min(12,tot-n)===1?0:1]}`)),
+  more&&n>0&&tot<=n&&tot>12&&fmtH(`p`,{className:`fsp-rl-end`,"data-testid":`fsp-rl-end`},`All ${tot} ${label[1]} shown`))}
 function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
  return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},

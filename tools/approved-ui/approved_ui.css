@@ -417,3 +417,10 @@ html.ap .space-y-16:has(>.ap-home)>section .grid.lg\:grid-cols-4>div{padding:16p
 html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none!important}
 /* D11 + D04 blend (template 103): a shorter photo band so the search and the first offers sit higher */
 @media (min-width:1024px){html.ap .ap-hero--blend-d04 .ap-hero-band{min-height:330px;padding:34px 48px 124px}html.ap .ap-hero--blend-d04+.ap-search,html.ap .ap-hero--blend-d04 .ap-search{margin-top:-112px}}
+/* phones: trust points as a compact 3-column grid (title only), no sideways scrolling region */
+@media (max-width:640px){
+ html.ap .ap-trust{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:10px 6px;padding:10px 8px!important}
+ html.ap .ap-trust>div{flex-direction:column;align-items:center;text-align:center;gap:4px}
+ html.ap .ap-trust small{display:none}
+ html.ap .ap-trust b{font-size:12px;line-height:1.25;white-space:normal}
+}

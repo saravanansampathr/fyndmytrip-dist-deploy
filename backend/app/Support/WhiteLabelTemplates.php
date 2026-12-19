@@ -15,7 +15,7 @@ use App\Domains\Tenancy\Models\Tenant;
 class WhiteLabelTemplates
 {
     /** FyndMyTrip's own default: the approved D01 "FyndMyTrip Signature". */
-    public const MASTER_DEFAULT = 101;
+    public const MASTER_DEFAULT = 103;
 
     /** A partner that never picked one keeps the original look (Classic Navy). */
     public const PARTNER_DEFAULT = 1;

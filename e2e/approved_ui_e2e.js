@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 // Approved UI layer (tools/approved-ui): the 12 approved designs as 24 templates.
-// FyndMyTrip's own default (101, D01) on the home page, desktop and phone; every one of the 24
+// FyndMyTrip's own default (103, the D11 + D04 merged design) on the home page, desktop and phone; every one of the 24
 // templates draws its hero and home sections with no sideways scroll; the D07 bottom bar on
 // phones; the D10 agent dashboard with live wallet; flight results keep every filter and sort.
 // Run via e2e/run.sh (FE_URL, API_URL) or on its own against a served frontend/.
@@ -29,9 +29,9 @@ const noSide = (p) => p.evaluate(() => document.documentElement.scrollWidth <= w
   for (const [label, opts] of [['desktop', DESK], ['phone', PHONE]]) {
     const { ctx, page, errors } = await session(browser, opts);
     await page.goto(FE + '/?ap=0'); await settle(page);
-    check(`${label}: FyndMyTrip shows its approved default (101)`, (await page.getAttribute('html', 'data-ap')) === '101', await page.getAttribute('html', 'data-ap'));
+    check(`${label}: FyndMyTrip shows its approved default (103)`, (await page.getAttribute('html', 'data-ap')) === '103', await page.getAttribute('html', 'data-ap'));
     check(`${label}: approved hero with the search card`, await page.locator('[data-testid=ap-hero] form.fpu-search').isVisible());
-    check(`${label}: hero headline`, /Book Flights, Hotels and More/.test(await page.locator('[data-testid=ap-hero] h1').innerText()));
+    check(`${label}: hero headline`, /Discover the World with/.test(await page.locator('[data-testid=ap-hero] h1').innerText()));
     for (const t of ['ap-offers', 'ap-dest', 'ap-recent', 'ap-trust']) check(`${label}: home section ${t}`, await page.locator(`[data-testid=${t}]`).count() === 1);
     check(`${label}: offers show live coupon codes`, (await page.locator('[data-testid=ap-offers] code').count()) > 0);
     check(`${label}: older duplicate offers block hidden`, !(await page.locator('#offers').isVisible().catch(() => false)));

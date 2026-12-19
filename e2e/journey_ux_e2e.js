@@ -96,8 +96,16 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
       // Popular "Refundable fares" when it narrows the list.
       const ref = all.filter(o => o.is_refundable).length;
       if (ref && ref < n) { await F.locator('[data-testid=fx-pop-ref]').click(); await page.waitForTimeout(300); check('desktop: Refundable fares only', await shown(page) === ref, `${await shown(page)} vs ${ref}`); await F.locator('[data-testid=fx-pop-ref]').click(); await page.waitForTimeout(300); }
-      // Sort still works with the new panel: cheapest first.
-      await page.locator('select').filter({ hasText: 'Relevance' }).selectOption('price_asc'); await page.waitForTimeout(300);
+      // Sort header row: opens cheapest first; Price again flips to highest first, Departure sorts by time.
+      const head = page.locator('[data-testid=fmt-sort-head]');
+      const fares = async () => (await page.locator('.frx-price').allInnerTexts()).map(t => +t.replace(/[^0-9]/g, ''));
+      const asc = a => a.every((v, i) => !i || a[i - 1] <= v);
+      check('desktop: results open lowest price first', asc(await fares()));
+      await head.locator('[data-sort=price]').click(); await page.waitForTimeout(300);
+      check('desktop: Price header flips to highest first', asc((await fares()).reverse()));
+      await head.locator('[data-sort=departure]').click(); await page.waitForTimeout(300);
+      check('desktop: Departure header sorts earliest first', await head.locator('[data-sort=departure].is-on').count() === 1);
+      await head.locator('[data-sort=price]').click(); await page.waitForTimeout(300);
     }
     check(`${label}: no sideways scroll on results`, await noSideScroll(page));
     // Book the first flight, traveller page.
@@ -165,6 +173,7 @@ const btn = (p, re) => p.locator('button').filter({ hasText: re }).filter({ visi
     const all = st.bus || [], ac = all.filter(o => o.is_ac).length;
     const busShown = async () => { const m = (await page.locator('body').innerText()).match(/(\d+) of (\d+) bus/); return m ? +m[1] : NaN; };
     check('buses: sort tabs', await page.locator('[data-testid=ota-sort-tabs]').count() === 1);
+    check('buses: sort header row with operator and arrival', await page.locator('[data-testid=fmt-sort-head] [data-sort=operator]').count() === 1 && await page.locator('[data-testid=fmt-sort-head] [data-sort=arrival]').count() === 1);
     check('buses: quick filters', await page.locator('[data-testid=bx-quick] .fx-chip').count() > 0);
     if (ac && ac < all.length) { await page.locator('[data-testid=bx-quick] .fx-chip').filter({ hasText: /^AC$/ }).click(); await page.waitForTimeout(300); check('buses: AC chip shows AC buses only', await busShown() === ac, `${await busShown()} vs ${ac}`); }
     await page.locator('[data-testid=ota-sort-tabs] button').nth(1).click(); await page.waitForTimeout(300);
