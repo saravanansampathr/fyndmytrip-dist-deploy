@@ -171,7 +171,7 @@ async function busSeatsAndPay(p, name) {
   // ---- birth and passport dates keep the normal field -------------------------------------
   {
     const { ctx, page, errors } = await session(browser, 'customer@fyndmytrip.com');
-    await go(page, '/insurance'); await page.fill('#insurance-destination', 'Thailand').catch(() => {});
+    await go(page, '/insurance'); await page.fill('#insurance-destination', 'Thailand').catch(() => {}); await page.fill('[data-testid=fhd-ins-dob]', '1990-04-12').catch(() => {});
     await btn(page, /^Search plans$/); await btn(page, /^Select$/);
     const dob = page.locator('input[type=date]').filter({ visible: true });
     const n = await dob.count(); let taken = 0; for (let i = 0; i < n; i++) if (await dob.nth(i).getAttribute('data-fsx-cal')) taken++;
@@ -222,7 +222,7 @@ async function busSeatsAndPay(p, name) {
       check('phone hotel results: Filters button steps aside over the search form', fab === true, fab);
       // results lines read "11 Dec 2026", never 2026-12-11
       for (const path of ['/cabs', '/hotels', '/cruises', '/activities', '/insurance']) {
-        await go(page, path); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
+        await go(page, path); if (path === '/insurance') await page.fill('[data-testid=fhd-ins-dob]', '1990-04-12'); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
         const line = path === '/hotels' ? await page.locator('.fhx-head p').first().innerText().catch(() => '') : await page.locator('p.text-sm.text-slate-500', { hasText: / of \d+ / }).first().innerText().catch(() => '');
         check(`${path} results line shows readable dates`, line !== '' && !/\d{4}-\d{2}-\d{2}/.test(line), line);
       }

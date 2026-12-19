@@ -126,6 +126,7 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     const holds = posts(p, /\/api\/insurance\/bookings$/);
     await portalLogin(p, 'customer@fyndmytrip.com');
     await p.goto(FE + '/insurance'); await settle(p);
+    await p.fill('[data-testid=fhd-ins-dob]', '1990-04-12');
     await click(p, /^Search plans$/);
     await click(p, /^(Select|Buy|Choose)/);
     check('insurance abroad: passport upload offered per traveller', (await p.locator('[data-testid=passport-upload]').count()) >= 1);
