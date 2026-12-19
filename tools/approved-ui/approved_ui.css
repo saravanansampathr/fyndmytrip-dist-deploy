@@ -61,7 +61,7 @@ html.ap .ap-hero-promo-t .ap-btn{align-self:flex-start;margin-top:8px;border-rad
 html.ap .ap-hero--d04 .ap-hero-band{min-height:430px;color:var(--ap-ink);padding:30px 36px 34px}
 html.ap .ap-hero--d04 .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,255,255,.9) 0%,rgba(255,255,255,.55) 30%,rgba(255,255,255,0) 62%),linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,0) 60%)}
 html.ap .ap-hero--d04 .ap-sub{opacity:1;color:#334155}
-html.ap .ap-hero--d04 .ap-search{width:min(76%,1040px);margin-top:22px}
+html.ap .ap-hero--d04 .ap-search{width:min(100%,1240px);margin-top:22px}
 html.ap .ap-hero--d04 .ap-hero-copy{position:relative}
 /* D11: photo hero with a dark wash, search card floating across the bottom edge */
 html.ap .ap-hero--d11 .ap-hero-band{min-height:440px;padding:46px 48px 150px}
@@ -367,3 +367,9 @@ html.ap .fmt-cc{margin-top:0}
 @media (min-width:1024px){html:has(.fx-lsec) button.fixed.bottom-5.left-5,html:has(.fhx-filters) button.fixed.bottom-5.left-5,html:has(aside) button.fixed.bottom-5.left-5{left:auto;right:20px}}
 /* logo stays readable on the dark footer: white chip behind the exact logo colours */
 html.ap footer img[alt=FyndMyTrip]{background:#fff;padding:6px 10px;border-radius:8px;height:40px!important;box-sizing:border-box}
+@media (max-width:1023px){html.ota-has-results button.fixed.bottom-5.left-5{display:none}}
+/* D04 on phones: service tabs in an even 5-column grid, labels never touch */
+@media (max-width:640px){
+ html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 2px}
+ html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"] a{font-size:12px!important;min-width:0;padding:6px 0!important;white-space:nowrap;justify-content:center;text-align:center}
+}

@@ -66,20 +66,25 @@ function FmtSearchSummary(){let loc=ft(),svc=fmtSvcFromPath(loc.pathname),[open,
   fmtH(`button`,{type:`button`,className:`ota-summary-btn`,onClick:()=>setOpen(!open),"aria-expanded":open},open?`Done`:`Modify`))}
 
 // ---- flight results: date strip + quick sort tabs ---------------------------
-function FmtDateStrip({date:date,offers:offers}){let{format:f}=Zf(),box=(0,x.useRef)(null);
+function FmtDateStrip({date:date,offers:offers}){let{format:f}=Zf(),box=(0,x.useRef)(null),[edge,setEdge]=(0,x.useState)({l:!1,r:!0});
  (0,x.useEffect)(()=>{let h=document.documentElement;h.classList.add(`ota-has-results`);return()=>{h.classList.remove(`ota-has-results`,`ota-modify-open`)}},[]);
- (0,x.useEffect)(()=>{let b=box.current,on=b&&b.querySelector(`.is-on`);on&&(b.scrollLeft=on.offsetLeft-(b.clientWidth-on.clientWidth)/2)},[date]);
+ function seen(){let b=box.current;b&&setEdge({l:b.scrollLeft>4,r:b.scrollLeft+b.clientWidth<b.scrollWidth-4})}
+ (0,x.useEffect)(()=>{let c=()=>{let b=box.current,on=b&&b.querySelector(`.is-on`);on&&(b.scrollLeft=on.offsetLeft-(b.clientWidth-on.clientWidth)/2);seen()};c();let t=setTimeout(c,120);return()=>clearTimeout(t)},[date]);
  if(!date)return null;
  let base=new Date(String(date).slice(0,10)+`T00:00:00`),today=new Date();today.setHours(0,0,0,0);if(isNaN(base))return null;
  let cheapest=offers&&offers.length?Math.min(...offers.map(o=>+o.gross_amount)):null,days=[];
- for(let i=-3;i<=3;i++){let d=new Date(base);d.setDate(d.getDate()+i);d>=today&&days.push(d)}
+ for(let i=-30;i<=60;i++){let d=new Date(base);d.setDate(d.getDate()+i);d>=today&&days.push(d)}
  function go(d){let last=fmtRecentAll().find(r=>r.svc===`flight`);if(!last)return;let p={...last.payload,departure_date:fmtIso(d)};
   if(p.return_date&&p.return_date<p.departure_date){let r=new Date(d);r.setDate(r.getDate()+((new Date(last.payload.return_date)-new Date(last.payload.departure_date))/864e5||1));p.return_date=fmtIso(r)}
   Array.isArray(p.legs)&&p.legs.length&&(p.legs=[{...p.legs[0],departure_date:fmtIso(d)},...p.legs.slice(1)]);fmtRunSearch(`flight`,p,null)}
- return fmtH(`div`,{ref:box,className:`ota-dates`,role:`tablist`,"aria-label":`Change travel date`,"data-testid":`ota-date-strip`},days.map(d=>{let on=fmtIso(d)===String(date).slice(0,10);
+ function move(n){let b=box.current;b&&b.scrollBy({left:n*Math.max(110,b.clientWidth-110),behavior:`smooth`})}
+ return fmtH(`div`,{className:`ota-dates-w`},
+  fmtH(`button`,{type:`button`,className:`ota-dates-nav is-prev`,"aria-label":`Earlier dates`,disabled:!edge.l,onClick:()=>move(-1),"data-testid":`ota-date-prev`},fmtH(`svg`,{viewBox:`0 0 24 24`,width:20,height:20,fill:`none`,stroke:`currentColor`,strokeWidth:2.5,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":!0},fmtH(`path`,{d:`M15 18l-6-6 6-6`}))),
+  fmtH(`div`,{ref:box,onScroll:seen,className:`ota-dates`,role:`tablist`,"aria-label":`Change travel date`,"data-testid":`ota-date-strip`},days.map(d=>{let on=fmtIso(d)===String(date).slice(0,10);
   return fmtH(`button`,{key:fmtIso(d),type:`button`,role:`tab`,"aria-selected":on,className:`ota-date${on?` is-on`:``}`,onClick:()=>on||go(d)},
    fmtH(`span`,{className:`ota-date-d`},d.toLocaleDateString(`en-GB`,{weekday:`short`,day:`numeric`,month:`short`})),
-   fmtH(`span`,{className:`ota-date-p`},on&&cheapest!=null?f(cheapest):on?``:`View fares`))}))}
+   fmtH(`span`,{className:`ota-date-p`},on&&cheapest!=null?f(cheapest):on?``:`View fares`))})),
+  fmtH(`button`,{type:`button`,className:`ota-dates-nav is-next`,"aria-label":`Later dates`,disabled:!edge.r,onClick:()=>move(1),"data-testid":`ota-date-next`},fmtH(`svg`,{viewBox:`0 0 24 24`,width:20,height:20,fill:`none`,stroke:`currentColor`,strokeWidth:2.5,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":!0},fmtH(`path`,{d:`M9 18l6-6-6-6`}))))}
 function fmtDur(m){m=+m||0;return`${Math.floor(m/60)}h ${String(m%60).padStart(2,`0`)}m`}
 function FmtSortTabs({value:v,onChange:set,offers:offers}){let{format:f}=Zf();if(!offers||offers.length<2)return null;
  let cheap=offers.reduce((a,b)=>+b.gross_amount<+a.gross_amount?b:a),fast=offers.reduce((a,b)=>(+b.duration_minutes||1e9)<(+a.duration_minutes||1e9)?b:a),
