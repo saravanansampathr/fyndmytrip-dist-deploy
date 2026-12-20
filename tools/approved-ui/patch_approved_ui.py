@@ -128,6 +128,17 @@ def main():
     s = sub_once(s, "(0,U.jsxs)(`div`,{children:[`© `,new Date().getFullYear(),` ${fmtBN()}. All rights reserved.`]})",
                  "(0,U.jsx)(FmtApCopyright,{})", 'footer copyright')
 
+    # 6. Home: class hooks on the theme and quick-link sections, and the join band as two cards.
+    s = sub_once(s, "(0,U.jsxs)(`section`,{children:[(0,U.jsxs)(`div`,{className:`mb-4`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Browse holidays by theme`}",
+                 "(0,U.jsxs)(`section`,{className:`ap-themes`,children:[(0,U.jsxs)(`div`,{className:`mb-4`,children:[(0,U.jsx)(`h2`,{className:`text-xl font-bold text-brand-navy`,children:`Browse holidays by theme`}", 'themes')
+    s = sub_once(s, "(0,U.jsxs)(`section`,{className:u.panel,children:[(0,U.jsx)(`h2`,{className:`mb-1 text-xl font-bold text-brand-navy`,children:`Quick links`})",
+                 "(0,U.jsxs)(`section`,{className:u.panel+` ap-ql`,children:[(0,U.jsx)(`h2`,{className:`mb-1 text-xl font-bold text-brand-navy`,children:`Quick links`})", 'quick links')
+    a = s.index("!t&&(0,U.jsx)(`section`,{className:`relative overflow-hidden rounded-2xl border border-brand-teal/20")
+    end_mark = "children:`Travel agent? Create a free partner account`})]})})"
+    b = s.index(end_mark, a) + len(end_mark)
+    assert b - a < 3000, 'join band'
+    s = s[:a] + "!t&&(0,U.jsx)(FmtApJoin,{})" + s[b:]
+
     # --- write ------------------------------------------------------------------------------
     css = (HERE / 'approved_ui.css').read_text(encoding='utf-8') + palette_css(templates)
     css_name = f'fmt-approved-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

@@ -7,7 +7,13 @@
  * theme colours (White-label settings > Theme) still win over the template's palette.
  * ?ap=<id> previews a template in this browser only (?ap=0 ends the preview). */
 var FMT_AP_T=__FMT_AP_TEMPLATES__,FMT_AP_BY={},FMT_AP_DEFAULT=103;FMT_AP_T.forEach(t=>FMT_AP_BY[t.id]=t);
-var FMT_AP_PHOTO={tropic:{cc:`MV`,place:`Maldives`},lake:{cc:`ID`,place:`Bali`},sunset:{cc:`GR`,place:`Santorini`}};
+var FMT_AP_PHOTO={tropic:{cc:`MV`,place:`Maldives`},lake:{cc:`ID`,place:`Bali`},sunset:{cc:`GR`,place:`Santorini`},
+ flight:{cc:`AE`,place:`Dubai`},hotel:{cc:`MV`,place:`Maldives`},bus:{cc:`CH`,place:`Switzerland`},cab:{cc:`SG`,place:`Singapore`},
+ holiday:{cc:`ID`,place:`Bali`},cruise:{cc:`NZ`,place:`Milford Sound`},activity:{cc:`IS`,place:`Iceland`},insurance:{cc:`JP`,place:`Mount Fuji`},visa:{cc:`FR`,place:`Paris`}};
+// Each service page opens on its own photo; the home page keeps the template's photo.
+var FMT_AP_PAGE_PHOTO=[[/^\/flights?\b/,`flight`],[/^\/hotels?\b/,`hotel`],[/^\/bus(es)?\b/,`bus`],[/^\/cabs?\b/,`cab`],[/^\/(holidays?|packages?)\b/,`holiday`],
+ [/^\/cruises?\b/,`cruise`],[/^\/activit(y|ies)\b/,`activity`],[/^\/insurance\b/,`insurance`],[/^\/visas?\b/,`visa`]];
+function fmtApPagePhoto(){let p=location.pathname,m=FMT_AP_PAGE_PHOTO.find(([re])=>re.test(p));return m?m[1]:null}
 var FMT_AP_IC={plane:`M22 2 9 15M22 2l-6 20-7-7-7-3 20-10Z`,shield:`M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7zM8 12l3 3 5-6`,ticket:`M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v12`,coins:`M4 7c0-2 4-4 8-4s8 2 8 4-4 4-8 4-8-2-8-4Zm0 0v5c0 2 4 4 8 4s8-2 8-4V7M4 12v5c0 2 4 4 8 4s8-2 8-4v-5`,search:`M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z`,arrow:`M4 12h16m-6-6 6 6-6 6`,user:`M20 21v-2a8 8 0 0 0-16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z`,home:`M3 10 12 3l9 7v11h-6v-7H9v7H3z`,wallet:`M3 5h18v15H3zM21 10h-6v5h6`,check:`m5 12 4 4L19 6`,headset:`M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v7H3zM17 12h4v7h-4z`,calendar:`M4 5h16v16H4zM4 10h16M8 3v4m8-4v4`,heart:`M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z`,map:`M12 22s8-7 8-13a8 8 0 0 0-16 0c0 6 8 13 8 13Zm2-13a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z`,lock:`M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4`,bolt:`M13 2 4 14h7l-1 8 9-12h-7z`,phone:`M7 2h10v20H7zM11 18h2`,percent:`M19 5 5 19M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z`,gift:`M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4 9 8 12 8Zm0 0s2-5 4.5-4S15 8 12 8Z`,refresh:`M20 11a8 8 0 0 0-14-5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14 5l2-2m0 4v-4h-4`,x:`M6 6l12 12M18 6 6 18`,download:`M12 3v12m-5-5 5 5 5-5M4 21h16`,users:`M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 10v-2a4 4 0 0 0-3-3.9M17 3.1a4 4 0 0 1 0 7.8`,layers:`m12 3 9 5-9 5-9-5zM3 13l9 5 9-5`,grid:`M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z`};
 function FmtApIc({n:n,s:s}){return fmtH(`svg`,{viewBox:`0 0 24 24`,width:s||20,height:s||20,fill:`none`,stroke:`currentColor`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":`true`,className:`ap-ic`},fmtH(`path`,{d:FMT_AP_IC[n]||FMT_AP_IC.arrow}))}
 
@@ -51,7 +57,7 @@ var FMT_AP_MOD_IC={flight:`plane`,hotel:`home`,bus:`ticket`,cab:`map`,holiday:`h
 // approved hero is its own component: switching between the two never changes a component's hooks.
 function FmtApHero(P){let t=useFmtAp();return t?(0,U.jsx)(FmtApHeroIn,{...P,t}):(0,U.jsx)(P.Base,P)}
 function FmtApHeroIn(P){let t=P.t,Base=P.Base;
- let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(t.img),home=location.pathname===`/`||location.pathname===`/theme-preview`;
+ let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(fmtApPagePhoto()||t.img),home=location.pathname===`/`||location.pathname===`/theme-preview`;
  let H={
   d01:[null,`Book Flights, Hotels and More`,`Best travel options · Great prices · Easy booking on ${br}`],
   d04:[null,fmtH(x.Fragment,null,`Plan · Book · Travel with `,fmtH(`span`,{className:`ap-brandword`},br)),`${fmtApSvcWords()}`],
@@ -61,7 +67,7 @@ function FmtApHeroIn(P){let t=P.t,Base=P.Base;
  if(land){eyebrow=null;title=land.h1;sub=land.lead}else if(!home){title=P.title;sub=P.subtitle}
  let inBand=t.home===`d01`||t.home===`d04`,search=fmtH(`div`,{className:`ap-search`},P.children,(t.home===`d04`||t.blend===`d04`)&&fmtH(FmtApTrending,{}));
  let photo=fmtH(`img`,{className:`ap-hero-img`,src:ph.src,srcSet:ph.srcSet,sizes:t.home===`d01`?`(max-width: 1024px) 100vw, 40vw`:`100vw`,alt:``,"aria-hidden":`true`,loading:`eager`,fetchpriority:`high`});
- let credit=ph.credit&&fmtH(`span`,{className:`ap-credit`},`${ph.place} · ${ph.credit}`);
+ let credit=null;
  return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}${t.blend?` ap-hero--blend-${t.blend}`:``}`,"data-testid":`ap-hero`},
   fmtH(`div`,{className:`ap-hero-band`},
    t.home!==`d01`&&photo,
@@ -186,4 +192,25 @@ function FmtApFootLogo(){let t=useFmtAp(),own=fmtApOwn(),dark=t&&(t.footer===`da
 // Bottom row: copyright, then the company line (FyndMyTrip's own site only).
 function FmtApCopyright(){let own=fmtApOwn(),a=o=>fmtH(`a`,{href:o.url,target:`_blank`,rel:`noopener`},o.name);
  return fmtH(`div`,{className:`ap-copy`},fmtH(`span`,{},`© `,new Date().getFullYear(),` ${fmtBN()}`,own?`™`:``,`. All rights reserved.`),
-  own&&fmtH(`span`,{className:`ap-madeby`,"data-testid":`ap-madeby`},fmtH(`span`,{},`A brand of `,a(FMT_AP_OWNER)),fmtH(`span`,{},`A product of `,a(FMT_AP_MAKER))))}
+  own&&fmtH(`span`,{className:`ap-madeby`,"data-testid":`ap-madeby`},fmtH(`span`,{},`A brand of `,a(FMT_AP_OWNER)),fmtH(`span`,{},`A product of `,a(FMT_AP_MAKER))),fmtH(FmtApPhotoCredits,{}))}
+
+
+// ---- join: one card for travellers, one for travel agents ---------------------------------
+function FmtApJoin(){let br=fmtBN(),li=x1=>fmtH(`li`,{key:x1},fmtH(FmtApIc,{n:`check`,s:16}),x1);
+ return fmtH(`section`,{className:`ap-join`,"data-testid":`ap-join`},
+  fmtH(`div`,{className:`ap-join-card`},
+   fmtH(`span`,{className:`ap-join-tag`},`For travellers`),
+   fmtH(`h2`,null,`New to ${br}? Create a free account`),
+   fmtH(`ul`,null,[`Book flights, hotels, buses, holidays and more in one place`,`Track, change or cancel your bookings online`,`Pay by card, UPI, netbanking or wallet`].map(li)),
+   fmtH(`div`,{className:`ap-join-cta`},fmtH(Mn,{to:`/register`,className:`ap-btn ap-btn-cta`},`Create free account`),fmtH(Mn,{to:`/login`,className:`ap-btn ap-btn-ghost`},`Log in`))),
+  fmtH(`div`,{className:`ap-join-card is-partner`},
+   fmtH(`span`,{className:`ap-join-tag`},`For travel agents`),
+   fmtH(`h2`,null,`Grow your travel business with ${br}`),
+   fmtH(`ul`,null,[`Agent fares on flights, hotels, buses and holidays`,`Wallet-based bookings, statements and credit limits`,`Sub-agents and your own branded booking site`].map(li)),
+   fmtH(`div`,{className:`ap-join-cta`},fmtH(Mn,{to:`/register?type=agent`,"data-testid":`home-agent-signup`,className:`ap-btn ap-btn-cta`},`Create partner account`),fmtH(Mn,{to:`/login`,className:`ap-btn ap-btn-ghost`},`Partner log in`))))}
+
+// Photo credits for the header photos (their licences ask for credit), kept in the footer.
+function FmtApPhotoCredits(){let seen={},rows=Object.values(FMT_AP_PHOTO).filter(p=>!seen[p.cc]&&(seen[p.cc]=1)).map(p=>{let v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null;
+  return v&&v.credit?{k:p.cc,t:`${v.place||p.place} · ${fmtVisaCredit(v.credit)}`}:null}).filter(Boolean);
+ if(!rows.length)return null;
+ return fmtH(`details`,{className:`ap-credits`},fmtH(`summary`,null,`Photo credits`),fmtH(`ul`,null,rows.map(r=>fmtH(`li`,{key:r.k},r.t))))}

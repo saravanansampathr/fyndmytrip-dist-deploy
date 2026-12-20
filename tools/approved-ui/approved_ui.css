@@ -364,13 +364,16 @@ html.ap .fmt-cc{margin-top:0}
 }
 /* Dec 19: filter headings stay on one line; assistant button never sits over the filter panel */
 .fx-live .fx-lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;letter-spacing:.04em}
-@media (min-width:1024px){html:has(.fx-lsec) button.fixed.bottom-5.left-5,html:has(.fhx-filters) button.fixed.bottom-5.left-5,html:has(aside) button.fixed.bottom-5.left-5{left:auto;right:20px}}
+/* FyndMyTrip Assistant: button and chat panel on the right on every page */
+button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{left:auto!important;right:20px!important}
+@media (max-width:639px){button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{right:14px!important}}
 /* footer wordmark: transparent logo in its own colours (logo-light.png on dark footers) */
 html.ap footer img.ap-foot-logo{height:30px!important;width:auto;filter:none!important;background:none}
-html.ap footer .ap-foot-mark{display:inline-flex;align-items:flex-start;gap:1px}
+html.ap footer .ap-foot-mark{display:inline-flex;align-items:flex-start;gap:0}
+html.ap footer .ap-foot-mark .ap-tm{margin-left:-2px}
 html.ap .ap-tm{font-size:11px;font-weight:600;line-height:1;margin-top:-2px;opacity:.9}
 html.ap.ap-own header a:has(>.fmt-logo-head){position:relative}
-html.ap.ap-own header a:has(>.fmt-logo-head)::after{content:"™";font-size:11px;font-weight:600;line-height:1;align-self:flex-start;margin:-2px 0 0 -6px;color:var(--ap-ink)}
+html.ap.ap-own header a:has(>.fmt-logo-head)::after{content:"™";font-size:11px;font-weight:600;line-height:1;align-self:flex-start;margin:-3px 0 0 -11px;color:var(--ap-ink)}
 html.ap[data-ap-header=brand].ap-own header a:has(>.fmt-logo-head)::after{color:#fff}
 html.ap footer .ap-copy{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 html.ap footer .ap-madeby{display:inline-flex;flex-wrap:wrap;gap:2px 14px}
@@ -475,3 +478,48 @@ html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none
 }
 /* small grey text on the dark footer (copyright, notes) stays readable */
 html.ap[data-ap-footer=navy] footer :is(.text-slate-400,.text-slate-500),html.ap[data-ap-footer=dark] footer :is(.text-slate-400,.text-slate-500){color:rgba(255,255,255,.72)!important}
+
+/* ---- home: destinations fill their panel, no broken city names ---------------------------------- */
+html.ap .ap-dest-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;overflow-wrap:normal}
+@media (min-width:1024px){
+ html.ap .ap-row--rd>.ap-dest{display:flex;flex-direction:column}
+ html.ap .ap-row--rd .ap-dest-row{flex:1;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(118px,1fr)}
+ html.ap .ap-row--rd .ap-dest-card{aspect-ratio:auto;min-height:118px}
+}
+/* holiday themes: the cards share the full row, however many themes there are */
+html.ap .ap-themes>.grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
+html.ap .ap-themes>.grid>a{aspect-ratio:4/3!important;grid-column:auto!important;grid-row:auto!important}
+@media (max-width:639px){html.ap .ap-themes>.grid{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;scroll-snap-type:x mandatory}
+ html.ap .ap-themes>.grid>a{scroll-snap-align:start}}
+/* quick links: three columns of route tiles */
+html.ap .ap-ql{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:28px}
+html.ap .ap-ql>h2,html.ap .ap-ql>p{grid-column:1/-1}
+html.ap .ap-ql>.grid{display:contents}
+html.ap .ap-ql>.mt-4{margin-top:0}
+html.ap .ap-ql .flex-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.ap .ap-ql .flex-wrap>a{border-radius:10px!important;padding:9px 12px!important;font-size:13px!important;background:#fff!important;border:1px solid var(--ap-line)!important;color:var(--ap-text)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s,box-shadow .15s}
+html.ap .ap-ql .flex-wrap>a:hover{border-color:var(--ap-cta)!important;box-shadow:0 2px 8px rgba(15,23,42,.08);color:var(--ap-cta-d)!important}
+html.ap .ap-ql .uppercase{color:var(--ap-ink)!important;font-size:12.5px}
+@media (max-width:1023px){html.ap .ap-ql{grid-template-columns:1fr;row-gap:16px}}
+/* join: travellers and travel agents side by side */
+html.ap .ap-join{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+html.ap .ap-join-card{background:#fff;border:1px solid var(--ap-line);border-radius:calc(var(--ap-r) + 2px);padding:24px 26px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--ap-sh-s)}
+html.ap .ap-join-card.is-partner{background:linear-gradient(120deg,var(--ap-ink),color-mix(in srgb,var(--ap-ink) 78%,#3b39b5));border-color:transparent;color:#fff}
+html.ap .ap-join-tag{align-self:flex-start;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ap-cta) 10%,#fff);color:var(--ap-cta-d)}
+html.ap .ap-join-card.is-partner .ap-join-tag{background:rgba(255,255,255,.14);color:#fff}
+html.ap .ap-join-card h2{margin:0;font-size:clamp(18px,1.6vw,22px);font-weight:800;color:var(--ap-ink)}
+html.ap .ap-join-card.is-partner h2{color:#fff}
+html.ap .ap-join-card ul{list-style:none;margin:2px 0 6px;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:var(--ap-muted)}
+html.ap .ap-join-card.is-partner ul{color:rgba(255,255,255,.85)}
+html.ap .ap-join-card li{display:flex;gap:8px;align-items:flex-start}
+html.ap .ap-join-card li svg{flex:none;margin-top:2px;color:var(--ap-cta)}
+html.ap .ap-join-card.is-partner li svg{color:#fff}
+html.ap .ap-join-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+html.ap .ap-join-card.is-partner .ap-btn-ghost{color:#fff;border-color:rgba(255,255,255,.5);background:transparent}
+@media (max-width:767px){html.ap .ap-join{grid-template-columns:1fr}html.ap .ap-join-card{padding:18px}}
+/* photo credits, folded in the footer */
+html.ap footer .ap-credits{flex-basis:100%;font-size:11px}
+html.ap footer .ap-credits summary{cursor:pointer;display:inline}
+html.ap footer .ap-credits ul{list-style:none;margin:6px 0 0;padding:0;columns:2;column-gap:24px}
+@media (max-width:1023px){html:has(.ap-tabbar) button.fixed.bottom-5.left-5{bottom:84px!important}html:has(.ap-tabbar) div.fixed.bottom-24.left-5{bottom:146px!important}}
+@media (max-width:640px){html.ap .ap-dest-t b{font-size:14.5px!important}html.ap .ap-dest-t{left:10px;right:38px}}
