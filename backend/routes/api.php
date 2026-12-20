@@ -190,6 +190,7 @@ Route::middleware('tenant')->group(function () {
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
+    Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
 

@@ -214,3 +214,50 @@ function FmtApPhotoCredits(){let seen={},rows=Object.values(FMT_AP_PHOTO).filter
   return v&&v.credit?{k:p.cc,t:`${v.place||p.place} · ${fmtVisaCredit(v.credit)}`}:null}).filter(Boolean);
  if(!rows.length)return null;
  return fmtH(`details`,{className:`ap-credits`},fmtH(`summary`,null,`Photo credits`),fmtH(`ul`,null,rows.map(r=>fmtH(`li`,{key:r.k},r.t))))}
+
+// ---- type-ahead search box: suggestions from what is in the system, after 2 letters ---------
+// The page's own as-you-type filtering stays; this adds a pick list under the box. The list is
+// always rendered (hidden when empty): fmtH drops empty children, and a changing child count
+// would remount the input and lose the caret.
+function FmtApTypeahead({value:value,onChange:onChange,items:items,placeholder:placeholder,testid:testid,min:min,label:label}){
+ let[open,setOpen]=(0,x.useState)(!1),[hi,setHi]=(0,x.useState)(0),q=String(value||``).trim().toLowerCase(),n=min||2;
+ let list=q.length<n?[]:items.filter(i=>i.label.toLowerCase().includes(q)&&i.label.toLowerCase()!==q)
+  .sort((a,b)=>(b.label.toLowerCase().startsWith(q)?1:0)-(a.label.toLowerCase().startsWith(q)?1:0)||a.label.localeCompare(b.label)).slice(0,8);
+ let pick=i=>{onChange(i.label);setOpen(!1)};
+ let key=e=>{if(!list.length)return;if(e.key===`ArrowDown`){e.preventDefault();setHi(h=>(h+1)%list.length);setOpen(!0)}
+  else if(e.key===`ArrowUp`){e.preventDefault();setHi(h=>(h-1+list.length)%list.length)}
+  else if(e.key===`Enter`&&open){e.preventDefault();pick(list[hi]||list[0])}else if(e.key===`Escape`)setOpen(!1)};
+ return fmtH(`div`,{className:`ap-ta`,"data-testid":testid},
+  fmtH(`input`,{type:`search`,placeholder,value,autoComplete:`off`,role:`combobox`,"aria-label":label||placeholder,"aria-expanded":open&&list.length>0,"aria-autocomplete":`list`,
+   onChange:e=>{onChange(e.target.value);setOpen(!0);setHi(0)},onFocus:()=>setOpen(!0),onBlur:()=>setTimeout(()=>setOpen(!1),150),onKeyDown:key,className:`ap-ta-in`}),
+  fmtH(`ul`,{className:`ap-ta-list`,role:`listbox`,hidden:!(open&&list.length>0)},list.map((i,k)=>fmtH(`li`,{key:i.label,role:`option`,"aria-selected":k===hi,className:k===hi?`is-hi`:``,
+   onMouseDown:e=>{e.preventDefault();pick(i)},onMouseEnter:()=>setHi(k)},
+   i.cc?fmtH(FmtFlag,{cc:i.cc}):null,fmtH(`span`,{className:`ap-ta-l`},i.label),i.sub&&fmtH(`small`,null,i.sub)))))}
+function fmtApVisaItems(){let seen={};return(typeof FMT_VISA_PLACES!==`undefined`?FMT_VISA_PLACES:[]).map(p=>({label:p.short.replace(/ \(.*/,``),cc:p.cc,sub:p.region||``})).filter(i=>!seen[i.label]&&(seen[i.label]=1))}
+// Countries that match the search but have no visa listed yet: same tile, our service charge shown.
+function FmtApVisaMore({q:q,have:have}){let t=String(q||``).trim().toLowerCase();if(t.length<2||typeof FMT_VISA_PLACES===`undefined`)return null;
+ let got=new Set((have||[]).map(v=>String(v.destination_country||``).toUpperCase()));
+ let rows=FMT_VISA_PLACES.filter(p=>!got.has(p.cc)&&(p.name.toLowerCase().includes(t)||p.short.toLowerCase().includes(t)));
+ if(!rows.length)return null;
+ return fmtH(`section`,{className:`ap-visa-more`,"data-testid":`ap-visa-more`},fmtH(`h2`,null,(have||[]).length?`More countries we help with`:`Countries we help with`),
+  fmtH(`div`,{className:`fsp-vt-grid`},rows.slice(0,12).map(r=>fmtH(FmtVisaTile,{key:r.cc,r}))))}
+// Holiday search: destinations and packages in the system, suggested as you type.
+var FMT_AP_HOL_ITEMS=null,fmtApHolP=null;
+function useFmtApHolItems(){let[v,setV]=(0,x.useState)(FMT_AP_HOL_ITEMS||[]);
+ (0,x.useEffect)(()=>{if(FMT_AP_HOL_ITEMS)return;fmtApHolP=fmtApHolP||K.get(`/packages/destinations`).then(r=>{let seen={},out=[];
+  (r.data?.data||[]).forEach(d=>{let t=String(d.title||d.key||``).trim();if(t&&!seen[t.toLowerCase()]){seen[t.toLowerCase()]=1;out.push({label:t,sub:d.packages?`${d.packages} package${d.packages>1?`s`:``}`:(d.scope===`international`?`International`:`India`)})}});
+  return FMT_AP_HOL_ITEMS=out}).catch(()=>[]);let ok=!0;fmtApHolP.then(o=>ok&&setV(o));return()=>{ok=!1}},[]);return v}
+function FmtApHolSearch({value:value,onChange:onChange}){let items=useFmtApHolItems();
+ return fmtH(FmtApTypeahead,{placeholder:`Search destination, city or package`,value,onChange,items,testid:`holiday-typeahead`,label:`Search holidays`})}
+
+// ---- footer: "Follow us" with clear brand icons, under the logo ------------------------------
+// Links come from Platform settings > Social links (public settings); a network with no link is left out.
+var FMT_AP_SOCIAL=[[`facebook`,`Facebook`,`M14 8h3V4h-3c-2.8 0-4 1.8-4 4.2V10H7v4h3v8h4v-8h3l1-4h-4V8.6c0-.4.3-.6.6-.6Z`],
+ [`instagram`,`Instagram`,`M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2Zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm5.25-3.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Z`],
+ [`twitter`,`X (Twitter)`,`M17.75 3h3.07l-6.7 7.66L22 21h-6.18l-4.84-6.33L5.44 21H2.37l7.17-8.2L2 3h6.34l4.37 5.78L17.75 3Zm-1.08 16.2h1.7L7.4 4.73H5.58l11.09 14.47Z`],
+ [`linkedin`,`LinkedIn`,`M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6 0h3.8v1.7h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.6c0-1.3 0-3-1.9-3s-2.2 1.5-2.2 2.9V21H9V9Z`],
+ [`youtube`,`YouTube`,`M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.8 15.1V8.9l5.8 3.1-5.8 3.1Z`]];
+function FmtApSocial({links:links}){let l=links||{},on=FMT_AP_SOCIAL.filter(s=>l[s[0]]);if(!on.length)return null;
+ return fmtH(`div`,{className:`ap-social`,"data-testid":`ap-social`},fmtH(`span`,{className:`ap-social-h`},`Follow us`),
+  fmtH(`div`,{className:`ap-social-row`},on.map(([k,label,d])=>fmtH(`a`,{key:k,href:l[k],target:`_blank`,rel:`noopener noreferrer`,title:label,"aria-label":`${label} (opens in a new tab)`,className:`ap-social-a is-${k}`},
+   fmtH(`svg`,{viewBox:`0 0 24 24`,width:18,height:18,fill:`currentColor`,"aria-hidden":`true`,fillRule:`evenodd`},fmtH(`path`,{d}))))))}

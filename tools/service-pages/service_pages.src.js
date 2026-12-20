@@ -275,7 +275,13 @@ function FmtVisaTiles({s:s,head:head}){let[live,setLive]=(0,x.useState)({}),[reg
   fmtH(`div`,{className:`fsp-vt-regions`,role:`group`,"aria-label":`Filter visas by region`},FMT_VISA_REGIONS.map(r=>fmtH(`button`,{key:r,type:`button`,className:`fsp-chip${reg===r?` is-on`:``}`,"aria-pressed":reg===r,onClick:()=>setReg(r)},r))),
   fmtH(`div`,{className:`fsp-vt-grid`},cut.map(r=>fmtH(FmtVisaTile,{key:r.cc,r}))),
   !all&&reg===`All`&&shown.length>cut.length&&fmtH(`div`,{className:`fsp-vt-more`},fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setAll(!0)},`Show all ${shown.length} countries`)))}
-function FmtVisaTile({r:r}){let img=fmtVisaImg(r,`(max-width: 640px) 46vw, (max-width: 1023px) 31vw, 300px`),L=r.live,label=r.short.replace(/ \(.*/,``);
+// Our service charge rule (GET /visa-service-fees), fetched once: a country with no
+// visa listed yet still shows what we charge, with the embassy fee on top.
+var FMT_VISA_FEES=null,fmtVisaFeesP=null;
+function useFmtVisaFees(){let[f,setF]=(0,x.useState)(FMT_VISA_FEES);
+ (0,x.useEffect)(()=>{if(FMT_VISA_FEES)return;fmtVisaFeesP=fmtVisaFeesP||K.get(`/visa-service-fees`).then(r=>FMT_VISA_FEES=r.data?.data||null).catch(()=>null);let ok=!0;fmtVisaFeesP.then(v=>ok&&v&&setF(v));return()=>{ok=!1}},[]);return f}
+function fmtVisaServiceFee(f,cc){if(!f)return 0;return (f.premium_countries||[]).includes(String(cc).toUpperCase())?+f.premium:+f.standard}
+function FmtVisaTile({r:r}){let fees=useFmtVisaFees(),svc=fmtVisaServiceFee(fees,r.cc),img=fmtVisaImg(r,`(max-width: 640px) 46vw, (max-width: 1023px) 31vw, 300px`),L=r.live,label=r.short.replace(/ \(.*/,``);
  let go=()=>{fmtFillSearch(r.live?.name||r.name)};
  return fmtH(`article`,{className:`fsp-vt${L?` is-live`:``}`,"data-testid":`fsp-visa-tile`,"data-place":r.name,"data-cc":r.cc},
   fmtH(`div`,{className:`fsp-vt-media`},img?fmtH(`img`,{...img,alt:r.place?`${r.place}, ${r.name}`:r.name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:fmtArtFor(r.name,`visa`),alt:``,loading:`lazy`,"data-fsp-art":`1`}),
@@ -287,7 +293,7 @@ function FmtVisaTile({r:r}){let img=fmtVisaImg(r,`(max-width: 640px) 46vw, (max-
    L?fmtH(`p`,{className:`fsp-vt-meta`},L.types.slice(0,2).join(` · `)||`Tourist visa`,L.wd<1/0?fmtH(`span`,{},` · ${L.wd} working day${L.wd>1?`s`:``}`):null)
     :fmtH(`p`,{className:`fsp-vt-meta`},`Visa assistance: documents checked, application filed for you`),
    fmtH(`div`,{className:`fsp-vt-foot`},
-    L&&L.price<1/0?fmtH(`span`,{className:`fsp-vt-price`},fmtH(`small`,{},`From`),`₹${Number(L.price).toLocaleString(`en-IN`)}`):fmtH(`span`,{className:`fsp-vt-price is-ask`},fmtH(`small`,{},`Fees`),`On request`),
+    L&&L.price<1/0?fmtH(`span`,{className:`fsp-vt-price`},fmtH(`small`,{},`From`),`₹${Number(L.price).toLocaleString(`en-IN`)}`):svc?fmtH(`span`,{className:`fsp-vt-price is-svc`,"data-testid":`fsp-vt-svc`},fmtH(`small`,{},`Service charge`),`₹${svc.toLocaleString(`en-IN`)} + GST`,fmtH(`small`,{className:`fsp-vt-plus`},`plus the embassy visa fee`)):fmtH(`span`,{className:`fsp-vt-price is-ask`},fmtH(`small`,{},`Fees`),`On request`),
     L?fmtH(`button`,{type:`button`,className:`fsp-vt-btn`,onClick:go},`View visa`):fmtH(Mn,{to:`/contact-us?topic=visa&country=${encodeURIComponent(r.name)}`,className:`fsp-vt-btn is-ghost`},`Ask our visa desk`))))}
 function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onApply:onApply,Apply:Apply}){
  let wd=fmtWorkDays(p.processing_time_label),eta=wd?fmtAddWorkDays(wd):null,vp=fmtVisaPlace(p.destination_country,p.destination_country_name),vimg=fmtVisaImg(vp),art=fmtArtFor(`${p.destination_country_name} ${p.destination_country}`,`visa`),

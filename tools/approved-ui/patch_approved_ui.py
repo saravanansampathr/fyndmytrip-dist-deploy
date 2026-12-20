@@ -123,7 +123,7 @@ def main():
 
     # 5. Footer: transparent logo for the footer's colour, and the company line under the blurb.
     s = sub_once(s, "(0,U.jsx)(`img`,{src:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto`}),(0,U.jsx)(`p`,{className:`mt-3 max-w-xs text-sm text-slate-500`,children:`India's all-in-one travel platform — flights, hotels, buses & more, booked in minutes.`})",
-                 "(0,U.jsx)(FmtApFootLogo,{}),(0,U.jsx)(`p`,{className:`mt-3 max-w-xs text-sm text-slate-500`,children:`India's all-in-one travel platform — flights, hotels, buses & more, booked in minutes.`})", 'footer brand')
+                 "(0,U.jsx)(FmtApFootLogo,{}),(0,U.jsx)(`p`,{className:`mt-3 max-w-xs text-sm text-slate-500`,children:`India's all-in-one travel platform — flights, hotels, buses & more, booked in minutes.`}),(0,U.jsx)(FmtApSocial,{links:t})", 'footer brand')
 
     s = sub_once(s, "(0,U.jsxs)(`div`,{children:[`© `,new Date().getFullYear(),` ${fmtBN()}. All rights reserved.`]})",
                  "(0,U.jsx)(FmtApCopyright,{})", 'footer copyright')
@@ -138,6 +138,20 @@ def main():
     b = s.index(end_mark, a) + len(end_mark)
     assert b - a < 3000, 'join band'
     s = s[:a] + "!t&&(0,U.jsx)(FmtApJoin,{})" + s[b:]
+
+    # 7. Visa search: country suggestions as you type, and matching countries with no visa listed yet.
+    s = sub_once(s, "(0,U.jsx)(`input`,{placeholder:`Type a destination country (e.g. Thailand)`,value:e,onChange:e=>t(e.target.value),className:`w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-teal focus:outline-none focus:ring-1 focus:ring-brand-teal`})",
+                 "(0,U.jsx)(FmtApTypeahead,{placeholder:`Type a destination country (e.g. Thailand)`,value:e,onChange:t,items:fmtApVisaItems(),testid:`visa-typeahead`})", 'visa typeahead')
+    s = sub_once(s, "(0,U.jsx)(FmtResultList,{k:`visa`,n:i.data?.data.length||0,",
+                 "(0,U.jsx)(FmtApVisaMore,{q:e,have:i.data?.data||[]}),(0,U.jsx)(FmtResultList,{k:`visa`,n:i.data?.data.length||0,", 'visa more')
+
+    # 8. Holiday search: destination suggestions as you type.
+    s = sub_once(s, "(0,U.jsx)(`input`,{placeholder:`Search destination, city or package`,\"aria-label\":`Search holidays`,value:d,onChange:e=>f(e.target.value),className:`rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-teal focus:outline-none focus:ring-1 focus:ring-brand-teal`})",
+                 "(0,U.jsx)(FmtApHolSearch,{value:d,onChange:f})", 'holiday typeahead')
+
+    # 9. Footer: the old letter/emoji social icons in the bottom row give way to FmtApSocial under the logo.
+    s = sub_once(s, "i&&(0,U.jsx)(`div`,{className:`flex items-center gap-2`,children:pm.filter(e=>t?.[e.key]).map(e=>(0,U.jsx)(`a`,{href:t?.[e.key]??void 0,target:`_blank`,rel:`noopener noreferrer`,title:e.label,className:`flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-sm text-slate-500 hover:border-brand-teal hover:text-brand-teal-dark`,children:e.icon},e.key))})",
+                 "null", 'old social icons')
 
     # --- write ------------------------------------------------------------------------------
     css = (HERE / 'approved_ui.css').read_text(encoding='utf-8') + palette_css(templates)

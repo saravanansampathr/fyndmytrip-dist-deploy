@@ -68,4 +68,13 @@ class VisaFeeSplitTest extends TestCase
         $this->getJson('/api/visa-products/service-fee?country=VN')->assertOk()
             ->assertJsonPath('data.service_fee', '5000.00')->assertJsonPath('data.gst_amount', '900.00');
     }
+
+    public function test_public_service_fee_rule_lists_premium_countries(): void
+    {
+        $r = $this->getJson('/api/visa-service-fees')->assertOk()->json('data');
+        $this->assertSame('10000.00', $r['premium']);
+        $this->assertSame('5000.00', $r['standard']);
+        $this->assertContains('GB', $r['premium_countries']);
+        $this->assertNotContains('TH', $r['premium_countries']);
+    }
 }

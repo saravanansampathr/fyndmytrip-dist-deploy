@@ -43,6 +43,20 @@ class VisaProductSearchController extends Controller
         return response()->json($products);
     }
 
+    /**
+     * Public: our visa service charge rule, so a country with no visa listed yet can
+     * still show "service charge + GST, plus the embassy fee" (config/visa.php).
+     */
+    public function serviceFees()
+    {
+        return response()->json(['data' => [
+            'premium' => number_format((float) config('visa.service_fee.premium'), 2, '.', ''),
+            'standard' => number_format((float) config('visa.service_fee.standard'), 2, '.', ''),
+            'gst_percent' => number_format(VisaServiceFee::gstPercent(), 2, '.', ''),
+            'premium_countries' => array_values((array) config('visa.premium_countries')),
+        ]]);
+    }
+
     public function show(Request $request, VisaProduct $visaProduct)
     {
         $user = $request->user();

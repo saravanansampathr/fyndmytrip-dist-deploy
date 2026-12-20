@@ -338,3 +338,5 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-visa-terms{margin:10px 0 0;font-size:12px;color:#64748b;grid-column:1/-1}
 .fsp-visa-terms summary{cursor:pointer;color:#475569;text-decoration:underline;width:max-content}
 .fsp-visa-terms ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
+.fsp-vt-price.is-svc{font-size:15px}
+.fsp-vt-price .fsp-vt-plus{font-weight:500}
