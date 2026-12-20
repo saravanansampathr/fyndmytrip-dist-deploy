@@ -365,8 +365,20 @@ html.ap .fmt-cc{margin-top:0}
 /* Dec 19: filter headings stay on one line; assistant button never sits over the filter panel */
 .fx-live .fx-lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;letter-spacing:.04em}
 @media (min-width:1024px){html:has(.fx-lsec) button.fixed.bottom-5.left-5,html:has(.fhx-filters) button.fixed.bottom-5.left-5,html:has(aside) button.fixed.bottom-5.left-5{left:auto;right:20px}}
-/* logo stays readable on the dark footer: white chip behind the exact logo colours */
-html.ap footer img[alt=FyndMyTrip]{background:#fff;padding:6px 10px;border-radius:8px;height:40px!important;box-sizing:border-box}
+/* footer wordmark: transparent logo in its own colours (logo-light.png on dark footers) */
+html.ap footer img.ap-foot-logo{height:30px!important;width:auto;filter:none!important;background:none}
+html.ap footer .ap-foot-mark{display:inline-flex;align-items:flex-start;gap:1px}
+html.ap .ap-tm{font-size:11px;font-weight:600;line-height:1;margin-top:-2px;opacity:.9}
+html.ap.ap-own header a:has(>.fmt-logo-head){position:relative}
+html.ap.ap-own header a:has(>.fmt-logo-head)::after{content:"™";font-size:11px;font-weight:600;line-height:1;align-self:flex-start;margin:-2px 0 0 -6px;color:var(--ap-ink)}
+html.ap[data-ap-header=brand].ap-own header a:has(>.fmt-logo-head)::after{color:#fff}
+html.ap footer .ap-copy{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+html.ap footer .ap-madeby{display:inline-flex;flex-wrap:wrap;gap:2px 14px}
+html.ap footer .ap-madeby a{font-weight:600;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+html.ap[data-ap-footer=navy] footer .ap-madeby a,html.ap[data-ap-footer=dark] footer .ap-madeby a{color:#fff!important}
+/* payment logos: each on a small white tile so the card marks stay clear on a dark footer */
+html.ap[data-ap-footer=navy] footer img[src^="/payments/"],html.ap[data-ap-footer=dark] footer img[src^="/payments/"]{background:#fff;border-radius:5px;padding:3px 6px;box-sizing:content-box;opacity:1!important}
+@media (max-width:639px){html.ap footer .ap-copy{justify-content:center;text-align:center}}
 @media (max-width:1023px){html.ota-has-results button.fixed.bottom-5.left-5{display:none}}
 /* D04 on phones: service tabs in an even 5-column grid, labels never touch */
 @media (max-width:640px){
@@ -439,8 +451,8 @@ html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none
  html.ap footer .fhp-fcol a{font-size:12.5px;line-height:1.45}
  /* popular routes: flights take two short columns so all three groups end level */
  html.ap footer nav.border-b.pb-8{padding-bottom:20px}
- html.ap footer nav.border-b.pb-8>.grid{grid-template-columns:repeat(3,max-content);justify-content:space-between;gap:16px 40px}
- html.ap footer nav.border-b.pb-8>.grid>div:first-child>.flex-col{display:grid;grid-template-columns:repeat(2,max-content);gap:6px 48px}
+ html.ap footer nav.border-b.pb-8>.grid{grid-template-columns:2fr 1fr 1fr;gap:16px 24px}
+ html.ap footer nav.border-b.pb-8>.grid>div:first-child>.flex-col{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
  /* brand + link columns */
  html.ap footer .lg\:grid-cols-5{grid-template-columns:1.25fr repeat(4,1fr);gap:20px 24px;padding-top:22px;padding-bottom:20px}
  html.ap footer .lg\:grid-cols-5 ul.mt-3{margin-top:10px}
