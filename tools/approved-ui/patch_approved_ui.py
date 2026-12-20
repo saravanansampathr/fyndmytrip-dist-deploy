@@ -121,6 +121,13 @@ def main():
     s = sub_once(s, 'fmtH(`section`,{className:`fmt-cc`,"data-testid":`fmt-command-center`},',
                  'fmtH(`section`,{className:`fmt-cc`,"data-testid":`fmt-command-center`},fmtH(FmtApAgentTop,{}),', 'b2b dashboard')
 
+    # 5. Footer: transparent logo for the footer's colour, and the company line under the blurb.
+    s = sub_once(s, "(0,U.jsx)(`img`,{src:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto`}),(0,U.jsx)(`p`,{className:`mt-3 max-w-xs text-sm text-slate-500`,children:`India's all-in-one travel platform — flights, hotels, buses & more, booked in minutes.`})",
+                 "(0,U.jsx)(FmtApFootLogo,{}),(0,U.jsx)(`p`,{className:`mt-3 max-w-xs text-sm text-slate-500`,children:`India's all-in-one travel platform — flights, hotels, buses & more, booked in minutes.`})", 'footer brand')
+
+    s = sub_once(s, "(0,U.jsxs)(`div`,{children:[`© `,new Date().getFullYear(),` ${fmtBN()}. All rights reserved.`]})",
+                 "(0,U.jsx)(FmtApCopyright,{})", 'footer copyright')
+
     # --- write ------------------------------------------------------------------------------
     css = (HERE / 'approved_ui.css').read_text(encoding='utf-8') + palette_css(templates)
     css_name = f'fmt-approved-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

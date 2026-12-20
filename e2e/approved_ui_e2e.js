@@ -28,6 +28,10 @@ const noSide = (p) => p.evaluate(() => document.documentElement.scrollWidth <= w
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
   for (const [label, opts] of [['desktop', DESK], ['phone', PHONE]]) {
     const { ctx, page, errors } = await session(browser, opts);
+    // A browser that last saw no template gets the template after its first render (Dec 20 blank-page bug).
+    await page.goto(FE + '/?ap=0'); await page.evaluate(() => localStorage.setItem('fmt.ap.last', '-1')); await page.reload(); await settle(page);
+    check(`${label}: template arriving after the first render still draws the page`, (await page.getAttribute('html', 'data-ap')) === '103' && (await page.locator('[data-testid=ap-hero] form.fpu-search').count()) === 1 && !errors.length, errors.join(' | '));
+    check(`${label}: footer company line with Afynd and FyndTech links in new tabs`, (await page.locator('[data-testid=ap-madeby] a[target=_blank]').count()) === 2);
     await page.goto(FE + '/?ap=0'); await settle(page);
     check(`${label}: FyndMyTrip shows its approved default (103)`, (await page.getAttribute('html', 'data-ap')) === '103', await page.getAttribute('html', 'data-ap'));
     check(`${label}: approved hero with the search card`, await page.locator('[data-testid=ap-hero] form.fpu-search').isVisible());

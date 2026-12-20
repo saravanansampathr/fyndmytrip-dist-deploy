@@ -33,6 +33,7 @@ function fmtApApply(t){let h=document.documentElement,d=h.dataset;
 // Before React draws anything: the last template this browser saw (no flash of the old look).
 (function(){try{fmtApApply(fmtApResolve(null))}catch(_){}})();
 function FmtApRoot(){let q=Pf(),w=q.data||null,t=fmtApResolve(w),loc=ft();
+ let own=fmtApOwn();(0,x.useEffect)(()=>{document.documentElement.classList.toggle(`ap-own`,own)},[own]);
  (0,x.useEffect)(()=>{fmtApApply(t);try{w&&!fmtApPreviewId()&&localStorage.setItem(`fmt.ap.last`,String(t?t.id:-1))}catch(_){};window.dispatchEvent(new Event(`fmt-ap`))},[t&&t.id,!!w,loc.search]);
  return t?fmtH(FmtApTabBar,{}):null}
 
@@ -46,7 +47,10 @@ var FMT_AP_MOD={flight:`Flight`,hotel:`Hotel`,bus:`Bus`,cab:`Cab`,holiday:`Holid
 var FMT_AP_MOD_IC={flight:`plane`,hotel:`home`,bus:`ticket`,cab:`map`,holiday:`heart`,insurance:`shield`,visa:`ticket`};
 
 // ---- home hero ------------------------------------------------------------------------------
-function FmtApHero(P){let t=useFmtAp(),Base=P.Base;if(!t)return fmtH(Base,P);
+// The template can arrive after the first render (a browser that last saw no template), so the
+// approved hero is its own component: switching between the two never changes a component's hooks.
+function FmtApHero(P){let t=useFmtAp();return t?(0,U.jsx)(FmtApHeroIn,{...P,t}):(0,U.jsx)(P.Base,P)}
+function FmtApHeroIn(P){let t=P.t,Base=P.Base;
  let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(t.img),home=location.pathname===`/`||location.pathname===`/theme-preview`;
  let H={
   d01:[null,`Book Flights, Hotels and More`,`Best travel options · Great prices · Easy booking on ${br}`],
@@ -168,3 +172,18 @@ function FmtApAgentTop(){let t=useFmtAp(),u=Xs(e=>e.auth.user),nav=ht(),[w,setW]
      fmtH(`tbody`,null,bk.slice(0,5).map(b=>fmtH(`tr`,{key:b.id||b.uuid},fmtH(`td`,null,fmtH(Mn,{to:`/my-bookings`},b.booking_reference||b.reference||`#${b.id}`)),fmtH(`td`,null,FMT_AP_MOD[b.module]||b.module||``),fmtH(`td`,null,b.summary||b.title||b.description||``),fmtH(`td`,null,fmtApMoney(b.total_amount??b.amount)),fmtH(`td`,null,fmtH(`span`,{className:`ap-status is-${String(b.status||``).toLowerCase()}`},String(b.status||``).replace(/_/g,` `))))))))
     :fmtH(`p`,{className:`ap-empty`},bk?`No bookings yet. Start one from New Booking.`:`Loading…`)),
    fmtH(`div`,{className:`ap-card ap-qa`},fmtH(`h2`,null,`Quick Actions`),fmtH(`div`,{className:`ap-qa-grid`},qa.filter(a=>a[0]!==`/tenants`||[`agent`,`partner_admin`].includes(u.role)).map(([to,i,l])=>fmtH(Mn,{key:l,to:to,className:`ap-qa-a`},fmtH(`span`,null,fmtH(FmtApIc,{n:i,s:22})),l))))))}
+
+
+// ---- footer brand ---------------------------------------------------------------------------
+// The wordmark in its own colours: the white-and-pink logo (logo-light.png, transparent) on a
+// dark footer, the navy-and-pink one on a light footer. FyndMyTrip's own site also names the
+// company behind it; partner sites under their own brand do not.
+var FMT_AP_OWNER={name:`Afynd`,url:`https://www.afynd.com`},FMT_AP_MAKER={name:`FyndTech`,url:`https://fyndtech.com`};
+function fmtApOwn(){return fmtBrandInfo().name===`FyndMyTrip`}
+function FmtApFootLogo(){let t=useFmtAp(),own=fmtApOwn(),dark=t&&(t.footer===`dark`||t.footer===`navy`);
+ return fmtH(`span`,{className:`ap-foot-mark`},fmtH(`img`,{src:dark?`/logo-light.png`:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto ap-foot-logo`}),
+  own&&fmtH(`sup`,{className:`ap-tm`,"aria-label":`trademark`},`™`))}
+// Bottom row: copyright, then the company line (FyndMyTrip's own site only).
+function FmtApCopyright(){let own=fmtApOwn(),a=o=>fmtH(`a`,{href:o.url,target:`_blank`,rel:`noopener`},o.name);
+ return fmtH(`div`,{className:`ap-copy`},fmtH(`span`,{},`© `,new Date().getFullYear(),` ${fmtBN()}`,own?`™`:``,`. All rights reserved.`),
+  own&&fmtH(`span`,{className:`ap-madeby`,"data-testid":`ap-madeby`},fmtH(`span`,{},`A brand of `,a(FMT_AP_OWNER)),fmtH(`span`,{},`A product of `,a(FMT_AP_MAKER))))}
