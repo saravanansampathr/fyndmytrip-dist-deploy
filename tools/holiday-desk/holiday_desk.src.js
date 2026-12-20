@@ -86,13 +86,20 @@ function FmtHdEnquiry({r,onSaved}){let[st,setSt]=(0,x.useState)(r.status),[amt,s
    fmtH(`label`,{className:`is-wide`},fmtH(`span`,{},`Desk note`),fmtH(`textarea`,{rows:2,value:note,onChange:e=>setNote(e.target.value)})),
    fmtH(`div`,{className:`fhd-crm-act`},fmtH(`button`,{type:`button`,className:`fhd-btn`,disabled:busy,onClick:save},busy?`Saving…`:`Save`),
     fmtH(`a`,{className:`fhd-btn is-ghost`,href:`/quotes/new`},`Build revised quote`),msg&&fmtH(`small`,{},msg))))}
-function FmtVisaFeeFields({v,set}){let g=v.government_fee??``,s=v.service_fee??``,both=g!==``&&s!==``,tot=both?Number(g)+Number(s):null;
+// CRM visa form: the embassy's visa fee and our service charge. The service charge
+// defaults by country (Rs 10,000 for UK, USA, Canada, Australia, New Zealand, Ireland
+// and Europe, Rs 5,000 elsewhere; GET /visa-products/service-fee) and can be changed.
+function FmtVisaFeeFields({v,set}){let[def,setDef]=(0,x.useState)(null),cc=String(v.destination_country||``).toUpperCase();
+ (0,x.useEffect)(()=>{if(cc.length!==2){setDef(null);return}let live=!0;K.get(`/visa-products/service-fee`,{params:{country:cc}}).then(r=>{live&&setDef(r.data.data)}).catch(()=>{live&&setDef(null)});return()=>{live=!1}},[cc]);
+ let g=v.government_fee??``,s=v.service_fee??``,sv=s!==``?Number(s):def?Number(def.service_fee):null,pct=def?Number(def.gst_percent):18,
+ gst=sv!=null?Math.round(sv*pct)/100:null,tot=g!==``&&sv!=null?Number(g)+sv+gst:null,inr=n=>`₹${n.toLocaleString(`en-IN`,{maximumFractionDigits:2})}`;
  return fmtH(`div`,{className:`fhd-vfee`,"data-testid":`fhd-visa-fees`},
-  fmtH(`p`,{},fmtH(`strong`,{},`Price split shown to travellers`),` Visa fee (paid to the embassy or e-visa portal) and our service fee. When both are filled, the price is their total and the net price and markup below are not used.`),
-  fmtH(`div`,{className:`grid grid-cols-1 gap-3 sm:grid-cols-3`},
+  fmtH(`p`,{},fmtH(`strong`,{},`Price shown to travellers`),` Visa fee (paid to the embassy or e-visa portal) + our service fee + GST on the service fee. When the visa fee is filled, the net price and markup below are not used.`),
+  fmtH(`div`,{className:`grid grid-cols-1 gap-3 sm:grid-cols-4`},
    fmtH(`label`,{className:`fhd-f`},fmtH(`span`,{},`Visa fee (₹)`),fmtH(`input`,{type:`number`,min:0,step:`0.01`,value:g,onChange:e=>set(t=>({...t,government_fee:e.target.value}))})),
-   fmtH(`label`,{className:`fhd-f`},fmtH(`span`,{},`Our service fee (₹)`),fmtH(`input`,{type:`number`,min:0,step:`0.01`,value:s,onChange:e=>set(t=>({...t,service_fee:e.target.value}))})),
-   fmtH(`div`,{className:`fhd-f`},fmtH(`span`,{},`Total per traveller`),fmtH(`output`,{},tot!=null?`₹${tot.toLocaleString(`en-IN`,{maximumFractionDigits:2})}`:`—`))))}
+   fmtH(`label`,{className:`fhd-f`},fmtH(`span`,{},`Our service fee (₹)`),fmtH(`input`,{type:`number`,min:0,step:`0.01`,value:s,placeholder:def?`${Number(def.service_fee)} (default)`:``,onChange:e=>set(t=>({...t,service_fee:e.target.value}))})),
+   fmtH(`div`,{className:`fhd-f`},fmtH(`span`,{},`GST on service fee (${pct}%)`),fmtH(`output`,{},gst!=null?inr(gst):`—`)),
+   fmtH(`div`,{className:`fhd-f`},fmtH(`span`,{},`Total per traveller`),fmtH(`output`,{"data-testid":`fhd-visa-total`},tot!=null?inr(tot):`—`))))}
 function FmtInsTravellers({dobs,set}){let today=new Date().toISOString().slice(0,10),n=dobs.length,age=d=>{if(!d)return null;let b=new Date(d),t=new Date(),a=t.getFullYear()-b.getFullYear();(t.getMonth()<b.getMonth()||t.getMonth()===b.getMonth()&&t.getDate()<b.getDate())&&a--;return a};
  return fmtH(`div`,{className:`fhd-ins`,"data-testid":`fhd-ins-travellers`},
   fmtH(`div`,{className:`fhd-ins-n`},fmtH(`span`,{},`${n} traveller${n>1?`s`:``}`),fmtH(`span`,{className:`fhd-step`},fmtH(`button`,{type:`button`,"aria-label":`Remove a traveller`,disabled:n<=1,onClick:()=>set(dobs.slice(0,-1))},`−`),fmtH(`button`,{type:`button`,"aria-label":`Add a traveller`,disabled:n>=20,onClick:()=>set([...dobs,``])},`+`))),

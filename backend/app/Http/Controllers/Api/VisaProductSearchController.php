@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Visa\Models\VisaProduct;
+use App\Domains\Visa\Services\VisaServiceFee;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
@@ -88,11 +89,11 @@ class VisaProductSearchController extends Controller
             'user' => $user,
         ]);
         $product->setAttribute('sell_price', $priced['gross_amount']);
-        // Price split shown to the traveller: visa fee + our service fee = total.
+        // Price split shown to the traveller: visa fee + our service fee + GST on it = total.
         if ($product->government_fee !== null) {
-            $gov = (float) $product->government_fee;
-            $product->setAttribute('visa_fee', number_format($gov, 2, '.', ''));
-            $product->setAttribute('our_service_fee', number_format(max(0, (float) $priced['gross_amount'] - $gov), 2, '.', ''));
+            foreach (VisaServiceFee::split((float) $priced['gross_amount'], (float) $product->government_fee) as $key => $value) {
+                $product->setAttribute($key, $value);
+            }
         }
 
         // Group offers for this visa ("10+ applicants: 5% off").

@@ -70,9 +70,9 @@ def main():
     s = sub_once(s, 'net_price:e.net_price,markup_percent:e.markup_percent,status:e.status,',
                  'net_price:e.net_price,government_fee:e.government_fee??``,service_fee:e.service_fee??``,markup_percent:e.markup_percent,status:e.status,', 'visa edit load')
     s = sub_once(s, 'if(!e.net_price||Number(e.net_price)<=0){a(`Enter a supplier net price greater than zero.`);return}',
-                 'let fhdBoth=e.government_fee!==``&&e.government_fee!=null&&e.service_fee!==``&&e.service_fee!=null;if(!fhdBoth&&(!e.net_price||Number(e.net_price)<=0)){a(`Enter the visa fee and our service fee, or a supplier net price greater than zero.`);return}', 'visa validation')
+                 'let fhdGov=e.government_fee!==``&&e.government_fee!=null;if(!fhdGov&&(!e.net_price||Number(e.net_price)<=0)){a(`Enter the visa fee, or a supplier net price greater than zero.`);return}', 'visa validation')
     s = sub_once(s, 'O=E>0?(E*(1+D/100)).toFixed(2):null;',
-                 'O=e.government_fee!==``&&e.government_fee!=null&&e.service_fee!==``&&e.service_fee!=null?(Number(e.government_fee)+Number(e.service_fee)).toFixed(2):E>0?(E*(1+D/100)).toFixed(2):null;', 'visa preview')
+                 'O=e.government_fee!==``&&e.government_fee!=null?null:E>0?(E*(1+D/100)).toFixed(2):null;', 'visa preview')
     grid = "(0,U.jsxs)(`div`,{className:`grid grid-cols-1 gap-3 sm:grid-cols-3`,children:[(0,U.jsx)(Y,{id:`net_price`,label:`Supplier net price (₹)`"
     e0 = s.index('function ece(')
     g = s.index(grid, e0)

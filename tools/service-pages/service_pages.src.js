@@ -249,10 +249,16 @@ function fmtVisaCredit(c){return String(c||``).replace(/^Photo: /,``).replace(/,
 
 // Disclaimer on every visa view: we assist with the application; the embassy
 // decides. Worded without "guaranteed"/"assured" so the no-promises check holds.
-var FMT_VISA_DISCLAIMER=`FyndMyTrip is a visa assistance service. We are not an embassy, consulate or visa officer. We check your documents and file your application, but we cannot promise approval: the embassy or immigration office decides every application based on the applicant's profile and documents.`;
-function FmtVisaDisclaimer({short:short}){return short
- ?fmtH(`p`,{className:`fsp-visa-disc is-short`,"data-testid":`fsp-visa-disclaimer`},fmtH(`span`,{"aria-hidden":`true`},`ⓘ `),`We are not an embassy. The embassy decides every visa, and we cannot promise approval.`)
- :fmtH(`p`,{className:`fsp-visa-disc`,role:`note`,"data-testid":`fsp-visa-disclaimer`},fmtH(`strong`,{},`Please note: `),FMT_VISA_DISCLAIMER)}
+// Visa terms (owner's wording, 20 Dec 2026). Kept as small print behind a "Visa terms"
+// link in the details and under the application form, not as a notice on the cards.
+var FMT_VISA_TERMS=[
+ `The visa application fee and FyndMyTrip's service charge are both non-refundable, for every visa, whatever the embassy decides.`,
+ `GST is charged only on FyndMyTrip's service charge, not on the visa application fee.`,
+ `FyndMyTrip files the visa application on the traveller's behalf, with the documents the traveller gives us.`,
+ `FyndMyTrip is not an embassy, and neither FyndMyTrip nor anyone else can give an assurance of a visa: the embassy decides every application, based on the documents and the applicant's profile.`];
+function FmtVisaTerms(){return fmtH(`details`,{className:`fsp-visa-terms`,"data-testid":`fsp-visa-terms`},
+ fmtH(`summary`,{},`Visa terms`),
+ fmtH(`ul`,{},FMT_VISA_TERMS.map((t,i)=>fmtH(`li`,{key:i},t))))}
 
 // "Popular visas": one card per country, the same design for every country.
 // Countries we sell a visa for come first with the lowest price and fastest
@@ -265,7 +271,7 @@ function FmtVisaTiles({s:s,head:head}){let[live,setLive]=(0,x.useState)({}),[reg
  Object.keys(live).forEach(cc=>{if(!rows.some(r=>r.cc===cc))rows.push({cc,name:live[cc].name||fmtVisaCc(cc),short:live[cc].name||fmtVisaCc(cc),place:``,region:``,live:live[cc]})});
  rows.sort((a,b)=>(b.live?1:0)-(a.live?1:0));
  let shown=rows.filter(r=>reg===`All`||r.region===reg),cut=all||reg!==`All`?shown:shown.slice(0,16);
- return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-visa-tiles`},head,fmtH(FmtVisaDisclaimer,{}),
+ return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-visa-tiles`},head,
   fmtH(`div`,{className:`fsp-vt-regions`,role:`group`,"aria-label":`Filter visas by region`},FMT_VISA_REGIONS.map(r=>fmtH(`button`,{key:r,type:`button`,className:`fsp-chip${reg===r?` is-on`:``}`,"aria-pressed":reg===r,onClick:()=>setReg(r)},r))),
   fmtH(`div`,{className:`fsp-vt-grid`},cut.map(r=>fmtH(FmtVisaTile,{key:r.cc,r}))),
   !all&&reg===`All`&&shown.length>cut.length&&fmtH(`div`,{className:`fsp-vt-more`},fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setAll(!0)},`Show all ${shown.length} countries`)))}
@@ -299,14 +305,13 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
     fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`),
      p.visa_fee!=null&&fmtH(`dl`,{className:`fsp-visa-split`,"data-testid":`fsp-visa-split`},
       fmtH(`div`,{},fmtH(`dt`,{},`Visa fee`),fmtH(`dd`,{},`₹${Number(p.visa_fee).toLocaleString(`en-IN`)}`)),
-      fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)))),
+      fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)),
+      Number(p.gst_amount)>0&&fmtH(`div`,{},fmtH(`dt`,{},`GST on service fee${p.gst_percent?` (${Number(p.gst_percent)}%)`:``}`),fmtH(`dd`,{},`₹${Number(p.gst_amount).toLocaleString(`en-IN`)}`)))),
     fmtH(`div`,{className:`fsp-visa-btns`},
      fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
      fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
-   fmtH(FmtVisaDisclaimer,{short:!0}),
-   applying&&Apply&&fmtH(Apply,{product:p})),
+   applying&&Apply&&fmtH(x.Fragment,{},fmtH(Apply,{product:p}),fmtH(FmtVisaTerms,{}))),
   open&&fmtH(`div`,{className:`fsp-visa-detail`,"data-testid":`fsp-visa-detail`},
-   fmtH(FmtVisaDisclaimer,{}),
    fmtH(`section`,{},fmtH(`h4`,{},`Visa at a glance`),fmtH(`dl`,{className:`fsp-visa-dl`},facts.map(([k,v])=>fmtH(x.Fragment,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v))))),
    fmtH(`section`,{},fmtH(`h4`,{},`How your application moves`),
     fmtH(`ol`,{className:`fsp-visa-tl`},steps.map(([t,d],i)=>fmtH(`li`,{key:i},fmtH(`strong`,{},t),fmtH(`small`,{},d)))),
@@ -314,7 +319,8 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
    docs.length>0&&fmtH(`section`,{},fmtH(`h4`,{},`Documents checklist`),fmtH(`ul`,{className:`fsp-visa-docs`},docs.map((d,i)=>fmtH(`li`,{key:i},fmtH(`span`,{"aria-hidden":`true`},fmtDocIcon(d)),d)))),
    (inc.length>0||exc.length>0)&&fmtH(`section`,{className:`fsp-visa-ie`},
     inc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Included`),fmtH(`ul`,{className:`fsp-visa-inc`},inc.map((d,i)=>fmtH(`li`,{key:i},d)))),
-    exc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Not included`),fmtH(`ul`,{className:`fsp-visa-exc`},exc.map((d,i)=>fmtH(`li`,{key:i},d)))))))}
+    exc.length>0&&fmtH(`div`,{},fmtH(`h4`,{},`Not included`),fmtH(`ul`,{className:`fsp-visa-exc`},exc.map((d,i)=>fmtH(`li`,{key:i},d))))),
+   fmtH(FmtVisaTerms,{})))}
 
 // ---- Results as a card grid (default) or a list; the choice is remembered per service.
 function fmtViewGet(k){try{return localStorage.getItem(`fsp-view-${k}`)||`grid`}catch(e){return `grid`}}
