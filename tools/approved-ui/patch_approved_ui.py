@@ -51,11 +51,29 @@ def shade(hex_, t):
     return '#' + ''.join(f'{c:02x}' for c in ch)
 
 
+def contrast(a, b):
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def text_shade(cta):
+    # The darker shade is used for links and small text, including on the pale
+    # tint of the brand colour (shade(cta, 0.88)), so it must reach 4.5:1 there.
+    t = -0.09
+    while contrast(shade(cta, t), shade(cta, 0.88)) < 4.5 and t > -0.6:
+        t -= 0.01
+    return shade(cta, t)
+
+
 def palette_css(templates):
     out = ['\n/* ---- palettes, one rule per template (generated from templates.json) ---- */']
     for t in templates:
         cta, ink = t['cta'], t['ink']
-        cta_d = shade(cta, -0.09)
+        cta_d = text_shade(cta)
         v = {
             '--color-brand-teal': cta, '--color-brand-teal-dark': cta_d, '--color-brand-navy': ink,
             '--ota-primary': cta, '--ota-primary-strong': cta_d, '--ota-ink': ink,

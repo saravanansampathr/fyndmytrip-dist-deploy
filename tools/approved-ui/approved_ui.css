@@ -461,3 +461,5 @@ html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none
  html.ap footer .fhp-fgrid{grid-template-columns:repeat(7,minmax(0,max-content));justify-content:space-between;column-gap:14px}
  html.ap footer .fhp-fcol a{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 }
+/* small grey text on the dark footer (copyright, notes) stays readable */
+html.ap[data-ap-footer=navy] footer :is(.text-slate-400,.text-slate-500),html.ap[data-ap-footer=dark] footer :is(.text-slate-400,.text-slate-500){color:rgba(255,255,255,.72)!important}
