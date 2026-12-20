@@ -76,7 +76,7 @@ function FmtFxFilters({offers:all,filters:f,onChange:set}){
   fmtH(FxLive,{title:`Max price: ₹${fxMoney(pVal)}`,testid:`fx-sec-price`},
    pMax>pMin?fmtH(x.Fragment,{},fmtH(`input`,{type:`range`,className:`fx-range`,min:pMin,max:pMax,step:50,value:pVal,"aria-label":`Maximum price`,onChange:e=>up({maxPrice:+e.target.value>=pMax?null:+e.target.value})}),
     fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},`₹${fxMoney(pMin)}`),fmtH(`span`,{},`₹${fxMoney(pMax)}`))):fmtH(`p`,{className:`fx-sub`},all.length?`All fares are ₹${fxMoney(pMax)}.`:`No fares yet.`)),
-  fmtH(FxLive,{title:`Total travel time: up to ${fxDur(dVal)}`,testid:`fx-sec-duration`},
+  all.length>0&&fmtH(FxLive,{title:`Total travel time: up to ${fxDur(dVal)}`,testid:`fx-sec-duration`},
    dMax>dMin?fmtH(x.Fragment,{},fmtH(`input`,{type:`range`,className:`fx-range`,min:dMin,max:dMax,step:5,value:dVal,"aria-label":`Maximum travel time`,onChange:e=>up({maxDurationMinutes:+e.target.value>=dMax?null:+e.target.value})}),
     fmtH(`div`,{className:`fx-range-l`},fmtH(`span`,{},fxDur(dMin)),fmtH(`span`,{},fxDur(dMax)))):fmtH(`p`,{className:`fx-sub`},`All flights take about ${fxDur(dMax)}.`)),
   fmtH(FxLive,{title:`Connecting airports`,testid:`fx-sec-via`},vias.length?vias.map(([k,g])=>fmtH(FxBox,{key:k,on:f.connectingAirports.includes(k),label:`Via ${fxCity(k)?`${fxCity(k)} (${k})`:k}`,count:g.n,onClick:()=>up({connectingAirports:fxToggle(f.connectingAirports,k)})})):fmtH(`p`,{className:`fx-sub`},`All flights on this route are non-stop.`)),

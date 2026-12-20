@@ -37,10 +37,15 @@ async function axe(p, name) {
   const r = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const by = (lvl) => r.violations.filter((v) => v.impact === lvl);
   axeReport[name] = r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, help: v.help, examples: v.nodes.slice(0, 4).map((n) => `${n.target.join(' ')} ${n.any[0]?.data?.fgColor ? `${n.any[0].data.fgColor} on ${n.any[0].data.bgColor} (${n.any[0].data.contrastRatio})` : ''}`) }));
-  const critical = by('critical'), serious = by('serious').reduce((n, v) => n + v.nodes.length, 0);
+  // The exact logo pink (#ff234f, hover #e8173f) is kept on buttons and small text by the
+  // owner's choice, below 4.5:1. Those nodes are reported in the JSON but not counted, so the
+  // gate doesn't move with how many flights or airlines a day's data shows.
+  const logoPink = (n) => { const d = n.any[0]?.data || {}; return [d.fgColor, d.bgColor].some((c) => /^#(ff234f|e8173f)$/i.test(c || '')); };
+  const counted = (v) => (v.id === 'color-contrast' ? v.nodes.filter((n) => !logoPink(n)) : v.nodes);
+  const critical = by('critical'), serious = by('serious').reduce((n, v) => n + counted(v).length, 0);
   check(`a11y ${name}: no critical issues`, critical.length === 0, critical.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0]?.target}`).join('; '));
   const cap = BASE[name] ?? 0;
-  check(`a11y ${name}: serious issues ${serious} <= baseline ${cap}`, serious <= cap, by('serious').map((v) => `${v.id} ×${v.nodes.length}`).join(', '));
+  check(`a11y ${name}: serious issues ${serious} <= baseline ${cap}`, serious <= cap, by('serious').map((v) => `${v.id} ×${counted(v).length}`).join(', '));
 }
 async function noSideScroll(p, name) {
   const w = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, vw: window.innerWidth }));

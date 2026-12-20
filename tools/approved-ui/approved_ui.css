@@ -424,3 +424,40 @@ html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none
  html.ap .ap-trust small{display:none}
  html.ap .ap-trust b{font-size:12px;line-height:1.25;white-space:normal}
 }
+
+/* ---- desktop footer: tighter, balanced columns, no dead space ---------------------------------- */
+@media (min-width:1024px){
+ html.ap footer{margin-top:28px}
+ html.ap footer>.max-w-7xl{padding-top:28px;padding-bottom:22px}
+ html.ap footer>.max-w-7xl>.pb-10{padding-bottom:22px}
+ html.ap footer>.max-w-7xl>.pb-10>.rounded-2xl{padding-top:20px;padding-bottom:20px}
+ html.ap footer .fhp-flive{padding-bottom:20px;margin-bottom:20px}
+ html.ap footer .fhp-flive>h2{margin-bottom:10px}
+ html.ap footer .fhp-fgrid{gap:14px 22px}
+ html.ap footer .fhp-fcol summary{margin-bottom:6px}
+ html.ap footer .fhp-fcol ul{gap:4px}
+ html.ap footer .fhp-fcol a{font-size:12.5px;line-height:1.45}
+ /* popular routes: flights take two short columns so all three groups end level */
+ html.ap footer nav.border-b.pb-8{padding-bottom:20px}
+ html.ap footer nav.border-b.pb-8>.grid{grid-template-columns:repeat(3,max-content);justify-content:space-between;gap:16px 40px}
+ html.ap footer nav.border-b.pb-8>.grid>div:first-child>.flex-col{display:grid;grid-template-columns:repeat(2,max-content);gap:6px 48px}
+ /* brand + link columns */
+ html.ap footer .lg\:grid-cols-5{grid-template-columns:1.25fr repeat(4,1fr);gap:20px 24px;padding-top:22px;padding-bottom:20px}
+ html.ap footer .lg\:grid-cols-5 ul.mt-3{margin-top:10px}
+ html.ap footer .lg\:grid-cols-5 ul.space-y-2>:not([hidden])~:not([hidden]){margin-top:4px}
+ html.ap footer .lg\:grid-cols-5 a.text-sm{font-size:13px}
+ html.ap footer .lg\:grid-cols-5 li{line-height:21px}
+ /* payment logos on one line, copyright and promises on one line */
+ html.ap footer .flex-col.gap-5.border-t.py-6{padding-top:14px;padding-bottom:14px}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div>h2{margin:0}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div>.mt-2{margin-top:0}
+ html.ap footer .border-t.pt-6.text-xs{padding-top:14px}
+ html.ap footer .border-t.pt-6.text-xs>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;width:100%}
+ html.ap footer .border-t.pt-6.text-xs>div>.mt-0\.5{margin-top:0}
+}
+@media (min-width:1280px){
+ /* explore links size to their text, so every route fits on one line */
+ html.ap footer .fhp-fgrid{grid-template-columns:repeat(7,minmax(0,max-content));justify-content:space-between;column-gap:14px}
+ html.ap footer .fhp-fcol a{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+}
