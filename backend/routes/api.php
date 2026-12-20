@@ -750,6 +750,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'store']);
         Route::put('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'update'])->whereNumber('groupPriceSlab');
         Route::delete('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'destroy'])->whereNumber('groupPriceSlab');
+        // Default service charge + GST for a destination (CRM visa form fills it in).
+        Route::get('/visa-products/service-fee', [VisaProductController::class, 'serviceFee']);
         Route::apiResource('visa-products', VisaProductController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Holiday Management (DMC) — booking still requires an account

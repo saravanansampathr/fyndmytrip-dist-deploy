@@ -249,7 +249,7 @@ function fmtVisaCredit(c){return String(c||``).replace(/^Photo: /,``).replace(/,
 
 // Disclaimer on every visa view: we assist with the application; the embassy
 // decides. Worded without "guaranteed"/"assured" so the no-promises check holds.
-var FMT_VISA_DISCLAIMER=`FyndMyTrip is a visa assistance service. We are not an embassy, consulate or visa officer. We check your documents and file your application, but we cannot promise approval: the embassy or immigration office decides every application based on the applicant's profile and documents.`;
+var FMT_VISA_DISCLAIMER=`FyndMyTrip is a visa assistance service. We are not an embassy, consulate or visa officer. We file the visa application on the traveller's behalf with the documents the traveller gives us. Neither FyndMyTrip nor anyone else can guarantee a visa: the embassy decides every application, based on the applicant's documents and profile.`;
 function FmtVisaDisclaimer({short:short}){return short
  ?fmtH(`p`,{className:`fsp-visa-disc is-short`,"data-testid":`fsp-visa-disclaimer`},fmtH(`span`,{"aria-hidden":`true`},`ⓘ `),`We are not an embassy. The embassy decides every visa, and we cannot promise approval.`)
  :fmtH(`p`,{className:`fsp-visa-disc`,role:`note`,"data-testid":`fsp-visa-disclaimer`},fmtH(`strong`,{},`Please note: `),FMT_VISA_DISCLAIMER)}
@@ -299,7 +299,8 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
     fmtH(`div`,{},fmtH(`strong`,{className:`fsp-visa-price`},price),fmtH(`small`,{},`per traveller`),
      p.visa_fee!=null&&fmtH(`dl`,{className:`fsp-visa-split`,"data-testid":`fsp-visa-split`},
       fmtH(`div`,{},fmtH(`dt`,{},`Visa fee`),fmtH(`dd`,{},`₹${Number(p.visa_fee).toLocaleString(`en-IN`)}`)),
-      fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)))),
+      fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)),
+      Number(p.gst_amount)>0&&fmtH(`div`,{},fmtH(`dt`,{},`GST on service fee${p.gst_percent?` (${Number(p.gst_percent)}%)`:``}`),fmtH(`dd`,{},`₹${Number(p.gst_amount).toLocaleString(`en-IN`)}`)))),
     fmtH(`div`,{className:`fsp-visa-btns`},
      fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
      fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
