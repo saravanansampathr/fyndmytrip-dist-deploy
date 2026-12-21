@@ -7,6 +7,13 @@
 2. The "Boost your brand" marketing kit button is for agents and partners,
    not customers.
 3. Amounts shown as raw numbers ("₹500000.00") read "₹5,00,000.00".
+4. Wallet "Top up (demo)": the instant top-up only works on test servers. Where the
+   server says it is off (wallet.instant_topup false), agents get "Add money by bank
+   transfer or UPI" (the Offline payments request) and travellers a line saying refunds
+   and cashback land here; the header wallet panel does the same.
+5. Offline payments: only FyndMyTrip staff approve or reject (the API refuses anyone
+   else), so agents and partner admins see the "tell us about a payment" wording and no
+   Approve / Reject column.
 
 Runs in tools/build_portal.sh just before the list kit:
     python3 tools/page-fixes/patch_page_fixes.py <built frontend dir>
@@ -22,6 +29,15 @@ MARK = '/* fyndmytrip page fixes */'
 
 FMT = (MARK + 'function fmtRs(v){if(v==null||v===``)return v??``;let n=Number(v);'
        'return Number.isNaN(n)?String(v):n.toLocaleString(`en-IN`,{minimumFractionDigits:2,maximumFractionDigits:2})}')
+
+
+# Add money when the server has no instant top-up: agents send an offline payment
+# (bank transfer / UPI, checked by staff); travellers only receive refunds and cashback here.
+WALLET_ADD = ('function FmtWalletAddOffline({role:role,small:small,onGo:onGo}){'
+              'if(role===`customer`)return(0,U.jsx)(`p`,{className:`text-sm text-slate-600`,"data-testid":`wallet-add-info`,children:`Refunds and cashback are added to this wallet. You can use the balance when you pay for a booking.`});'
+              'return(0,U.jsxs)(`div`,{className:small?`space-y-2`:`space-y-3`,"data-testid":`wallet-add-offline`,children:['
+              '(0,U.jsx)(`p`,{className:`text-sm text-slate-600`,children:`Pay by bank transfer or UPI and send us the reference. We add the money to your wallet once our team checks it.`}),'
+              '(0,U.jsx)(Mn,{to:`/offline-payments`,onClick:onGo,className:`inline-flex w-full items-center justify-center rounded-md bg-brand-teal px-4 py-2 text-sm font-semibold text-white hover:bg-brand-teal-dark`,"data-testid":`wallet-add-offline-go`,children:`Add money by bank transfer or UPI`})]})}')
 
 
 def sub_once(s, old, new, label=None):
@@ -57,6 +73,20 @@ def main():
     s, a = re.subn(r'`₹`,([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+)\]', r'`₹`,fmtRs(\1)]', s)
     s, b = re.subn(r'₹\$\{([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+(?:\?\?`[\d.]*`)?)\}', r'₹${fmtRs(\1)}', s)
     assert a >= 15 and b >= 8, f'amounts: {a} jsx, {b} template'
+
+    # 4. Wallet add money: instant top-up only where the server allows it.
+    s = sub_once(s, 'function t5(){', WALLET_ADD + 'function t5(){', 'wallet page')
+    s = sub_once(s, '(0,U.jsx)(`h2`,{className:`mb-3 text-sm font-semibold text-slate-700`,children:`Top up (demo)`}),(0,U.jsxs)(`form`,{onSubmit:f,',
+                 '(0,U.jsx)(`h2`,{className:`mb-3 text-sm font-semibold text-slate-700`,children:`Add money`}),s.data&&s.data.instant_topup===!1?(0,U.jsx)(FmtWalletAddOffline,{role:a?.role}):(0,U.jsxs)(`form`,{onSubmit:f,',
+                 'wallet add money')
+    s = sub_once(s, "className:`w-full`,children:d.isPending?`Processing…`:`Top up`})", "className:`w-full`,children:d.isPending?`Processing…`:`Add money`})", 'wallet add button')
+    s = sub_once(s, '(0,U.jsxs)(`form`,{onSubmit:u,className:`space-y-2`,children:[(0,U.jsxs)(`div`,{className:`flex items-end gap-2`,children:[(0,U.jsx)(`div`,{className:`flex-1`,children:(0,U.jsx)(Y,{id:`header-topup-amount`',
+                 'd&&d.instant_topup===!1?(0,U.jsx)(FmtWalletAddOffline,{small:!0,onGo:()=>t(!1)}):(0,U.jsxs)(`form`,{onSubmit:u,className:`space-y-2`,children:[(0,U.jsxs)(`div`,{className:`flex items-end gap-2`,children:[(0,U.jsx)(`div`,{className:`flex-1`,children:(0,U.jsx)(Y,{id:`header-topup-amount`',
+                 'header wallet add money')
+
+    # 5. Offline payments: reviewers are platform staff only, as in the API.
+    s = sub_once(s, 'function Zoe(){let e=Xs(e=>e.auth.user),t=e?.role===`super_admin`||e?.role===`staff`||e?.role===`partner_admin`||e?.role===`agent`,',
+                 'function Zoe(){let e=Xs(e=>e.auth.user),t=e?.role===`super_admin`||e?.role===`staff`,', 'offline payment reviewers')
 
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):

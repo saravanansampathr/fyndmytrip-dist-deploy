@@ -156,7 +156,11 @@ def main():
     # 7. Holiday list and visa list: card grid by default, list on request.
     s = sub_between(s, '(0,U.jsx)(`div`,{className:`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`,children:v.data?.data.map(e=>(0,U.jsxs)(X,{className:`flex flex-col overflow-hidden !p-0`',
                     'children:`View details`})]})]})]},e.id))})',
-                    '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+                    '(0,U.jsx)(FmtResultList,{k:`holiday`,n:v.data?.data.length||0,total:v.data?.total||0,busy:v.isFetching,more:()=>setHdPg(e=>e+1),children:v.data?.data.map(e=>(0,U.jsx)(FmtPkgCard,{p:e,Link:Mn},e.id))})', 'package list')
+    # Every matching package can be listed: "Show more" loads the next 12.
+    s = sub_once(s, 'v=zi({queryKey:[`packages`,_],queryFn:()=>xY(1,_)})',
+                 'fmtPk=JSON.stringify(_),[hdPg,setHdPg]=(0,x.useState)(1);(0,x.useEffect)(()=>{setHdPg(1)},[fmtPk]);let v=zi({queryKey:[`packages`,_,hdPg],queryFn:()=>xY(1,{..._,per_page:12*hdPg}),placeholderData:e=>e})',
+                 'holiday list paging')
 
     # Holiday search: travel dates / month chips (fixed departures, DMC style).
     s = sub_once(s, ',[p,m]=(0,x.useState)([]);(0,x.useEffect)(()=>{H5().then(m)',
@@ -183,11 +187,16 @@ def main():
     (assets / css_name).write_text(css, encoding='utf-8')
     art = ROOT / 'img' / 'art'
     art.mkdir(parents=True, exist_ok=True)
-    # Popular visa photos (tools/service-pages/visa/make_visa_photos.py) and flags.
+    # Popular visa photos (tools/service-pages/visa/make_visa_photos.py) and flags. A photo that
+    # needs a credit line is never shown (owner, 21 Dec 2026), so it is not shipped either; the
+    # tile shows the flag and our artwork instead.
+    credited = {cc.lower() for cc, ph in json.loads((HERE / 'visa' / 'photos.json').read_text(encoding='utf-8')).items() if ph.get('credit')}
     for sub, pat in (('img', '*.jpg'), ('flags', '*.svg')):
         dst = ROOT / 'img' / ('visa' if sub == 'img' else 'flags')
         dst.mkdir(parents=True, exist_ok=True)
         for f in (HERE / 'visa' / sub).glob(pat):
+            if sub == 'img' and f.stem.replace('-800', '') in credited:
+                continue
             shutil.copy(f, dst / f.name)
     for f in (HERE / 'art').glob('*.svg'):
         shutil.copy(f, art / f.name)

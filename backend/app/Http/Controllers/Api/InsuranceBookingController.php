@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Suppliers\Support\InsurancePremium;
+
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Booking\Models\BookingPassenger;
 use App\Domains\Booking\Services\BookingStatusService;
@@ -125,10 +127,15 @@ class InsuranceBookingController extends Controller
             'trip_start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'trip_end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:trip_start_date'],
             'travellers' => ['nullable', 'integer', 'min:1', 'max:20'],
+            // Each traveller's date of birth: the premium depends on age.
+            'traveller_dobs' => ['nullable', 'array', 'min:1', 'max:20'],
+            'traveller_dobs.*' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
         ]);
 
-        $travellerCount = $data['travellers'] ?? 1;
+        $ages = array_map(fn ($dob) => InsurancePremium::ageOn($dob, $data['trip_start_date']), $data['traveller_dobs'] ?? []);
+        $travellerCount = $ages ? count($ages) : ($data['travellers'] ?? 1);
         $tripDays = (int) ((strtotime($data['trip_end_date']) - strtotime($data['trip_start_date'])) / 86400) + 1;
+        [, $regionLabel] = InsurancePremium::region($data['destination']);
         // Guest-accessible — same convention as Flights/Hotels/Buses (see
         // FlightBookingController::search()'s docblock).
         $user = $request->user();
@@ -145,9 +152,13 @@ class InsuranceBookingController extends Controller
             departureDate: $data['trip_start_date'],
             returnDate: $data['trip_end_date'],
             passengerCount: $travellerCount,
+            extra: ['traveller_ages' => $ages],
         );
 
         $offers = $this->orchestrator->search($tenant, $searchRequest);
+        // Supplier plans are priced by destination region, trip length and
+        // each traveller's age (traveller_ages above). Our own plans keep the
+        // fixed price set in Own inventory, which checkout charges as well.
         array_push($offers, ...$this->ownInventoryOffers($tenant, $data['trip_start_date'], $data['trip_end_date'], $tripDays));
 
         $offers = array_map(function (array $item) use ($tenant, $role, $data, $travellerCount) {
@@ -185,6 +196,8 @@ class InsuranceBookingController extends Controller
                 'trip_end_date' => $data['trip_end_date'],
                 'trip_days' => $tripDays,
                 'travellers' => $travellerCount,
+                'traveller_ages' => $ages,
+                'region' => $regionLabel,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
             ],

@@ -135,16 +135,22 @@ class HolidayDestinationsTest extends TestCase
         $this->assertSame('Dal Lake', $photos['kashmir']['place']);
         $this->assertSame('Phuket', $photos['thailand']['place']);
 
-        $rows = collect($this->getJson('/api/packages/destinations')->assertOk()->json('data'))->keyBy('key');
+        // The mirrored copies are kept for the admin, sharp and with their 800px card copy...
         foreach (['kashmir', 'kerala', 'thailand'] as $key) {
-            $row = $rows[$key];
-            $this->assertSame('Photo: Ravi K, CC BY-SA 4.0, via Wikimedia Commons', $row['image_credit']);
-            $this->assertSame([2048, 1230], app(HolidayImageMirror::class)->size($row['image_url']));
-            // The 800px card copy exists next to it.
-            $card = HolidayImageMirror::pathFor($row['card_image_url']);
+            $this->assertSame('Photo: Ravi K, CC BY-SA 4.0, via Wikimedia Commons', $photos[$key]['caption']);
+            $this->assertSame([2048, 1230], app(HolidayImageMirror::class)->size($photos[$key]['url']));
+            $card = HolidayImageMirror::pathFor($photos[$key]['card_url']);
             $this->assertTrue(Storage::disk('public')->exists($card));
             $this->assertSame(800, getimagesize(Storage::disk('public')->path($card))[0]);
         }
-        $this->assertNotSame($rows['kashmir']['image_url'], $rows['kerala']['image_url']);
+        $this->assertNotSame($photos['kashmir']['url'], $photos['kerala']['url']);
+
+        // ...but the site shows no photo that asks for a credit: a tile uses one of its own
+        // packages' cover photos instead, or none.
+        $rows = collect($this->getJson('/api/packages/destinations')->assertOk()->json('data'))->keyBy('key');
+        foreach (['kashmir', 'kerala', 'thailand'] as $key) {
+            $this->assertNull($rows[$key]['image_credit']);
+            $this->assertNotSame($photos[$key]['url'], $rows[$key]['image_url']);
+        }
     }
 }

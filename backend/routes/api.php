@@ -116,6 +116,8 @@ Route::middleware('tenant')->group(function () {
     // "Once customers enquired email need to go with details" — a public
     // "email me this itinerary" action, separate from booking.
     Route::post('/packages/{slug}/enquire', [HolidayPackageSearchController::class, 'enquire'])->middleware(['throttle:public-write', 'captcha']);
+    // Customise a package (places, nights): a CRM holiday enquiry for a revised quote.
+    Route::post('/packages/{slug}/customise', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'customise'])->middleware(['throttle:public-write', 'captcha']);
     // Guest checkout — "direct customers can book by login/signup or as a
     // guest" — see HolidayBookingController::guestStore()'s docblock.
     Route::post('/packages/{slug}/guest-bookings', [HolidayBookingController::class, 'guestStore'])->middleware(['throttle:public-write', 'captcha']);
@@ -188,6 +190,7 @@ Route::middleware('tenant')->group(function () {
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
+    Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
 
@@ -739,12 +742,17 @@ Route::middleware('tenant')->group(function () {
         Route::apiResource('holiday-packages', HolidayPackageController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
         Route::get('/holiday-packages/{holiday_package}/price-history', [HolidayPackageController::class, 'priceHistory']);
         Route::post('/holiday-packages/{holiday_package}/adjust-prices', [HolidayPackageController::class, 'adjustPrices']);
+        // CRM holiday enquiries (package details and customisation requests).
+        Route::get('/holiday-enquiries', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'index']);
+        Route::patch('/holiday-enquiries/{holidayEnquiry}', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'update'])->whereNumber('holidayEnquiry');
         // Group pricing slabs for every service (Admin → Group pricing).
         Route::post('/group-pricing/preview', [\App\Http\Controllers\Api\GroupPricingController::class, 'preview']);
         Route::get('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'index']);
         Route::post('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'store']);
         Route::put('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'update'])->whereNumber('groupPriceSlab');
         Route::delete('/group-pricing/{groupPriceSlab}', [\App\Http\Controllers\Api\GroupPricingController::class, 'destroy'])->whereNumber('groupPriceSlab');
+        // Default service charge + GST for a destination (CRM visa form fills it in).
+        Route::get('/visa-products/service-fee', [VisaProductController::class, 'serviceFee']);
         Route::apiResource('visa-products', VisaProductController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Holiday Management (DMC) — booking still requires an account

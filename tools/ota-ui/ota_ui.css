@@ -171,3 +171,19 @@ body{font-family:var(--ota-font);font-feature-settings:"cv11","ss01";-webkit-fon
 .fmt-shell main>header nav>div.overflow-x-auto{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
 .fmt-shell main>header nav>div.overflow-x-auto::-webkit-scrollbar{display:none}
 .fmt-shell main>header nav>div.overflow-x-auto>a{white-space:nowrap}
+
+/* date strip: arrows to move to earlier / later dates; swipe on phone */
+.ota-dates-w{display:flex;align-items:stretch;gap:0;background:var(--ota-surface);border:1px solid var(--ota-line);border-radius:var(--ota-r);box-shadow:var(--ota-sh-1);margin-bottom:12px;overflow:hidden}
+.ota-dates-w .ota-dates{flex:1;min-width:0;position:relative;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.ota-dates-w .ota-dates::-webkit-scrollbar{display:none}
+.ota-dates-w .ota-date{flex:0 0 140px;scroll-snap-align:start}
+.ota-dates-nav{flex:0 0 40px;display:flex;align-items:center;justify-content:center;border:0;background:var(--ota-surface);color:var(--ota-primary-strong,#1e1c66);font-size:26px;line-height:1;cursor:pointer}
+.ota-dates-nav.is-prev{border-right:1px solid var(--ota-line)}.ota-dates-nav.is-next{border-left:1px solid var(--ota-line)}
+.ota-dates-nav:hover:not(:disabled){background:var(--ota-soft)}
+.ota-dates-nav:disabled{color:#cbd5e1;cursor:default}
+@media (max-width:640px){.ota-dates-w .ota-date{flex-basis:92px}.ota-dates-nav{flex-basis:30px;font-size:22px}}
+html.fmt-res-mode .ota-dates-w{margin-bottom:0;box-shadow:none;border-radius:10px}
+.ota-dates-w .ota-dates-nav{color:#1e1c66!important;background:#fff!important}
+.ota-dates-w .ota-dates-nav:hover:not(:disabled){background:#fff0f3!important;color:#ff234f!important}
+.ota-dates-w .ota-dates-nav:disabled{color:#cbd5e1!important}
+.ota-date-p{color:#64748b}

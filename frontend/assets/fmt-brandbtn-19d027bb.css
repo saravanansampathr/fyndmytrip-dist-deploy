@@ -1,0 +1,27 @@
+/* One button colour site-wide (owner, 2026-12-21): the logo pink #ff234f.
+   Every primary button is solid --color-brand-teal (= #ff234f on FyndMyTrip's own site;
+   a white-label partner's own theme colour still wins because it sets that same variable),
+   white text, and only a darker shade on hover/press. No gradients, no darker red at rest.
+   This is the LAST stylesheet in the build; change the colour here and nowhere else. */
+:root{--fmt-btn:var(--color-brand-teal,#ff234f);--fmt-btn-hover:color-mix(in srgb,var(--fmt-btn) 86%,#000)}
+
+/* Primary buttons of every layer */
+.fpu-search .fpu-cta,.ap-btn-cta,.fmt-btn-p,.fmt-btn-primary,.fmt-paybar-b,.fhx-btn,
+button.bg-brand-teal,a.bg-brand-teal,.fhd-done,.fhd-ins-done,.fsx-cta,
+button[type=submit].fmt-btn,.ota-summary-cta{
+  background:var(--fmt-btn)!important;background-image:none!important;color:#fff!important;border-color:var(--fmt-btn)!important}
+.fpu-search .fpu-cta:hover,.ap-btn-cta:hover,.fmt-btn-p:hover,.fmt-btn-primary:hover,.fmt-paybar-b:hover,.fhx-btn:hover,
+button.bg-brand-teal:hover,a.bg-brand-teal:hover,.fhd-done:hover,.fhd-ins-done:hover,.fsx-cta:hover,
+button.hover\:bg-brand-teal-dark:hover,a.hover\:bg-brand-teal-dark:hover,.bg-brand-teal:hover{
+  background:var(--fmt-btn-hover)!important;background-image:none!important;filter:none!important}
+.fpu-search .fpu-cta:disabled,.fmt-btn-p:disabled,button.bg-brand-teal:disabled{opacity:.55}
+/* the search buttons the portal draws with a gradient */
+button[class*="brand-button-radius"][class*="px-4"]{background-image:none!important}
+/* selected calendar day uses the same flat colour */
+.fsx-d.is-sel{background:var(--fmt-btn)!important;background-image:none!important}
+/* the floating assistant button */
+button[aria-label*="assistant" i]{background:var(--fmt-btn)!important;color:#fff!important}
+button[aria-label*="assistant" i]:hover{background:var(--fmt-btn-hover)!important}
+/* Selected chips and tabs: the logo navy, flat (no navy-to-red gradient) */
+.bg-gradient-to-r.from-brand-navy{background:#1e1c66!important;background-image:none!important;color:#fff!important}
+:is(button,a).bg-gradient-to-r:is(.from-brand-teal,.from-brand-gold){background:var(--fmt-btn)!important;background-image:none!important;color:#fff!important}

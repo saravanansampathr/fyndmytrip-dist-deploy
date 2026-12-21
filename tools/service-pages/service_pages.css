@@ -1,7 +1,7 @@
 /* fyndmytrip service pages layer — one menu, phone stepper, landing pages per
    service, hotel/bus result cards, holiday detail hero. Colours come from the
    brand variables, so a white-label theme carries through. */
-:root{--fsp-ink:var(--brand-navy,#1e1b6b);--fsp-acc:var(--brand-teal,#e11d48);--fsp-line:#e5e7eb;--fsp-muted:#64748b;--fsp-good:#047857;--fsp-warn:#b91c1c;--fsp-gold:#a16207;--fsp-r:16px}
+:root{--fsp-ink:var(--brand-navy,#1e1c66);--fsp-acc:var(--brand-teal,#e11d48);--fsp-line:#e5e7eb;--fsp-muted:#64748b;--fsp-good:#047857;--fsp-warn:#b91c1c;--fsp-gold:#a16207;--fsp-r:16px}
 
 /* ---- one menu: the header's service links step aside when the page has the big tabs */
 html.fsp-one-menu .fsp-hnav{visibility:hidden}
@@ -252,9 +252,6 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-visa-tl li:last-child::before{background:var(--fsp-acc)}
 .fsp-visa-tl strong{display:block;font-size:14px;color:var(--fsp-ink)}
 .fsp-visa-tl small{font-size:12px;color:var(--fsp-muted)}
-.fsp-visa-disc{margin:8px 0 12px;padding:10px 12px;border:1px solid #f0c36d;border-left-width:4px;border-radius:8px;background:#fff8e6;color:#5c4400;font-size:13px;line-height:1.45}
-.fsp-visa-disc.is-short{margin:8px 0 0;padding:6px 10px;font-size:12px;border-left-width:3px}
-.fsp-visa-detail .fsp-visa-disc{grid-column:1/-1}
 .fsp-visa-note{margin:4px 0 0;font-size:12px;color:var(--fsp-muted)}
 .fsp-visa-docs,.fsp-visa-inc,.fsp-visa-exc{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:#334155}
 .fsp-visa-docs li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:#fff;border:1px solid var(--fsp-line);border-radius:10px}
@@ -326,6 +323,29 @@ img[data-fsp-art]{object-fit:cover}
 @media (max-width:1023px){.fsp-vt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.fsp-vt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fsp-vt-body{padding:10px}.fsp-vt-h{font-size:14px}.fsp-vt-foot{flex-direction:column;align-items:stretch}.fsp-vt-btn{width:100%}.fsp-vt-meta{font-size:12px}
  .fsp-vt-regions{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px 4px}.fsp-vt-regions .fsp-chip{flex:none}}
+/* Holiday list: load the next page of packages. */
+.fsp-rl-more{display:flex;justify-content:center;margin-top:18px}
+.fsp-rl-more button{min-height:44px;padding:10px 22px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;font-size:14px;cursor:pointer}
+.fsp-rl-more button:hover{border-color:#ff234f;color:#ff234f}
+.fsp-rl-more button:disabled{opacity:.6;cursor:wait}
+/* Visa price split: visa (government) fee and our service fee under the total. */
+.fsp-visa-split{margin:6px 0 0;display:grid;gap:2px;font-size:12px;color:#475569}
+.fsp-visa-split>div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
+.fsp-visa-split dt{margin:0}.fsp-visa-split dd{margin:0;font-weight:600;color:#0f172a}
+.fsp-rl-end{margin:16px 0 0;text-align:center;font-size:13px;color:#64748b}
+
+/* Visa terms: small print behind a link */
+.fsp-visa-terms{margin:10px 0 0;font-size:12px;color:#64748b;grid-column:1/-1}
+.fsp-visa-terms summary{cursor:pointer;color:#475569;text-decoration:underline;width:max-content}
+.fsp-visa-terms ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
+.fsp-vt-price.is-svc{font-size:15px}
+.fsp-vt-price .fsp-vt-plus{font-weight:500}
+
+/* Approved look: a real photo behind each service page's heading, darkened on the left for the text. */
+.fsp-hero-pic{display:contents}
+.fsp-hero-photo{position:absolute;top:0;right:0;bottom:0;left:auto;width:46%;height:100%;object-fit:cover;object-position:50% 30%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%);mask-image:linear-gradient(90deg,transparent 0,#000 34%)}
+@media (max-width:640px){.fsp-hero-photo{left:0;width:100%;z-index:-2;object-position:center!important;-webkit-mask-image:none;mask-image:none}html.ap .fsp-hero:has(.fsp-hero-photo)::before{opacity:1;background:linear-gradient(180deg,rgba(12,16,52,.5) 0%,rgba(12,16,52,.86) 100%)}}
+
 /* Visa: country search and details panel */
 .fsp-vt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 16px}
 .fsp-vt-tools .fsp-vt-regions{margin:0}

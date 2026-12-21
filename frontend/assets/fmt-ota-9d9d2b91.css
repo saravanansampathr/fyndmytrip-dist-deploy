@@ -1,0 +1,189 @@
+/* fyndmytrip OTA design system for the portal (see docs/design-system.md).
+   Tokens are built ONLY from the brand variables the portal already sets
+   per white-label tenant (--color-brand-navy / -teal / -gold), so every
+   partner keeps its own colours. Shared with the storefront: the same
+   token names live in storefront/css/ota-tokens.css. */
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+ --ota-primary:var(--color-brand-teal,#ff234f);--ota-primary-strong:var(--color-brand-teal-dark,#e8173f);
+ --ota-ink:var(--color-brand-navy,#1e1c66);--ota-accent:var(--color-brand-gold,#d99a1f);
+ --ota-text:#0f172a;--ota-text-2:#475569;--ota-text-3:#64748b;--ota-line:#e2e8f0;--ota-surface:#fff;--ota-canvas:#f5f7fb;--ota-soft:#f8fafc;
+ --ota-ok:#047857;--ota-ok-bg:#ecfdf5;--ota-warn:#b45309;--ota-warn-bg:#fffbeb;--ota-err:#b91c1c;--ota-err-bg:#fef2f2;
+ --ota-r-sm:8px;--ota-r:12px;--ota-r-lg:16px;--ota-r-pill:999px;
+ --ota-sh-1:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.08);--ota-sh-2:0 4px 14px rgba(15,23,42,.08);--ota-sh-3:0 12px 32px rgba(15,23,42,.14);
+ --ota-s1:4px;--ota-s2:8px;--ota-s3:12px;--ota-s4:16px;--ota-s5:24px;--ota-s6:32px;--ota-s7:48px;
+ --ota-font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+ --ota-focus:0 0 0 3px color-mix(in srgb,var(--ota-primary) 35%,transparent);
+}
+/* ---- base polish ---- */
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--ota-font);font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+:where(button,a,input,select,textarea,[role=tab]):focus-visible{outline:2px solid var(--ota-primary);outline-offset:2px;box-shadow:var(--ota-focus)}
+.text-xl.font-bold,.text-2xl.font-bold,[class*="font-bold"][class*="text-brand-navy"]{font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+ #root button:not(.ota-chip):not([title^="Seat "]),#root a[class*="rounded"][class*="px-"]{min-height:40px}
+ #root input:not([type=checkbox]):not([type=radio]),#root select{min-height:44px;font-size:16px}/* 16px stops iOS zoom */
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ---- shared building blocks ---- */
+.ota-eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ota-text-3)}
+.ota-h2{font-size:clamp(1.15rem,1rem + .6vw,1.5rem);font-weight:800;color:var(--ota-ink);margin:0 0 var(--ota-s4)}
+.ota-link-btn{background:none;border:0;padding:4px 6px;font-size:12px;font-weight:600;color:var(--ota-primary-strong);cursor:pointer;border-radius:6px}
+.ota-link-btn:hover{text-decoration:underline}
+
+/* ---- service tabs ---- */
+.ota-svc{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:-4px -4px 18px;padding:4px;border-bottom:1px solid var(--ota-line)}
+.ota-svc::-webkit-scrollbar{display:none}
+.ota-svc-tab{flex:1 0 auto;min-width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px 10px;border-radius:var(--ota-r);color:var(--ota-text-2);font-size:13px;font-weight:600;text-decoration:none;position:relative;transition:background .15s,color .15s}
+.ota-svc-tab:hover{background:var(--ota-soft);color:var(--ota-ink)}
+.ota-svc-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ota-soft);color:var(--ota-ink);transition:background .15s,color .15s}
+.ota-svc-tab.is-on{color:var(--ota-primary-strong)}
+.ota-svc-tab.is-on .ota-svc-ic{background:var(--ota-primary);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--ota-primary) 35%,transparent)}
+.ota-svc-tab.is-on::after{content:"";position:absolute;left:22%;right:22%;bottom:-5px;height:3px;border-radius:3px;background:var(--ota-primary)}
+@media (max-width:640px){.ota-svc{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible;border:0;margin-bottom:12px}.ota-svc-tab{min-width:0;padding:6px 2px;font-size:11px}.ota-svc-ic{width:40px;height:40px}.ota-svc-tab.is-on::after{display:none}}
+
+/* ---- recent searches ---- */
+.ota-recent{margin-top:18px;padding-top:14px;border-top:1px dashed var(--ota-line)}
+.ota-recent-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ota-recent-row{display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.ota-recent-chip{flex:none;display:flex;align-items:center;gap:10px;min-width:170px;max-width:260px;text-align:left;padding:10px 14px;border:1px solid var(--ota-line);border-radius:var(--ota-r);background:var(--ota-surface);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ota-recent-chip:hover{border-color:var(--ota-primary);box-shadow:var(--ota-sh-2)}
+.ota-recent-ic{width:20px;height:20px;color:var(--ota-primary-strong);flex:none}
+.ota-recent-t{display:flex;flex-direction:column;min-width:0}
+.ota-recent-t strong{font-size:14px;color:var(--ota-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ota-recent-t small{font-size:12px;color:var(--ota-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- results: date strip + sort tabs ---- */
+.ota-dates{display:flex;gap:0;overflow-x:auto;background:var(--ota-surface);border:1px solid var(--ota-line);border-radius:var(--ota-r);box-shadow:var(--ota-sh-1);margin-bottom:12px}
+.ota-date{flex:1 0 110px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;border:0;border-right:1px solid var(--ota-line);background:none;cursor:pointer;color:var(--ota-text-2)}
+.ota-date:last-child{border-right:0}
+.ota-date:hover{background:var(--ota-soft)}
+.ota-date-d{font-size:13px;font-weight:600}
+.ota-date-p{font-size:12px;color:var(--ota-text-3);min-height:16px}
+.ota-date.is-on{background:color-mix(in srgb,var(--ota-primary) 8%,#fff);color:var(--ota-primary-strong);box-shadow:inset 0 -3px 0 var(--ota-primary)}
+.ota-date.is-on .ota-date-p{color:var(--ota-ok);font-weight:700}
+.ota-sort{display:grid;grid-template-columns:repeat(4,1fr);background:var(--ota-surface);border:1px solid var(--ota-line);border-radius:var(--ota-r);overflow:hidden;margin-bottom:12px;box-shadow:var(--ota-sh-1)}
+.ota-sort-tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:0;border-right:1px solid var(--ota-line);background:none;cursor:pointer;text-align:left}
+.ota-sort-tab:last-child{border-right:0}
+.ota-sort-tab strong{font-size:13px;color:var(--ota-ink)}
+.ota-sort-tab small{font-size:12px;color:var(--ota-text-3);font-variant-numeric:tabular-nums}
+.ota-sort-tab.is-on{background:color-mix(in srgb,var(--ota-ink) 6%,#fff);box-shadow:inset 0 -3px 0 var(--ota-ink)}
+@media (max-width:640px){.ota-sort-tab{padding:8px 8px}.ota-sort-tab strong{font-size:12px}.ota-sort-tab small{font-size:11px}.ota-date{flex-basis:92px}}
+
+/* ---- why book ---- */
+.ota-why-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ota-why-card{background:var(--ota-surface);border:1px solid var(--ota-line);border-radius:var(--ota-r-lg);padding:20px;box-shadow:var(--ota-sh-1)}
+.ota-why-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--ota-primary) 10%,#fff);font-size:22px;margin-bottom:12px}
+.ota-why-card strong{display:block;color:var(--ota-ink);font-size:15px;margin-bottom:4px}
+.ota-why-card p{margin:0;font-size:13px;line-height:1.5;color:var(--ota-text-2)}
+@media (max-width:1023px){.ota-why-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:480px){.ota-why-grid{grid-template-columns:1fr}.ota-why-card{display:grid;grid-template-columns:44px 1fr;column-gap:12px;padding:14px}.ota-why-ic{grid-row:span 2;margin:0}}
+
+/* ---- cards: images that fail to load show a branded tile, not alt text ---- */
+.ota-img-fallback{background:linear-gradient(135deg,var(--ota-ink),var(--ota-primary-strong))!important;color:transparent!important;font-size:0!important}
+
+/* ---- booking stepper: phones show the current step's name ---- */
+@media (max-width:639px){.fmt-step-on{display:inline!important;font-size:12px;white-space:nowrap}}
+
+/* ---- floating buttons stay out of the way on phones ---- */
+@media (max-width:640px){
+ button[title="Chat with our assistant"],a[title="Chat with us on WhatsApp"]{width:44px!important;height:44px!important;bottom:84px!important;font-size:18px}
+}
+
+/* ---- portal app shell: sidebar is a drawer below 1024px ---- */
+.fmt-appbar,.fmt-side-scrim{display:none}
+@media (max-width:1023px){
+ .fmt-shell{flex-direction:column}
+ .fmt-appbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:45;height:56px;padding:0 12px;background:var(--ota-ink);color:#fff}
+ .fmt-appbar-btn{width:44px;height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}
+ .fmt-appbar-brand{font-weight:700;font-size:16px;color:#fff;text-decoration:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .fmt-side{position:fixed!important;left:0;top:0;bottom:0;z-index:60;width:17rem!important;max-width:85vw;transform:translateX(-105%);transition:transform .22s ease;box-shadow:var(--ota-sh-3)}
+ .fmt-side-open .fmt-side{transform:none}
+ .fmt-side button[aria-label$="sidebar"]{display:none}
+ .fmt-side-open .fmt-side-scrim{display:block;position:fixed;inset:0;z-index:55;background:rgba(15,23,42,.45)}
+ .fmt-side-open body{overflow:hidden}
+ .fmt-shell main header{top:56px}
+ .fmt-shell main>div.mx-auto{padding:16px 12px!important}
+ .fmt-shell main table{display:block;overflow-x:auto;max-width:100%}
+}
+
+/* ---- phones: results first, search folds into a summary bar ---- */
+.ota-summary{display:none}
+@media (max-width:767px){
+ .ota-has-results .ota-summary{display:flex;align-items:center;gap:10px}
+ .ota-has-results:not(.ota-modify-open) .ota-search-card>:not(.ota-summary){display:none}
+ .ota-has-results.ota-modify-open .ota-summary{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--ota-line)}
+ .ota-summary .ota-recent-t{flex:1}
+ .ota-summary-btn{border:1px solid var(--ota-primary);color:var(--ota-primary-strong);background:#fff;border-radius:var(--ota-r-pill);padding:6px 14px;font-weight:700;font-size:13px}
+ .ota-sort+div select{display:none}
+}
+
+/* ---- accessibility: WCAG AA contrast (axe, e2e/ux/quality.js) ----
+   Muted grey text was 2.6:1; white on the bright brand colour was 3.7:1.
+   Buttons use the brand's darker shade and muted text a darker grey, so
+   every tenant's theme still drives the colours. */
+.text-slate-400{color:#64748b!important}
+.placeholder\:text-slate-400::placeholder,::placeholder{color:#6b7a90}
+.bg-brand-teal{background-color:var(--color-brand-teal-dark,#e8173f)!important}
+.text-brand-teal{color:var(--color-brand-teal-dark,#e8173f)!important}
+.text-brand-teal-dark{color:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 82%,#000)!important}
+.text-white\/50,.text-white\/60{color:rgba(255,255,255,.78)!important}
+.fmt-btn-p{background:var(--color-brand-teal-dark,#e8173f)!important}
+.border-brand-teal .text-slate-400,[class*="bg-brand-teal/"] .text-slate-400{color:#475569!important}
+:root{--fmt-accent:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 86%,#000);--ota-primary-strong:color-mix(in srgb,var(--color-brand-teal-dark,#e8173f) 86%,#000)}
+.text-brand-gold-dark{color:color-mix(in srgb,var(--color-brand-gold-dark,#b87e12) 62%,#000)!important}
+.ota-sort-tab.is-on small{color:#475569}
+
+/* ---- Layout pass (admin, partner and customer portal, desktop + phone) ----
+   Text stays inside its box, the sidebar and right-hand panels scroll on
+   their own, and long tables scroll inside their card instead of stretching
+   the whole page. */
+/* Wide screens: use the room instead of leaving empty gutters. */
+@media (min-width:1280px){.fmt-shell main>div.mx-auto{max-width:min(100%,1680px)}}
+/* Grid and flex children may shrink, so long text wraps instead of pushing out. */
+#root main .grid>*,#root main .flex>.flex-1,#root main .flex>.min-w-0{min-width:0}
+#root main :is(p,h1,h2,h3,h4,dd,dt,td,li,label,span){overflow-wrap:break-word}
+/* Page header: the title wraps, the action button keeps its one line. */
+#root main .flex.justify-between{gap:12px}
+#root main .flex.justify-between>:is(button,a){flex-shrink:0;white-space:nowrap}
+#root main .flex.justify-between>div:first-child{min-width:0}
+/* Pills and badges stay on one line (no two-line pills). */
+#root main .rounded-full{white-space:nowrap}
+#root main td .flex-wrap:has(>.rounded-full){gap:4px}
+/* Row action buttons may sit on two lines rather than push the table past its card. */
+@media (min-width:1024px){#root main td.whitespace-nowrap:last-child{white-space:normal}#root main td.whitespace-nowrap:last-child>*{margin:2px 0}}
+/* Desktop: column headings may wrap to two lines so a wide table still fits its card
+   (on a phone the table scrolls sideways instead). */
+@media (min-width:1024px){#root main thead th{white-space:normal!important;vertical-align:bottom}}
+@media (max-width:1023px){#root main thead th{white-space:nowrap}#root main :is(th,td):not(:last-child){padding-right:14px}}
+/* Right-hand panels (booking summary, details): stay below the top bar and scroll on their own. */
+@media (min-width:1024px){
+ #root [class*="lg:sticky"],#root .sticky.top-4{top:76px!important;max-height:calc(100vh - 92px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+/* Long tables scroll inside their card, with the header row kept in view. */
+#root main div:has(>table):has(>table>tbody>tr:nth-child(16)){max-height:calc(100vh - 150px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#root main div:has(>table):has(>table>tbody>tr:nth-child(16)) thead th{position:sticky;top:0;z-index:1;background:#fff;box-shadow:inset 0 -1px 0 #e2e8f0}
+/* Sidebar: full height, its menu scrolls on its own; tighter rows on short screens. */
+.fmt-side nav{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+@media (min-width:1024px) and (max-height:820px){.fmt-side nav{padding-top:8px!important;padding-bottom:8px!important}.fmt-side nav>a{padding-top:6px!important;padding-bottom:6px!important}.fmt-side>div:first-child{padding-top:12px!important;padding-bottom:12px!important}}
+/* Top bar: the service links scroll sideways with a fade, never cut off mid-word. */
+.fmt-shell main>header nav>div.overflow-x-auto{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
+.fmt-shell main>header nav>div.overflow-x-auto::-webkit-scrollbar{display:none}
+.fmt-shell main>header nav>div.overflow-x-auto>a{white-space:nowrap}
+
+/* date strip: arrows to move to earlier / later dates; swipe on phone */
+.ota-dates-w{display:flex;align-items:stretch;gap:0;background:var(--ota-surface);border:1px solid var(--ota-line);border-radius:var(--ota-r);box-shadow:var(--ota-sh-1);margin-bottom:12px;overflow:hidden}
+.ota-dates-w .ota-dates{flex:1;min-width:0;position:relative;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.ota-dates-w .ota-dates::-webkit-scrollbar{display:none}
+.ota-dates-w .ota-date{flex:0 0 140px;scroll-snap-align:start}
+.ota-dates-nav{flex:0 0 40px;display:flex;align-items:center;justify-content:center;border:0;background:var(--ota-surface);color:var(--ota-primary-strong,#1e1c66);font-size:26px;line-height:1;cursor:pointer}
+.ota-dates-nav.is-prev{border-right:1px solid var(--ota-line)}.ota-dates-nav.is-next{border-left:1px solid var(--ota-line)}
+.ota-dates-nav:hover:not(:disabled){background:var(--ota-soft)}
+.ota-dates-nav:disabled{color:#cbd5e1;cursor:default}
+@media (max-width:640px){.ota-dates-w .ota-date{flex-basis:92px}.ota-dates-nav{flex-basis:30px;font-size:22px}}
+html.fmt-res-mode .ota-dates-w{margin-bottom:0;box-shadow:none;border-radius:10px}
+.ota-dates-w .ota-dates-nav{color:#1e1c66!important;background:#fff!important}
+.ota-dates-w .ota-dates-nav:hover:not(:disabled){background:#fff0f3!important;color:#ff234f!important}
+.ota-dates-w .ota-dates-nav:disabled{color:#cbd5e1!important}
+.ota-date-p{color:#64748b}

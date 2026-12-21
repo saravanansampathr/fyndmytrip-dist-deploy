@@ -131,11 +131,13 @@ for (const [svc, path, btn, extra] of [
   ['cab', '/cabs', /^Search cabs$/, null],
   ['cruise', '/cruises', /^Search sailings$/, null],
   ['activity', '/activities', /^Search activities$/, ['#activity-travellers', '2']],
-  ['insurance', '/insurance', /^Search plans$/, null],
+  ['insurance', '/insurance', /^Search plans$/, ['[data-testid=fhd-ins-dob]', '1990-04-12']],
 ]) {
   flows[svc] = async (page, st) => {
     await page.goto(FE + path); await page.waitForLoadState('networkidle');
+    if (svc === 'insurance') await page.click('[data-testid=fhd-ins-open]');
     if (extra) await page.fill(extra[0], extra[1]);
+    if (svc === 'insurance') await page.click('.fhd-ins-done');
     await click(page, btn); await click(page, /^Select$/);
     await contact(page);
     for (let i = 0; i < 4; i++) {

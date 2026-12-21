@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds frontend/ (the compiled portal) from the original import build
 # plus every patch script, in order. Run from the repo root:
-#   bash tools/build_portal.sh
+#   bash tools/build_portal.sh            (OUT_DIR=/some/dir builds there instead of frontend/)
 # The React source is not in this repo; see tools/frontend-margin-patch.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -86,12 +86,20 @@ python3 "$ROOT/tools/page-fixes/patch_page_fixes.py" "$TMP/out"
 python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 # Results UX: slim sticky search bar after a search, dense OTA-style flight cards, logo pink only.
 python3 "$ROOT/tools/results-ux/patch_results_ux.py" "$TMP/out"
+# Approved UI: the 12 approved designs as 24 templates (home, phone bottom bar, B2B dashboard, palettes).
+python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
+# Holiday desk: itinerary and inclusions, customise a package into CRM enquiries, visa fee split, insurance dates of birth.
+python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
+# Results sorting: lowest price first on every results page, airline / operator / arrival sorts.
+python3 "$ROOT/tools/results-sort/patch_results_sort.py" "$TMP/out"
+# One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
+python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
-rm -rf "$ROOT/frontend"
-cp -a "$TMP/out" "$ROOT/frontend"
-echo "frontend/ rebuilt: $(ls "$ROOT/frontend/assets" | grep '^index-.*\.js$')"
+rm -rf "${OUT_DIR:-$ROOT/frontend}"
+cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"
+echo "frontend/ rebuilt: $(ls "${OUT_DIR:-$ROOT/frontend}/assets" | grep '^index-.*\.js$')"

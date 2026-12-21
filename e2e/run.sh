@@ -30,6 +30,9 @@
 #  21. Hotels: one card per hotel, list / 3 / 4 columns, filters, property page, checkout summary, phone
 #  22. Search UX: bus one way / round trip, "+ Add return", travel-date calendar, bus round trip end to end, sticky service bar
 #  23. Sign-up chooser (traveller / agent), business verification, Customer journeys admin, tracked links
+#  24. Approved designs: 24 templates on desktop + phone, bottom bar, D10 agent dashboard
+#  25. Money flows: agent Add money (bank transfer request, finance approves / rejects), wallet
+#      debit for a booking, My bookings history, cancel with refund quote, refund credit, statement download
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,7 +49,7 @@ echo "== backend tests"; (cd "$BACKEND_DIR" && CACHE_STORE=array php artisan tes
 echo "== preparing database"
 CACHE_STORE=file SESSION_DRIVER=file "$ROOT/e2e/reset_db.sh"
 
-(cd "$BACKEND_DIR" && RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL" CACHE_STORE=file SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan serve --host=127.0.0.1 --port="${API_URL##*:}" > "$RESULTS_DIR/serve.log" 2>&1) &
+(cd "$BACKEND_DIR" && WALLET_ALLOW_FREE_TOPUP=false RATE_LIMITS_ENABLED=false CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL" CACHE_STORE=file SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" php artisan serve --host=127.0.0.1 --port="${API_URL##*:}" > "$RESULTS_DIR/serve.log" 2>&1) &
 API_PID=$!
 python3 "$ROOT/e2e/spa_server.py" "$ROOT/frontend" "${FE_URL##*:}" & FE_PID=$!
 python3 "$ROOT/e2e/spa_server.py" "$ROOT/storefront" "${SF_URL##*:}" & SF_PID=$!
@@ -86,3 +89,5 @@ echo "== hotels (one card per hotel, list / 3 / 4 columns, filters, property pag
 echo "== search UX (bus one way / round trip, + Add return, calendar, full bus round trip, sticky service bar, desktop + phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/search_ux_e2e.js"
 echo "== ID & business cards + import/export on list pages (6+6 designs, QR check page, Excel/CSV/PDF export, Excel/CSV import with row checks, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_cards_data_transfer_e2e.js"
 echo "== sign-up chooser + customer journeys (traveller/agent sign-up, business verification, journeys admin, announcements, tracked links, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_engagement_e2e.js"
+echo "== approved designs (24 templates on desktop + phone, bottom bar, D10 agent dashboard, filters kept)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/approved_ui_e2e.js"
+echo "== money flows (agent Add money by bank transfer, finance approve / reject, booking debit, history, cancel + refund, statement download)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/money_flows_e2e.js"

@@ -414,6 +414,9 @@
 
   function openExport() {
     var title = pageTitle(), srcs = listsHere(), table = screenTable();
+    // Several lists on one page (e.g. the wallet's own statement and the commission wallet's):
+    // start on the one with the most records, so Download never starts on an empty list.
+    srcs = srcs.slice().sort(function (a, b) { return (b.total || 0) - (a.total || 0); });
     var M = modal('Export · ' + title);
     var state = { scope: srcs.length ? 'all' : 'screen', fmt: 'xlsx', src: srcs[0] || null, rows: null, cols: [], picked: {}, sno: true, totals: true, from: '', to: '', dateCol: '', status: '' };
     var info = el('div'), colsBox = el('div', { class: 'fmt-dt-cols', 'data-testid': 'fmt-dt-cols' }), filt = el('div', { class: 'fmt-dt-row' });

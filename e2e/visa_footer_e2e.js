@@ -1,12 +1,12 @@
-// Popular visas (photo + flag cards, region chips, search, Show all, View visa / Visa details panel, not-an-embassy notice) and the SEO footer Explore columns, desktop + phone.
+// Popular visas (picture + flag cards, no photo credits, region chips, search, Show all, View visa / Visa details panel with the visa terms; no not-an-embassy notice on the cards) and the SEO footer Explore columns, desktop + phone.
 const { chromium } = require('playwright');
 const OUT = process.env.RESULTS_DIR || '.';
-const FE = process.env.FE_URL || 'http://127.0.0.1:8020';
+const FE = process.env.FE_URL || 'http://127.0.0.1:8020', API = process.env.API_URL || 'http://127.0.0.1:8010';
 let fails = 0, passes = 0; const ok = (c, m) => { if (c) passes++; else { fails++; console.log('FAIL', m); } };
 async function page(b, w, h, mobile) {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: !!mobile, hasTouch: !!mobile });
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
-  await p.route('https://api-demo.fyndmytrip.com/**', async r => { const q = r.request(); try { const resp = await r.fetch({ url: q.url().replace('https://api-demo.fyndmytrip.com', 'http://127.0.0.1:8010') }); await r.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await r.abort(); } });
+  await p.route('https://api-demo.fyndmytrip.com/**', async r => { const q = r.request(); try { const resp = await r.fetch({ url: q.url().replace('https://api-demo.fyndmytrip.com', API) }); await r.fulfill({ response: resp, headers: { ...resp.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await r.abort(); } });
   p.errs = errs; return p;
 }
 (async () => {
@@ -22,13 +22,15 @@ async function page(b, w, h, mobile) {
     await p.$$eval('.fsp-vt-media>img', ims => ims.forEach(i => i.loading = 'eager')); await p.waitForTimeout(1500);
     const n = await p.$$eval('.fsp-vt', e => e.length); ok(n === 16, tag + ' 16 tiles shown, got ' + n);
     const imgs = await p.$$eval('.fsp-vt-media>img', e => e.map(i => [i.currentSrc, i.naturalWidth]));
-    ok(imgs.length === n && imgs.every(([s, nw]) => nw > 0 && /-800\.jpg|\.jpg/.test(s)), tag + ' all photos loaded ' + JSON.stringify(imgs.filter(x => x[1] < 800)));
+    // photos that need a credit are never shown: a tile has our own photo or our drawn artwork
+    ok(imgs.length === n && imgs.every(([s, nw]) => nw > 0 && (/\/img\/art\/.+\.svg$/.test(s) || !/visa-photos|wikimedia/i.test(s))), tag + ' every tile has a picture, none needing a credit ' + JSON.stringify(imgs.slice(0, 4)));
     const flags = await p.$$eval('.fsp-vt .fsp-flag', e => e.map(i => i.naturalWidth || (i.complete ? 1 : 0)));
     ok(flags.length >= n && flags.every(x => x > 0), tag + ' flags loaded ' + flags.length);
     const live = await p.$$eval('.fsp-vt', e => e.slice(0, 6).map(t => t.querySelector('h3').textContent + '|' + t.querySelector('.fsp-vt-price').textContent));
     console.log(tag, 'first tiles', live.join(' ; '));
-    ok(await p.$$eval('.fsp-vt-price:not(.is-ask)', e => e.length) === 6, tag + ' 6 live priced countries');
-    const credits = await p.$$eval('.fsp-vt [class*=credit]', e => e.length); ok(credits >= n, tag + ' photo credits ' + credits);
+    // countries without a live product show our service charge instead (is-svc), not a price
+    ok(await p.$$eval('.fsp-vt-price:not(.is-ask):not(.is-svc)', e => e.length) === 6, tag + ' 6 live priced countries');
+    const credits = await p.$$eval('.fsp-vt [class*=credit]', e => e.length); ok(credits === 0 && !/Wikimedia|CC BY|This Photo/.test(await p.$eval('main', m => m.innerText)), tag + ' no photo credits ' + credits);
     const sw = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(sw <= 0, tag + ' no side scroll ' + sw);
     await p.addStyleTag({content:'header,.fsx-svcbar,#fsx-svcbar,[class*=sticky]{position:static!important}'}); await p.waitForTimeout(300);
     const box = await p.$('.fsp-vt-grid'); const par = await box.evaluateHandle(e => e.closest('section') || e.parentElement);
@@ -41,7 +43,7 @@ async function page(b, w, h, mobile) {
     const more = await p.$('.fsp-vt-more'); ok(more, tag + ' show all button');
     if (more) { const t = await more.textContent(); await more.click(); await p.waitForTimeout(800); const n2 = await p.$$eval('.fsp-vt', e => e.length); ok(n2 >= 190, tag + ' show all -> ' + n2 + ' (' + t + ')'); }
     const det = await p.$$eval('button.fsp-vt-btn.is-ghost', e => e.map(a => a.textContent)); ok(det.length > 150 && det.every(t => t === 'Visa details'), tag + ' visa details buttons ' + det.length);
-    ok(await p.$('[data-testid=fsp-visa-disclaimer]'), tag + ' not-an-embassy notice on the visa page');
+    ok(!(await p.$('.fsp-vt-grid [data-testid=fsp-visa-disclaimer]')) && !/not an embassy/i.test(await p.$eval('.fsp-vt-grid', g => g.innerText)), tag + ' no not-an-embassy notice on the cards (owner, 20 Dec)');
     // search
     const sq = await p.$('.fsp-vt-search input'); ok(sq, tag + ' country search box');
     await sq.fill('peru'); await p.waitForTimeout(400);
@@ -51,8 +53,8 @@ async function page(b, w, h, mobile) {
     await sq.fill('peru'); await p.waitForTimeout(300);
     // details panel
     await p.click('.fsp-vt button.fsp-vt-btn.is-ghost'); await p.waitForSelector('[data-testid=fsp-visa-info]'); await p.waitForTimeout(1200);
-    const info = await p.$eval('[data-testid=fsp-visa-info]', d => ({ t: d.querySelectorAll('.fsp-vi-type').length, docs: d.querySelectorAll('.fsp-vi-docs li').length, dd: d.querySelectorAll('.fsp-vi-dd li').length, disc: !!d.querySelector('[data-testid=fsp-visa-disclaimer]'), text: d.innerText }));
-    ok(info.t >= 1 && info.docs >= 3 && info.dd >= 6 && info.disc, tag + ' details panel: types ' + info.t + ', docs ' + info.docs + ', dos/donts ' + info.dd + ', notice ' + info.disc);
+    const info = await p.$eval('[data-testid=fsp-visa-info]', d => ({ t: d.querySelectorAll('.fsp-vi-type').length, docs: d.querySelectorAll('.fsp-vi-docs li').length, dd: d.querySelectorAll('.fsp-vi-dd li').length, disc: !!d.querySelector('[data-testid=fsp-visa-terms]'), credit: !!d.querySelector('[class*=credit]'), text: d.innerText }));
+    ok(info.t >= 1 && info.docs >= 3 && info.dd >= 6 && info.disc && !info.credit, tag + ' details panel: types ' + info.t + ', docs ' + info.docs + ', dos/donts ' + info.dd + ', visa terms ' + info.disc + ', credit ' + info.credit);
     ok(!/akbar|journey ?meister|atlys|₹\s?\d|rs\.?\s?\d/i.test(info.text), tag + ' details show no supplier names or supplier prices');
     ok(!/money[ -]?back|100\s*%|guaranteed|assured/i.test(info.text), tag + ' details make no guaranteed-visa promise');
     await p.screenshot({ path: `${OUT}/visa-details-${tag}.png` }); await p.evaluate(() => document.querySelectorAll('.fsp-vi,.fsp-vi-back,.fsp-vi-body').forEach(d => d.scrollTop = d.scrollHeight)); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/visa-details-end-${tag}.png` });

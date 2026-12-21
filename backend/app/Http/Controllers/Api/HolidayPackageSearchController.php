@@ -39,7 +39,9 @@ class HolidayPackageSearchController extends Controller
             ->when($request->filled('destination_city'), fn ($q) => $q->where('destination_city', $request->string('destination_city')))
             ->when($request->filled('package_type'), fn ($q) => $q->where('package_type', $request->string('package_type')))
             ->when($request->filled('booking_scope'), fn ($q) => $q->where('booking_scope', $request->string('booking_scope')))
-            ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
+            // A package's category reads "Type · themes" ("Honeymoon · Beach,
+            // Family with Kids"), so a type or a theme matches anywhere in it.
+            ->when($request->filled('category'), fn ($q) => $q->where('category', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim((string) $request->string('category'))).'%'))
             ->when($request->filled('q'), fn ($q) => $this->searchText($q, (string) $request->string('q')))
             ->when($request->filled('destination'), fn ($q) => ($d = HolidayDestinations::forText((string) $request->string('destination'))) ? HolidayDestinations::constrain($q, $d) : $q->whereRaw('1 = 0'))
             ->when($request->filled('fixed_departure'), fn ($q) => $q->where('is_fixed_departure', $request->boolean('fixed_departure')))
@@ -67,7 +69,7 @@ class HolidayPackageSearchController extends Controller
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
             ->when(! $request->filled('sort'), fn ($q) => $q->orderByDesc('created_at'))
             ->with(['rates', 'priceTiers'])
-            ->paginate($request->integer('per_page', 12));
+            ->paginate(max(1, min(96, $request->integer('per_page', 12))));
 
         $packages->getCollection()->each(function (HolidayPackage $p) use ($request) {
             $this->presentPrices($request, $p, withTiers: false, listing: true);
@@ -126,17 +128,40 @@ class HolidayPackageSearchController extends Controller
             ->orderBy('destination_country')
             ->pluck('destination_country');
 
-        $categories = (clone $base)
+        $categories = self::packageTypes((clone $base)
             ->whereNotNull('category')
             ->distinct()
-            ->orderBy('category')
-            ->pluck('category');
+            ->pluck('category'));
 
         return response()->json([
             'domestic_cities' => $domesticCities,
             'international_countries' => $internationalCountries,
             'categories' => $categories,
         ]);
+    }
+
+    /**
+     * The "Package types" dropdown: one clean entry per type. Stored
+     * categories carry the type first and themes or places after a dot
+     * ("Honeymoon · Beach, Family with Kids", "Tour · Argentina",
+     * "City Breaks ·"), which listed as ~130 near-duplicate choices.
+     */
+    public static function packageTypes(iterable $raw): array
+    {
+        $types = [];
+        foreach ($raw as $c) {
+            $t = trim(preg_split('/\s*[·|]\s*/u', (string) $c)[0] ?? '');
+            $t = trim($t, " \t,;-");
+            if ($t === '') {
+                continue;
+            }
+            // "City Break" and "City Breaks" are one type.
+            $types[rtrim(mb_strtolower($t), 's')] ??= $t;
+        }
+        $out = array_values($types);
+        natcasesort($out);
+
+        return array_values($out);
     }
 
     /**
@@ -235,6 +260,18 @@ class HolidayPackageSearchController extends Controller
         $lines[] = '';
         $lines[] = "— {$brandName}";
 
+        // Kept in the CRM's holiday enquiries so the desk can follow up.
+        \App\Domains\Holiday\Models\HolidayEnquiry::query()->create([
+            'tenant_id' => $package->tenant_id ?? $tenant?->id,
+            'holiday_package_id' => $package->id,
+            'user_id' => $user?->id,
+            'kind' => \App\Domains\Holiday\Models\HolidayEnquiry::KIND_DETAILS,
+            'package_name' => $package->name,
+            'name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null,
+            'original_nights' => $package->duration_nights,
+            'message' => $data['message'] ?? null,
+        ]);
+
         try {
             Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName) {
                 $message->to($data['email'])
@@ -287,6 +324,12 @@ class HolidayPackageSearchController extends Controller
     /**
      * @param  \Illuminate\Database\Eloquent\Builder<HolidayPackage>  $query
      */
+    /** Whether this visitor may see the package (same rules as the list). */
+    public function isVisibleTo(HolidayPackage $package, $user): bool
+    {
+        return HolidayPackage::query()->whereKey($package->id)->where(fn ($q) => $this->scopeVisibleTo($q, $user))->exists();
+    }
+
     protected function scopeVisibleTo($query, $user)
     {
         // Guest (no logged-in user, no tenant context) browsing the public

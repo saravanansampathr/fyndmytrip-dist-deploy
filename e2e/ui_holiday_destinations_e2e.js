@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 // Holidays page: "Explore by destination" shows the destinations that have
-// packages, each with a sharp photo of the place and its credit (artwork when
-// a destination has no photo yet); clicking a tile searches that destination
+// packages. Photos that need a credit are never shown and no tile carries a
+// credit line: a tile shows its own package's cover photo, else our artwork; clicking a tile searches that destination
 // and the list shows only its packages; typing a destination, city or route
 // stop in the search box finds packages too. Desktop + phone.
 // Needs: fresh DB (HolidaySamplePackageSeeder) + e2e/holiday_destinations_seed.php.
@@ -33,10 +33,10 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok, d: String(d).slic
     check(`${label}: tiles come from the catalogue (India first)`, names.length === 8 && names.slice(0, 3).join() === 'Kashmir,Kerala,Goa' && names.includes('Dubai'), names.join());
     const imgs = await tiles.evaluateAll(async a => Promise.all(a.map(async t => { const i = t.querySelector('img'); i.loading = 'eager'; const im = new Image(); im.src = i.currentSrc || i.src; await im.decode().catch(() => {}); return { place: t.getAttribute('data-place'), photo: t.classList.contains('is-photo'), src: i.currentSrc || i.src, w: im.naturalWidth, shown: i.clientWidth * devicePixelRatio, credit: (t.querySelector('.fsp-tile-credit') || {}).textContent || '', title: t.getAttribute('title') || '' }; })));
     const photos = imgs.filter(i => i.photo);
-    check(`${label}: 7 destinations show their own photo`, photos.length === 7, JSON.stringify(imgs.map(i => [i.place, i.photo])));
+    check(`${label}: no credited destination photo is shown`, !imgs.some(i => /holiday-media\/s0e2e0dst\//.test(i.src)), JSON.stringify(imgs.map(i => [i.place, i.src])));
+    check(`${label}: no tile shows a photo credit`, imgs.every(i => !i.credit && !/Wikimedia|CC BY/.test(i.title)) && await sec.locator('text=/Wikimedia|CC BY/').count() === 0, JSON.stringify(imgs.map(i => [i.title, i.credit])));
     check(`${label}: every photo is a different picture`, new Set(photos.map(p => p.src.replace(/-w800/, ''))).size === photos.length, photos.map(p => p.src).join(' | '));
-    for (const p of photos) check(`${label}: ${p.place} photo is sharp (${p.w}px for ${Math.round(p.shown)} shown)`, p.w >= 800 && p.w >= Math.min(p.shown, 2048) * 0.95, JSON.stringify(p));
-    check(`${label}: photos carry their credit`, photos.every(p => /Wikimedia Commons$/.test(p.title) && p.credit.length > 3), JSON.stringify(photos.map(p => [p.title, p.credit])));
+    for (const p of photos.filter(p => !/\.svg(\?|$)/.test(p.src))) check(`${label}: ${p.place} photo is sharp (${p.w}px for ${Math.round(p.shown)} shown)`, p.w >= 800 && p.w >= Math.min(p.shown, 2048) * 0.95, JSON.stringify(p));
     const dubai = imgs.find(i => i.place === 'Dubai');
     check(`${label}: a destination without a photo shows our artwork`, dubai && !dubai.photo && /\/img\/art\/dubai\.svg/.test(dubai.src), JSON.stringify(dubai));
     const sub = await tiles.first().locator('small').first().innerText();

@@ -126,6 +126,18 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame('0.00', number_format((float) $this->walletFor($customer)->fresh()->balance, 2, '.', ''));
     }
 
+    public function test_wallet_says_whether_instant_topup_is_on(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $this->walletFor($customer);
+
+        config(['security.allow_simulated_payments' => true, 'security.allow_free_wallet_topup' => false]);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/wallet')->assertOk()->assertJsonPath('data.instant_topup', false);
+
+        config(['security.allow_free_wallet_topup' => true]);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/wallet')->assertOk()->assertJsonPath('data.instant_topup', true);
+    }
+
     public function test_a_booking_is_paid_only_once(): void
     {
         [$id, $token] = $this->heldGuestFlight();

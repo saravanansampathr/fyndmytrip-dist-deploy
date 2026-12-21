@@ -5,7 +5,7 @@
 // the same services slides in under the top bar, as in the big OTA apps, so
 // every service stays one tap away.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -19,6 +19,7 @@ import { Recent, describe, loadRecent } from '../../src/recent';
 import { loadInbox, offerTitle, seenIds } from '../../src/inbox';
 import { IconButton } from '../../src/components/Header';
 import { SectionTitle, Skeleton, Trust, airportCity } from '../../src/components/ui';
+import { fmtDate } from '../../src/money';
 import { C, SVC_COLOR, elevate, grad, shade, shadeBottom } from '../../src/theme';
 import { BrandLogo } from '../../src/components/BrandLogo';
 import { ServiceIcon } from '../../src/components/ServiceIcon';
@@ -54,6 +55,9 @@ export default function Home() {
     Promise.all([loadInbox(user), seenIds()]).then(([n, seen]) => setUnread(n.filter((x) => !seen.includes(x.id)).length)).catch(() => {});
   }, [user?.id, services]));
 
+  const lastFlight = recent.find((r) => r.svc === 'flight');
+  const fq: Record<string, any> = { ...defaults(SERVICES.flight), ...(lastFlight?.q || {}) };
+  if (!fq.departure_date || fq.departure_date < new Date().toISOString().slice(0, 10)) fq.departure_date = defaults(SERVICES.flight).departure_date;
   const first = String(user?.name || '').split(' ')[0];
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -74,18 +78,39 @@ export default function Home() {
       <Animated.ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} onScroll={sticky.onScroll} scrollEventThrottle={16} testID="home-scroll">
         {/* Brand colour above the hero, so an overscroll pull shows no gap under the bar. */}
         <View pointerEvents="none" style={st.overscroll} />
-        <View style={[st.hero, grad(C.primary, shade(C.primary, -0.38), 180)]}>
-          <View pointerEvents="none" style={[st.blob, { width: 220, height: 220, right: -70, top: -110 }]} />
-          <View pointerEvents="none" style={[st.blob, { width: 140, height: 140, left: -50, bottom: -30, opacity: 0.6 }]} />
-          <Ionicons pointerEvents="none" name="airplane" size={120} color="rgba(255,255,255,0.08)" style={{ position: 'absolute', right: 8, bottom: 30, transform: [{ rotate: '-18deg' }] }} />
+        {/* Approved design D09: our own travel photo (no credit needed) behind the greeting, search card floating over its edge. */}
+        <ImageBackground source={require('../../assets/home-hero.jpg')} style={st.hero} imageStyle={{ width: '100%', height: '100%', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 }} resizeMode="cover" testID="home-hero">
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, st.heroShade]} />
           <Text style={st.greet} testID="home-greeting">{first ? `${greet}, ${first}` : greet}</Text>
-          <Text style={st.headline}>{partner ? 'Book for your customers' : 'Where would you like to go?'}</Text>
-        </View>
+          <Text style={st.headline}>{partner ? 'Book for your customers' : 'Explore The World'}</Text>
+          <Text style={st.heroSub}>{partner ? 'Your agent fares on every service' : `Book ${order.slice(0, 4).map((k) => SERVICES[k].label).join(', ')} & more`}</Text>
+        </ImageBackground>
 
         <View style={[st.card, elevate(3)]} onLayout={(e) => setGridEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-        {order.length ? (
+        {order[0] === 'flight' ? (<>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 4 }} testID="home-pills">
+            {order.slice(0, 5).map((k, i) => (
+              <Pressable key={k} onPress={() => openSearch(k)} style={[st.pill, i === 0 && st.pillOn]} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} testID={`svc-${k}`}>
+                <ServiceIcon svc={k} size={20} variant="plain" color={i === 0 ? '#fff' : C.primary} />
+                <Text style={[st.pillT, i === 0 && { color: '#fff' }]}>{SERVICES[k].label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Pressable onPress={() => openSearch('flight')} style={st.fields} accessibilityRole="button" accessibilityLabel={`Flights from ${fq.origin} to ${fq.destination} on ${fmtDate(fq.departure_date)}. Change search`} testID="home-search">
+            <View style={st.field}><Ionicons name="airplane-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>From</Text><Text style={st.fieldV} numberOfLines={1}>{airportCity(fq.origin)?.[1] || fq.origin} ({fq.origin})</Text></View></View>
+            <View style={st.swap}><Ionicons name="swap-vertical" size={18} color={C.primary} /></View>
+            <View style={[st.field, st.fieldTop]}><Ionicons name="location-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>To</Text><Text style={st.fieldV} numberOfLines={1}>{airportCity(fq.destination)?.[1] || fq.destination} ({fq.destination})</Text></View></View>
+            <View style={{ flexDirection: 'row' }}>
+              <View style={[st.field, st.fieldTop, { flex: 1 }]}><Ionicons name="calendar-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>Depart</Text><Text style={st.fieldV} numberOfLines={1}>{fmtDate(fq.departure_date)}</Text></View></View>
+              <View style={[st.field, st.fieldTop, st.fieldLeft, { flex: 1 }]}><Ionicons name="person-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>Travellers</Text><Text style={st.fieldV} numberOfLines={1}>{fq.adults || 1} Adult{(+fq.adults || 1) > 1 ? 's' : ''}</Text></View></View>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => startSearch('flight', fq)} style={({ pressed }) => [st.cta, pressed && { opacity: 0.85 }]} accessibilityRole="button" testID="home-search-go">
+            <Ionicons name="search" size={20} color="#fff" /><Text style={st.ctaT}>Search Flights</Text>
+          </Pressable>
+        </>) : order.length ? (
           <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={`Search ${SERVICES[order[0]].label.toLowerCase()}`} onPress={() => openSearch(order[0])} style={({ pressed }) => [st.search, pressed && { backgroundColor: C.hair }]}>
-            <View style={[st.searchIc, grad(C.primary, C.primaryDark)]}><Ionicons name="search" size={18} color="#fff" /></View>
+            <View style={[st.searchIc, { backgroundColor: C.primary }]}><Ionicons name="search" size={18} color="#fff" /></View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{order[0] === 'flight' ? 'Where are you flying?' : `Search ${SERVICES[order[0]].label.toLowerCase()}`}</Text>
               <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 1 }} numberOfLines={1}>{order[0] === 'flight' ? 'Cities, airports, dates and travellers' : 'Pick where, when and who is going'}</Text>
@@ -94,7 +119,7 @@ export default function Home() {
           </Pressable>
         ) : null}
         <View style={st.grid} accessibilityRole="menu">
-          {order.map((k) => (
+          {(order[0] === 'flight' ? order.slice(5) : order).map((k) => (
             <Pressable key={k} testID={`svc-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} onPress={() => openSearch(k)} style={({ pressed }) => [st.tile, pressed && { opacity: 0.7 }]}>
               <ServiceIcon svc={k} size={50} />
               <Text style={st.tileT} numberOfLines={1}>{SERVICES[k].label}</Text>
@@ -187,12 +212,26 @@ export default function Home() {
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primary, paddingHorizontal: 16, paddingBottom: 8, zIndex: 3 },
   overscroll: { position: 'absolute', top: -800, left: 0, right: 0, height: 800, backgroundColor: C.primary },
-  hero: { backgroundColor: C.primary, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 72, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  hero: { backgroundColor: C.navy, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 104, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  heroShade: { backgroundColor: 'rgba(8,14,40,0.5)', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: 14.5, marginTop: 6, fontWeight: '600', maxWidth: '80%' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: C.primaryTint, borderWidth: 1, borderColor: C.line },
+  pillOn: { backgroundColor: C.primary, borderColor: C.primary },
+  pillT: { fontWeight: '700', color: C.ink, fontSize: 13.5 },
+  fields: { borderWidth: 1, borderColor: C.line, borderRadius: 18, marginTop: 8, marginHorizontal: 4, overflow: 'hidden' },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  fieldTop: { borderTopWidth: 1, borderTopColor: C.line },
+  fieldLeft: { borderLeftWidth: 1, borderLeftColor: C.line },
+  fieldL: { fontSize: 12, color: C.muted },
+  fieldV: { fontSize: 15.5, fontWeight: '800', color: C.ink, marginTop: 1 },
+  swap: { position: 'absolute', right: 16, top: 40, zIndex: 2, width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.primary, borderRadius: 16, paddingVertical: 15, marginHorizontal: 4, marginTop: 10, marginBottom: 6 },
+  ctaT: { color: '#fff', fontSize: 17, fontWeight: '800' },
   blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.09)' },
   cur: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   greet: { color: 'rgba(255,255,255,0.88)', fontSize: 14, marginTop: 8, fontWeight: '600' },
   headline: { color: '#fff', fontSize: 27, fontWeight: '800', marginTop: 2, letterSpacing: -0.5, lineHeight: 33 },
-  card: { backgroundColor: '#fff', marginHorizontal: 16, marginTop: -50, borderRadius: 24, padding: 8 },
+  card: { backgroundColor: '#fff', marginHorizontal: 16, marginTop: -70, borderRadius: 24, padding: 10 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, padding: 10, marginBottom: 4, borderWidth: 1, borderColor: C.line },
   searchIc: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 4 },
