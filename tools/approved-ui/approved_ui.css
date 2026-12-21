@@ -609,3 +609,7 @@ html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta-row{display:flex!importan
 
 /* Photo credits stay off the pictures; the footer's "Photo credits" lists them. */
 html.ap .fsp-tile-credit{display:none!important}
+
+/* Portal tables: every column keeps a gap from the next (My bookings read "ProductSource"). */
+html.ap main table th:not(:last-child),html.ap main table td:not(:last-child){padding-right:12px}
+html.ap main table thead th{vertical-align:bottom}

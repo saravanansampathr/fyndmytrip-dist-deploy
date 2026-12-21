@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds frontend/ (the compiled portal) from the original import build
 # plus every patch script, in order. Run from the repo root:
-#   bash tools/build_portal.sh
+#   bash tools/build_portal.sh            (OUT_DIR=/some/dir builds there instead of frontend/)
 # The React source is not in this repo; see tools/frontend-margin-patch.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -98,6 +98,6 @@ python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fynd
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
-rm -rf "$ROOT/frontend"
-cp -a "$TMP/out" "$ROOT/frontend"
-echo "frontend/ rebuilt: $(ls "$ROOT/frontend/assets" | grep '^index-.*\.js$')"
+rm -rf "${OUT_DIR:-$ROOT/frontend}"
+cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"
+echo "frontend/ rebuilt: $(ls "${OUT_DIR:-$ROOT/frontend}/assets" | grep '^index-.*\.js$')"
