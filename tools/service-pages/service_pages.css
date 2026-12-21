@@ -326,3 +326,38 @@ img[data-fsp-art]{object-fit:cover}
 @media (max-width:1023px){.fsp-vt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.fsp-vt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fsp-vt-body{padding:10px}.fsp-vt-h{font-size:14px}.fsp-vt-foot{flex-direction:column;align-items:stretch}.fsp-vt-btn{width:100%}.fsp-vt-meta{font-size:12px}
  .fsp-vt-regions{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px 4px}.fsp-vt-regions .fsp-chip{flex:none}}
+/* Visa: country search and details panel */
+.fsp-vt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 16px}
+.fsp-vt-tools .fsp-vt-regions{margin:0}
+.fsp-vt-search{display:flex;align-items:center;gap:8px;flex:0 1 300px;min-width:220px;height:42px;padding:0 14px;border:1.5px solid var(--fsp-line);border-radius:99px;background:#fff}
+.fsp-vt-search:focus-within{border-color:var(--fsp-ink)}
+.fsp-vt-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:var(--fsp-ink)}
+.fsp-vt-none{padding:24px;text-align:center;color:#475569}
+.fsp-vt-media.is-art img{filter:saturate(1.05)}
+.fsp-vt-btn.is-ghost{cursor:pointer}
+.fsp-vi-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 16px;background:rgba(2,6,23,.6);overflow-y:auto}
+.fsp-vi{position:relative;width:min(760px,100%);border-radius:18px;background:#fff;box-shadow:0 30px 80px rgba(2,6,23,.4);overflow:hidden;outline:0}
+.fsp-vi-media{position:relative;aspect-ratio:16/7;background:#e2e8f0}
+.fsp-vi-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fsp-vi-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,23,0) 40%,rgba(2,6,23,.72))}
+.fsp-vi-over{position:absolute;left:20px;right:20px;bottom:14px;z-index:1;color:#fff}
+.fsp-vi-over h2{display:flex;align-items:center;gap:10px;margin:0;font-size:26px;color:#fff}
+.fsp-vi-over span{font-size:14px;opacity:.92}
+.fsp-vi-x{position:absolute;top:12px;right:12px;z-index:2;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.92);font-size:16px;cursor:pointer}
+.fsp-vi .fsp-tile-credit{top:auto;bottom:8px;right:8px;opacity:.85;z-index:2}
+.fsp-vi-body{padding:18px 22px 22px}
+.fsp-vi-body h3{margin:18px 0 10px;font-size:17px;color:var(--fsp-ink)}
+.fsp-vi-body h4{margin:12px 0 6px;font-size:14px;color:#334155}
+.fsp-vi-types{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.fsp-vi-type{padding:12px 14px;border:1px solid var(--fsp-line);border-radius:12px;background:#f8fafc}
+.fsp-vi-type>strong{display:block;margin:0 0 8px;font-size:14px;color:var(--fsp-ink)}
+.fsp-vi-type dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:13px}
+.fsp-vi-type dt{color:#64748b}.fsp-vi-type dd{margin:0;font-weight:600;color:#0f172a}
+.fsp-vi-docs .fsp-visa-docs li{align-items:flex-start}
+.fsp-vi-docs .fsp-visa-docs li div{display:flex;flex-direction:column;gap:2px}
+.fsp-vi-docs .fsp-visa-docs small{color:#475569;font-size:12.5px;line-height:1.45}
+.fsp-vi-docs em{font-style:normal;font-weight:400;color:#64748b}
+.fsp-vi-dd{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.fsp-vi-cta{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.fsp-vi-load{color:#64748b}
+@media (max-width:640px){.fsp-vi-back{padding:0}.fsp-vi{border-radius:0;min-height:100%}.fsp-vi-media{aspect-ratio:16/9}.fsp-vi-over h2{font-size:21px}.fsp-vi-body{padding:14px 16px 20px}.fsp-vi-dd{grid-template-columns:1fr}.fsp-vt-search{flex:1 1 100%}.fsp-vi-cta{flex-direction:column}.fsp-vi-cta>*{text-align:center}}

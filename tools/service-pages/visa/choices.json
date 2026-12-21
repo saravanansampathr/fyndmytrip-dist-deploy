@@ -184,5 +184,496 @@
  "ZA": {
   "file": "File:Table Mountain DanieVDM.jpg",
   "place": "Table Mountain, Cape Town"
+ },
+ "AG": {
+  "file": "File:Nelson's Dockyard.jpg",
+  "place": "Shirley Heights, Antigua"
+ },
+ "AL": {
+  "file": "File:Berat 57.jpg",
+  "place": "Berat"
+ },
+ "AM": {
+  "file": "File:-2025.05 Татевский монастырь 1.jpg",
+  "place": "Tatev Monastery",
+  "focus": 0.4
+ },
+ "AO": {
+  "file": "File:Kalandula waterfalls of the Lucala-River in Malange, Angola.JPG",
+  "place": "Kalandula Falls"
+ },
+ "AR": {
+  "file": "File:Aerial Foz de Iguaçu 26 Nov 2005.jpg",
+  "place": "Iguazu Falls"
+ },
+ "AW": {
+  "file": "File:Mangrove tree (Conocarpus erectus) at Eagle Beach, Aruba 2019.jpg",
+  "place": "Eagle Beach, Aruba"
+ },
+ "BA": {
+  "file": "File:Mostar Old Town Panorama 2007.jpg",
+  "place": "Stari Most, Mostar"
+ },
+ "BB": {
+  "file": "File:Bridgetown aerial.JPG",
+  "place": "Bridgetown"
+ },
+ "BD": {
+  "file": "File:Save the sundarbans 20.jpg",
+  "place": "Sundarbans"
+ },
+ "BE": {
+  "file": "File:Grand-Place, Brussels - panorama, June 2018.jpg",
+  "place": "Grand-Place, Brussels"
+ },
+ "BF": {
+  "file": "File:Moschee von Bobo-Dioulasso.jpg",
+  "place": "Grand Mosque of Bobo-Dioulasso"
+ },
+ "BG": {
+  "file": "File:Rila Monastery, August 2013.jpg",
+  "place": "Rila Monastery"
+ },
+ "BI": {
+  "file": "File:BujumburaFromCathedral.jpg",
+  "place": "Bujumbura"
+ },
+ "BJ": {
+  "file": "File:Ganvié fishing village on stilts in Benin (10282059623) (2).jpg",
+  "place": "Ganvie lake village"
+ },
+ "BM": {
+  "file": "File:Horseshoebay.Bermuda.JPG",
+  "place": "Horseshoe Bay, Bermuda"
+ },
+ "BN": {
+  "file": "File:Jame'Asr Hassanil Bolkiah Mosque (18404307540).jpg",
+  "place": "Jame' Asr Hassanil Bolkiah Mosque"
+ },
+ "BO": {
+  "file": "File:Laguna Colorada (15764090609).jpg",
+  "place": "Laguna Colorada"
+ },
+ "BR": {
+  "file": "File:Christ the Redeemer - Cristo Redentor.jpg",
+  "place": "Christ the Redeemer, Rio",
+  "focus": 0.25
+ },
+ "BS": {
+  "file": "File:Nassau, Bahamas aerial view (cropped).jpg",
+  "place": "Nassau"
+ },
+ "BT": {
+  "file": "File:Paro Taktsang, Bhutan (edited).jpg",
+  "place": "Paro Taktsang (Tiger's Nest)"
+ },
+ "BZ": {
+  "file": "File:Xunantunich Belize 1 19.jpg",
+  "place": "Xunantunich"
+ },
+ "CD": {
+  "file": "File:An aerial view of the towering volcanic peak of Mt. Nyiragongo.jpg",
+  "place": "Nyiragongo"
+ },
+ "CG": {
+  "file": "File:Les lieux de Brazzaville 03.jpg",
+  "place": "Brazzaville"
+ },
+ "CO": {
+  "file": "File:Museo Naval del Caribe.JPG",
+  "place": "Cartagena old town"
+ },
+ "CR": {
+  "file": "File:Arenal volcano (70785p) (cropped).jpg",
+  "place": "Arenal Volcano"
+ },
+ "CU": {
+  "file": "File:El Capitolio Havana Cuba.jpg",
+  "place": "El Capitolio, Havana"
+ },
+ "CY": {
+  "file": "File:Roca de Afrodita, Chipre, 2021-12-10, DD 65.jpg",
+  "place": "Petra tou Romiou"
+ },
+ "DK": {
+  "file": "File:The Nyhavn Canal 3.jpg",
+  "place": "Nyhavn, Copenhagen"
+ },
+ "DM": {
+  "file": "File:Dominica Hiking Path.JPG",
+  "place": "Trafalgar Falls"
+ },
+ "DZ": {
+  "file": "File:Notre Dame d'Afrique2 cropped.jpg",
+  "place": "Notre-Dame d'Afrique, Algiers"
+ },
+ "EC": {
+  "file": "File:Lobo marino (Zalophus californianus wollebaeki), Punta Pitt, isla de San Cristóbal, islas Galápagos, Ecuador, 2015-07-24, DD 11.JPG",
+  "place": "Galápagos Islands"
+ },
+ "EE": {
+  "file": "File:Old Town of Tallinn, Tallinn, Estonia - panoramio (58).jpg",
+  "place": "Tallinn Old Town"
+ },
+ "ER": {
+  "file": "File:Fiat tagliero, 08.JPG",
+  "place": "Fiat Tagliero, Asmara"
+ },
+ "ET": {
+  "file": "File:Lalibela, san giorgio, esterno 24.jpg",
+  "place": "Lalibela rock churches",
+  "focus": 0.5
+ },
+ "FI": {
+  "file": "File:Suomenlinna aerial.JPG",
+  "place": "Suomenlinna"
+ },
+ "FJ": {
+  "file": "File:Mamanuca.jpg",
+  "place": "Mamanuca Islands"
+ },
+ "FK": {
+  "file": "File:Aerial photo Port Stanley.jpg",
+  "place": "Stanley, Falkland Islands"
+ },
+ "FM": {
+  "file": "File:Nan madol.jpg",
+  "place": "Nan Madol"
+ },
+ "GA": {
+  "file": "File:Libreville frond de mer.jpg",
+  "place": "Libreville"
+ },
+ "GH": {
+  "file": "File:Cape Coast Castle, Cape Coast, Ghana.JPG",
+  "place": "Cape Coast Castle"
+ },
+ "GL": {
+  "file": "File:Ilulissat Icefjord.jpg",
+  "place": "Ilulissat Icefjord"
+ },
+ "GM": {
+  "file": "File:Gambia, Banjul, Arch 22.jpg",
+  "place": "Arch 22, Banjul"
+ },
+ "GN": {
+  "file": "File:Ville de Conaky.jpg",
+  "place": "Conakry"
+ },
+ "GP": {
+  "file": "File:Monts Caraïbes depuis le Fort Louis Delgrès à Basse-Terre.jpg",
+  "place": "Basse-Terre"
+ },
+ "GQ": {
+  "file": "File:Hotel de Federaciones 02.jpg",
+  "place": "Malabo"
+ },
+ "GT": {
+  "file": "File:Tikal 3.jpg",
+  "place": "Tikal"
+ },
+ "GY": {
+  "file": "File:GuyanaKaieteurFalls2004.jpg",
+  "place": "Kaieteur Falls"
+ },
+ "HN": {
+  "file": "File:Copan sculpture.jpg",
+  "place": "Copán ruins"
+ },
+ "HR": {
+  "file": "File:The walls of the fortress and View of the old city. panorama.jpg",
+  "place": "Dubrovnik"
+ },
+ "HT": {
+  "file": "File:Citadelle Laferrière.jpg",
+  "place": "Citadelle Laferrière"
+ },
+ "IL": {
+  "file": "File:2014-06 East Jerusalem 090 (14936890061).jpg",
+  "place": "Old City of Jerusalem"
+ },
+ "IQ": {
+  "file": "File:Ziggarat of Ur 001.jpg",
+  "place": "Ziggurat of Ur"
+ },
+ "IR": {
+  "file": "File:Naqsh-i Jahan Square, Jan. 2018.jpg",
+  "place": "Naqsh-e Jahan Square, Isfahan"
+ },
+ "JM": {
+  "file": "File:Dunns River Falls climb.JPG",
+  "place": "Dunn's River Falls"
+ },
+ "KG": {
+  "file": "File:Ala archa.JPG",
+  "place": "Ala Archa National Park"
+ },
+ "KM": {
+  "file": "File:Moroni-Harbour.jpg",
+  "place": "Moroni"
+ },
+ "KN": {
+  "file": "File:St. Kitts, Karibik - Marina in Basseterre - panoramio.jpg",
+  "place": "Basseterre"
+ },
+ "KP": {
+  "file": "File:The Mansudae Housing Complex and Ryugyong Hotel in the distance (11641467033).jpg",
+  "place": "Pyongyang"
+ },
+ "LI": {
+  "file": "File:Liechtenstein asv2022-10 img22 Vaduz Schloss.jpg",
+  "place": "Vaduz Castle"
+ },
+ "LR": {
+  "file": "File:Liberia, Africa - panoramio (256).jpg",
+  "place": "Monrovia"
+ },
+ "LS": {
+  "file": "File:Maletsunyanefalls.JPG",
+  "place": "Maletsunyane Falls",
+  "focus": 0.4
+ },
+ "LT": {
+  "file": "File:Traku pilis by Augustas Didzgalvis.jpg",
+  "place": "Trakai Island Castle"
+ },
+ "LU": {
+  "file": "File:Luxembourg City Night Wikimedia Commons.jpg",
+  "place": "Luxembourg City"
+ },
+ "LV": {
+  "file": "File:Views from St. Peter's Church Spire, Riga 20180808-2.jpg",
+  "place": "Riga Old Town"
+ },
+ "LY": {
+  "file": "File:Leptis Magna (29) (8288918733).jpg",
+  "place": "Leptis Magna"
+ },
+ "MA": {
+  "file": "File:Chefchaouen-the-blue-city-of-morocco-with-palm-trees-and-the-mountain-view-in-the-backrgound.jpg",
+  "place": "Chefchaouen"
+ },
+ "MC": {
+  "file": "File:Panorama von Monaco-La Turbie.jpg",
+  "place": "Monte Carlo"
+ },
+ "MD": {
+  "file": "File:Stanca deasupra Rautului Butuceni.jpg",
+  "place": "Orheiul Vechi"
+ },
+ "ME": {
+  "file": "File:Kotor aerial 1.jpg",
+  "place": "Bay of Kotor"
+ },
+ "MG": {
+  "file": "File:Adansonia grandidieri Pat Hooper.jpg",
+  "place": "Avenue of the Baobabs"
+ },
+ "MH": {
+  "file": "File:Eneko Islet 02.JPG",
+  "place": "Majuro"
+ },
+ "MK": {
+  "file": "File:03760-Ohrid (16064511578).jpg",
+  "place": "Ohrid"
+ },
+ "ML": {
+  "file": "File:Djenne great mud mosque.jpg",
+  "place": "Great Mosque of Djenné"
+ },
+ "MM": {
+  "file": "File:Bagan, Burma.jpg",
+  "place": "Bagan"
+ },
+ "MN": {
+  "file": "File:Gandantegchinlen Monastery (2024).jpg",
+  "place": "Gandan Monastery"
+ },
+ "MO": {
+  "file": "File:大三巴牌坊.jpg",
+  "place": "Ruins of St. Paul's, Macau"
+ },
+ "MR": {
+  "file": "File:Chinguetti-Vue Goblale Vieille ville.jpg",
+  "place": "Chinguetti"
+ },
+ "MT": {
+  "file": "File:St Sebastian Curtain (cropped).jpg",
+  "place": "Valletta"
+ },
+ "NG": {
+  "file": "File:Zuma Rock.jpg",
+  "place": "Zuma Rock"
+ },
+ "NI": {
+  "file": "File:Nicaragua 2017-03-15 (33978834325).jpg",
+  "place": "Granada, Nicaragua"
+ },
+ "NO": {
+  "file": "File:Geirangerfjord .jpg",
+  "place": "Geirangerfjord"
+ },
+ "NP": {
+  "file": "File:Mt. Everest from Gokyo Ri November 5, 2012.jpg",
+  "place": "Mount Everest"
+ },
+ "NR": {
+  "file": "File:Living on a Blue Planet - Nauru.jpg",
+  "place": "Anibare Bay"
+ },
+ "PE": {
+  "file": "File:Machu Picchu, 2023 (012).jpg",
+  "place": "Machu Picchu"
+ },
+ "PG": {
+  "file": "File:Tufi Town.jpg",
+  "place": "Tufi"
+ },
+ "PK": {
+  "file": "File:Badshahi Mosque front picture.jpg",
+  "place": "Badshahi Mosque, Lahore"
+ },
+ "PL": {
+  "file": "File:Sukiennice and Main Market Square Krakow Poland.JPG",
+  "place": "Kraków Main Square"
+ },
+ "PR": {
+  "file": "File:Castillo San Felipe del Morro aerial, May 2024 - 01.jpg",
+  "place": "Old San Juan"
+ },
+ "PS": {
+  "file": "File:Church of the Nativity (7703592746).jpg",
+  "place": "Church of the Nativity, Bethlehem"
+ },
+ "PW": {
+  "file": "File:Ngerukewid-2016-aerial-view-Luka-Peternel.jpg",
+  "place": "Rock Islands"
+ },
+ "PY": {
+  "file": "File:Palacio de los López Asunción 2.jpg",
+  "place": "Asunción"
+ },
+ "RO": {
+  "file": "File:Castelul Bran2.jpg",
+  "place": "Bran Castle"
+ },
+ "RS": {
+  "file": "File:P037152-661920 - Belgrade fortress stand at the downtown of Belgrade.jpg",
+  "place": "Belgrade Fortress"
+ },
+ "RW": {
+  "file": "File:High Angle View Of Kigali City Street on November 29, 2018. Emmanuel Kwizera.jpg",
+  "place": "Kigali"
+ },
+ "SB": {
+  "file": "File:Honiara View.jpg",
+  "place": "Honiara"
+ },
+ "SC": {
+  "file": "File:La Digue asv2024-10 img22 Union Estate.jpg",
+  "place": "Anse Source d'Argent"
+ },
+ "SE": {
+  "file": "File:Gamla stan September 2014 01.jpg",
+  "place": "Stockholm Gamla stan"
+ },
+ "SI": {
+  "file": "File:Lake Bled from the Mountain.jpg",
+  "place": "Lake Bled"
+ },
+ "SK": {
+  "file": "File:Bratislava - Burg (b).JPG",
+  "place": "Bratislava Castle"
+ },
+ "SL": {
+  "file": "File:Freetown-aerialview.jpg",
+  "place": "Freetown"
+ },
+ "SM": {
+  "file": "File:Guaita Fortress - San Marino - 2024 02 13 - GT 02 (details).jpg",
+  "place": "Guaita Tower",
+  "focus": 0.35
+ },
+ "ST": {
+  "file": "File:Pico Cão Grande.jpg",
+  "place": "Pico Cão Grande"
+ },
+ "SV": {
+  "file": "File:Santa Ana Volcano.USAF.C-130.1.jpg",
+  "place": "Santa Ana Volcano"
+ },
+ "SY": {
+  "file": "File:KRAK DES CHEVALIERS - GAR - 6-00.jpg",
+  "place": "Krak des Chevaliers"
+ },
+ "SZ": {
+  "file": "File:Zabras in Mlilwane Wildlife Sanctuary.jpg",
+  "place": "Mlilwane Wildlife Sanctuary"
+ },
+ "TD": {
+  "file": "File:Ounianga Serir.jpg",
+  "place": "Lakes of Ounianga"
+ },
+ "TG": {
+  "file": "File:C’est Lomé.jpg",
+  "place": "Lomé",
+  "focus": 0.5
+ },
+ "TJ": {
+  "file": "File:Iskander-kul, Tajikistan.JPG",
+  "place": "Iskanderkul"
+ },
+ "TL": {
+  "file": "File:Christ Dili.jpg",
+  "place": "Cristo Rei of Dili",
+  "focus": 0.3
+ },
+ "TM": {
+  "file": "File:Darvasa gas crater panorama.jpg",
+  "place": "Darvaza gas crater"
+ },
+ "TN": {
+  "file": "File:Sidi Chebaan.jpg",
+  "place": "Sidi Bou Said"
+ },
+ "TO": {
+  "file": "File:Royal Palace, Nuku'alofa, Nov 18.jpg",
+  "place": "Nukuʻalofa"
+ },
+ "TZ": {
+  "file": "File:Kilimanjaro from Amboseli.jpg",
+  "place": "Mount Kilimanjaro"
+ },
+ "UA": {
+  "file": "File:80-391-0151 Kyiv St.Sophia's Cathedral RB 18 2 (cropped).jpg",
+  "place": "Saint Sophia Cathedral, Kyiv"
+ },
+ "UG": {
+  "file": "File:Murchison Twin Falls, Uganda (16093084916).jpg",
+  "place": "Murchison Falls"
+ },
+ "UY": {
+  "file": "File:Basilica del Sanctísimo Sacramento.jpg",
+  "place": "Colonia del Sacramento"
+ },
+ "VA": {
+  "file": "File:Basilica di San Pietro in Vaticano September 2015-1a.jpg",
+  "place": "St. Peter's Basilica"
+ },
+ "VC": {
+  "file": "File:Tobagocays2018.jpg",
+  "place": "Tobago Cays"
+ },
+ "VE": {
+  "file": "File:Roraima3 (79).JPG",
+  "place": "Mount Roraima"
+ },
+ "VU": {
+  "file": "File:Mount Yasur eruption 2006, Tanna Island, Vanuatu, VAN 0516.jpg",
+  "place": "Mount Yasur"
+ },
+ "WS": {
+  "file": "File:Lalomanu Beach - Samoa.jpg",
+  "place": "Lalomanu beach, Upolu"
  }
 }

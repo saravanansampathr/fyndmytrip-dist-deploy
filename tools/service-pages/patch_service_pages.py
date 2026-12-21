@@ -37,17 +37,70 @@ def sub_between(s, start, end, new, label):
     return s[:i] + new + s[j + len(end):]
 
 
+def _visa_kind(c):
+    """One label for the tile: the visa most travellers get."""
+    kinds = [t['kind'] for t in c.get('types', []) if t.get('kind')]
+    if kinds:
+        for k in ('e-Visa', 'Visa on arrival', 'Sticker visa'):
+            if k in kinds:
+                return k
+    text = ' '.join(c.get('notes', [])).lower()
+    if re.search(r'without a visa|visa[- ]free|visa exempt|do not need a visa|don.t need a visa', text):
+        return 'Visa-free entry'
+    if 'on arrival' in text:
+        return 'Visa on arrival'
+    return ''
+
+
+def _visa_pt(c):
+    best, label = 1e9, ''
+    for t in c.get('types', []):
+        pt = t.get('processing') or ''
+        m = re.findall(r'\d+', pt)
+        if not m:
+            continue
+        n = int(m[0]) * (7 if 'week' in pt.lower() else 30 if 'month' in pt.lower() else 1) / (24 if re.search(r'hour|hrs', pt, re.I) else 1)
+        if n < best:
+            best, label = n, pt
+    m = re.search(r'(\d+\s*(?:-|to|–)\s*\d+|\d+)\s*(working days?|business days?|days?|hours?|hrs|weeks?|months?)', label, re.I)
+    return f'{m.group(1).replace(" ", "")} {m.group(2).lower()}' if m else ''
+
+
 def visa_places():
-    """Popular visa countries for the Visa page, with photo credits."""
+    """Every visa country for the Visa page: the curated list (places.py) first,
+    then every other country in visa/catalogue.json, with photo credits."""
     sys.path.insert(0, str(HERE / 'visa'))
     from places import PLACES
+    from regions import region
     photos = json.loads((HERE / 'visa' / 'photos.json').read_text(encoding='utf-8'))
-    out = []
-    for cc, name, short, place, region in PLACES:
-        ph = photos.get(cc)
-        out.append({'cc': cc, 'name': name, 'short': short, 'place': place, 'region': region,
-                    'photo': bool(ph), 'credit': ph['credit'] if ph else None})
+    choices = json.loads((HERE / 'visa' / 'choices.json').read_text(encoding='utf-8'))
+    cat = json.loads((HERE / 'visa' / 'catalogue.json').read_text(encoding='utf-8'))
+    out, seen = [], set()
+
+    def row(cc, name, short, place, reg):
+        ph, c = photos.get(cc), cat.get(cc, {})
+        r = {'cc': cc, 'name': name, 'short': short, 'place': place or (choices.get(cc, {}).get('place') if ph else ''),
+             'region': reg, 'photo': bool(ph), 'credit': ph['credit'] if ph else None,
+             'kind': _visa_kind(c), 'pt': _visa_pt(c), 'info': bool(c)}
+        if c.get('name') and c['name'] not in (name, short):
+            r['alias'] = c['name']
+        return r
+    for cc, name, short, place, reg in PLACES:
+        out.append(row(cc, name, short, place, reg))
+        seen.add(cc)
+    for cc in sorted(cat, key=lambda k: cat[k]['name']):
+        if cc not in seen:
+            out.append(row(cc, cat[cc]['name'], cat[cc]['name'], '', region(cc)))
     return out
+
+
+def visa_info(dst):
+    """Per-country details for the Visa page panel: /visa-info/<cc>.json."""
+    cat = json.loads((HERE / 'visa' / 'catalogue.json').read_text(encoding='utf-8'))
+    dst.mkdir(parents=True, exist_ok=True)
+    for cc, c in cat.items():
+        (dst / f'{cc.lower()}.json').write_text(json.dumps({k: c[k] for k in ('name', 'types', 'docs', 'notes')},
+                                                           ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 
 def main():
@@ -138,6 +191,7 @@ def main():
             shutil.copy(f, dst / f.name)
     for f in (HERE / 'art').glob('*.svg'):
         shutil.copy(f, art / f.name)
+    visa_info(ROOT / 'visa-info')
     # City landmark drawings (tools/home-polish/make_landmarks.py) as lm-<city>.
     for f in (HERE.parent / 'home-polish' / 'landmarks').glob('*.svg'):
         shutil.copy(f, art / f'lm-{f.name}')
