@@ -101,7 +101,22 @@ function FmtVisaFeeFields({v,set}){let[def,setDef]=(0,x.useState)(null),cc=Strin
    fmtH(`div`,{className:`fhd-f`},fmtH(`span`,{},`GST on service fee (${pct}%)`),fmtH(`output`,{},gst!=null?inr(gst):`—`)),
    fmtH(`div`,{className:`fhd-f`},fmtH(`span`,{},`Total per traveller`),fmtH(`output`,{"data-testid":`fhd-visa-total`},tot!=null?inr(tot):`—`))))}
 function FmtInsTravellers({dobs,set}){let today=new Date().toISOString().slice(0,10),n=dobs.length,age=d=>{if(!d)return null;let b=new Date(d),t=new Date(),a=t.getFullYear()-b.getFullYear();(t.getMonth()<b.getMonth()||t.getMonth()===b.getMonth()&&t.getDate()<b.getDate())&&a--;return a};
- return fmtH(`div`,{className:`fhd-ins`,"data-testid":`fhd-ins-travellers`},
-  fmtH(`div`,{className:`fhd-ins-n`},fmtH(`span`,{},`${n} traveller${n>1?`s`:``}`),fmtH(`span`,{className:`fhd-step`},fmtH(`button`,{type:`button`,"aria-label":`Remove a traveller`,disabled:n<=1,onClick:()=>set(dobs.slice(0,-1))},`−`),fmtH(`button`,{type:`button`,"aria-label":`Add a traveller`,disabled:n>=20,onClick:()=>set([...dobs,``])},`+`))),
-  dobs.map((d,i)=>{let a=age(d);return fmtH(`label`,{key:i,className:`fhd-ins-dob`},fmtH(`span`,{},`Traveller ${i+1} date of birth`),fmtH(`input`,{type:`date`,max:today,min:`1920-01-01`,required:!0,value:d,"data-testid":`fhd-ins-dob`,onChange:e=>set(dobs.map((x2,k)=>k===i?e.target.value:x2))}),a!=null&&a>=0&&fmtH(`small`,{},`Age ${a}`))}),
-  fmtH(`small`,{className:`fhd-muted`},`Premium is worked out from the destination, trip length and each traveller's age.`))}
+ // A compact tile that opens a small panel: count stepper plus one date of birth per traveller.
+ // The search row keeps its height; a missing date of birth on submit opens the panel.
+ let[open,setOpen]=(0,x.useState)(!1),ref=(0,x.useRef)(null),ages=dobs.map(age),known=ages.filter(a=>a!=null&&a>=0),missing=dobs.filter(d=>!d).length;
+ (0,x.useEffect)(()=>{if(!open)return;let out=e=>{ref.current&&!ref.current.contains(e.target)&&setOpen(!1)},esc=e=>{e.key===`Escape`&&setOpen(!1)};document.addEventListener(`mousedown`,out);document.addEventListener(`touchstart`,out);document.addEventListener(`keydown`,esc);return()=>{document.removeEventListener(`mousedown`,out);document.removeEventListener(`touchstart`,out);document.removeEventListener(`keydown`,esc)}},[open]);
+ let sub=missing?(missing===n?`Add date of birth`+(n>1?`s`:``):`${missing} date${missing>1?`s`:``} of birth to add`):`Age${known.length>1?`s`:``} ${known.join(`, `)}`;
+ return fmtH(`div`,{className:`fhd-ins`+(open?` is-open`:``),"data-testid":`fhd-ins-travellers`,ref},
+  fmtH(`button`,{type:`button`,className:`fhd-ins-trig`,"aria-haspopup":`dialog`,"aria-expanded":open,"data-testid":`fhd-ins-open`,onClick:()=>setOpen(o=>!o)},
+   fmtH(`b`,{},`${n} traveller${n>1?`s`:``}`),fmtH(`small`,{className:missing?`is-due`:``},sub)),
+  fmtH(`div`,{className:`fhd-ins-pop`,role:`dialog`,"aria-label":`Travellers and dates of birth`,hidden:!open},
+   fmtH(`div`,{className:`fhd-ins-n`},fmtH(`span`,{},fmtH(`b`,{},`Travellers`),fmtH(`small`,{},`Up to 20 on one policy`)),
+    fmtH(`span`,{className:`fhd-step`},
+     fmtH(`button`,{type:`button`,"aria-label":`Remove a traveller`,disabled:n<=1,onClick:()=>set(dobs.slice(0,-1))},`−`),
+     fmtH(`output`,{"aria-live":`polite`,"data-testid":`fhd-ins-count`},n),
+     fmtH(`button`,{type:`button`,"aria-label":`Add a traveller`,disabled:n>=20,onClick:()=>set([...dobs,``])},`+`))),
+   fmtH(`div`,{className:`fhd-ins-list`},dobs.map((d,i)=>{let a=ages[i];return fmtH(`div`,{key:i,className:`fhd-ins-dob`},
+    fmtH(`span`,{},`Traveller ${i+1}`,a!=null&&a>=0&&fmtH(`em`,{},` · age ${a}`)),
+    fmtH(`input`,{type:`date`,max:today,min:`1920-01-01`,required:!0,value:d,"data-testid":`fhd-ins-dob`,"data-fpu":`1`,"aria-label":`Traveller ${i+1} date of birth`,onInvalid:()=>setOpen(!0),onChange:e=>set(dobs.map((x2,k)=>k===i?e.target.value:x2))}))})),
+   fmtH(`small`,{className:`fhd-muted`},`Premium is worked out from the destination, trip length and each traveller's age.`),
+   fmtH(`button`,{type:`button`,className:`fhd-ins-done`,onClick:()=>setOpen(!1)},`Done`)))}

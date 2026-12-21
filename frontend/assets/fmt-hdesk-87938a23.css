@@ -93,14 +93,34 @@
 .fhd-vfee{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;display:grid;gap:10px}
 .fhd-vfee p{margin:0;font-size:13px;color:#475569}.fhd-vfee p strong{color:#0f172a;margin-right:4px}
 /* Insurance travellers */
-.fhd-ins{display:grid;gap:8px}
-.fhd-ins-n{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:14px;color:#0f172a}
-.fhd-ins-dob{display:grid;gap:2px;font-size:12px;color:#334155}.fhd-ins-dob small{color:#475569}
-.fhd-ins{min-width:0}
-.fhd-ins-dob{display:flex!important;flex-direction:column;align-items:stretch;gap:3px;position:relative;min-width:0}
-.fhd-ins-dob>span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#64748b}
-.fhd-ins-dob input{min-height:40px}
-.fhd-ins .fpu-date--big b{font-size:15px;font-weight:700}
-.fhd-ins .fpu-date--big small{display:none}
-.fhd-ins .fpu-date{padding:0 10px}
-.fhd-ins-n .fhd-step{flex:none}
+/* Insurance travellers: compact tile + panel, so the search row keeps its height */
+.fhd-ins{position:relative;min-width:0}
+.fhd-ins-trig{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;width:100%;background:none!important;border:0!important;padding:0!important;box-shadow:none!important;text-align:left;cursor:pointer;color:#0f172a;min-height:0!important;white-space:normal!important}
+.fhd-ins-trig b{font-size:18px;font-weight:800;line-height:1.2;color:#1b1464}
+.fhd-ins-trig small{font-size:12px;font-weight:500;color:#64748b}
+.fhd-ins-trig small.is-due{color:#e11d48}
+.fhd-ins-trig::after{content:"";position:absolute;right:0;top:8px;width:8px;height:8px;border-right:2px solid #94a3b8;border-bottom:2px solid #94a3b8;transform:rotate(45deg)}
+.fhd-ins.is-open .fhd-ins-trig::after{transform:rotate(-135deg);top:12px}
+.fhd-ins-pop{position:absolute;z-index:70;top:calc(100% + 14px);right:-12px;width:330px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.18);padding:14px;display:grid;gap:12px;text-align:left}
+.fhd-ins-pop[hidden]{display:none!important}
+.fhd-ins-n{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fhd-ins-n>span:first-child{display:grid;gap:1px}
+.fhd-ins-n b{font-size:15px;font-weight:700;color:#0f172a}
+.fhd-ins-n small{font-size:12px;color:#64748b;font-weight:400}
+.fhd-ins .fhd-step{flex:none;display:inline-flex;align-items:center;gap:0;border:1px solid #cbd5e1;border-radius:999px;overflow:hidden;background:#fff}
+html .fhd-ins .fhd-step button{width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;font-size:20px!important;font-weight:600!important;line-height:1;color:#1b1464!important;display:grid;place-items:center;cursor:pointer}
+html .fhd-ins .fhd-step button:not(:disabled):hover{background:#fff1f2!important;color:#ff234f!important}
+html .fhd-ins .fhd-step button:disabled{color:#cbd5e1!important;cursor:default}
+.fhd-ins .fhd-step output{min-width:30px;text-align:center;font-weight:800;font-size:15px;color:#0f172a}
+.fhd-ins-list{display:grid;gap:10px;max-height:260px;overflow:auto;padding-right:2px}
+.fhd-ins-dob{display:grid;gap:4px}
+.fhd-ins-dob>span{font-size:12px;font-weight:600;color:#334155}
+.fhd-ins-dob em{font-style:normal;font-weight:500;color:#64748b}
+.fhd-ins-dob input{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-height:40px;width:100%;box-sizing:border-box;background:#fff;color:#0f172a}
+.fhd-ins-dob input:invalid:not(:placeholder-shown){border-color:#cbd5e1}
+.fhd-ins .fhd-muted{font-size:12px;color:#64748b;line-height:1.4}
+html .fhd-ins .fhd-ins-done{justify-self:end;min-height:36px!important;padding:0 18px!important;border-radius:999px!important;border:0!important;background:#ff234f!important;color:#fff!important;font-size:14px!important;font-weight:700!important;cursor:pointer}
+@media (max-width:1023px){.fhd-ins-pop{left:-12px;right:-12px;width:auto}}
+html .fhd-ins .fhd-ins-trig{padding-right:24px!important;position:relative}
+html .fhd-ins .fhd-ins-trig::after{right:4px}
+html .fpu-search .fpu-tile:has(.fhd-ins){min-width:250px!important}

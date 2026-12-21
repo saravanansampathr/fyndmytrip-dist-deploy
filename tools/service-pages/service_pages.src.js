@@ -400,8 +400,8 @@ function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name
    fmtH(`h3`,{className:`fsp-pc-name`},p.name),
    stops.length>0&&fmtH(`p`,{className:`fsp-pc-route`},stops.join(` → `)),
    fmtH(FmtHdCardDeps,{p}),
-   inc.length>0&&fmtH(`ul`,{className:`fsp-pc-inc`},inc.map(([,i,t])=>fmtH(`li`,{key:t},fmtH(`span`,{"aria-hidden":`true`},i),t))),
-   (p.inclusions||[]).length>0&&fmtH(`ul`,{className:`fsp-pc-list`},p.inclusions.slice(0,3).map((t,i)=>fmtH(`li`,{key:i},t)))),
+   // The full inclusions list stays on the package page (View details), not on the card.
+   inc.length>0&&fmtH(`ul`,{className:`fsp-pc-inc`},inc.map(([,i,t])=>fmtH(`li`,{key:t},fmtH(`span`,{"aria-hidden":`true`},i),t)))),
   fmtH(`div`,{className:`fsp-pc-price`},fmtH(`small`,{},`Starts from`),fmtH(`strong`,{},price),fmtH(`small`,{},`per person`),
    fmtH(L,{to:`/packages/${p.slug}`,className:`fsp-btn`},`View details`)))}
 

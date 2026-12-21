@@ -41,7 +41,17 @@ function fmtApApply(t){let h=document.documentElement,d=h.dataset;
 function FmtApRoot(){let q=Pf(),w=q.data||null,t=fmtApResolve(w),loc=ft();
  let own=fmtApOwn();(0,x.useEffect)(()=>{document.documentElement.classList.toggle(`ap-own`,own)},[own]);
  (0,x.useEffect)(()=>{fmtApApply(t);try{w&&!fmtApPreviewId()&&localStorage.setItem(`fmt.ap.last`,String(t?t.id:-1))}catch(_){};window.dispatchEvent(new Event(`fmt-ap`))},[t&&t.id,!!w,loc.search]);
+ // Every page opens at its top: a new path scrolls to 0 (not on back/forward, not to a #anchor).
+ (0,x.useEffect)(()=>{if(fmtApPop){fmtApPop=!1;return}if(loc.hash)return;window.scrollTo(0,0)},[loc.pathname]);
  return t?fmtH(FmtApTabBar,{}):null}
+var fmtApPop=!1;
+// Booking steps change on the same page: when a Continue/Proceed/Next/Back step button shows a new
+// step (its headings change), bring the new step's top into view. A validation error keeps the page as it is.
+(function(){try{window.addEventListener(`popstate`,()=>{fmtApPop=!0});
+ let sig=()=>[...document.querySelectorAll(`main h1,main h2,main h3,main [aria-current=step]`)].filter(e=>e.offsetParent).slice(0,6).map(e=>e.textContent.trim()).join(`|`);
+ document.addEventListener(`click`,e=>{let b=e.target.closest&&e.target.closest(`button,a`);if(!b||b.closest(`[role=dialog],.fhd-ins-pop,.fmt-filters`))return;
+  if(!/^(Continue|Proceed|Next|Back)\b/i.test((b.textContent||``).trim()))return;let before=sig(),y=window.scrollY,p=location.pathname;
+  setTimeout(()=>{if(location.pathname!==p)return;let after=sig();after&&after!==before&&window.scrollY>80&&Math.abs(window.scrollY-y)<400&&window.scrollTo({top:0,behavior:`smooth`})},350)},!0)}catch(_){}})();
 
 // ---- small pieces ---------------------------------------------------------------------------
 function fmtApMoney(v){let n=Math.round(+v||0);return`₹`+n.toLocaleString(`en-IN`)}
