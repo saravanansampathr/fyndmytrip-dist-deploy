@@ -8,8 +8,8 @@
  * ?ap=<id> previews a template in this browser only (?ap=0 ends the preview). */
 var FMT_AP_T=__FMT_AP_TEMPLATES__,FMT_AP_BY={},FMT_AP_DEFAULT=103;FMT_AP_T.forEach(t=>FMT_AP_BY[t.id]=t);
 var FMT_AP_PHOTO={tropic:{cc:`MV`,place:`Maldives`},lake:{cc:`ID`,place:`Bali`},sunset:{cc:`GR`,place:`Santorini`},
- flight:{cc:`AE`,place:`Dubai`},hotel:{cc:`MV`,place:`Maldives`},bus:{cc:`CH`,place:`Switzerland`},cab:{cc:`SG`,place:`Singapore`},
- holiday:{cc:`ID`,place:`Bali`},cruise:{cc:`NZ`,place:`Milford Sound`},activity:{cc:`IS`,place:`Iceland`},insurance:{cc:`JP`,place:`Mount Fuji`},visa:{cc:`FR`,place:`Paris`}};
+ flight:{cc:`AU`,place:`Sydney`},hotel:{cc:`MV`,place:`Maldives`},bus:{cc:`CH`,place:`Switzerland`},cab:{cc:`SG`,place:`Singapore`},
+ holiday:{cc:`ID`,place:`Bali`},cruise:{cc:`VN`,place:`Ha Long Bay`},activity:{cc:`IS`,place:`Iceland`},insurance:{cc:`JP`,place:`Mount Fuji`},visa:{cc:`FR`,place:`Paris`}};
 // Each service page opens on its own photo; the home page keeps the template's photo.
 var FMT_AP_PAGE_PHOTO=[[/^\/flights?\b/,`flight`],[/^\/hotels?\b/,`hotel`],[/^\/bus(es)?\b/,`bus`],[/^\/cabs?\b/,`cab`],[/^\/(holidays?|packages?)\b/,`holiday`],
  [/^\/cruises?\b/,`cruise`],[/^\/activit(y|ies)\b/,`activity`],[/^\/insurance\b/,`insurance`],[/^\/visas?\b/,`visa`]];
@@ -210,10 +210,16 @@ function FmtApJoin(){let br=fmtBN(),li=x1=>fmtH(`li`,{key:x1},fmtH(FmtApIc,{n:`c
    fmtH(`div`,{className:`ap-join-cta`},fmtH(Mn,{to:`/register?type=agent`,"data-testid":`home-agent-signup`,className:`ap-btn ap-btn-cta`},`Create partner account`),fmtH(Mn,{to:`/login`,className:`ap-btn ap-btn-ghost`},`Partner log in`))))}
 
 // Photo credits for the header photos (their licences ask for credit), kept in the footer.
-function FmtApPhotoCredits(){let seen={},rows=Object.values(FMT_AP_PHOTO).filter(p=>!seen[p.cc]&&(seen[p.cc]=1)).map(p=>{let v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null;
+// The page's own photo credits (destination and visa tiles) are kept off the pictures and listed
+// here instead, read from the page when the list is opened.
+function fmtApPageCredits(){let out=[],seen={};document.querySelectorAll(`.fsp-tile-credit`).forEach(e=>{let t=(e.textContent||``).trim(),
+  w=e.closest(`[data-place]`),pl=w&&w.getAttribute(`data-place`);if(!t)return;let line=pl?`${pl.trim()} · ${t}`:t;if(seen[line])return;seen[line]=1;out.push(line)});return out}
+function FmtApPhotoCredits(){let[more,setMore]=(0,x.useState)([]);
+ let seen={},rows=Object.values(FMT_AP_PHOTO).filter(p=>!seen[p.cc]&&(seen[p.cc]=1)).map(p=>{let v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null;
   return v&&v.credit?{k:p.cc,t:`${v.place||p.place} · ${fmtVisaCredit(v.credit)}`}:null}).filter(Boolean);
+ let have={};rows.forEach(r=>have[r.t]=1);more.forEach((t,i)=>{have[t]||rows.push({k:`p`+i,t})});
  if(!rows.length)return null;
- return fmtH(`details`,{className:`ap-credits`},fmtH(`summary`,null,`Photo credits`),fmtH(`ul`,null,rows.map(r=>fmtH(`li`,{key:r.k},r.t))))}
+ return fmtH(`details`,{className:`ap-credits`,"data-testid":`ap-photo-credits`,onToggle:e=>{e.currentTarget.open&&setMore(fmtApPageCredits())}},fmtH(`summary`,null,`Photo credits`),fmtH(`ul`,null,rows.map(r=>fmtH(`li`,{key:r.k},r.t))))}
 
 // ---- type-ahead search box: suggestions from what is in the system, after 2 letters ---------
 // The page's own as-you-type filtering stays; this adds a pick list under the box. The list is

@@ -607,6 +607,9 @@ html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta{min-width:200px;justify-c
 html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button{display:flex!important;align-items:center;justify-content:center}
 html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta-row{display:flex!important;width:100%;justify-content:flex-end!important;align-self:stretch!important}
 
+/* Photo credits stay off the pictures; the footer's "Photo credits" lists them. */
+html.ap .fsp-tile-credit{display:none!important}
+
 /* ---- palettes, one rule per template (generated from templates.json) ---- */
 html[data-ap="101"]{--color-brand-teal:#ff234f;--color-brand-teal-dark:#cf1c40;--color-brand-navy:#1e1c66;--ota-primary:#ff234f;--ota-primary-strong:#cf1c40;--ota-ink:#1e1c66;--frx-pink:#ff234f;--frx-pink-d:#cf1c40;--frx-navy:#1e1c66;--ap-accent:#ff234f;--ap-bg:#f6f7fb;--ap-r:14px;--ap-font:'Inter', ui-sans-serif, system-ui, sans-serif}
 html[data-ap="102"]{--color-brand-teal:#ff234f;--color-brand-teal-dark:#cf1c40;--color-brand-navy:#1e1c66;--ota-primary:#ff234f;--ota-primary-strong:#cf1c40;--ota-ink:#1e1c66;--frx-pink:#ff234f;--frx-pink-d:#cf1c40;--frx-navy:#1e1c66;--ap-accent:#ff234f;--ap-bg:#f6f7fb;--ap-r:12px;--ap-font:'Inter', ui-sans-serif, system-ui, sans-serif}

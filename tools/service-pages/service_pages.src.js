@@ -117,8 +117,11 @@ var FMT_SVC_CFG={
    {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. The embassy or immigration office decides every application. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
    {type:`features`,title:`Common reasons visas get refused`,items:[[`🛂`,`Passport issues`,`Less than 6 months' validity, damaged pages or no blank pages.`],[`📸`,`Wrong photo`,`Old photo, wrong size or a coloured background.`],[`🏦`,`Low or unclear funds`,`Bank statements that don't cover the trip, or large unexplained deposits.`],[`✈️`,`Missing bookings`,`No return ticket or hotel booking for the dates of stay.`]]}]}};
 
-function FmtHeroDeco(){let k=fmtSvcKey();if(!k)return null;let c=FMT_SVC_CFG[k];
- return fmtH(x.Fragment,{},fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
+// With the approved look on, each service page opens on its own photo (credits are in the footer);
+// otherwise the drawn artwork stays.
+function FmtHeroDeco(){let ap=typeof useFmtAp===`function`?useFmtAp():null,k=fmtSvcKey();if(!k)return null;let c=FMT_SVC_CFG[k];
+ let ph=ap&&typeof fmtApPhoto===`function`?fmtApPhoto(k):null;
+ return fmtH(x.Fragment,{},ph?fmtH(`img`,{className:`fsp-hero-photo`,src:ph.src,srcSet:ph.srcSet,sizes:`(max-width: 640px) 100vw, 1280px`,alt:``,"aria-hidden":`true`,"data-testid":`fsp-hero-photo`,"data-place":ph.place,fetchpriority:`high`}):fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
   c&&c.usps&&fmtH(`ul`,{className:`fsp-hero-usps`},c.usps.map(u=>fmtH(`li`,{key:u},fmtH(`span`,{"aria-hidden":`true`},`✓`),u))))}
 
 // Fill a list page's search box (holidays, visa) and run it.
