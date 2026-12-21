@@ -120,6 +120,19 @@ class BookingLifecycle
             $notify->sendForBooking('refund_completed', $booking, [
                 'refund_amount' => $booking->currency.' '.number_format((float) ($refund?->requested_amount ?? $booking->total_amount), 2),
             ]);
+        } elseif ($to === Booking::STATUS_CONFIRMED) {
+            // Paid, and the supplier's ticket is still to come (this runs
+            // after the page answered, so a booking ticketed in the same
+            // request is already "ticketed" here and gets only the
+            // "confirmed" message).
+            if ($booking->fresh()?->status === Booking::STATUS_CONFIRMED) {
+                $notify->sendForBooking('booking_received', $booking);
+            }
+        } elseif ($to === Booking::STATUS_REFUND_PROCESSING) {
+            $refund = RefundTransaction::query()->where('booking_id', $booking->id)->latest('id')->first();
+            $notify->sendForBooking('refund_initiated', $booking, [
+                'refund_amount' => $booking->currency.' '.number_format((float) ($refund?->requested_amount ?? $booking->total_amount), 2),
+            ]);
         } elseif ($to === Booking::STATUS_FAILED && self::wasPaid($booking)) {
             // Money was taken but the supplier didn't confirm: tell the
             // customer we're on it, and alert staff (Failed bookings page).

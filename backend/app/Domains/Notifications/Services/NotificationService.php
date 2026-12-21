@@ -6,6 +6,7 @@ use App\Domains\Booking\Models\Booking;
 use App\Domains\Notifications\Models\NotificationGatewayConfig;
 use App\Domains\Notifications\Models\NotificationLog;
 use App\Domains\Notifications\Models\NotificationTemplate;
+use App\Domains\Notifications\Models\WhatsAppOptOut;
 use App\Domains\Settings\Services\SettingsService;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Support\TenantMailBranding;
@@ -37,6 +38,16 @@ class NotificationService
                 'channels' => array_values(array_intersect(['email', 'sms', 'whatsapp'], array_keys($def))),
             ];
         }
+        // WhatsApp-only automations (config/whatsapp_templates.php).
+        foreach (WhatsAppTemplates::all() as $key => $def) {
+            if ($def['category'] === 'AUTHENTICATION') {
+                continue;
+            }
+            $out[$key] ??= ['label' => $def['label'], 'audience' => 'customer', 'channels' => []];
+            if (! in_array('whatsapp', $out[$key]['channels'], true)) {
+                $out[$key]['channels'][] = 'whatsapp';
+            }
+        }
 
         return $out;
     }
@@ -64,6 +75,11 @@ class NotificationService
         }
 
         $default = config("notification_templates.events.{$event}.{$channel}");
+        if ($channel === 'whatsapp' && ($wa = WhatsAppTemplates::for($event)) && $wa['category'] !== 'AUTHENTICATION') {
+            // The text Meta approves, with the {{1}}, {{2}}… written as names.
+            $body = preg_replace_callback('/\{\{(\d+)\}\}/', fn ($m) => '{{'.($wa['params'][$m[1] - 1] ?? $m[1]).'}}', $wa['body']);
+            $default = ['body' => $body];
+        }
 
         return $default ? ['subject' => $default['subject'] ?? null, 'body' => $default['body'], 'provider_template_id' => null, 'source' => 'default'] : null;
     }
@@ -99,6 +115,7 @@ class NotificationService
             'support_email' => $brand['support_email'],
             'support_phone' => $brand['support_phone'] ?? '',
             'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',
+            'manage_path' => 'my-trips',
         ], $extra);
     }
 
@@ -151,6 +168,21 @@ class NotificationService
         $gateway = $this->gatewayFor($channel, $tenant);
         if (! $gateway && $channel !== 'email') {
             return null; // no SMS/WhatsApp provider connected yet
+        }
+        // Someone who replied STOP gets no offers on WhatsApp (and nothing
+        // at all if they asked to stop everything).
+        if ($channel === 'whatsapp' && WhatsAppOptOut::blocks($to, WhatsAppTemplates::isMarketing($event))) {
+            return null;
+        }
+        $vars['__event'] = $event;
+        $vars['__tenant_id'] = $tenant?->id;
+        if ($channel === 'whatsapp') {
+            // Customers know us by the brand, not the legal name; and a
+            // missing support number would leave a blank in the message.
+            $common = WhatsAppEvents::common($tenant);
+            $vars['brand_name'] = $common['brand_name'];
+            $vars['support_email'] = ($vars['support_email'] ?? '') ?: $common['support_email'];
+            $vars['support_phone'] = ($vars['support_phone'] ?? '') ?: $common['support_phone'];
         }
 
         $log = NotificationLog::query()->create([

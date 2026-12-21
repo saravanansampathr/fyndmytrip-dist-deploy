@@ -91,6 +91,12 @@ Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sit
 
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
+// WhatsApp: Meta's webhook (verify + receipts/STOP), a wacrm inbox's
+// forwarded events, and the signed button links in our templates.
+Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1');
+Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'meta'])->middleware('throttle:600,1');
+Route::post('/webhooks/wacrm', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'wacrm'])->middleware('throttle:600,1');
+Route::get('/wa/{code}', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'link'])->where('code', '[A-Za-z0-9_.\-]+')->middleware('throttle:120,1');
 
 Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');
@@ -645,6 +651,9 @@ Route::middleware('tenant')->group(function () {
             ->parameters(['supplier-connections' => 'tenantSupplierConfig']);
         Route::apiResource('payment-gateway-configs', PaymentGatewayConfigController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('notification-gateway-configs', NotificationGatewayConfigController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/admin/whatsapp-templates', [NotificationGatewayConfigController::class, 'whatsappTemplates']);
+        Route::post('/admin/whatsapp-templates/submit', [NotificationGatewayConfigController::class, 'submitWhatsappTemplates'])->middleware('throttle:6,1');
+        Route::post('/admin/whatsapp-templates/sync', [NotificationGatewayConfigController::class, 'syncWhatsappTemplates'])->middleware('throttle:20,1');
         // Own inventory — dedicated model/table/controller per Product
         // Module (see task "Build the super product"), replacing the old
         // single generic 'inventory-items' endpoint.

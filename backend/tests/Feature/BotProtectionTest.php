@@ -138,6 +138,8 @@ class BotProtectionTest extends TestCase
     {
         $exempt = [
             'api/payments/webhooks/{gateway}',   // gateways, signature-checked
+            'api/webhooks/whatsapp',             // Meta, X-Hub-Signature-256 checked
+            'api/webhooks/wacrm',                // wacrm, X-Wacrm-Signature checked
             'api/partner/v1/token',              // partner API keys
             'api/bot-check',                     // where the check is solved
             'api/passport-scans/{uuid}',         // secret per-scan link from a checked upload

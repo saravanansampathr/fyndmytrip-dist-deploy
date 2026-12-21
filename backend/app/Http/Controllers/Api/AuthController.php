@@ -91,6 +91,7 @@ class AuthController extends Controller
         // Customer journeys: the welcome email goes out straight away.
         $engagement = app(\App\Domains\Engagement\Services\EngagementService::class);
         dispatch(fn () => $engagement->welcome($user))->afterResponse();
+        \App\Domains\Notifications\Services\WhatsAppEvents::send('account_welcome', $user->phone, $tenant, ['customer_name' => $user->name, 'account_path' => 'my-trips']);
 
         return response()->json([
             'user' => new UserResource($user),

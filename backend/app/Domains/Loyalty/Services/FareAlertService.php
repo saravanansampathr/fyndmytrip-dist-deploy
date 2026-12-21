@@ -73,6 +73,11 @@ class FareAlertService
             'unsubscribe_url' => rtrim((string) config('app.url'), '/').'/api/fare-alerts/stop/'.$alert->token,
             'brand_name' => $brand['brand_name'], 'support_email' => $brand['support_email'], 'support_phone' => $brand['support_phone'] ?? '',
         ], $tenant);
+        \App\Domains\Notifications\Services\WhatsAppEvents::marketing('fare_drop', $alert->user_id ? \App\Models\User::query()->find($alert->user_id) : null, $tenant, [
+            'trip' => $alert->origin.' → '.$alert->destination, 'travel_date' => $alert->depart_date->format('d M Y'),
+            'amount' => $alert->currency.' '.number_format($price, 0), 'old_amount' => $before !== null ? $alert->currency.' '.number_format($before, 0) : 'not known',
+            'search_path' => '#/?s=flight&from='.$alert->origin.'&to='.$alert->destination.'&date='.$alert->depart_date->toDateString(),
+        ]);
         $alert->forceFill(['notified_at' => now()])->save();
 
         return true;
