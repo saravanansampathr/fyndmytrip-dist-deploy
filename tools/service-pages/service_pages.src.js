@@ -117,11 +117,12 @@ var FMT_SVC_CFG={
    {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. The embassy or immigration office decides every application. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
    {type:`features`,title:`Common reasons visas get refused`,items:[[`🛂`,`Passport issues`,`Less than 6 months' validity, damaged pages or no blank pages.`],[`📸`,`Wrong photo`,`Old photo, wrong size or a coloured background.`],[`🏦`,`Low or unclear funds`,`Bank statements that don't cover the trip, or large unexplained deposits.`],[`✈️`,`Missing bookings`,`No return ticket or hotel booking for the dates of stay.`]]}]}};
 
-// With the approved look on, each service page opens on its own photo (credits are in the footer);
-// otherwise the drawn artwork stays.
+// With the approved look on, each service page shows its own photo (made for FyndMyTrip, no credit)
+// in the artwork slot on the right, faded into the header; phones get a 4:3 crop behind the text.
+// Otherwise the drawn artwork stays.
 function FmtHeroDeco(){let ap=typeof useFmtAp===`function`?useFmtAp():null,k=fmtSvcKey();if(!k)return null;let c=FMT_SVC_CFG[k];
  let ph=ap&&typeof fmtApPhoto===`function`?fmtApPhoto(k):null;
- return fmtH(x.Fragment,{},ph?fmtH(`img`,{className:`fsp-hero-photo`,src:ph.src,srcSet:ph.srcSet,sizes:`(max-width: 640px) 100vw, 1280px`,alt:``,"aria-hidden":`true`,"data-testid":`fsp-hero-photo`,"data-place":ph.place,fetchpriority:`high`}):fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
+ return fmtH(x.Fragment,{},ph?fmtH(`picture`,{className:`fsp-hero-pic`},ph.mob&&fmtH(`source`,{media:`(max-width: 640px)`,srcSet:ph.mob}),fmtH(`img`,{className:`fsp-hero-photo`,src:ph.src,srcSet:ph.srcSet,sizes:`(max-width: 640px) 100vw, 46vw`,alt:``,"aria-hidden":`true`,"data-testid":`fsp-hero-photo`,"data-photo":ph.key||k,"data-place":ph.place,fetchpriority:`high`,style:ph.pos?{objectPosition:ph.pos}:void 0})):fmtH(`img`,{className:`fsp-hero-art`,src:fmtArtUrl({holiday:`bali`,activity:`activity`}[k]||k),alt:``,"aria-hidden":`true`,"data-fsp-art":`1`}),
   c&&c.usps&&fmtH(`ul`,{className:`fsp-hero-usps`},c.usps.map(u=>fmtH(`li`,{key:u},fmtH(`span`,{"aria-hidden":`true`},`✓`),u))))}
 
 // Fill a list page's search box (holidays, visa) and run it.
@@ -138,10 +139,10 @@ function FmtDestTiles({s:s,head:head}){let[d,setD]=(0,x.useState)(null);
  let items=d?d.slice(0,12).map(r=>({title:r.title,sub:`${r.packages} ${r.packages===1?`package`:`packages`}${r.scope===`international`?` · abroad`:``}`,img:r.image_url,credit:r.image_credit,art:null,search:r.title,key:r.key})):s.items;
  return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-dest`},head,fmtH(`div`,{className:`fsp-tiles fsp-dest`},items.map(t=>{
   let src=t.img||fmtArtFor(t.title,t.art||`beach`),props=t.img?{...fmtImgSet(t.img,`(max-width: 640px) 62vw, 300px`)}:{"data-fsp-art":`1`};
-  return fmtH(`button`,{key:t.key||t.title,type:`button`,className:`fsp-tile${t.img?` is-photo`:``}`,"data-place":t.title,"data-testid":`fsp-dest-tile`,title:t.credit||void 0,onClick:()=>fmtFillSearch(t.search)},
+  return fmtH(`button`,{key:t.key||t.title,type:`button`,className:`fsp-tile${t.img?` is-photo`:``}`,"data-place":t.title,"data-testid":`fsp-dest-tile`,onClick:()=>fmtFillSearch(t.search)},
    fmtH(`img`,{src,alt:t.img?t.title:``,loading:`lazy`,...props}),
    fmtH(`span`,{className:`fsp-tile-t`},fmtH(`strong`,{},t.title),fmtH(`small`,{},t.sub)),
-   t.credit&&fmtH(`small`,{className:`fsp-tile-credit`},t.credit.replace(/^Photo: /,``).replace(/, via Wikimedia Commons$/,` · Wikimedia`)))})))}
+   null)})))}
 
 function FmtLandSection({s:s,svc:svc}){
  let head=fmtH(`div`,{className:`fsp-ls-head`},fmtH(`h2`,{className:`fsp-ls-h`},s.title),s.sub&&fmtH(`p`,{className:`fsp-ls-sub`},s.sub));
@@ -212,10 +213,11 @@ function fmtCardSrc(u){return/\/storage\/holiday-media\/.+\.(jpe?g|png|webp)$/i.
 function fmtImgSet(u,sizes){let c=fmtCardSrc(u);return c?{srcSet:`${c} 800w, ${u} 2048w`,sizes:sizes||`(max-width: 640px) 100vw, 400px`,onError:e=>{let t=e.currentTarget;if(t.getAttribute(`srcset`)){t.removeAttribute(`srcset`);t.src=u}}}:{}}
 function fmtThumbSrc(u){return fmtCardSrc(u)||u}
 function fmtPhotoCredit(p,u){let m=(p.media||[]).find(m=>m&&m.url===u&&/^Photo: /.test(m.caption||``));return m?m.caption:null}
-function FmtPkgHero({p:p,Gallery:G}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
- stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url&&m.url!==p.cover_image_url);
+function fmtPkgFreePhotos(p){return [p.cover_image_url,...(p.media||[]).map(m=>m&&m.url)].filter((u,i,a)=>u&&a.indexOf(u)===i&&!fmtPhotoCredit(p,u))}
+function FmtPkgHero({p:p,Gallery:G}){let img=fmtPkgFreePhotos(p)[0]||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
+ stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean),media=(p.media||[]).filter(m=>m&&m.url&&m.url!==img&&!fmtPhotoCredit(p,m.url));
  return fmtH(`div`,{className:`fsp-ph`,"data-testid":`fsp-package-hero`,"data-place":`${p.destination_city||``} ${p.name}`},
-  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name,...fmtImgSet(img,`(max-width: 1100px) 100vw, 1100px`)}),fmtPhotoCredit(p,img)&&fmtH(`small`,{className:`fsp-ph-credit`,"data-testid":`photo-credit`},fmtPhotoCredit(p,img)),
+  fmtH(`div`,{className:`fsp-ph-media`},fmtH(`img`,{src:img,alt:p.name,...fmtImgSet(img,`(max-width: 1100px) 100vw, 1100px`)}),
    fmtH(`div`,{className:`fsp-ph-over`},
     fmtH(`div`,{className:`fsp-ph-badges`},fmtH(`span`,{className:`fsp-badge is-solid`},`${p.duration_nights}N / ${p.duration_days}D`),p.is_fixed_departure&&fmtH(`span`,{className:`fsp-badge is-gold`},`Fixed departure`),p.category&&fmtH(`span`,{className:`fsp-badge`},p.category),p.package_type&&fmtH(`span`,{className:`fsp-badge fsp-cap`},p.package_type)),
     fmtH(`h1`,{className:`fsp-ph-title`},p.name),stops.length>0&&fmtH(`p`,{className:`fsp-ph-route`},stops.map((s,i)=>fmtH(`span`,{key:i},s))))),
@@ -244,7 +246,8 @@ function fmtDocIcon(d){let t=String(d).toLowerCase();for(let[r,i]of FMT_DOC_ICON
 var FMT_VISA_IMG=`/img/visa/`,FMT_FLAG=`/img/flags/`;
 function fmtVisaPlace(cc,name){let c=String(cc||``).toUpperCase(),n=String(name||``).toLowerCase().trim();
  return FMT_VISA_PLACES.find(p=>p.cc===c)||(n?FMT_VISA_PLACES.find(p=>p.name.toLowerCase()===n||p.short.toLowerCase().replace(/ \(.*/,``)===n):null)||null}
-function fmtVisaImg(p,sizes){if(!p||!p.photo)return null;let b=FMT_VISA_IMG+p.cc.toLowerCase();return{src:`${b}-800.jpg`,srcSet:`${b}-800.jpg 800w, ${b}.jpg 1280w`,sizes:sizes||`(max-width: 640px) 92vw, 400px`}}
+// Country photos that ask for a credit are not shown (Dec 21): the tile keeps its flag and drawn artwork.
+function fmtVisaImg(p,sizes){if(!p||!p.photo||p.credit)return null;let b=FMT_VISA_IMG+p.cc.toLowerCase();return{src:`${b}-800.jpg`,srcSet:`${b}-800.jpg 800w, ${b}.jpg 1280w`,sizes:sizes||`(max-width: 640px) 92vw, 400px`}}
 function FmtFlag({cc:cc,big:big}){if(!cc||!/^[A-Za-z]{2}$/.test(cc))return null;
  return fmtH(`img`,{className:`fsp-flag${big?` is-big`:``}`,src:`${FMT_FLAG}${cc.toLowerCase()}.svg`,alt:``,"aria-hidden":`true`,width:big?32:22,height:big?24:16,loading:`lazy`,onError:e=>{e.currentTarget.style.display=`none`},"data-fsp-art":`1`})}
 function fmtVisaCc(c){try{return new Intl.DisplayNames([`en`],{type:`region`}).of(c)}catch(_){return c}}
@@ -289,8 +292,8 @@ function FmtVisaTile({r:r}){let fees=useFmtVisaFees(),svc=fmtVisaServiceFee(fees
  return fmtH(`article`,{className:`fsp-vt${L?` is-live`:``}`,"data-testid":`fsp-visa-tile`,"data-place":r.name,"data-cc":r.cc},
   fmtH(`div`,{className:`fsp-vt-media`},img?fmtH(`img`,{...img,alt:r.place?`${r.place}, ${r.name}`:r.name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:fmtArtFor(r.name,`visa`),alt:``,loading:`lazy`,"data-fsp-art":`1`}),
    fmtH(`span`,{className:`fsp-vt-flag`},fmtH(FmtFlag,{cc:r.cc,big:!0})),
-   r.place&&fmtH(`span`,{className:`fsp-vt-place`},`📍 `,r.place),
-   r.credit&&fmtH(`small`,{className:`fsp-tile-credit`,title:r.credit},fmtVisaCredit(r.credit))),
+   img&&r.place&&fmtH(`span`,{className:`fsp-vt-place`},`📍 `,r.place),
+   null),
   fmtH(`div`,{className:`fsp-vt-body`},
    fmtH(`h3`,{className:`fsp-vt-h`},fmtH(FmtFlag,{cc:r.cc}),`${label} visa`),
    L?fmtH(`p`,{className:`fsp-vt-meta`},L.types.slice(0,2).join(` · `)||`Tourist visa`,L.wd<1/0?fmtH(`span`,{},` · ${L.wd} working day${L.wd>1?`s`:``}`):null)
@@ -305,7 +308,7 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
   steps=[[`Apply and upload documents`,`Today`],[`Documents checked by our visa desk`,wd?fspDayLabel(fmtAddWorkDays(1)):`Within 1 working day`],[`Filed with the embassy or e-visa portal`,wd?fspDayLabel(fmtAddWorkDays(Math.min(2,wd))):`After the check`],[`Decision expected`,eta?`By ${fspDayLabel(eta)} (estimate)`:`As per the embassy`]];
  return fmtH(`article`,{className:`fsp-visa${open?` is-open`:``}`,"data-testid":`fsp-visa-card`,"data-place":p.destination_country_name},
   fmtH(`div`,{className:`fsp-visa-media`},vimg?fmtH(`img`,{...vimg,alt:vp.place?`${vp.place}, ${p.destination_country_name}`:p.destination_country_name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:art,alt:p.destination_country_name,loading:`lazy`}),
-   vp&&vp.credit&&fmtH(`small`,{className:`fsp-tile-credit`,title:vp.credit},fmtVisaCredit(vp.credit)),
+
    fmtH(`div`,{className:`fsp-visa-over`},fmtH(`h3`,{},fmtH(FmtFlag,{cc:p.destination_country,big:!0}),p.destination_country_name),fmtH(`span`,{},p.visa_type,vp&&vp.place?` · ${vp.place}`:``))),
   fmtH(`div`,{className:`fsp-visa-body`},
    eta&&fmtH(`p`,{className:`fsp-visa-eta`},fmtH(`span`,{"aria-hidden":`true`},`🗓️`),fmtH(`span`,{},`Estimated by `,fmtH(`strong`,{},fspDayLabel(eta)),` if you apply today`)),

@@ -44,7 +44,7 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
     for (const [path, svc] of SERVICES) {
       await go(page, path);
       check(`${svc}: landing sections`, await page.locator(`[data-testid=fsp-landing][data-svc=${svc}] section`).count() >= 2);
-      check(`${svc}: service hero with artwork`, await page.locator(`.fsp-hero--${svc} .fsp-hero-art`).count() === 1);
+      check(`${svc}: service hero with artwork or its photo`, await page.locator(`.fsp-hero--${svc} :is(.fsp-hero-art,.fsp-hero-photo)`).count() === 1);
       check(`${svc}: one menu (tabs shown, header row hidden)`, (await tabsShown(page)) === 1 && !(await headerMenuShown(page)));
     }
     await go(page, '/');

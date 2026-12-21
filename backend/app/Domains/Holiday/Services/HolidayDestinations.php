@@ -113,6 +113,13 @@ class HolidayDestinations
                 continue;
             }
             $photo = $photos[$key] ?? null;
+            // A photo that asks for a credit (it has a caption naming the photographer) is not shown
+            // on the site any more; the tile uses the cover photo of one of its own packages instead.
+            if ($photo && ! empty($photo['caption'])) {
+                $cover = (clone $q)->whereNotNull('cover_image_url')->where('cover_image_url', '!=', '')
+                    ->orderBy('id')->value('cover_image_url');
+                $photo = $cover ? ['url' => $cover, 'card_url' => null, 'caption' => null] : null;
+            }
             $out[] = [
                 'key' => $key,
                 'title' => $d['title'],

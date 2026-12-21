@@ -617,3 +617,16 @@ html.ap main table thead th{vertical-align:bottom}
 .ap-nav-ico{flex:none;width:18px;height:18px;opacity:.9}
 /* A grid with a single card (e.g. "Needs attention" when there is nothing beside it) uses the full row. */
 html.ap main .grid>:only-child{grid-column:1/-1}
+/* Service pages: clear space between the highlight pills and the service tabs that sit on the card's edge. */
+@media (min-width:1024px){html.ap[data-ap-search=pills] .fsp-hero-usps{margin-bottom:26px}}
+@media (max-width:1023px){html.ap .fsp-hero-usps{margin-bottom:12px}}
+
+/* Our own header photos (home and services): right-hand slot faded into the brand colour on desktop,
+   4:3 crop behind the text with a dark wash on phones. */
+html.ap .ap-hero-pic{display:contents}
+@media (min-width:641px){
+ html.ap .ap-hero--slot .ap-hero-band{background:linear-gradient(120deg,var(--ap-ink) 0%,color-mix(in srgb,var(--ap-ink) 78%,#3b39b5) 55%,color-mix(in srgb,var(--ap-ink) 60%,#5a4fd6) 100%)}
+ html.ap .ap-hero--slot .ap-hero-band::before{display:none}
+ html.ap .ap-hero--slot .ap-hero-img{left:auto;right:0;width:48%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%);mask-image:linear-gradient(90deg,transparent 0,#000 34%)}
+}
+@media (max-width:640px){html.ap .ap-hero--slot .ap-hero-img{object-position:center!important}html.ap .ap-hero--slot .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,18,48,.55) 0%,rgba(10,18,48,.85) 100%)}}

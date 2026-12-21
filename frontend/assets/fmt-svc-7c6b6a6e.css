@@ -342,6 +342,6 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-vt-price .fsp-vt-plus{font-weight:500}
 
 /* Approved look: a real photo behind each service page's heading, darkened on the left for the text. */
-.fsp-hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;z-index:-2}
-html.ap .fsp-hero:has(.fsp-hero-photo)::before{opacity:1;background:linear-gradient(90deg,rgba(12,16,52,.9) 0%,rgba(12,16,52,.66) 40%,rgba(12,16,52,.08) 100%)}
-@media (max-width:640px){html.ap .fsp-hero:has(.fsp-hero-photo)::before{background:linear-gradient(180deg,rgba(12,16,52,.55) 0%,rgba(12,16,52,.88) 100%)}}
+.fsp-hero-pic{display:contents}
+.fsp-hero-photo{position:absolute;top:0;right:0;bottom:0;left:auto;width:46%;height:100%;object-fit:cover;object-position:50% 30%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%);mask-image:linear-gradient(90deg,transparent 0,#000 34%)}
+@media (max-width:640px){.fsp-hero-photo{left:0;width:100%;z-index:-2;object-position:center!important;-webkit-mask-image:none;mask-image:none}html.ap .fsp-hero:has(.fsp-hero-photo)::before{opacity:1;background:linear-gradient(180deg,rgba(12,16,52,.5) 0%,rgba(12,16,52,.86) 100%)}}

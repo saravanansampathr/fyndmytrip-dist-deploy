@@ -5,7 +5,7 @@ var FHX_AM_ICON={wifi:`📶`,ac:`❄️`,pool:`🏊`,parking:`🅿️`,restauran
 var FHX_FILTER_AM=[`wifi`,`pool`,`parking`,`restaurant`,`bar`,`spa`,`gym`,`room_service`,`airport_transfer`,`beach_access`,`kids_club`,`business_centre`,`wheelchair`,`ev_charging`];
 var FHX_GROUP_ORDER=[`Popular`,`Food & drink`,`Wellness`,`Services`,`Transport`,`Business`,`Family`,`Outdoors`,`Safety`,`Accessibility`,`Other`];
 var FHX_CAT_LABEL={exterior:`Outside`,lobby:`Lobby`,pool:`Pool`,"room-standard":`Room`,"room-deluxe":`Room`,"room-suite":`Suite`,restaurant:`Dining`,bathroom:`Bathroom`,gym:`Fitness`,spa:`Spa`,garden:`Garden`,property:`Property`};
-function fhxImg(im,card){if(!im)return `/img/art/hx-exterior.svg`;if(im.url)return card&&im.card_url||im.url;return `/img/art/hx-${FHX_CAT_LABEL[im.category]?im.category:`property`}.svg`}
+function fhxImg(im,card){if(!im)return `/img/art/hx-exterior.svg`;if(im.url&&!im.credit)return card&&im.card_url||im.url;return `/img/art/hx-${FHX_CAT_LABEL[im.category]?im.category:`property`}.svg`}
 function fhxTint(im,key){if(im&&im.url)return void 0;let h=[...String(key||``)].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7);return{filter:`hue-rotate(${(h%7)*45-135}deg) saturate(${.85+(h%3)*.15})`}}
 function fhxMoney(v){return Math.round(Number(v)||0).toLocaleString(`en-IN`)}
 function fhxMeal(m){m=String(m||``).toLowerCase();return /dinner|lunch|all meals|half board|full board/.test(m)?`bd`:/breakfast/.test(m)?`bb`:`ro`}
@@ -220,7 +220,7 @@ function FmtHxLightbox({imgs,i,set,name,tk}){let im=imgs[i],nx=d=>set((i+d+imgs.
   fmtH(`button`,{type:`button`,className:`fhx-lb-x`,onClick:()=>set(-1),"aria-label":`Close`},`✕`),
   fmtH(`button`,{type:`button`,className:`fhx-lb-nav is-prev`,onClick:()=>nx(-1),"aria-label":`Previous photo`},`‹`),
   fmtH(`figure`,{},fmtH(`img`,{style:fhxTint(im,tk),src:fhxImg(im),alt:`${name} – ${im.caption||FHX_CAT_LABEL[im.category]||`photo`}`}),
-   fmtH(`figcaption`,{},`${i+1} / ${imgs.length} · ${im.caption||FHX_CAT_LABEL[im.category]||``}`,im.credit&&fmtH(`small`,{},`Photo: ${im.credit}`))),
+   fmtH(`figcaption`,{},`${i+1} / ${imgs.length} · ${im.caption||FHX_CAT_LABEL[im.category]||``}`)),
   fmtH(`button`,{type:`button`,className:`fhx-lb-nav is-next`,onClick:()=>nx(1),"aria-label":`Next photo`},`›`),
   fmtH(`div`,{className:`fhx-lb-strip`},imgs.map((m,k)=>fmtH(`button`,{key:k,type:`button`,className:k===i?`is-on`:``,onClick:()=>set(k),"aria-label":`Photo ${k+1}`},fmtH(`img`,{src:fhxImg(m,!0),alt:``,style:fhxTint(m,tk)})))))}
 

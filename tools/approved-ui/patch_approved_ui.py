@@ -21,6 +21,7 @@ Every anchor is asserted, so a changed bundle fails loudly.
 """
 import hashlib
 import json
+import shutil
 import re
 import sys
 from pathlib import Path
@@ -102,6 +103,14 @@ def main():
 
     templates = json.loads((HERE / 'templates.json').read_text(encoding='utf-8'))
     src = (HERE / 'approved_ui.src.js').read_text(encoding='utf-8').strip()
+    # Search-card photos made for FyndMyTrip (tools/approved-ui/svc-photos, see prepare_svc_photos.py).
+    svc_dir = HERE / 'svc-photos'
+    svc_keys = sorted(p.stem for p in svc_dir.glob('*.jpg') if '-' not in p.stem) if svc_dir.is_dir() else []
+    if svc_keys:
+        (ROOT / 'img' / 'svc').mkdir(parents=True, exist_ok=True)
+        for p in svc_dir.glob('*.jpg'):
+            shutil.copyfile(p, ROOT / 'img' / 'svc' / p.name)
+    src = src.replace('__FMT_AP_SVC_PHOTOS__', json.dumps(svc_keys))
     keys = ('id', 'name', 'audience', 'ref', 'home', 'search', 'results', 'header', 'footer', 'b2b', 'img', 'font', 'blend')
     src = src.replace('__FMT_AP_TEMPLATES__', json.dumps([{k: t[k] for k in keys if k in t} for t in templates],
         separators=(',', ':')))

@@ -78,13 +78,12 @@ export default function Home() {
       <Animated.ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} onScroll={sticky.onScroll} scrollEventThrottle={16} testID="home-scroll">
         {/* Brand colour above the hero, so an overscroll pull shows no gap under the bar. */}
         <View pointerEvents="none" style={st.overscroll} />
-        {/* Approved design D09: holiday photo behind the greeting, search card floating over its edge. */}
-        <ImageBackground source={require('../../assets/home-hero.jpg')} style={st.hero} imageStyle={{ borderBottomLeftRadius: 32, borderBottomRightRadius: 32 }} resizeMode="cover" testID="home-hero">
+        {/* Approved design D09: our own travel photo (no credit needed) behind the greeting, search card floating over its edge. */}
+        <ImageBackground source={require('../../assets/home-hero.jpg')} style={st.hero} imageStyle={{ width: '100%', height: '100%', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 }} resizeMode="cover" testID="home-hero">
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, st.heroShade]} />
           <Text style={st.greet} testID="home-greeting">{first ? `${greet}, ${first}` : greet}</Text>
           <Text style={st.headline}>{partner ? 'Book for your customers' : 'Explore The World'}</Text>
           <Text style={st.heroSub}>{partner ? 'Your agent fares on every service' : `Book ${order.slice(0, 4).map((k) => SERVICES[k].label).join(', ')} & more`}</Text>
-          <Text style={st.credit} accessibilityElementsHidden importantForAccessibility="no">Maldives · Dr. Ondřej Havelka, CC BY-SA 4.0</Text>
         </ImageBackground>
 
         <View style={[st.card, elevate(3)]} onLayout={(e) => setGridEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
@@ -214,9 +213,8 @@ const st = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primary, paddingHorizontal: 16, paddingBottom: 8, zIndex: 3 },
   overscroll: { position: 'absolute', top: -800, left: 0, right: 0, height: 800, backgroundColor: C.primary },
   hero: { backgroundColor: C.navy, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 104, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
-  heroShade: { backgroundColor: 'rgba(8,14,40,0.42)', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  heroShade: { backgroundColor: 'rgba(8,14,40,0.5)', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: 14.5, marginTop: 6, fontWeight: '600', maxWidth: '80%' },
-  credit: { position: 'absolute', right: 14, top: 6, color: 'rgba(255,255,255,0.7)', fontSize: 9 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: C.primaryTint, borderWidth: 1, borderColor: C.line },
   pillOn: { backgroundColor: C.primary, borderColor: C.primary },
   pillT: { fontWeight: '700', color: C.ink, fontSize: 13.5 },

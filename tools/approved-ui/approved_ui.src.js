@@ -45,7 +45,18 @@ function FmtApRoot(){let q=Pf(),w=q.data||null,t=fmtApResolve(w),loc=ft();
 
 // ---- small pieces ---------------------------------------------------------------------------
 function fmtApMoney(v){let n=Math.round(+v||0);return`₹`+n.toLocaleString(`en-IN`)}
-function fmtApPhoto(key){let p=FMT_AP_PHOTO[key]||FMT_AP_PHOTO.tropic,v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null,b=`/img/visa/`+p.cc.toLowerCase();
+// Photos made for FyndMyTrip's own pages (no credit needed); a page without one keeps its landmark photo.
+var FMT_AP_SVC=__FMT_AP_SVC_PHOTOS__;
+// No photo that asks for a credit is shown anywhere (Dec 21): a page without its own photo gets the
+// plain brand band (service pages: the drawn artwork). Offer banners and the partner header reuse
+// the home / holiday photos once they exist.
+// Where each photo's subject sits, so the header crop keeps it in view (from the photo pack).
+var FMT_AP_SVC_POS={home:`50% 10%`,flight:`50% 28%`,hotel:`50% 30%`,bus:`50% 24%`,cab:`50% 36%`,holiday:`50% 31%`,cruise:`50% 15%`,activity:`50% 20%`,insurance:`50% 10%`,visa:`50% 6%`};
+var FMT_AP_ALIAS={sunset:`home`,lake:`holiday`,tropic:`hotel`};
+function fmtApPhoto(key){let k=FMT_AP_SVC.includes(key)?key:FMT_AP_SVC.includes(FMT_AP_ALIAS[key])?FMT_AP_ALIAS[key]:null;
+ if(k){let b=`/img/svc/`+k;return{src:`${b}-1280.jpg`,srcSet:`${b}-800.jpg 800w, ${b}-1280.jpg 1280w, ${b}.jpg 2400w`,mob:`${b}-m.jpg`,pos:FMT_AP_SVC_POS[k]||`50% 30%`,key:k,place:``,credit:``}}
+ return null}
+function fmtApLandmarkPhoto(key){let p=FMT_AP_PHOTO[key]||FMT_AP_PHOTO.tropic,v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null,b=`/img/visa/`+p.cc.toLowerCase();
  return{src:`${b}-800.jpg`,srcSet:`${b}-800.jpg 800w, ${b}.jpg 1280w`,place:v&&v.place||p.place,credit:v&&v.credit?fmtVisaCredit(v.credit):``}}
 function fmtApServices(){return($f||[]).filter(s=>s&&s.module)}
 function fmtApSvcWords(){let l=fmtApServices().map(s=>s.label);return l.length>2?l.slice(0,-1).join(`, `)+` and more`:l.join(` and `)}
@@ -57,7 +68,7 @@ var FMT_AP_MOD_IC={flight:`plane`,hotel:`home`,bus:`ticket`,cab:`map`,holiday:`h
 // approved hero is its own component: switching between the two never changes a component's hooks.
 function FmtApHero(P){let t=useFmtAp();return t?(0,U.jsx)(FmtApHeroIn,{...P,t}):(0,U.jsx)(P.Base,P)}
 function FmtApHeroIn(P){let t=P.t,Base=P.Base;
- let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(fmtApPagePhoto()||t.img),home=location.pathname===`/`||location.pathname===`/theme-preview`;
+ let br=fmtBrandInfo().name,land=fmtLandNow(),ph=fmtApPhoto(fmtApPagePhoto()||((location.pathname===`/`||location.pathname===`/theme-preview`)&&FMT_AP_SVC.includes(`home`)?`home`:t.img)),home=location.pathname===`/`||location.pathname===`/theme-preview`;
  let H={
   d01:[null,`Book Flights, Hotels and More`,`Best travel options · Great prices · Easy booking on ${br}`],
   d04:[null,fmtH(x.Fragment,null,`Plan · Book · Travel with `,fmtH(`span`,{className:`ap-brandword`},br)),`${fmtApSvcWords()}`],
@@ -66,9 +77,13 @@ function FmtApHeroIn(P){let t=P.t,Base=P.Base;
  let eyebrow=H[0],title=H[1],sub=H[2];
  if(land){eyebrow=null;title=land.h1;sub=land.lead}else if(!home){title=P.title;sub=P.subtitle}
  let inBand=t.home===`d01`||t.home===`d04`,search=fmtH(`div`,{className:`ap-search`},P.children,(t.home===`d04`||t.blend===`d04`)&&fmtH(FmtApTrending,{}));
- let photo=fmtH(`img`,{className:`ap-hero-img`,src:ph.src,srcSet:ph.srcSet,sizes:t.home===`d01`?`(max-width: 1024px) 100vw, 40vw`:`100vw`,alt:``,"aria-hidden":`true`,loading:`eager`,fetchpriority:`high`});
+ let slot=!!(ph&&ph.key)&&(t.home===`d11`||t.home===`d02`);
+ // Our own photos sit in a right-hand slot faded into the brand colour (as in the owner's mockups), so the
+ // heading stays clear; phones get the 4:3 crop behind the text.
+ let img=ph&&fmtH(`img`,{className:`ap-hero-img`,src:ph.src,srcSet:ph.srcSet,sizes:t.home===`d01`?`(max-width: 1024px) 100vw, 40vw`:slot?`(max-width: 640px) 100vw, 48vw`:`100vw`,alt:``,"aria-hidden":`true`,loading:`eager`,fetchpriority:`high`,"data-photo":ph.key||void 0,style:ph.pos?{objectPosition:ph.pos}:void 0});
+ let photo=ph&&ph.mob?fmtH(`picture`,{className:`ap-hero-pic`},fmtH(`source`,{media:`(max-width: 640px)`,srcSet:ph.mob}),img):img;
  let credit=null;
- return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}${t.blend?` ap-hero--blend-${t.blend}`:``}`,"data-testid":`ap-hero`},
+ return fmtH(`div`,{className:`ap-hero ap-hero--${t.home}${t.blend?` ap-hero--blend-${t.blend}`:``}${slot?` ap-hero--slot`:``}`,"data-testid":`ap-hero`},
   fmtH(`div`,{className:`ap-hero-band`},
    t.home!==`d01`&&photo,
    fmtH(`div`,{className:`ap-hero-copy`},eyebrow&&fmtH(`p`,{className:`ap-eyebrow`},eyebrow),fmtH(`h1`,null,title),sub&&fmtH(`p`,{className:`ap-sub`},sub),inBand&&search),
@@ -98,7 +113,7 @@ function FmtApOffers({coupons:coupons,t:t}){let[copied,setCopied]=(0,x.useState)
   fmtH(`div`,{className:`ap-sec-head`},fmtH(`h2`,{id:`ap-offers-h`},banner?`Exclusive Deals & Offers`:fmtH(x.Fragment,null,`Offers for `,fmtH(`span`,null,`Your Next Trip`))),fmtH(Mn,{to:`/offers`,className:`ap-more`},`View All Offers`,fmtH(FmtApIc,{n:`arrow`,s:16}))),
   fmtH(`div`,{className:`ap-offer-row`},list.map((c,i)=>{let o=fmtApOfferLine(c),ph=banner?fmtApPhoto([`sunset`,`lake`,`tropic`][i%3]):null;
    return fmtH(`button`,{key:c.code,type:`button`,className:`ap-offer`,onClick:()=>copy(c.code),title:`Copy code ${c.code}`},
-    ph&&fmtH(`img`,{className:`ap-offer-img`,src:ph.src,alt:``,"aria-hidden":`true`,loading:`lazy`}),
+    ph&&fmtH(`img`,{className:`ap-offer-img`,src:ph.src,alt:``,"aria-hidden":`true`,loading:`lazy`,style:ph.pos?{objectPosition:ph.pos}:void 0}),
     !banner&&fmtH(`span`,{className:`ap-offer-ic`},fmtH(FmtApIc,{n:FMT_AP_MOD_IC[o.mod]||`percent`,s:26})),
     fmtH(`span`,{className:`ap-offer-t`},fmtH(`b`,null,o.big),fmtH(`small`,null,o.on),o.min&&fmtH(`small`,{className:`ap-offer-min`},o.min),fmtH(`span`,{className:`ap-code`},`Use code: `,fmtH(`code`,null,copied===c.code?`Copied ✓`:c.code))))})))}
 
@@ -164,7 +179,7 @@ function FmtApAgentTop(){let t=useFmtAp(),u=Xs(e=>e.auth.user),nav=ht(),[w,setW]
  let rate=l=>{let p=(l||[]).map(r=>+(r.value??r.percentage??r.amount??0)).filter(n=>n>0);return p.length?`Up to ${Math.max(...p)}${(l[0].type||l[0].value_type||``).includes(`flat`)?``:`%`}`:null};
  let qa=[[`/flights`,`plane`,`New Booking`],[`/my-bookings`,`ticket`,`Reprint Ticket`],[`/my-bookings`,`x`,`Cancel Booking`],[`/my-bookings`,`refresh`,`Refund Status`],[`/my-bookings`,`download`,`Download Invoice`],[`/tenants`,`users`,`Sub-Agents`]];
  return fmtH(`section`,{className:`ap-b2b`,"data-testid":`ap-agent-top`},
-  fmtH(`div`,{className:`ap-b2b-hero`},fmtH(`img`,{className:`ap-hero-img`,src:fmtApPhoto(`lake`).src,alt:``,"aria-hidden":`true`}),
+  fmtH(`div`,{className:`ap-b2b-hero`},fmtApPhoto(`lake`)&&fmtH(`img`,{className:`ap-hero-img`,src:fmtApPhoto(`lake`).src,alt:``,"aria-hidden":`true`}),
    fmtH(`div`,{className:`ap-b2b-hero-t`},fmtH(`p`,{className:`ap-eyebrow`},`Welcome, ${first}`),fmtH(`h2`,{className:`ap-b2b-h`},`Book & Manage Travel for Your Customers`),fmtH(`p`,null,`${fmtApSvcWords()} at your agent fares`)),
    fmtH(`nav`,{className:`ap-b2b-svc`,"aria-label":`New booking`},fmtApServices().map(s=>fmtH(Mn,{key:s.to,to:s.to,className:`ap-b2b-svc-a`},fmtH(Hp,{module:s.module,className:`h-5 w-5`}),fmtH(`span`,null,s.label))))),
   fmtH(`div`,{className:`ap-kpis`},
@@ -192,7 +207,7 @@ function FmtApFootLogo(){let t=useFmtAp(),own=fmtApOwn(),dark=t&&(t.footer===`da
 // Bottom row: copyright, then the company line (FyndMyTrip's own site only).
 function FmtApCopyright(){let own=fmtApOwn(),a=o=>fmtH(`a`,{href:o.url,target:`_blank`,rel:`noopener`},o.name);
  return fmtH(`div`,{className:`ap-copy`},fmtH(`span`,{},`© `,new Date().getFullYear(),` ${fmtBN()}`,own?`™`:``,`. All rights reserved.`),
-  own&&fmtH(`span`,{className:`ap-madeby`,"data-testid":`ap-madeby`},fmtH(`span`,{},`A brand of `,a(FMT_AP_OWNER)),fmtH(`span`,{},`A product of `,a(FMT_AP_MAKER))),fmtH(FmtApPhotoCredits,{}))}
+  own&&fmtH(`span`,{className:`ap-madeby`,"data-testid":`ap-madeby`},fmtH(`span`,{},`A brand of `,a(FMT_AP_OWNER)),fmtH(`span`,{},`A product of `,a(FMT_AP_MAKER))))}
 
 
 // ---- join: one card for travellers, one for travel agents ---------------------------------
@@ -208,18 +223,6 @@ function FmtApJoin(){let br=fmtBN(),li=x1=>fmtH(`li`,{key:x1},fmtH(FmtApIc,{n:`c
    fmtH(`h2`,null,`Grow your travel business with ${br}`),
    fmtH(`ul`,null,[`Agent fares on flights, hotels, buses and holidays`,`Wallet-based bookings, statements and credit limits`,`Sub-agents and your own branded booking site`].map(li)),
    fmtH(`div`,{className:`ap-join-cta`},fmtH(Mn,{to:`/register?type=agent`,"data-testid":`home-agent-signup`,className:`ap-btn ap-btn-cta`},`Create partner account`),fmtH(Mn,{to:`/login`,className:`ap-btn ap-btn-ghost`},`Partner log in`))))}
-
-// Photo credits for the header photos (their licences ask for credit), kept in the footer.
-// The page's own photo credits (destination and visa tiles) are kept off the pictures and listed
-// here instead, read from the page when the list is opened.
-function fmtApPageCredits(){let out=[],seen={};document.querySelectorAll(`.fsp-tile-credit`).forEach(e=>{let t=(e.textContent||``).trim(),
-  w=e.closest(`[data-place]`),pl=w&&w.getAttribute(`data-place`);if(!t)return;let line=pl?`${pl.trim()} · ${t}`:t;if(seen[line])return;seen[line]=1;out.push(line)});return out}
-function FmtApPhotoCredits(){let[more,setMore]=(0,x.useState)([]);
- let seen={},rows=Object.values(FMT_AP_PHOTO).filter(p=>!seen[p.cc]&&(seen[p.cc]=1)).map(p=>{let v=typeof fmtVisaPlace===`function`?fmtVisaPlace(p.cc):null;
-  return v&&v.credit?{k:p.cc,t:`${v.place||p.place} · ${fmtVisaCredit(v.credit)}`}:null}).filter(Boolean);
- let have={};rows.forEach(r=>have[r.t]=1);more.forEach((t,i)=>{have[t]||rows.push({k:`p`+i,t})});
- if(!rows.length)return null;
- return fmtH(`details`,{className:`ap-credits`,"data-testid":`ap-photo-credits`,onToggle:e=>{e.currentTarget.open&&setMore(fmtApPageCredits())}},fmtH(`summary`,null,`Photo credits`),fmtH(`ul`,null,rows.map(r=>fmtH(`li`,{key:r.k},r.t))))}
 
 // ---- type-ahead search box: suggestions from what is in the system, after 2 letters ---------
 // The page's own as-you-type filtering stays; this adds a pick list under the box. The list is
