@@ -187,11 +187,16 @@ def main():
     (assets / css_name).write_text(css, encoding='utf-8')
     art = ROOT / 'img' / 'art'
     art.mkdir(parents=True, exist_ok=True)
-    # Popular visa photos (tools/service-pages/visa/make_visa_photos.py) and flags.
+    # Popular visa photos (tools/service-pages/visa/make_visa_photos.py) and flags. A photo that
+    # needs a credit line is never shown (owner, 21 Dec 2026), so it is not shipped either; the
+    # tile shows the flag and our artwork instead.
+    credited = {cc.lower() for cc, ph in json.loads((HERE / 'visa' / 'photos.json').read_text(encoding='utf-8')).items() if ph.get('credit')}
     for sub, pat in (('img', '*.jpg'), ('flags', '*.svg')):
         dst = ROOT / 'img' / ('visa' if sub == 'img' else 'flags')
         dst.mkdir(parents=True, exist_ok=True)
         for f in (HERE / 'visa' / sub).glob(pat):
+            if sub == 'img' and f.stem.replace('-800', '') in credited:
+                continue
             shutil.copy(f, dst / f.name)
     for f in (HERE / 'art').glob('*.svg'):
         shutil.copy(f, art / f.name)
