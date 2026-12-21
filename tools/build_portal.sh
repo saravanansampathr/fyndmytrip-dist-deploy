@@ -92,6 +92,8 @@ python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
 python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
 # Results sorting: lowest price first on every results page, airline / operator / arrival sorts.
 python3 "$ROOT/tools/results-sort/patch_results_sort.py" "$TMP/out"
+# One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
+python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
