@@ -1,4 +1,4 @@
-// Popular visas (picture + flag cards, no photo credits, region chips, Show all, View visa / Ask our visa desk) and the SEO footer Explore columns, desktop + phone.
+// Popular visas (picture + flag cards, no photo credits, region chips, search, Show all, View visa / Visa details panel with the visa terms; no not-an-embassy notice on the cards) and the SEO footer Explore columns, desktop + phone.
 const { chromium } = require('playwright');
 const OUT = process.env.RESULTS_DIR || '.';
 const FE = process.env.FE_URL || 'http://127.0.0.1:8020', API = process.env.API_URL || 'http://127.0.0.1:8010';
@@ -41,8 +41,26 @@ async function page(b, w, h, mobile) {
     if (eu) { await eu.click(); await p.waitForTimeout(400); const names = await p.$$eval('.fsp-vt h3', e => e.map(x => x.textContent)); ok(names.length > 5 && names.some(x => /France|Italy|Germany/.test(x)) && !names.some(x => /Thailand|Dubai|Emirates/.test(x)), tag + ' Europe filter ' + names.slice(0,4)); }
     const all = await p.$('.fsp-vt-regions button:first-child'); await all.click(); await p.waitForTimeout(300);
     const more = await p.$('.fsp-vt-more'); ok(more, tag + ' show all button');
-    if (more) { const t = await more.textContent(); await more.click(); await p.waitForTimeout(800); const n2 = await p.$$eval('.fsp-vt', e => e.length); ok(n2 >= 45, tag + ' show all -> ' + n2 + ' (' + t + ')'); }
-    const ask = await p.$$eval('a.fsp-vt-btn.is-ghost', e => e.map(a => a.getAttribute('href'))); ok(ask.length > 30 && ask.every(h => /^\/contact-us\?topic=visa&country=/.test(h)), tag + ' ask links ' + ask[0]);
+    if (more) { const t = await more.textContent(); await more.click(); await p.waitForTimeout(800); const n2 = await p.$$eval('.fsp-vt', e => e.length); ok(n2 >= 190, tag + ' show all -> ' + n2 + ' (' + t + ')'); }
+    const det = await p.$$eval('button.fsp-vt-btn.is-ghost', e => e.map(a => a.textContent)); ok(det.length > 150 && det.every(t => t === 'Visa details'), tag + ' visa details buttons ' + det.length);
+    ok(!(await p.$('.fsp-vt-grid [data-testid=fsp-visa-disclaimer]')) && !/not an embassy/i.test(await p.$eval('.fsp-vt-grid', g => g.innerText)), tag + ' no not-an-embassy notice on the cards (owner, 20 Dec)');
+    // search
+    const sq = await p.$('.fsp-vt-search input'); ok(sq, tag + ' country search box');
+    await sq.fill('peru'); await p.waitForTimeout(400);
+    const hits = await p.$$eval('.fsp-vt h3', e => e.map(x => x.textContent)); ok(hits.length === 1 && /Peru/.test(hits[0]), tag + ' search peru -> ' + hits.join(','));
+    await sq.fill('zzzz'); await p.waitForTimeout(300); ok(await p.$('.fsp-vt-none a[href^="/contact-us?topic=visa"]'), tag + ' no-match message links to the visa desk');
+    await sq.fill('cote'); await p.waitForTimeout(300); ok((await p.$$('.fsp-vt')).length >= 1, tag + ' accent-free search finds Côte d\'Ivoire');
+    await sq.fill('peru'); await p.waitForTimeout(300);
+    // details panel
+    await p.click('.fsp-vt button.fsp-vt-btn.is-ghost'); await p.waitForSelector('[data-testid=fsp-visa-info]'); await p.waitForTimeout(1200);
+    const info = await p.$eval('[data-testid=fsp-visa-info]', d => ({ t: d.querySelectorAll('.fsp-vi-type').length, docs: d.querySelectorAll('.fsp-vi-docs li').length, dd: d.querySelectorAll('.fsp-vi-dd li').length, disc: !!d.querySelector('[data-testid=fsp-visa-terms]'), credit: !!d.querySelector('[class*=credit]'), text: d.innerText }));
+    ok(info.t >= 1 && info.docs >= 3 && info.dd >= 6 && info.disc && !info.credit, tag + ' details panel: types ' + info.t + ', docs ' + info.docs + ', dos/donts ' + info.dd + ', visa terms ' + info.disc + ', credit ' + info.credit);
+    ok(!/akbar|journey ?meister|atlys|₹\s?\d|rs\.?\s?\d/i.test(info.text), tag + ' details show no supplier names or supplier prices');
+    ok(!/money[ -]?back|100\s*%|guaranteed|assured/i.test(info.text), tag + ' details make no guaranteed-visa promise');
+    await p.screenshot({ path: `${OUT}/visa-details-${tag}.png` }); await p.evaluate(() => document.querySelectorAll('.fsp-vi,.fsp-vi-back,.fsp-vi-body').forEach(d => d.scrollTop = d.scrollHeight)); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/visa-details-end-${tag}.png` });
+    const sw3 = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(sw3 <= 0, tag + ' details no side scroll');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(!(await p.$('[data-testid=fsp-visa-info]')), tag + ' Escape closes details');
+    await sq.fill(''); await p.waitForTimeout(300);
     if (tag === 'desktop') {
       const btn = await p.$('.fsp-vt button.fsp-vt-btn:not(.is-ghost)'); const nm = await btn.evaluate(e => e.closest('.fsp-vt').querySelector('h3').textContent);
       await btn.click(); await p.waitForTimeout(2500);

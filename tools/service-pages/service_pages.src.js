@@ -114,7 +114,7 @@ var FMT_SVC_CFG={
    {type:`visas`,title:`Popular visas`,sub:`Apply online for tourist and business visas. Pick a country to see its visa types, fees and documents.`},
    {type:`steps`,title:`How it works`,items:[[`Choose a visa`,`Pick the country and visa type.`],[`Fill the form`,`Traveller details and travel dates.`],[`Upload documents`,`Passport, photo and anything else on the checklist.`],[`Pay & track`,`We file it and keep you posted until it's issued.`]]},
    {type:`features`,title:`Common documents`,items:[[`🛂`,`Passport`,`Valid for at least 6 months from your travel date, with blank pages.`],[`📸`,`Photo`,`Recent passport-size photo on a white background.`],[`🏦`,`Bank statement`,`Last 3–6 months for many countries.`],[`🏨`,`Bookings`,`Return flight and hotel bookings for your stay.`]]},
-   {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. The embassy or immigration office decides every application. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
+   {type:`faq`,title:`Visa questions`,items:[[`How long does a visa take?`,`Each visa shows its processing time; e-visas are often ready in 3–5 working days.`],[`Is the visa fee refundable?`,`Embassy fees are not refundable once the application is filed, even if the visa is refused.`],[`Do you guarantee the visa?`,`No. FyndMyTrip is a travel agency, not an embassy or visa officer. Only the embassy or immigration authority decides, based on your profile and the documents you give. We check your documents before filing to avoid common mistakes, and the dates we show are estimates.`],[`Can I track my application?`,`Yes. You get status updates by email and WhatsApp, and the booking shows each step in My Trips.`]]},
    {type:`features`,title:`Common reasons visas get refused`,items:[[`🛂`,`Passport issues`,`Less than 6 months' validity, damaged pages or no blank pages.`],[`📸`,`Wrong photo`,`Old photo, wrong size or a coloured background.`],[`🏦`,`Low or unclear funds`,`Bank statements that don't cover the trip, or large unexplained deposits.`],[`✈️`,`Missing bookings`,`No return ticket or hotel booking for the dates of stay.`]]}]}};
 
 // With the approved look on, each service page shows its own photo (made for FyndMyTrip, no credit)
@@ -267,40 +267,80 @@ function FmtVisaTerms(){return fmtH(`details`,{className:`fsp-visa-terms`,"data-
  fmtH(`ul`,{},FMT_VISA_TERMS.map((t,i)=>fmtH(`li`,{key:i},t))))}
 
 // "Popular visas": one card per country, the same design for every country.
-// Countries we sell a visa for come first with the lowest price and fastest
-// processing time from GET /visa; the rest offer help from our visa desk.
+// Countries we sell a visa for (GET /visa) come first with the lowest price
+// and fastest processing time. Every other country our suppliers process
+// (FMT_VISA_PLACES, from tools/service-pages/visa/catalogue.json) shows its
+// visa type and usual processing time, and opens a details panel
+// (/visa-info/<cc>.json: visa types, documents, notes) with our visa desk.
 var FMT_VISA_REGIONS=[`All`,`Asia`,`Middle East`,`Europe`,`Americas`,`Africa`,`Oceania`];
-function FmtVisaTiles({s:s,head:head}){let[live,setLive]=(0,x.useState)({}),[reg,setReg]=(0,x.useState)(`All`),[all,setAll]=(0,x.useState)(!1);
+function fmtVisaNorm(t){return String(t||``).toLowerCase().normalize(`NFD`).replace(/[̀-ͯ]/g,``).replace(/[^a-z0-9]+/g,` `).trim()}
+function FmtVisaTiles({s:s,head:head}){let[live,setLive]=(0,x.useState)({}),[reg,setReg]=(0,x.useState)(`All`),[all,setAll]=(0,x.useState)(!1),[q,setQ]=(0,x.useState)(``),[info,setInfo]=(0,x.useState)(null);
  (0,x.useEffect)(()=>{let ok=!0;K.get(`/visa`,{params:{per_page:100}}).then(r=>{let m={};(r.data?.data||[]).forEach(v=>{let p=fmtVisaPlace(v.destination_country,v.destination_country_name),cc=(p?p.cc:String(v.destination_country||``).toUpperCase());if(!cc)return;
   let e=m[cc]||(m[cc]={n:0,price:1/0,wd:1/0,types:[],name:v.destination_country_name});e.n++;e.price=Math.min(e.price,+v.sell_price||1/0);let w=fmtWorkDays(v.processing_time_label);w&&(e.wd=Math.min(e.wd,w));v.visa_type&&e.types.push(v.visa_type)});ok&&setLive(m)}).catch(()=>{});return()=>{ok=!1}},[]);
  let rows=FMT_VISA_PLACES.map(p=>({...p,live:live[p.cc]}));
  Object.keys(live).forEach(cc=>{if(!rows.some(r=>r.cc===cc))rows.push({cc,name:live[cc].name||fmtVisaCc(cc),short:live[cc].name||fmtVisaCc(cc),place:``,region:``,live:live[cc]})});
  rows.sort((a,b)=>(b.live?1:0)-(a.live?1:0));
- let shown=rows.filter(r=>reg===`All`||r.region===reg),cut=all||reg!==`All`?shown:shown.slice(0,16);
+ let nq=fmtVisaNorm(q),shown=rows.filter(r=>(reg===`All`||r.region===reg)&&(!nq||fmtVisaNorm(`${r.name} ${r.short} ${r.place} ${r.alias||``}`).includes(nq))),open=all||reg!==`All`||!!nq,cut=open?shown:shown.slice(0,16);
  return fmtH(`section`,{className:`fsp-ls`,"data-testid":`fsp-visa-tiles`},head,
-  fmtH(`div`,{className:`fsp-vt-regions`,role:`group`,"aria-label":`Filter visas by region`},FMT_VISA_REGIONS.map(r=>fmtH(`button`,{key:r,type:`button`,className:`fsp-chip${reg===r?` is-on`:``}`,"aria-pressed":reg===r,onClick:()=>setReg(r)},r))),
-  fmtH(`div`,{className:`fsp-vt-grid`},cut.map(r=>fmtH(FmtVisaTile,{key:r.cc,r}))),
-  !all&&reg===`All`&&shown.length>cut.length&&fmtH(`div`,{className:`fsp-vt-more`},fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setAll(!0)},`Show all ${shown.length} countries`)))}
+  fmtH(`div`,{className:`fsp-vt-tools`},
+   fmtH(`label`,{className:`fsp-vt-search`},fmtH(`span`,{"aria-hidden":`true`},`🔎`),fmtH(`input`,{type:`search`,value:q,placeholder:`Search ${rows.length} countries`,"aria-label":`Search a country`,onChange:e=>setQ(e.target.value)})),
+   fmtH(`div`,{className:`fsp-vt-regions`,role:`group`,"aria-label":`Filter visas by region`},FMT_VISA_REGIONS.map(r=>fmtH(`button`,{key:r,type:`button`,className:`fsp-chip${reg===r?` is-on`:``}`,"aria-pressed":reg===r,onClick:()=>setReg(r)},r)))),
+  cut.length?fmtH(`div`,{className:`fsp-vt-grid`},cut.map(r=>fmtH(FmtVisaTile,{key:r.cc,r,onInfo:()=>setInfo(r)})))
+   :fmtH(`p`,{className:`fsp-vt-none`},`No country matches “${q}”. `,fmtH(Mn,{to:`/contact-us?topic=visa&country=${encodeURIComponent(q)}`},`Ask our visa desk`)),
+  !open&&shown.length>cut.length&&fmtH(`div`,{className:`fsp-vt-more`},fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setAll(!0)},`Show all ${shown.length} countries`)),
+  info&&fmtH(FmtVisaInfo,{r:info,onClose:()=>setInfo(null)}))}
 // Our service charge rule (GET /visa-service-fees), fetched once: a country with no
 // visa listed yet still shows what we charge, with the embassy fee on top.
 var FMT_VISA_FEES=null,fmtVisaFeesP=null;
 function useFmtVisaFees(){let[f,setF]=(0,x.useState)(FMT_VISA_FEES);
  (0,x.useEffect)(()=>{if(FMT_VISA_FEES)return;fmtVisaFeesP=fmtVisaFeesP||K.get(`/visa-service-fees`).then(r=>FMT_VISA_FEES=r.data?.data||null).catch(()=>null);let ok=!0;fmtVisaFeesP.then(v=>ok&&v&&setF(v));return()=>{ok=!1}},[]);return f}
 function fmtVisaServiceFee(f,cc){if(!f)return 0;return (f.premium_countries||[]).includes(String(cc).toUpperCase())?+f.premium:+f.standard}
-function FmtVisaTile({r:r}){let fees=useFmtVisaFees(),svc=fmtVisaServiceFee(fees,r.cc),img=fmtVisaImg(r,`(max-width: 640px) 46vw, (max-width: 1023px) 31vw, 300px`),L=r.live,label=r.short.replace(/ \(.*/,``);
+function fmtVisaMeta(r){let k=r.kind||``,t=r.pt?`${r.pt}`:``;return[k,t].filter(Boolean).join(` · `)}
+function FmtVisaTile({r:r,onInfo:onInfo}){let fees=useFmtVisaFees(),svc=fmtVisaServiceFee(fees,r.cc),img=fmtVisaImg(r,`(max-width: 640px) 46vw, (max-width: 1023px) 31vw, 300px`),L=r.live,label=r.short.replace(/ \(.*/,``);
  let go=()=>{fmtFillSearch(r.live?.name||r.name)};
  return fmtH(`article`,{className:`fsp-vt${L?` is-live`:``}`,"data-testid":`fsp-visa-tile`,"data-place":r.name,"data-cc":r.cc},
-  fmtH(`div`,{className:`fsp-vt-media`},img?fmtH(`img`,{...img,alt:r.place?`${r.place}, ${r.name}`:r.name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:fmtArtFor(r.name,`visa`),alt:``,loading:`lazy`,"data-fsp-art":`1`}),
+  fmtH(`div`,{className:`fsp-vt-media${img?``:` is-art`}`},img?fmtH(`img`,{...img,alt:r.place?`${r.place}, ${r.name}`:r.name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:fmtArtFor(r.name,`visa`),alt:``,loading:`lazy`,"data-fsp-art":`1`}),
    fmtH(`span`,{className:`fsp-vt-flag`},fmtH(FmtFlag,{cc:r.cc,big:!0})),
    img&&r.place&&fmtH(`span`,{className:`fsp-vt-place`},`📍 `,r.place),
    null),
   fmtH(`div`,{className:`fsp-vt-body`},
    fmtH(`h3`,{className:`fsp-vt-h`},fmtH(FmtFlag,{cc:r.cc}),`${label} visa`),
    L?fmtH(`p`,{className:`fsp-vt-meta`},L.types.slice(0,2).join(` · `)||`Tourist visa`,L.wd<1/0?fmtH(`span`,{},` · ${L.wd} working day${L.wd>1?`s`:``}`):null)
-    :fmtH(`p`,{className:`fsp-vt-meta`},`Visa assistance: documents checked, application filed for you`),
+    :fmtH(`p`,{className:`fsp-vt-meta`},fmtVisaMeta(r)||`Documents checked and filed for you`),
    fmtH(`div`,{className:`fsp-vt-foot`},
     L&&L.price<1/0?fmtH(`span`,{className:`fsp-vt-price`},fmtH(`small`,{},`From`),`₹${Number(L.price).toLocaleString(`en-IN`)}`):svc?fmtH(`span`,{className:`fsp-vt-price is-svc`,"data-testid":`fsp-vt-svc`},fmtH(`small`,{},`Service charge`),`₹${svc.toLocaleString(`en-IN`)} + GST`,fmtH(`small`,{className:`fsp-vt-plus`},`plus the embassy visa fee`)):fmtH(`span`,{className:`fsp-vt-price is-ask`},fmtH(`small`,{},`Fees`),`On request`),
-    L?fmtH(`button`,{type:`button`,className:`fsp-vt-btn`,onClick:go},`View visa`):fmtH(Mn,{to:`/contact-us?topic=visa&country=${encodeURIComponent(r.name)}`,className:`fsp-vt-btn is-ghost`},`Ask our visa desk`))))}
+    L?fmtH(`button`,{type:`button`,className:`fsp-vt-btn`,onClick:go},`View visa`):fmtH(`button`,{type:`button`,className:`fsp-vt-btn is-ghost`,onClick:onInfo,"aria-haspopup":`dialog`},`Visa details`))))}
+
+// Details for a country we process but do not list with a price yet: visa
+// types, documents and notes from /visa-info/<cc>.json, then our visa desk.
+function FmtVisaInfo({r:r,onClose:onClose}){let[d,setD]=(0,x.useState)(null),[err,setErr]=(0,x.useState)(!1),ref=(0,x.useRef)(null),label=r.short.replace(/ \(.*/,``);
+ (0,x.useEffect)(()=>{let ok=!0;fetch(`/visa-info/${r.cc.toLowerCase()}.json`).then(rs=>rs.ok?rs.json():Promise.reject()).then(j=>{ok&&setD(j)}).catch(()=>{ok&&setErr(!0)});
+  let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let ov=document.body.style.overflow;document.body.style.overflow=`hidden`;ref.current&&ref.current.focus();
+  return()=>{ok=!1;document.removeEventListener(`keydown`,k);document.body.style.overflow=ov}},[r.cc]);
+ let img=fmtVisaImg(r,`(max-width: 640px) 100vw, 720px`),types=d?.types||[],docs=d?.docs||[],notes=d?.notes||[];
+ return fmtH(`div`,{className:`fsp-vi-back`,onClick:e=>{e.target===e.currentTarget&&onClose()}},
+  fmtH(`div`,{className:`fsp-vi`,role:`dialog`,"aria-modal":`true`,"aria-label":`${label} visa details`,tabIndex:-1,ref,"data-testid":`fsp-visa-info`},
+   fmtH(`div`,{className:`fsp-vi-media${img?``:` is-art`}`},img?fmtH(`img`,{...img,alt:r.place?`${r.place}, ${r.name}`:r.name}):fmtH(`img`,{src:fmtArtFor(r.name,`visa`),alt:``,"data-fsp-art":`1`}),
+    fmtH(`button`,{type:`button`,className:`fsp-vi-x`,onClick:onClose,"aria-label":`Close`},`✕`),
+    fmtH(`div`,{className:`fsp-vi-over`},fmtH(`h2`,{},fmtH(FmtFlag,{cc:r.cc,big:!0}),`${label} visa`),img&&r.place&&fmtH(`span`,{},`📍 `,r.place)),
+    null),
+   fmtH(`div`,{className:`fsp-vi-body`},
+    !d&&!err&&fmtH(`p`,{className:`fsp-vi-load`},`Loading visa details…`),
+    err&&fmtH(`p`,{},`Visa details for ${label} are being updated. Our visa desk will tell you the visa types, fees and documents.`),
+    types.length>0&&fmtH(`section`,{},fmtH(`h3`,{},`Visa types for Indian passport holders`),
+     fmtH(`div`,{className:`fsp-vi-types`},types.map((t,i)=>fmtH(`div`,{key:i,className:`fsp-vi-type`},fmtH(`strong`,{},t.name),
+      fmtH(`dl`,{},[[`Visa`,t.kind],[`Entry`,t.entry],[`Stay`,t.stay],[`Validity`,t.validity],[`Processing`,t.processing]].filter(f=>f[1]).map(([k,v])=>fmtH(x.Fragment,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v)))))))),
+    docs.length>0&&fmtH(`section`,{},fmtH(`h3`,{},`Documents you will need`),docs.map((g,i)=>fmtH(`div`,{key:i,className:`fsp-vi-docs`},g.title&&fmtH(`h4`,{},g.title),
+     fmtH(`ul`,{className:`fsp-visa-docs`},g.items.map((it,j)=>fmtH(`li`,{key:j},fmtH(`span`,{"aria-hidden":`true`},fmtDocIcon(it.name)),fmtH(`div`,{},fmtH(`strong`,{},it.name,it.optional?fmtH(`em`,{},` (if applicable)`):null),it.note&&fmtH(`small`,{},it.note)))))))),
+    fmtH(`section`,{},fmtH(`h3`,{},`Do's and don'ts`),fmtH(`div`,{className:`fsp-vi-dd`},
+     fmtH(`ul`,{className:`fsp-visa-inc`},FMT_VISA_DOS.concat(notes).map((t,i)=>fmtH(`li`,{key:i},t))),
+     fmtH(`ul`,{className:`fsp-visa-exc`},FMT_VISA_DONTS.map((t,i)=>fmtH(`li`,{key:i},t))))),
+    fmtH(FmtVisaTerms,{}),
+    fmtH(`p`,{className:`fsp-visa-note`},`Visa rules, fees and processing times are set by each country and can change without notice. Our visa desk confirms the latest rules, fees and documents before you pay.`),
+    fmtH(`div`,{className:`fsp-vi-cta`},fmtH(Mn,{to:`/contact-us?topic=visa&country=${encodeURIComponent(r.name)}`,className:`fsp-btn`,onClick:onClose},`Ask our visa desk`),fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onClose},`Close`)))))}
+var FMT_VISA_DOS=[`Apply well before your travel date: at least 2–4 weeks for sticker visas and about a week for e-visas.`,`Keep your passport valid for at least 6 months after your return date, with 2 or more blank pages.`,`Give true, complete details that match your passport exactly, and clear colour scans of every document.`,`Book refundable flights and hotels until your visa is granted.`];
+var FMT_VISA_DONTS=[`Don't book non-refundable tickets or travel before the visa is issued.`,`Don't submit fake, edited or borrowed documents (bank statements, letters, bookings): this leads to refusal and can lead to a ban.`,`Don't overstay or work on a tourist visa.`,`Don't rely on an estimated date: the embassy can take longer or ask for more documents.`];
+
 function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onApply:onApply,Apply:Apply}){
  let wd=fmtWorkDays(p.processing_time_label),eta=wd?fmtAddWorkDays(wd):null,vp=fmtVisaPlace(p.destination_country,p.destination_country_name),vimg=fmtVisaImg(vp),art=fmtArtFor(`${p.destination_country_name} ${p.destination_country}`,`visa`),
   price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,docs=p.documents_required||[],inc=p.included_services||[],exc=p.excluded_services||[],
