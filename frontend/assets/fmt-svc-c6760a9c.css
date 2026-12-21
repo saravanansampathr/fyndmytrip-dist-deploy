@@ -1,7 +1,7 @@
 /* fyndmytrip service pages layer — one menu, phone stepper, landing pages per
    service, hotel/bus result cards, holiday detail hero. Colours come from the
    brand variables, so a white-label theme carries through. */
-:root{--fsp-ink:var(--brand-navy,#1e1b6b);--fsp-acc:var(--brand-teal,#ff234f);--fsp-line:#e5e7eb;--fsp-muted:#64748b;--fsp-good:#047857;--fsp-warn:#b91c1c;--fsp-gold:#a16207;--fsp-r:16px}
+:root{--fsp-ink:var(--brand-navy,#1e1c66);--fsp-acc:var(--brand-teal,#ff234f);--fsp-line:#e5e7eb;--fsp-muted:#64748b;--fsp-good:#047857;--fsp-warn:#b91c1c;--fsp-gold:#a16207;--fsp-r:16px}
 
 /* ---- one menu: the header's service links step aside when the page has the big tabs */
 html.fsp-one-menu .fsp-hnav{visibility:hidden}

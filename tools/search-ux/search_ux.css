@@ -104,8 +104,8 @@ html.fsx-cal-open,html.fsx-cal-open body{overflow:hidden}
 .fsx-svcbar-in::-webkit-scrollbar{display:none}
 .fsx-sb{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ota-text-2,#334155);text-decoration:none;white-space:nowrap}
 .fsx-sb:hover{background:var(--ota-soft,#f1f5f9);color:var(--ota-ink,#0f172a)}
-.fsx-sb.is-on{background:#1b1464;color:#fff}
-.fsx-sb.is-on:hover{background:#1b1464;color:#fff}
+.fsx-sb.is-on{background:#1e1c66;color:#fff}
+.fsx-sb.is-on:hover{background:#1e1c66;color:#fff}
 .fsx-sb-ic{display:inline-flex}.fsx-sb-ic svg{width:18px;height:18px}
 @media (max-width:767px){
  .fsx-svcbar{padding:6px 8px 0}

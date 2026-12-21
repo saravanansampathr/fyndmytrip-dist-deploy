@@ -22,3 +22,6 @@ button[class*="brand-button-radius"][class*="px-4"]{background-image:none!import
 /* the floating assistant button */
 button[aria-label*="assistant" i]{background:var(--fmt-btn)!important;color:#fff!important}
 button[aria-label*="assistant" i]:hover{background:var(--fmt-btn-hover)!important}
+/* Selected chips and tabs: the logo navy, flat (no navy-to-red gradient) */
+.bg-gradient-to-r.from-brand-navy{background:#1e1c66!important;background-image:none!important;color:#fff!important}
+:is(button,a).bg-gradient-to-r:is(.from-brand-teal,.from-brand-gold){background:var(--fmt-btn)!important;background-image:none!important;color:#fff!important}

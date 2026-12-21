@@ -110,7 +110,7 @@ export default function Home() {
           </Pressable>
         </>) : order.length ? (
           <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={`Search ${SERVICES[order[0]].label.toLowerCase()}`} onPress={() => openSearch(order[0])} style={({ pressed }) => [st.search, pressed && { backgroundColor: C.hair }]}>
-            <View style={[st.searchIc, grad(C.primary, C.primaryDark)]}><Ionicons name="search" size={18} color="#fff" /></View>
+            <View style={[st.searchIc, { backgroundColor: C.primary }]}><Ionicons name="search" size={18} color="#fff" /></View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{order[0] === 'flight' ? 'Where are you flying?' : `Search ${SERVICES[order[0]].label.toLowerCase()}`}</Text>
               <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 1 }} numberOfLines={1}>{order[0] === 'flight' ? 'Cities, airports, dates and travellers' : 'Pick where, when and who is going'}</Text>

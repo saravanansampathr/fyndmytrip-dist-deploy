@@ -96,7 +96,7 @@
 /* Insurance travellers: compact tile + panel, so the search row keeps its height */
 .fhd-ins{position:relative;min-width:0}
 .fhd-ins-trig{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;width:100%;background:none!important;border:0!important;padding:0!important;box-shadow:none!important;text-align:left;cursor:pointer;color:#0f172a;min-height:0!important;white-space:normal!important}
-.fhd-ins-trig b{font-size:18px;font-weight:800;line-height:1.2;color:#1b1464}
+.fhd-ins-trig b{font-size:18px;font-weight:800;line-height:1.2;color:#1e1c66}
 .fhd-ins-trig small{font-size:12px;font-weight:500;color:#64748b}
 .fhd-ins-trig small.is-due{color:#e11d48}
 .fhd-ins-trig::after{content:"";position:absolute;right:0;top:8px;width:8px;height:8px;border-right:2px solid #94a3b8;border-bottom:2px solid #94a3b8;transform:rotate(45deg)}
@@ -108,7 +108,7 @@
 .fhd-ins-n b{font-size:15px;font-weight:700;color:#0f172a}
 .fhd-ins-n small{font-size:12px;color:#64748b;font-weight:400}
 .fhd-ins .fhd-step{flex:none;display:inline-flex;align-items:center;gap:0;border:1px solid #cbd5e1;border-radius:999px;overflow:hidden;background:#fff}
-html .fhd-ins .fhd-step button{width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;font-size:20px!important;font-weight:600!important;line-height:1;color:#1b1464!important;display:grid;place-items:center;cursor:pointer}
+html .fhd-ins .fhd-step button{width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;font-size:20px!important;font-weight:600!important;line-height:1;color:#1e1c66!important;display:grid;place-items:center;cursor:pointer}
 html .fhd-ins .fhd-step button:not(:disabled):hover{background:#fff1f2!important;color:#ff234f!important}
 html .fhd-ins .fhd-step button:disabled{color:#cbd5e1!important;cursor:default}
 .fhd-ins .fhd-step output{min-width:30px;text-align:center;font-weight:800;font-size:15px;color:#0f172a}

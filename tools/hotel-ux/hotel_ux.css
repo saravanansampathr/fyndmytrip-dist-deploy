@@ -1,6 +1,6 @@
 /* fyndmytrip hotel OTA layer: results (list / 3 / 4 columns), filters, property page,
    checkout summary. Brand variables carry white-label themes through. */
-:root{--fhx-ink:var(--brand-navy,#1e1b6b);--fhx-acc:var(--brand-teal,#e11d48);--fhx-line:#e5e7eb;--fhx-muted:#64748b;--fhx-good:#047857;--fhx-bad:#b91c1c;--fhx-gold:#a16207;--fhx-bg:#f8fafc;--fhx-r:14px}
+:root{--fhx-ink:var(--brand-navy,#1e1c66);--fhx-acc:var(--brand-teal,#e11d48);--fhx-line:#e5e7eb;--fhx-muted:#64748b;--fhx-good:#047857;--fhx-bad:#b91c1c;--fhx-gold:#a16207;--fhx-bg:#f8fafc;--fhx-r:14px}
 .fhx-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:var(--brand-button-radius,10px);background:var(--fhx-acc);color:#fff!important;font-weight:700;font-size:14px;border:0;cursor:pointer;white-space:nowrap;text-decoration:none!important;transition:filter .15s,transform .15s}
 .fhx-btn:hover{filter:brightness(.93)}.fhx-btn:active{transform:translateY(1px)}
 .fhx-btn.is-ghost{background:#fff;color:var(--fhx-ink)!important;border:1px solid #cbd5e1}

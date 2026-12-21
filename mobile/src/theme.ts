@@ -9,8 +9,8 @@ const raw = String((Constants.expoConfig?.extra as any)?.primaryColor || '#ff234
 const brand = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#ff234f';
 // The dark colour of headers and partner screens: the partner's second brand
 // colour in their own app (APP_SECONDARY_COLOR / brand.json secondary_color).
-const raw2 = String((Constants.expoConfig?.extra as any)?.secondaryColor || '#14213d');
-const dark = /^#[0-9a-fA-F]{6}$/.test(raw2) ? raw2 : '#14213d';
+const raw2 = String((Constants.expoConfig?.extra as any)?.secondaryColor || '#1e1c66');
+const dark = /^#[0-9a-fA-F]{6}$/.test(raw2) ? raw2 : '#1e1c66';
 
 /** Mix a hex colour with white (t > 0) or black (t < 0). */
 export function shade(hex: string, t: number) {
