@@ -153,6 +153,10 @@ def main():
     s = sub_once(s, "i&&(0,U.jsx)(`div`,{className:`flex items-center gap-2`,children:pm.filter(e=>t?.[e.key]).map(e=>(0,U.jsx)(`a`,{href:t?.[e.key]??void 0,target:`_blank`,rel:`noopener noreferrer`,title:e.label,className:`flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-sm text-slate-500 hover:border-brand-teal hover:text-brand-teal-dark`,children:e.icon},e.key))})",
                  "null", 'old social icons')
 
+    # 10. Portal menu: line icons from one set instead of mixed emoji (original icon stays as fallback).
+    s = sub_once(s, "${e?`bg-brand-teal text-white`:`text-white/80 hover:bg-white/10`}`,children:[(0,U.jsx)(`span`,{\"aria-hidden\":`true`,children:e.icon}),",
+                 "${e?`bg-brand-teal text-white`:`text-white/80 hover:bg-white/10`}`,children:[(0,U.jsx)(FmtApNavIcon,{to:e.to,icon:e.icon}),", 'portal menu icons')
+
     # --- write ------------------------------------------------------------------------------
     css = (HERE / 'approved_ui.css').read_text(encoding='utf-8') + palette_css(templates)
     css_name = f'fmt-approved-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

@@ -613,3 +613,7 @@ html.ap .fsp-tile-credit{display:none!important}
 /* Portal tables: every column keeps a gap from the next (My bookings read "ProductSource"). */
 html.ap main table th:not(:last-child),html.ap main table td:not(:last-child){padding-right:12px}
 html.ap main table thead th{vertical-align:bottom}
+/* Portal menu line icons */
+.ap-nav-ico{flex:none;width:18px;height:18px;opacity:.9}
+/* A grid with a single card (e.g. "Needs attention" when there is nothing beside it) uses the full row. */
+html.ap main .grid>:only-child{grid-column:1/-1}

@@ -267,3 +267,63 @@ function FmtApSocial({links:links}){let l=links||{},on=FMT_AP_SOCIAL.filter(s=>l
  return fmtH(`div`,{className:`ap-social`,"data-testid":`ap-social`},fmtH(`span`,{className:`ap-social-h`},`Follow us`),
   fmtH(`div`,{className:`ap-social-row`},on.map(([k,label,d])=>fmtH(`a`,{key:k,href:l[k],target:`_blank`,rel:`noopener noreferrer`,title:label,"aria-label":`${label} (opens in a new tab)`,className:`ap-social-a is-${k}`},
    fmtH(`svg`,{viewBox:`0 0 24 24`,width:18,height:18,fill:`currentColor`,"aria-hidden":`true`,fillRule:`evenodd`},fmtH(`path`,{d}))))))}
+
+// ---- portal menu icons: one set of line icons (like the service tabs) instead of mixed emoji ----
+// Each shape is a list of SVG path strings on a 24x24 grid, drawn with the text colour.
+var FMT_AP_ICO={
+ grid:[`M4 4h7v7H4z`,`M13 4h7v7h-7z`,`M4 13h7v7H4z`,`M13 13h7v7h-7z`],
+ wallet:[`M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h11v3`,`M16 13.5h.01`],
+ building:[`M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16`,`M15 9h4a1 1 0 0 1 1 1v11`,`M3 21h18`,`M8 8h3M8 12h3M8 16h3`],
+ sparkle:[`M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z`,`M19 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z`],
+ layers:[`M12 3l9 5-9 5-9-5z`,`M3 13l9 5 9-5`],
+ chart:[`M4 20V10`,`M10 20V4`,`M16 20v-7`,`M3 20h18`],
+ inbox:[`M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z`,`M3 13h5l1 2h6l1-2h5`],
+ users:[`M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z`,`M2.5 20a6.5 6.5 0 0 1 13 0`,`M16 4.5a3.5 3.5 0 0 1 0 6.5`,`M18 14.5a6.5 6.5 0 0 1 3.5 5.5`],
+ palette:[`M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2s.6-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z`,`M7.5 11.5h.01M10 7.5h.01M15 7.5h.01`],
+ phone:[`M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z`,`M11 18h2`],
+ doc:[`M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z`,`M14 3v4h4`,`M9 12h6M9 16h6`],
+ idcard:[`M3 6h18v12H3z`,`M8.5 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z`,`M5.5 16a3 3 0 0 1 6 0`,`M14 10h4M14 14h3`],
+ star:[`M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z`],
+ mail:[`M3 6h18v12H3z`,`M3 7l9 6 9-6`],
+ gift:[`M3 9h18v4H3z`,`M5 13v8h14v-8`,`M12 9v12`,`M12 9S11 4 8.5 4a2 2 0 0 0 0 4H12`,`M12 9s1-5 3.5-5a2 2 0 0 1 0 4H12`],
+ passport:[`M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z`,`M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z`,`M9 17h6`],
+ calc:[`M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z`,`M8 7h8v3H8z`,`M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01M16 17.5h.01`],
+ bank:[`M3 10l9-6 9 6`,`M5 10v8M10 10v8M14 10v8M19 10v8`,`M3 21h18`],
+ card:[`M3 6h18v12H3z`,`M3 10h18`,`M7 15h4`],
+ hotel:[`M3 21V8l6-4v17`,`M9 21V10h12v11`,`M3 21h18`,`M13 14h4M13 17h4`],
+ ticket:[`M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z`,`M14 7v10`],
+ gear:[`M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z`,`M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z`],
+ rocket:[`M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.1 2.1 0 0 0-2.9-.1z`,`M12 15l-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z`,`M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5`],
+ shuffle:[`M16 3h5v5`,`M4 20L21 3`,`M21 16v5h-5`,`M15 15l6 6`,`M4 4l5 5`],
+ rupee:[`M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10`],
+ lock:[`M5 11h14v10H5z`,`M8 11V7a4 4 0 1 1 8 0v4`],
+ briefcase:[`M3 7h18v13H3z`,`M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2`,`M3 13h18`],
+ link:[`M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7`,`M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7`],
+ percent:[`M19 5L5 19`,`M6.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z`,`M17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z`],
+ up:[`M3 17l6-6 4 4 8-8`,`M14 7h7v7`],
+ down:[`M3 7l6 6 4-4 8 8`,`M14 17h7v-7`],
+ globe:[`M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z`,`M3 12h18`,`M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z`],
+ undo:[`M3 7v6h6`,`M3.5 13A9 9 0 1 0 6 6.3L3 9`],
+ plug:[`M9 2v6M15 2v6`,`M6 8h12v3a6 6 0 0 1-12 0z`,`M12 17v5`],
+ bell:[`M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9`,`M10.3 21a1.9 1.9 0 0 0 3.4 0`],
+ map:[`M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z`,`M9 4v14M15 6v14`],
+ tag:[`M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z`,`M7.5 7.5h.01`],
+ box:[`M21 8l-9-5-9 5v8l9 5 9-5z`,`M3 8l9 5 9-5`,`M12 13v8`],
+ suitcase:[`M5 7h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z`,`M9 7V4h6v3`,`M9 11v6M15 11v6`],
+ heart:[`M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z`],
+ receipt:[`M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z`,`M9 8h6M9 12h6M9 16h4`],
+ headset:[`M3 14v-2a9 9 0 0 1 18 0v2`,`M3 14h3v6H4a1 1 0 0 1-1-1zM21 14h-3v6h2a1 1 0 0 0 1-1z`],
+ user:[`M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z`,`M4 21a8 8 0 0 1 16 0`]};
+var FMT_AP_NAV={'/dashboard':`grid`,'/wallet':`wallet`,'/tenants':`building`,'/ai-automation':`sparkle`,'/accounts':`layers`,'/analytics':`chart`,
+ '/bookings-desk':`inbox`,'/group-desk':`users`,'/theme-studio':`palette`,'/mobile-app':`phone`,'/reports':`chart`,'/quotes':`doc`,'/id-cards':`idcard`,
+ '/reviews-moderation':`star`,'/customer-journeys':`mail`,'/business-verification':`idcard`,'/loyalty-programme':`gift`,'/passport-uploads':`passport`,
+ '/accounting':`calc`,'/offline-payments':`bank`,'/credit-management':`card`,'/group-bookings':`users`,'/hotel-group-bookings':`hotel`,'/support-tickets':`ticket`,
+ '/platform-settings':`gear`,'/launch-readiness':`rocket`,'/admin-settings':`gear`,'/partner-gateways':`shuffle`,'/partner-finance':`rupee`,'/account-security':`lock`,
+ '/offline-bookings':`doc`,'/corporate':`briefcase`,'/webhooks':`link`,'/my-account':`gift`,'/cashback-rules':`percent`,'/markup-rules':`up`,'/card-fees':`globe`,
+ '/commission-rules':`down`,'/cancellation-policies':`undo`,'/payment-method-routes':`shuffle`,'/supplier-connections':`plug`,'/supplier-routing':`shuffle`,
+ '/gateway-settings':`bell`,'/admin/holiday-packages':`map`,'/admin/holiday-enquiries':`mail`,'/holiday-pricing':`tag`,'/admin/visa-products':`doc`,
+ '/admin/inventory':`box`,'/my-bookings':`suitcase`,'/my-travellers':`users`,'/wishlist':`heart`,'/my-reviews':`star`,'/my-payments':`receipt`,'/profile':`user`};
+// Used with every template (classic included): the menu reads the same everywhere.
+function FmtApNavIcon({to:to,icon:icon}){let k=FMT_AP_NAV[to],d=k&&FMT_AP_ICO[k];
+ if(!d)return fmtH(`span`,{"aria-hidden":`true`},icon);
+ return fmtH(`svg`,{className:`ap-nav-ico`,viewBox:`0 0 24 24`,width:18,height:18,fill:`none`,stroke:`currentColor`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":`true`,"data-ico":k},d.map((p,i)=>fmtH(`path`,{key:i,d:p})))}
