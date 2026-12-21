@@ -349,7 +349,7 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
  return fmtH(`article`,{className:`fsp-visa${open?` is-open`:``}`,"data-testid":`fsp-visa-card`,"data-place":p.destination_country_name},
   fmtH(`div`,{className:`fsp-visa-media`},vimg?fmtH(`img`,{...vimg,alt:vp.place?`${vp.place}, ${p.destination_country_name}`:p.destination_country_name,loading:`lazy`,decoding:`async`}):fmtH(`img`,{src:art,alt:p.destination_country_name,loading:`lazy`}),
 
-   fmtH(`div`,{className:`fsp-visa-over`},fmtH(`h3`,{},fmtH(FmtFlag,{cc:p.destination_country,big:!0}),p.destination_country_name),fmtH(`span`,{},p.visa_type,vp&&vp.place?` · ${vp.place}`:``))),
+   fmtH(`div`,{className:`fsp-visa-over`},fmtH(`h3`,{},fmtH(FmtFlag,{cc:p.destination_country,big:!0}),p.destination_country_name),fmtH(`span`,{},p.visa_type,vimg&&vp&&vp.place?` · ${vp.place}`:``))),
   fmtH(`div`,{className:`fsp-visa-body`},
    eta&&fmtH(`p`,{className:`fsp-visa-eta`},fmtH(`span`,{"aria-hidden":`true`},`🗓️`),fmtH(`span`,{},`Estimated by `,fmtH(`strong`,{},fspDayLabel(eta)),` if you apply today`)),
    fmtH(`ul`,{className:`fsp-visa-facts`},facts.filter(f=>f[0]!==`Visa type`).map(([k,v])=>fmtH(`li`,{key:k},fmtH(`small`,{},k),fmtH(`strong`,{},v)))),
