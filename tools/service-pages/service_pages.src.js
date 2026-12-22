@@ -175,7 +175,9 @@ function FmtSvcPromos({svc}){
    let out=cps.filter(c=>!c.applicable_modules||!c.applicable_modules.length||c.applicable_modules.includes(svc)).map(c=>({kind:`code`,key:`c-${c.code}`,code:c.code,
      title:c.discount_type===`percentage`?`${+c.value}% off`:`${fmtPrMoney(c.value)} off`,
      sub:`${(c.applicable_modules||[]).length?`On ${FMT_PROMO_NOUN[svc]||`bookings`}`:`On any booking`}${+c.min_booking_amount>0?` over ${fmtPrMoney(c.min_booking_amount)}`:``}`,ends:fmtPrEnds(c.valid_to),rank:+c.value||0}));
-   [...(ct.offer||[]),...(ct.banner||[])].forEach(o=>out.push({kind:`deal`,key:`o-${o.id}`,title:o.title,sub:o.body,img:o.image_url,link:o.link_url,code:o.data&&o.data.code,ends:fmtPrEnds(o.ends_at),rank:0}));
+   // a published CRM coupon arrives as an offer with its banner; it replaces the plain coupon card
+   [...(ct.offer||[]),...(ct.banner||[])].forEach(o=>{let code=o.data&&(o.data.coupon_code||o.data.code);if(code)out=out.filter(c=>c.code!==code);
+    out.push({kind:`deal`,key:`o-${o.id}`,title:o.title,sub:o.body,img:o.image_url,link:o.link_url,code,ends:fmtPrEnds(o.ends_at),rank:code?1e6:0})});
    out.sort((a,b)=>(b.ends&&b.ends.soon?1:0)-(a.ends&&a.ends.soon?1:0)||b.rank-a.rank);setList(out)});
   return()=>{live=!1}},[svc]);
  if(!list||!list.length)return null;
