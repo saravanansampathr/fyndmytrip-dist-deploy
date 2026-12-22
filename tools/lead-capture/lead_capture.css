@@ -1,0 +1,32 @@
+/* Lead capture (tools/lead-capture): small dialog, the quick sign-up at visa Apply. Same
+   colours, radius and buttons as the service pages (--fsp-*), so nothing looks bolted on. */
+.flc-back{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.55)}
+.flc-sheet{position:relative;width:min(440px,100%);max-height:calc(100vh - 32px);overflow-y:auto;border-radius:18px;background:#fff;box-shadow:0 30px 80px rgba(2,6,23,.35);padding:20px 22px 22px;outline:0}
+.flc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.flc-head h2{margin:0;font-size:19px;font-weight:800;color:var(--fsp-ink,#1e1c66)}
+.flc-head p{margin:4px 0 0;font-size:13px;color:#64748b;line-height:1.45}
+.flc-x{flex:0 0 auto;width:34px;height:34px;border:0;border-radius:50%;background:#f1f5f9;font-size:14px;cursor:pointer}
+.flc-fields{display:grid;gap:12px}
+.flc-f{display:grid;gap:4px}
+.flc-f>span{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b}
+.flc-f input{width:100%;box-sizing:border-box;border:1.5px solid var(--fsp-line,#e5e7eb);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:#0f172a;background:#fff}
+.flc-f input:focus{outline:0;border-color:var(--fsp-acc,#e11d48);box-shadow:0 0 0 3px color-mix(in srgb,var(--fsp-acc,#e11d48) 15%,transparent)}
+.flc-phone label{font-size:12px!important;font-weight:700!important;letter-spacing:.04em;text-transform:uppercase;color:#64748b!important}
+.flc-opt{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#475569;line-height:1.45;cursor:pointer}
+.flc-opt input{margin-top:3px;width:16px;height:16px;accent-color:var(--fsp-acc,#e11d48);flex:0 0 auto}
+.flc-btn{display:flex;width:100%;align-items:center;justify-content:center;margin-top:16px;padding:12px 18px;border:0;border-radius:var(--brand-button-radius,10px);background:var(--fsp-acc,#e11d48);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.flc-btn:disabled{opacity:.6;cursor:default}
+.flc-err{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:13px}
+.flc-small{margin:10px 0 0;font-size:12px;color:#64748b;text-align:center}
+.flc-small a{color:var(--fsp-ink,#1e1c66);font-weight:600;text-decoration:underline}
+.flc-done{display:grid;gap:8px}
+.flc-done strong{color:#047857;font-size:15px}
+.flc-done p{margin:0;font-size:13px;color:#475569}
+.flc-link{border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:700;color:var(--fsp-acc,#e11d48);cursor:pointer}
+.flc-link:disabled{color:#94a3b8;cursor:default}
+.flc-row{display:flex;justify-content:space-between;gap:10px}
+.flc-quick{margin-top:10px;padding:16px;border:1px solid var(--fsp-line,#e5e7eb);border-radius:14px;background:#fff}
+.flc-quick-h{display:grid;gap:2px;margin-bottom:12px}
+.flc-quick-h strong{font-size:16px;color:var(--fsp-ink,#1e1c66)}
+.flc-quick-h small{font-size:13px;color:#64748b;line-height:1.45}
+@media (max-width:640px){.flc-back{align-items:flex-end;padding:0}.flc-sheet{width:100%;border-radius:18px 18px 0 0;max-height:92vh}}

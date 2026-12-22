@@ -195,7 +195,20 @@ class HolidayPackageSearchController extends Controller
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:20'],
             'message' => ['nullable', 'string', 'max:1000'],
+            // "Download itinerary" from the package page: the PDF goes by email too.
+            'itinerary_pdf' => ['nullable', 'boolean'],
+            // The separate, unticked "Send me deals and offers" box (DPDP Act).
+            'marketing_consent' => ['nullable', 'boolean'],
         ]);
+        app(\App\Domains\Marketing\Services\LeadRecorder::class)->record($request, \App\Domains\Marketing\Models\Lead::SOURCE_HOLIDAY_ITINERARY, $data, $package->name, $package->slug);
+        $pdf = null;
+        if ($request->boolean('itinerary_pdf')) {
+            try {
+                $pdf = app(HolidayPackagePdfController::class)->download($request, $slug)->getContent();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
@@ -273,11 +286,14 @@ class HolidayPackageSearchController extends Controller
         ]);
 
         try {
-            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName) {
+            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName, $pdf) {
                 $message->to($data['email'])
                     ->replyTo($supportEmail)
                     ->subject("Your requested details: {$package->name}")
                     ->from(config('mail.from.address'), $brandName);
+                if ($pdf) {
+                    $message->attachData($pdf, $package->slug.'-itinerary.pdf', ['mime' => 'application/pdf']);
+                }
             });
         } catch (\Throwable $e) {
             report($e);

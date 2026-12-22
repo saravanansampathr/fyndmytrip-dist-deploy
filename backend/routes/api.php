@@ -102,6 +102,9 @@ Route::middleware('tenant')->group(function () {
     // Login with OTP: a one-time code by email / SMS instead of the password.
     Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1,post-auth-otp-request', 'captcha'])->name('auth.otp.request');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware(['throttle:login', 'captcha'])->name('auth.otp.verify');
+    // Quick sign-up at Apply (name, email, mobile, then a code by email): QuickSignupController.
+    Route::post('/auth/quick-signup', [\App\Http\Controllers\Api\QuickSignupController::class, 'request'])->middleware(['throttle:5,1,post-auth-quick-signup', 'captcha'])->name('auth.quick-signup');
+    Route::post('/auth/quick-signup/verify', [\App\Http\Controllers\Api\QuickSignupController::class, 'verify'])->middleware(['throttle:login', 'captcha'])->name('auth.quick-signup.verify');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
     // direct customer or an agent's own customer can look at (and an agent
@@ -193,6 +196,8 @@ Route::middleware('tenant')->group(function () {
     Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
+    // "Email me this checklist" on the Visa page (a lead for the CRM).
+    Route::post('/visa-checklists/{cc}', [\App\Http\Controllers\Api\VisaChecklistController::class, 'send'])->middleware(['throttle:public-write', 'captcha']);
 
     // Public storefront homepage's "Offers & promos" section — see
     // CouponController::active()'s docblock. Registered before
@@ -745,6 +750,9 @@ Route::middleware('tenant')->group(function () {
         // CRM holiday enquiries (package details and customisation requests).
         Route::get('/holiday-enquiries', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'index']);
         Route::patch('/holiday-enquiries/{holidayEnquiry}', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'update'])->whereNumber('holidayEnquiry');
+        // CRM leads from the website (holiday itinerary, visa checklist, visa apply).
+        Route::get('/leads', [\App\Http\Controllers\Api\LeadController::class, 'index']);
+        Route::get('/leads/export', [\App\Http\Controllers\Api\LeadController::class, 'export']);
         // Group pricing slabs for every service (Admin → Group pricing).
         Route::post('/group-pricing/preview', [\App\Http\Controllers\Api\GroupPricingController::class, 'preview']);
         Route::get('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'index']);

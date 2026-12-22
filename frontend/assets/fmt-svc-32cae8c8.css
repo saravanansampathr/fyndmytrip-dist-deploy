@@ -381,3 +381,48 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-vi-cta{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .fsp-vi-load{color:#64748b}
 @media (max-width:640px){.fsp-vi-back{padding:0}.fsp-vi{border-radius:0;min-height:100%}.fsp-vi-media{aspect-ratio:16/9}.fsp-vi-over h2{font-size:21px}.fsp-vi-body{padding:14px 16px 20px}.fsp-vi-dd{grid-template-columns:1fr}.fsp-vt-search{flex:1 1 100%}.fsp-vi-cta{flex-direction:column}.fsp-vi-cta>*{text-align:center}}
+
+/* Visa popup (2026-12-22): wider panel, a strip of key facts with the price and Apply under
+   the photo, visa types as full-width rows of fact tiles, documents in two columns, a sticky
+   close button. Listed visa cards open the same popup, so the grid behind never moves. */
+.fsp-vi{width:min(880px,100%)}
+.fsp-vi-media{aspect-ratio:16/6}
+.fsp-vi-over span{display:block;margin-top:2px}
+.fsp-vi-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding:16px 22px;border-bottom:1px solid var(--fsp-line);background:#f8fafc}
+.fsp-vi-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 22px;margin:0;flex:1 1 420px}
+.fsp-vi-facts>div{min-width:0}
+.fsp-vi-facts dt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fsp-muted)}
+.fsp-vi-facts dd{margin:2px 0 0;font-size:14px;font-weight:700;color:var(--fsp-ink);line-height:1.3}
+.fsp-vi-buy{display:flex;align-items:center;gap:14px;flex:0 0 auto}
+.fsp-vi-price{display:flex;flex-direction:column;text-align:right}
+.fsp-vi-price strong{font-size:20px;font-weight:800;color:var(--fsp-ink);line-height:1.1}
+.fsp-vi-price small{font-size:12px;color:var(--fsp-muted);max-width:210px}
+.fsp-vi-body{padding:6px 22px 24px}
+.fsp-vi-sec{padding:18px 0 4px;border-top:1px solid var(--fsp-line)}
+.fsp-vi-body>.fsp-vi-anchor+.fsp-vi-sec,.fsp-vi-body>.fsp-vi-sec:first-child,.fsp-vi-body>.fsp-visa-eta+.fsp-vi-sec{border-top:0}
+.fsp-vi-body>.fsp-visa-eta{margin:16px 0 0}
+.fsp-vi-sec>h3,.fsp-vi-sec-h h3{margin:0 0 12px;font-size:17px;font-weight:800;color:var(--fsp-ink)}
+.fsp-vi-sec-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+.fsp-vi-types{grid-template-columns:1fr;gap:10px}
+.fsp-vi-type{padding:14px 16px;background:#fff}
+.fsp-vi-type-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:10px}
+.fsp-vi-type-h strong{font-size:15px;color:var(--fsp-ink)}
+.fsp-vi-tag{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--fsp-acc) 10%,#fff);color:var(--fsp-acc);font-size:12px;font-weight:700;white-space:nowrap}
+.fsp-vi-type dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0}
+.fsp-vi-type dl>div{padding:8px 10px;border-radius:10px;background:#f8fafc}
+.fsp-vi-type dt{font-size:12px;color:#64748b}
+.fsp-vi-type dd{margin:2px 0 0;font-size:14px;font-weight:700;color:#0f172a}
+.fsp-vi-docs .fsp-visa-docs{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.fsp-vi-body .fsp-visa-docs{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.fsp-vi-body .fsp-visa-tl{margin-left:6px}
+.fsp-vi-ok{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:#ecfdf5;color:#065f46;font-size:14px}
+.fsp-vi-ok a{font-weight:700;color:#065f46;text-decoration:underline}
+.fsp-vi-apply{border-top:0}
+@media (max-width:640px){
+ .fsp-vi-media{aspect-ratio:16/9}
+ .fsp-vi-sum{padding:14px 16px;gap:12px}
+ .fsp-vi-facts{grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
+ .fsp-vi-buy{width:100%;justify-content:space-between}
+ .fsp-vi-price{text-align:left}
+ .fsp-vi-body{padding:4px 16px 20px}
+}

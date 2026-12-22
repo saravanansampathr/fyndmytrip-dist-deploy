@@ -90,10 +90,16 @@ python3 "$ROOT/tools/results-ux/patch_results_ux.py" "$TMP/out"
 python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
 # Holiday desk: itinerary and inclusions, customise a package into CRM enquiries, visa fee split, insurance dates of birth.
 python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
+# Lead capture: holiday itinerary and visa checklist by email, quick sign-up at visa Apply, CRM → Leads.
+python3 "$ROOT/tools/lead-capture/patch_lead_capture.py" "$TMP/out"
 # Results sorting: lowest price first on every results page, airline / operator / arrival sorts.
 python3 "$ROOT/tools/results-sort/patch_results_sort.py" "$TMP/out"
 # One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
 python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
+# Logo addresses carry a version, so browsers drop a cached older logo at once.
+python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
+# The bundle is named after its final content, so no browser keeps an older copy.
+python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run

@@ -8,6 +8,7 @@ Disallow: /admin-settings
 Disallow: /admin/holiday-enquiries
 Disallow: /admin/holiday-packages
 Disallow: /admin/inventory
+Disallow: /admin/leads
 Disallow: /admin/visa-products
 Disallow: /ai-automation
 Disallow: /analytics

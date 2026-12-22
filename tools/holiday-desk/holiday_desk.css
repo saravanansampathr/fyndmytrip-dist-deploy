@@ -124,3 +124,9 @@ html .fhd-ins .fhd-ins-done{justify-self:end;min-height:36px!important;padding:0
 html .fhd-ins .fhd-ins-trig{padding-right:24px!important;position:relative}
 html .fhd-ins .fhd-ins-trig::after{right:4px}
 html .fpu-search .fpu-tile:has(.fhd-ins){min-width:250px!important}
+
+/* Travel insurance: kind of cover above the search row (same pills as One way / Round trip). */
+.fhd-ins-plan{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.fhd-ins-plan .fsx-trip{flex-wrap:wrap;max-width:100%}
+.fhd-ins-plan-note{font-size:13px;color:#64748b}
+@media (max-width:640px){.fhd-ins-plan .fsx-trip{display:flex;border-radius:14px}.fhd-ins-plan .fsx-trip-b{padding:7px 11px;font-size:13px}}
