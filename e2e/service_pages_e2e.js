@@ -105,14 +105,16 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
     const vImg = await imagesOk(page, '[data-testid=fsp-visa-card] img');
     check('visa: every card has a picture', vImg.n >= 3 && vImg.bad.length === 0, JSON.stringify(vImg));
     await vc.first().locator('.fsp-visa-more').click(); await page.waitForTimeout(300);
-    const vd = await page.locator('[data-testid=fsp-visa-detail]').innerText().catch(() => '');
+    // Dec 22: details open in the visa popup, so the grid no longer moves.
+    const vd = await page.locator('[data-testid=fsp-visa-info]').innerText().catch(() => '');
     // Owner's choice: the terms are small print behind a "Visa terms" link, not a notice on every card.
-    const terms = page.locator('[data-testid=fsp-visa-detail] [data-testid=fsp-visa-terms]');
+    const terms = page.locator('[data-testid=fsp-visa-info] [data-testid=fsp-visa-terms]');
     await terms.locator('summary').click(); await page.waitForTimeout(150);
     const tt = await terms.innerText().catch(() => '');
     check('visa: terms in the details as small print (non-refundable, GST on our charge, not an embassy)', await page.locator('.fsp-visa-body [data-testid=fsp-visa-terms]').count() === 0 && /non-refundable/i.test(tt) && /GST/.test(tt) && /not an embassy/i.test(tt), tt.slice(0, 200));
     await terms.locator('summary').click();
-    check('visa: details show timeline and documents checklist', /How your application moves/i.test(vd) && /Documents checklist/i.test(vd) && /Passport/.test(vd), vd.slice(0, 200));
+    check('visa: details show timeline and documents checklist', /How your application moves/i.test(vd) && /Documents you will need/i.test(vd) && /Passport/.test(vd), vd.slice(0, 200));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const body = await page.locator('main').innerText();
     check('visa: no money-back or guaranteed-visa promises', !/money[ -]?back|100\s*%|guaranteed|assured/i.test(body), (body.match(/.{0,40}(money[ -]?back|100\s*%|guaranteed|assured).{0,40}/i) || [''])[0]);
 

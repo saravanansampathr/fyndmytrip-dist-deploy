@@ -63,7 +63,7 @@ jobs:
       # Each suite starts from a fresh database; a failing suite does not stop the others.
       - name: Run every booking suite
         run: |
-          run() { name=$1; shift; e2e/reset_db.sh > /dev/null; set +e; "$@" > "$RESULTS_DIR/$name.log" 2>&1; code=$?; set -e; echo "$name=$code" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/$name.log"; }
+          run() { name=$1; shift; e2e/reset_db.sh > /dev/null; set +e; "$@" > "$RESULTS_DIR/$name.log" 2>&1; code=$?; set -e; echo "$name=$code" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/$name.log"; grep -E "^FAIL|Error:|TimeoutError" "$RESULTS_DIR/$name.log" | head -15 || true; }
           (cd backend && set +e; CACHE_STORE=array php artisan test > "$RESULTS_DIR/backend-tests.log" 2>&1; echo "backend-tests=$?" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/backend-tests.log")
           run api-every-user-every-service python3 e2e/api_e2e.py
           run website-bookings-every-service node e2e/ui_booking_e2e.js
@@ -74,9 +74,10 @@ jobs:
           run service-pages node e2e/service_pages_e2e.js
           run phone-journey-and-layout node e2e/ux/quality.js
           run dec22-insurance-visa-leads node e2e/lead_capture_e2e.js
+          run dec22-cruise-search-card node e2e/cruise_search_e2e.js
       - name: Pass/fail report
         if: always()
-        run: python3 e2e/booking_report.py "$RESULTS_DIR" >> "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"
+        run: python3 e2e/booking_report.py "$RESULTS_DIR" | tee -a "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

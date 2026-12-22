@@ -141,7 +141,7 @@ const flows = {
 };
 for (const [svc, path, btn, extra] of [
   ['cabs', '/cabs', /^Search cabs$/, null],
-  ['cruises', '/cruises', /^Search sailings$/, null],
+  ['cruises', '/cruises', /^Search cruises$/, null],
   ['activities', '/activities', /^Search activities$/, ['#activity-travellers', '2']],
   ['insurance', '/insurance', /^Search plans$/, ['[data-testid=fhd-ins-dob]', '1990-04-12']],
 ]) {

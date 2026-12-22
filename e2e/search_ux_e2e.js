@@ -12,7 +12,7 @@ const results = [];
 const check = (n, ok, d = '') => { results.push({ n, ok: !!ok, d: String(d).slice(0, 400) }); console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' -> ' + d)); };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const DESK = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
-const SERVICES = [['/flights', /^Search flights$/], ['/hotels', /^Search hotels$/], ['/buses', /^Search buses$/], ['/cabs', /^Search cabs$/], ['/cruises', /^Search sailings$/], ['/activities', /^Search activities$/], ['/insurance', /^Search plans$/]];
+const SERVICES = [['/flights', /^Search flights$/], ['/hotels', /^Search hotels$/], ['/buses', /^Search buses$/], ['/cabs', /^Search cabs$/], ['/cruises', /^Search cruises$/], ['/activities', /^Search activities$/], ['/insurance', /^Search plans$/]];
 const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 async function session(browser, email, opts = DESK) {
