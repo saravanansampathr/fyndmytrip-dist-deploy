@@ -211,9 +211,9 @@ function FmtApAgentTop(){let t=useFmtAp(),u=Xs(e=>e.auth.user),nav=ht(),[w,setW]
 // company behind it; partner sites under their own brand do not.
 var FMT_AP_OWNER={name:`Afynd`,url:`https://www.afynd.com`},FMT_AP_MAKER={name:`FyndTech`,url:`https://fyndtech.com`};
 function fmtApOwn(){return fmtBrandInfo().name===`FyndMyTrip`}
-function FmtApFootLogo(){let t=useFmtAp(),own=fmtApOwn(),dark=t&&(t.footer===`dark`||t.footer===`navy`);
- return fmtH(`span`,{className:`ap-foot-mark`},fmtH(`img`,{src:dark?`/logo-light.png`:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto ap-foot-logo`}),
-  own&&fmtH(`sup`,{className:`ap-tm`,"aria-label":`trademark`},`™`))}
+// The TM is part of the logo files themselves (brand/add_trademark.py), so it keeps one size relative to the logo.
+function FmtApFootLogo(){let t=useFmtAp(),dark=t&&(t.footer===`dark`||t.footer===`navy`);
+ return fmtH(`span`,{className:`ap-foot-mark`},fmtH(`img`,{src:dark?`/logo-light.png`:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto ap-foot-logo`}))}
 // Bottom row: copyright, then the company line (FyndMyTrip's own site only).
 function FmtApCopyright(){let own=fmtApOwn(),a=o=>fmtH(`a`,{href:o.url,target:`_blank`,rel:`noopener`},o.name);
  return fmtH(`div`,{className:`ap-copy`},fmtH(`span`,{},`© `,new Date().getFullYear(),` ${fmtBN()}`,own?`™`:``,`. All rights reserved.`),

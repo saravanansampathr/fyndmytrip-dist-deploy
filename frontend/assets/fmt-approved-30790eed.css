@@ -388,14 +388,10 @@ html.ap .fmt-cc{margin-top:0}
 /* FyndMyTrip Assistant: button and chat panel on the right on every page */
 button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{left:auto!important;right:20px!important}
 @media (max-width:639px){button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{right:14px!important}}
-/* footer wordmark: transparent logo in its own colours (logo-light.png on dark footers) */
+/* footer wordmark: transparent logo in its own colours (logo-light.png on dark footers).
+   The TM is drawn into the logo files (brand/add_trademark.py), so it scales with the logo. */
 html.ap footer img.ap-foot-logo{height:30px!important;width:auto;filter:none!important;background:none}
 html.ap footer .ap-foot-mark{display:inline-flex;align-items:flex-start;gap:0}
-html.ap footer .ap-foot-mark .ap-tm{margin-left:-2px}
-html.ap .ap-tm{font-size:11px;font-weight:600;line-height:1;margin-top:-2px;opacity:.9}
-html.ap.ap-own header a:has(>.fmt-logo-head){position:relative}
-html.ap.ap-own header a:has(>.fmt-logo-head)::after{content:"™";font-size:11px;font-weight:600;line-height:1;align-self:flex-start;margin:-3px 0 0 -11px;color:var(--ap-ink)}
-html.ap[data-ap-header=brand].ap-own header a:has(>.fmt-logo-head)::after{color:#fff}
 html.ap footer .ap-copy{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 html.ap footer .ap-madeby{display:inline-flex;flex-wrap:wrap;gap:2px 14px}
 html.ap footer .ap-madeby a{font-weight:600;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
