@@ -75,6 +75,10 @@ class TwoFactorController extends Controller
     public function disable(Request $request)
     {
         $this->checkPassword($request);
+        // A role that must use two-factor cannot switch it off; if the phone
+        // is lost, an admin resets it (and it must be set up again).
+        $required = (array) (app(\App\Domains\Settings\Services\SettingsService::class)->get('security')['require_2fa_roles'] ?? []);
+        abort_if(in_array($request->user()->role, $required, true), 403, 'Your role must use two-factor login, so it cannot be switched off. Ask an admin to reset it if you lost your phone.');
         $request->user()->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null])->save();
 
         return response()->json(['message' => 'Two-factor login is off.']);

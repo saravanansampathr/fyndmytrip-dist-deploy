@@ -29,6 +29,21 @@ something else to go wrong first. **Low** = tidy-up.
 | A-8 | Low | **Every signed-out API address opened in a browser answered 500** (Laravel looked for a sign-in page that does not exist). Seen on live at `/api/admin/settings`. | 401 "Unauthenticated", like the app and portal already get. |
 | A-9 | Low | **The health check showed "no backup" after every deploy**, because deploys clear the cache where the last-backup note is kept. The public check also listed backup file names. | Falls back to the newest database dump on disk; the public check only shows whether and when. |
 
+## 1b. Second round (after Saravanan's reply, 22 Dec evening)
+
+Tests in `backend/tests/Feature/AdminLoopholeAndMoneyTest.php`.
+
+| # | Sev | What was wrong | What it does now |
+|---|---|---|---|
+| B-1 | High | **A stolen business session could change the account's email or mobile** without the password, then use "forgot password" or a sign-in code to keep the account for good. | Business logins (everyone except travellers) need their current password to change email or mobile. Logged as `contact_changed`. |
+| B-2 | High | **Admins could sign in with a one-time code alone** (email or SMS), so someone inside an admin's mailbox reached the back office. | Super admin and staff sign in with their password (and two-factor) only. |
+| B-3 | Medium | **A login whose role must use two-factor could switch it off** with just its password. | Refused; an admin resets it if a phone is lost, and it must be set up again. |
+| B-4 | Low | Staff could edit, revoke or re-issue a super admin's ID card, and set a credit limit on a super admin's wallet. | Super admin only / refused. A test now calls **every** write route that names a user, as staff, a partner admin and an agent, against a super admin, and fails if any succeeds. |
+| B-5 | Critical | **A 100 % coupon made a ticket free** (and points or cashback could take a booking below what the supplier charges, paid from our supplier balance). Partner admins and CRM staff can create coupons. | Coupons, points and cashback together can give away at most our margin on the booking; a booking whose discounts are bigger can never become confirmed or ticketed, whatever path tries it (`below_cost_blocked` in the trail). A super admin can choose to fund promotions below cost (setting `promotions_below_cost`, off). |
+| B-6 | — | **Super admin only switches** (new, both **off** until Saravanan chooses): *Money actions super admin only* (credit limits, deposit approvals, refunds, points, settlements, cashback/commission/margin/card-fee rules, coupons, gateway keys, tax/loyalty/currency settings) and *Back office super admin only* (staff can only reach their own profile). Only a super admin can turn them on or off. | See section 4, S-9. |
+
+Paths checked and already closed: forgot/reset password (code to the account's own email, 30 minutes, 5 tries, all sessions signed out), change password (needs the current one), roles (super admin only), per-user rights (cannot give a right you lack, nor to yourself), partner and agent logins (only their own branch, never the master account), traveller logins (traveller pages only), wallet top-up without payment (off on production and always off on the live API).
+
 ## 2. Checked on live and demo (read only, 22 Dec, 23:20 IST)
 
 - `.env` and `.git` on the website and the API: refused (403) by the server.
@@ -63,6 +78,8 @@ default).
 | S-5 | High | Cloudflare in front of `api.fyndmytrip.com` with WAF rules, and the Turnstile bot check keys in the live `.env` (still open from November). | Stops bots and scraping before they reach the server. |
 | S-6 | Medium | Payment gateway dashboards (Razorpay, Stripe): two-factor on, API keys limited to the server's IP where offered. | A gateway account login is another way to the money. |
 | S-7 | Medium | Decide limits for staff money actions: today one staff login can set any credit limit and add up to 1,000,000 loyalty points per change (both logged). A second approval above an amount you choose would stop one rogue login. | Insider risk. |
+| S-9 | High | Choose whether staff keep money actions (option A: *Money actions super admin only* on, staff still handle bookings, tickets and support) or lose the back office entirely (option B: *Back office super admin only*). B puts every booking issue, refund and support ticket on the super admin. | You asked that only admins reach the admin CRM. |
+| S-10 | Medium | Coupons now stop at our margin on each booking. If you want a promotion that costs us money (for example ₹500 off a flight with ₹200 margin), a super admin turns on *Promotions may go below cost*. | Behaviour change for coupons such as SAVE500. |
 | S-8 | Low | The release scripts skip `app.zip` and `totalapp.zip` in the API folder, so old code archives are probably there (outside the web folder, so not downloadable). Delete them when convenient. | Old copies of code lying around. |
 
 ## 5. Deploy notes

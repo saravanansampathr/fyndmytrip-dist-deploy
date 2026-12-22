@@ -42,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RestrictCustomerSessions::class,
             // Optional office / VPN allow-list for super admin and staff (STAFF_IP_ALLOWLIST).
             \App\Http\Middleware\RestrictStaffNetwork::class,
+            // Super admin only switches: money actions, or the whole back office.
+            \App\Http\Middleware\ApplySuperAdminOnlySwitches::class,
             // Roles that must use two-factor only reach the setup pages until it is on.
             \App\Http\Middleware\EnforceTwoFactorSetup::class,
             // Customer journeys: last time each person used the site or app.
@@ -54,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictCustomerSessions::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\EnforceTwoFactorSetup::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictStaffNetwork::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\ApplySuperAdminOnlySwitches::class);
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,

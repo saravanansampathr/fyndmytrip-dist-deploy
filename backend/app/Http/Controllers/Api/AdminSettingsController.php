@@ -112,6 +112,9 @@ class AdminSettingsController extends Controller
                 'customer_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
                 'require_2fa_roles' => ['sometimes', 'array'],
                 'require_2fa_roles.*' => ['string', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER])],
+                'promotions_below_cost' => ['sometimes', 'boolean'],
+                'money_actions_super_admin_only' => ['sometimes', 'boolean'],
+                'back_office_super_admin_only' => ['sometimes', 'boolean'],
             ],
             'platform' => [
                 'home_country' => ['sometimes', 'string', 'size:2'],

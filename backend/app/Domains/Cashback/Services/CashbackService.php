@@ -116,6 +116,12 @@ class CashbackService
         if ($amount->isGreaterThan($base)) {
             $amount = $base;
         }
+        // And, with the coupon and points on the booking, never more than our
+        // margin: cashback cannot make a ticket free (Booking::promotionAllowance()).
+        $room = $booking->promotionRoomLeft();
+        if ($amount->isGreaterThan($room)) {
+            $amount = $room;
+        }
 
         return (string) $amount->toScale(2, RoundingMode::HALF_UP);
     }

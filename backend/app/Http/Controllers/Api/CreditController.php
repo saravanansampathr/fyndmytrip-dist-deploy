@@ -82,6 +82,8 @@ class CreditController extends Controller
     public function update(Request $request, User $targetUser)
     {
         $this->authorizeManage($request->user());
+        // Credit is for partners, agents and companies, never for our own logins.
+        abort_if($targetUser->isPlatformStaff(), 403, 'Credit cannot be given to super admin or staff logins.');
 
         $data = $request->validate([
             'credit_limit' => ['required', 'numeric', 'gte:0'],
