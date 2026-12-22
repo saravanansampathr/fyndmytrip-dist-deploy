@@ -28,18 +28,19 @@ export function describe(r: Recent) {
   const svc = SERVICES[r.svc];
   const places = svc.fields.filter((f) => f.kind).map((f) => String(r.q[f.name] || '')).filter(Boolean);
   const date = svc.fields.find((f) => f.type === 'date');
+  const month = r.svc === 'cruise' ? (svc.fields.find((f) => f.name === 'sail_month')?.options || []).find(([v]) => v === r.q.sail_month)?.[1] : '';
   const pax = svc.pax(r.q);
   const round = r.svc === 'flight' && isRound(r.q);
   return {
     title: places.join(round ? ' ⇄ ' : ' → ') || svc.label,
-    sub: [date ? fmtDate(r.q[date.name]) + (round ? ` – ${fmtDate(r.q.return_date)}` : '') : '', `${pax} ${r.svc === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
+    sub: [date ? fmtDate(r.q[date.name]) + (round ? ` – ${fmtDate(r.q.return_date)}` : '') : month || '', `${pax} ${r.svc === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
   };
 }
 
 export const PLACES: Record<string, string[]> = {
   city: ['Goa', 'Jaipur', 'Manali', 'Udaipur', 'Mumbai', 'New Delhi', 'Bengaluru', 'Chennai', 'Hyderabad', 'Kolkata', 'Kochi', 'Ooty', 'Shimla', 'Rishikesh', 'Dubai', 'Singapore', 'Bangkok', 'Bali'],
   road: ['Chennai', 'Bengaluru', 'Mumbai', 'Pune', 'Delhi', 'Jaipur', 'Hyderabad', 'Vijayawada', 'Pondicherry', 'Mysuru', 'Agra', 'Lonavala', 'Coimbatore', 'Madurai', 'Goa', 'Ahmedabad'],
-  port: ['Chennai', 'Colombo', 'Mumbai', 'Goa', 'Kochi', 'Lakshadweep', 'Singapore', 'Phuket', 'Dubai'],
+  port: ['Chennai', 'Kochi', 'Mumbai', 'Goa', 'Colombo', 'Hambantota', 'Jaffna', 'Kavaratti', 'Agatti', 'Port Blair', 'Singapore', 'Kuala Lumpur', 'Penang', 'Phuket', 'Bali', 'Dubai', 'Darwin', 'Cairns', 'Brisbane'],
   country: ['Thailand', 'Dubai', 'United Arab Emirates', 'Singapore', 'Indonesia', 'Malaysia', 'Europe', 'USA', 'United Kingdom', 'Australia', 'Japan', 'Vietnam'],
   holiday: ['Kashmir', 'Kerala', 'Goa', 'Bali', 'Andaman', 'Himachal', 'Rajasthan', 'Dubai', 'Thailand', 'Maldives'],
 };

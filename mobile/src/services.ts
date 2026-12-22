@@ -1,4 +1,5 @@
 import { overseas, PaxRules } from './paxRules';
+import { api } from './api';
 // Every bookable service: its search form, how to read the API's offers and
 // how to build the hold request. A port of storefront/js/services.js so the
 // app books exactly the way the website does.
@@ -7,6 +8,8 @@ export type Field = {
   /** A date that can be left empty (a flight's return date). */
   optional?: boolean; hint?: string;
   value: any; kind?: 'place' | 'airport'; min?: number; max?: number; options?: [string, string][];
+  /** Options read from the API when the search card opens (kept: options, shown until then). */
+  load?: () => Promise<[string, string][]>;
 };
 export type TravellerField = [name: string, label: string, type?: 'select' | 'number' | 'date' | 'text', options?: string[] | null, optional?: boolean];
 export type Service = {
@@ -61,6 +64,24 @@ export const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString()
 const hm = (iso?: string) => (iso || '').slice(11, 16);
 export const dur = (m?: number) => (m ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : '');
 const inrN = (n: any) => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** This month and the next 17, as [YYYY-MM, "Jan 2027"]. */
+export function sailMonths(n = 18): [string, string][] {
+  const d = new Date();
+  return Array.from({ length: n }, (_, i) => {
+    const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12;
+    return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`];
+  });
+}
+export const CRUISE_NIGHTS: [string, string][] = [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']];
+const fmtDay = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
+/** "Chennai → Colombo, via Kochi" from a sailing's first segment. */
+export function cruiseRoute(o: any) {
+  const s = o?.segments?.[0] || {};
+  const via = (s.ports || []).slice(1, -1).filter((p: string) => p !== s.origin && p !== s.destination);
+  return `${s.origin} → ${s.destination}${via.length ? `, via ${via.join(', ')}` : ''}`;
+}
 
 const common = {
   offers: (r: any) => r.data.offers || [],
@@ -209,21 +230,27 @@ export const SERVICES: Record<string, Service> = {
     hold: (o, q, pax) => ({ travel_date: q.travel_date, travelers: pax.map((p) => ({ name: p.name, occupancy_type: p.occupancy_type || 'adult_sharing' })) }),
   },
   cruise: {
+    // Search card (Dec 22): destination by city, sail month, nights, cruise
+    // line; GET /cruises/options lists the cruise lines.
     ...common, key: 'cruise', label: 'Cruises', noun: 'cruise', icon: 'boat', base: '/cruises/bookings', guest: null,
     search: '/cruises/search',
     fields: [
-      { name: 'departure_port', label: 'Departure port', value: 'Chennai', kind: 'place' },
-      { name: 'arrival_port', label: 'Arrival port', value: 'Colombo', kind: 'place' },
-      { name: 'sail_date', label: 'Sail date', type: 'date', value: () => day(20) },
+      { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
       { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 9 },
+      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => sailMonths()[0][0], options: sailMonths() },
+      { name: 'nights', label: 'Nights', type: 'select', value: '', options: CRUISE_NIGHTS },
+      {
+        name: 'cruise_line', label: 'Cruise line', type: 'select', value: '', options: [['', 'All cruise lines']],
+        load: () => api('GET', '/cruises/options').then((r: any) => [['', 'All cruise lines'], ...(r?.data?.cruise_lines || []).map((l: string) => [l, l] as [string, string])]),
+      },
     ],
-    body: (q) => ({ departure_port: q.departure_port, arrival_port: q.arrival_port, sail_date: q.sail_date, travellers: +q.travellers || 1 }),
+    body: (q) => ({ destination: q.destination, sail_month: q.sail_month, nights: q.nights || undefined, cruise_line: q.cruise_line || undefined, travellers: +q.travellers || 1 }),
     pax: (q) => +q.travellers || 1,
     title: (o) => o.ship_name || o.carrier_or_provider,
-    subtitle: (o) => `${o.carrier_or_provider} · ${o.fare_basis} cabin`,
-    facts: (o) => [`${o.nights} nights`, `${o.fare_basis} cabin`, `${o.seats_available} cabins left`, o.is_refundable ? 'Refundable' : 'Non-refundable'],
+    subtitle: (o) => `${o.carrier_or_provider} · ${cruiseRoute(o)}`,
+    facts: (o) => [o.sail_date ? `Sails ${fmtDay(o.sail_date)}` : '', `${o.nights} nights`, `${o.fare_basis} cabin`, `${o.seats_available} cabins left`, o.is_refundable ? 'Refundable' : 'Non-refundable'].filter(Boolean),
     traveller: [['name', 'Full name']],
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], sail_date: q.sail_date, passengers: pax.map((p) => ({ name: p.name })) }),
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], sail_date: o.sail_date || q.sail_date, passengers: pax.map((p) => ({ name: p.name })) }),
   },
   activity: {
     ...common, key: 'activity', label: 'Activities', noun: 'activity', icon: 'ticket', base: '/activities/bookings', guest: null,
@@ -313,7 +340,7 @@ export const POPULAR: Record<string, string[][]> = {
   bus: [['Chennai', 'Bengaluru'], ['Mumbai', 'Pune'], ['Delhi', 'Jaipur'], ['Hyderabad', 'Vijayawada']],
   cab: [['Chennai', 'Pondicherry'], ['Bengaluru', 'Mysuru'], ['Delhi', 'Agra'], ['Mumbai', 'Lonavala']],
   holiday: [['Kashmir'], ['Kerala'], ['Goa'], ['Bali']],
-  cruise: [['Chennai', 'Colombo'], ['Mumbai', 'Goa'], ['Kochi', 'Lakshadweep'], ['Singapore', 'Phuket']],
+  cruise: [['Chennai'], ['Kochi'], ['Goa'], ['Singapore']],
   activity: [['Goa'], ['Dubai'], ['Singapore'], ['Rishikesh']],
   insurance: [['Thailand'], ['Dubai'], ['Europe'], ['USA']],
   visa: [['Singapore'], ['Indonesia'], ['Thailand'], ['United Arab Emirates']],

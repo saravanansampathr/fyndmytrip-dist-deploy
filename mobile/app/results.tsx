@@ -150,7 +150,8 @@ export default function Results() {
 
   const places = svc.fields.filter((x) => x.kind).map((x) => q[x.name]).filter(Boolean).join(round ? ' ⇄ ' : ' → ');
   const pax = svc.pax(q);
-  const sub = [dateField ? dateParts(q[dateField.name]).short + (round ? ' – ' + dateParts(q.return_date).short : '') : '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  const month = svc.key === 'cruise' ? (svc.fields.find((x) => x.name === 'sail_month')?.options || []).find(([v]) => v === q.sail_month)?.[1] : '';
+  const sub = [dateField ? dateParts(q[dateField.name]).short + (round ? ' – ' + dateParts(q.return_date).short : '') : month || '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
   const strip = dateField && leg === 0 ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
 
   return (

@@ -1,7 +1,7 @@
 // The search card for one service, built from its field list: big tappable
 // place tiles with a swap button, date tiles that open a calendar sheet, and
 // one travellers (and class) tile that opens a counter sheet.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Service, defaults, isRound } from '../services';
@@ -17,7 +17,12 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
   const [open, setOpen] = useState<string>('');
   const places = svc.fields.filter((f) => f.kind);
   const dates = svc.fields.filter((f) => f.type === 'date');
-  const paxFields = svc.fields.filter((f) => f.type === 'number' || f.type === 'select');
+  // Options read from the API (a cruise's lines), the field's own options until then.
+  const [loaded, setLoaded] = useState<Record<string, [string, string][]>>({});
+  useEffect(() => {
+    svc.fields.forEach((f) => { if (f.load) f.load().then((o) => setLoaded((p) => ({ ...p, [f.name]: o }))).catch(() => {}); });
+  }, [svc.key]);
+  const paxFields = svc.fields.filter((f) => f.type === 'number' || f.type === 'select').map((f) => (loaded[f.name] ? { ...f, options: loaded[f.name] } : f));
   // Flights: one way or round trip. The return date tile stays on screen and
   // reads "+ Add return" in one way, as on the big OTAs; tapping it turns the
   // search into a round trip.
@@ -105,7 +110,7 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
       {paxFields.length ? (
         <Pressable testID="f-pax" accessibilityRole="button" accessibilityLabel={paxSummary()} onPress={() => setOpen('pax')} style={({ pressed }) => [st.box, st.tile, { marginTop: 10, flexDirection: 'row', alignItems: 'center' }, pressed && { backgroundColor: C.hair }]}>
           <View style={{ flex: 1 }}>
-            <Text style={T.tiny}>{svc.key === 'flight' ? 'Travellers & class' : svc.key === 'hotel' ? 'Rooms & guests' : paxFields[0].label}</Text>
+            <Text style={T.tiny}>{svc.key === 'flight' ? 'Travellers & class' : svc.key === 'hotel' ? 'Rooms & guests' : svc.key === 'cruise' ? 'Month, nights & cruise line' : paxFields[0].label}</Text>
             <Text style={[st.big, { fontSize: 17 }]} testID="pax-summary">{paxSummary()}</Text>
           </View>
           <Ionicons name="chevron-down" size={20} color={C.faint} />
