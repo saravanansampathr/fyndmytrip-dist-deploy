@@ -120,6 +120,13 @@ class CruiseBookingController extends Controller
      */
     public function search(Request $request)
     {
+        // Search card (Dec 22): destination city + sail month (+ nights and
+        // cruise line). The port pair + one date search below stays for the
+        // app versions already installed.
+        if ($request->filled('destination')) {
+            return $this->searchByMonth($request);
+        }
+
         $data = $request->validate([
             'departure_port' => ['required', 'string', 'max:100'],
             'arrival_port' => ['required', 'string', 'max:100'],
@@ -190,6 +197,186 @@ class CruiseBookingController extends Controller
     }
 
     /**
+     * What the search card offers before anyone searches: destinations
+     * (our port list, plus ports our suppliers and our own inventory sail
+     * from), the next months, the nights ranges and the cruise lines our
+     * suppliers and own inventory sell. Guest-accessible like search().
+     */
+    public function options(Request $request)
+    {
+        $tenant = $request->user()?->tenant ?? app(TenantContext::class)->get();
+        abort_if(! $tenant, 422, 'Unable to resolve which storefront to search against.');
+
+        $ports = collect(config('cruise.ports', []));
+        $lines = collect();
+
+        foreach ($this->orchestrator->availableConfigs($tenant, Booking::MODULE_CRUISE) as $config) {
+            $adapterClass = config('suppliers.adapters.'.$config->supplier?->code);
+            if (! $adapterClass || ! \App\Domains\Suppliers\Services\SupplierOrchestrator::isIntegrated($config->supplier, Booking::MODULE_CRUISE)) {
+                continue;
+            }
+            $adapter = app($adapterClass);
+            if ($adapter instanceof \App\Domains\Suppliers\Contracts\ListsCruiseCatalogue) {
+                $credentials = $config->credentials_encrypted ?? [];
+                $lines = $lines->merge($adapter->cruiseLines($credentials));
+                $ports = $ports->merge($adapter->cruisePorts($credentials));
+            }
+        }
+
+        $own = $this->ownInventoryQuery($tenant)
+            ->whereDate('departure_date', '>=', now()->toDateString())
+            ->get(['cruise_line', 'title', 'departure_port', 'arrival_port']);
+        $lines = $lines->merge($own->map(fn ($i) => $i->cruise_line ?: $i->title));
+        foreach ($own as $item) {
+            foreach ([$item->departure_port, $item->arrival_port] as $port) {
+                if ($port) {
+                    $ports->push([$port, '', 'More ports']);
+                }
+            }
+        }
+
+        $destinations = $ports
+            ->filter(fn ($p) => is_array($p) && trim((string) ($p[0] ?? '')) !== '')
+            ->unique(fn ($p) => mb_strtolower(trim($p[0])))
+            ->map(fn ($p) => ['city' => trim($p[0]), 'country' => (string) ($p[1] ?? ''), 'region' => (string) ($p[2] ?? '')])
+            ->sortBy(fn ($p) => mb_strtolower($p['city']))
+            ->values();
+
+        $months = [];
+        $month = now()->startOfMonth();
+        for ($i = 0; $i < (int) config('cruise.months_ahead', 18); $i++, $month->addMonth()) {
+            $months[] = ['value' => $month->format('Y-m'), 'label' => $month->format('M Y')];
+        }
+
+        return response()->json(['data' => [
+            'destinations' => $destinations,
+            'months' => $months,
+            'nights' => collect(config('cruise.night_ranges'))->map(fn ($r, $key) => [
+                'value' => (string) $key,
+                'label' => $r[1] === null ? "{$r[0]}+ nights" : "{$r[0]}-{$r[1]} nights",
+            ])->values(),
+            'cruise_lines' => $lines->filter()->map(fn ($l) => trim((string) $l))->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values(),
+        ]]);
+    }
+
+    /**
+     * Every sailing in the month that calls at the destination city, from
+     * our suppliers and our own inventory, narrowed to the nights range and
+     * cruise line picked. Each offer carries its own sail_date, because
+     * sailings in one month leave on different days.
+     */
+    protected function searchByMonth(Request $request)
+    {
+        $data = $request->validate([
+            'destination' => ['required', 'string', 'max:100'],
+            'sail_month' => ['required', 'date_format:Y-m'],
+            'nights' => ['nullable', 'string', 'in:'.implode(',', array_keys(config('cruise.night_ranges')))],
+            'cruise_line' => ['nullable', 'string', 'max:100'],
+            'travellers' => ['nullable', 'integer', 'min:1', 'max:12'],
+        ]);
+
+        $monthStart = Carbon::createFromFormat('!Y-m', $data['sail_month']);
+        if ($monthStart->lt(now()->startOfMonth()) || $monthStart->gt(now()->startOfMonth()->addMonths((int) config('cruise.months_ahead', 18) - 1))) {
+            return response()->json([
+                'message' => 'Please pick a sail month from this month onwards.',
+                'errors' => ['sail_month' => ['Please pick a sail month from this month onwards.']],
+            ], 422);
+        }
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $firstDay = $monthStart->copy()->max(now()->addDay()->startOfDay());
+        $destination = trim($data['destination']);
+        $travellerCount = $data['travellers'] ?? 1;
+
+        $user = $request->user();
+        $tenant = $user?->tenant ?? app(TenantContext::class)->get();
+        $role = $this->markupRoleFor($user);
+        $canViewMargin = $user?->hasPermission('pricing.view_margin') ?? false;
+        abort_if(! $tenant, 422, 'Unable to resolve which storefront to search against.');
+
+        $offers = [];
+        if ($firstDay->lte($monthEnd)) {
+            $offers = $this->orchestrator->search($tenant, new SearchRequest(
+                module: Booking::MODULE_CRUISE,
+                origin: $destination,
+                destination: $destination,
+                departureDate: $firstDay->toDateString(),
+                passengerCount: $travellerCount,
+                extra: array_filter([
+                    'sail_month' => $data['sail_month'],
+                    'nights' => $data['nights'] ?? null,
+                    'cruise_line' => $data['cruise_line'] ?? null,
+                ]),
+            ));
+
+            $own = $this->ownInventoryQuery($tenant)
+                ->where(fn ($q) => $q->where('departure_port', $destination)->orWhere('arrival_port', $destination))
+                ->whereDate('departure_date', '>=', $firstDay->toDateString())
+                ->whereDate('departure_date', '<=', $monthEnd->toDateString())
+                ->get();
+            array_push($offers, ...$own->filter->isSellable()->map(fn (CruiseInventoryItem $item) => $item->toCruiseOfferArray())->values()->all());
+        }
+
+        // The card's filters, applied to every source alike.
+        $range = isset($data['nights']) ? config('cruise.night_ranges.'.$data['nights']) : null;
+        $line = isset($data['cruise_line']) ? mb_strtolower(trim($data['cruise_line'])) : null;
+        $offers = array_values(array_filter($offers, function (array $offer) use ($range, $line) {
+            $nights = (int) ($offer['nights'] ?? ($offer['segments'][0]['nights'] ?? 0));
+            if ($range && ($nights < $range[0] || ($range[1] !== null && $nights > $range[1]))) {
+                return false;
+            }
+
+            return ! $line || mb_strtolower(trim((string) ($offer['carrier_or_provider'] ?? ''))) === $line;
+        }));
+
+        $offers = array_map(function (array $item) use ($tenant, $role, $travellerCount) {
+            $segment = $item['segments'][0] ?? [];
+            $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_CRUISE, $role, $item['net_amount'], [
+                'passenger_count' => $travellerCount,
+                'origin' => $segment['origin'] ?? null,
+                'destination' => $segment['destination'] ?? null,
+                'is_international' => false,
+                'supplier_code' => $item['supplier_code'] ?? null,
+                'carrier' => $item['carrier_or_provider'] ?? ($segment['carrier_or_provider'] ?? null),
+            ]);
+
+            return array_merge($item, $pricing, [
+                'sail_date' => substr((string) ($segment['departure_at'] ?? ''), 0, 10),
+            ]);
+        }, $offers);
+
+        $offers = $this->orchestrator->mergeOffers($tenant, Booking::MODULE_CRUISE, $offers, $canViewMargin);
+        usort($offers, fn ($a, $b) => $a['gross_amount'] <=> $b['gross_amount']);
+
+        if (! $canViewMargin) {
+            $offers = array_map(function (array $offer) {
+                unset($offer['net_amount'], $offer['markup_amount']);
+
+                return $offer;
+            }, $offers);
+        }
+
+        return response()->json([
+            'data' => [
+                'destination' => $destination,
+                'sail_month' => $data['sail_month'],
+                'nights' => $data['nights'] ?? null,
+                'cruise_line' => $data['cruise_line'] ?? null,
+                'travellers' => $travellerCount,
+                'can_view_margin' => $canViewMargin,
+                'offers' => $offers,
+            ],
+        ]);
+    }
+
+    /** Active own cruise inventory this storefront may sell (own rows, plus shared ones). */
+    protected function ownInventoryQuery($tenant)
+    {
+        return CruiseInventoryItem::query()
+            ->where('status', CruiseInventoryItem::STATUS_ACTIVE)
+            ->tap(fn ($q) => app(\App\Domains\Tenancy\Services\InventoryAccessService::class)->scopeOwnInventory($q, $tenant?->id));
+    }
+
+    /**
      * A tenant's own manually-entered cruise inventory for this exact
      * departure/arrival port and sail date, shaped and merged into the
      * offer list exactly like a real supplier's results — mirrors
@@ -255,7 +442,10 @@ class CruiseBookingController extends Controller
                 // this one no longer sells it (Admin → Supplier routing).
                 $searched = $this->orchestrator->assertBookable($tenant, Booking::MODULE_CRUISE, $data['supplier_code'], $data['external_id']);
                 // Priced for the date searched.
-                if (($searched['departure_date'] ?? $data['sail_date']) !== $data['sail_date']) {
+                // A month search holds sailings on different days, so the
+                // sailing's own date counts when the supplier gave one.
+                $searchedDate = substr((string) ($searched['row']['segments'][0]['departure_at'] ?? ''), 0, 10) ?: ($searched['departure_date'] ?? $data['sail_date']);
+                if ($searchedDate !== $data['sail_date']) {
                     return response()->json(['message' => 'The date does not match the option you picked. Please search again.'], 422);
                 }
                 $routed = $this->orchestrator->priceCheckWithFallback($tenant, $data['supplier_code'], $data['external_id'], Booking::MODULE_CRUISE);

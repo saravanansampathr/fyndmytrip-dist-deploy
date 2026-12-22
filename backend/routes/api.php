@@ -175,6 +175,7 @@ Route::middleware('tenant')->group(function () {
     Route::post('/cabs/search', [CabBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
     Route::post('/insurance/search', [InsuranceBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
     Route::post('/cruises/search', [CruiseBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
+    Route::get('/cruises/options', [CruiseBookingController::class, 'options'])->middleware('throttle:search');
     Route::post('/activities/search', [ActivityBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
 
     // Visa product browsing — same "guest-accessible catalog browsing"
