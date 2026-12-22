@@ -61,6 +61,10 @@ class AdminSettingsController extends Controller
         $user = $request->user();
         $this->staffOnly($user);
         abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts', 'trip_tools', 'reviews'], true), 404);
+        // Sign-in rules (two-factor, lock-out, session length) and who gets the
+        // security alerts protect against a rogue or hijacked staff login, so
+        // only a super admin may loosen or change them.
+        abort_if(in_array($group, ['security', 'monitoring'], true) && ! $user->isSuperAdmin(), 403, 'Only a super admin can change sign-in security and alert settings.');
 
         $rules = match ($group) {
             'tax' => [

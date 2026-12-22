@@ -184,6 +184,15 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! \App\Support\Security\StaffNetwork::allows($user, request()->ip())) {
+            \App\Support\Security\SecurityEvents::record('staff_ip_blocked', ['email' => $user->email, 'path' => 'sign-in'], $user->id, $user->tenant_id);
+            // Same answer as a wrong password: from outside, nobody learns that
+            // the password was right.
+            throw ValidationException::withMessages([
+                'email' => ['These credentials do not match our records.'],
+            ]);
+        }
+
         $twoFactor = app(\App\Domains\Auth\Services\TwoFactorService::class);
         if ($twoFactor->isEnabled($user)) {
             if (empty($twoFactorCode)) {

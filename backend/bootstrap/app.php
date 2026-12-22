@@ -40,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ProtectCustomerBookings::class,
             // Traveller logins only reach traveller pages (deny by default).
             \App\Http\Middleware\RestrictCustomerSessions::class,
+            // Optional office / VPN allow-list for super admin and staff (STAFF_IP_ALLOWLIST).
+            \App\Http\Middleware\RestrictStaffNetwork::class,
+            // Roles that must use two-factor only reach the setup pages until it is on.
+            \App\Http\Middleware\EnforceTwoFactorSetup::class,
             // Customer journeys: last time each person used the site or app.
             \App\Http\Middleware\TouchLastActive::class,
         ]);
@@ -48,6 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\AuditForbiddenResponses::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictGuestCheckoutSessions::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictCustomerSessions::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\EnforceTwoFactorSetup::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictStaffNetwork::class);
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,
@@ -57,6 +63,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'booking.lock' => \App\Http\Middleware\SerializeBookingPayments::class,
             'hold.limit' => \App\Http\Middleware\LimitSupplierHolds::class,
         ]);
+
+        // This is an API with no sign-in page: a signed-out request gets 401,
+        // never a redirect to a "login" route that does not exist (that
+        // answered 500 to every browser that opened an API address).
+        $middleware->redirectGuestsTo(fn () => null);
 
         $middleware->statefulApi();
     })

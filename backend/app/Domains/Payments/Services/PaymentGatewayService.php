@@ -107,7 +107,7 @@ class PaymentGatewayService
      */
     public static function assertLiveKeysAllowed(GatewayClient $client, \App\Domains\Payments\Models\PaymentGatewayConfig $config, PaymentTransaction $transaction): void
     {
-        if ($client->isLive($config) || config('security.allow_simulated_payments') || ! app()->isProduction()) {
+        if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {
             return;
         }
         \App\Support\Security\SecurityEvents::record('test_keys_blocked', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);

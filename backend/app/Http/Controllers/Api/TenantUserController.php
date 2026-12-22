@@ -60,6 +60,7 @@ class TenantUserController extends Controller
             'phone' => ['nullable', 'string', 'max:20'],
             'role' => ['required', 'in:'.implode(',', $allowedRoles)],
         ]);
+        $this->guardPlatformRole($request->user(), $data['role']);
 
         $temporaryPassword = Str::password(12);
 
@@ -84,8 +85,10 @@ class TenantUserController extends Controller
 
     public function update(Request $request, Tenant $tenant, User $user)
     {
-        $this->authorizeManage($request->user(), $tenant);
+        $acting = $request->user();
+        $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
+        $this->guardTarget($acting, $user);
 
         $allowedRoles = User::assignableRolesFor($tenant->type);
 
@@ -101,8 +104,19 @@ class TenantUserController extends Controller
                 User::STATUS_INVITED, User::STATUS_ACTIVE, User::STATUS_SUSPENDED, User::STATUS_DEACTIVATED,
             ])],
         ]);
+        if (isset($data['role'])) {
+            $this->guardPlatformRole($acting, $data['role']);
+        }
+        // Nobody changes their own role or status here: no promoting yourself,
+        // and no locking yourself out by accident.
+        abort_if($acting->id === $user->id && (
+            (isset($data['role']) && $data['role'] !== $user->role)
+            || (isset($data['status']) && $data['status'] !== $user->status)
+        ), 403, 'You cannot change your own role or status. Ask another admin.');
 
+        $before = $user->only(['role', 'status', 'email']);
         $user->update($data);
+        $this->recordChange($acting, $user, 'admin_user_changed', ['before' => $before, 'after' => $user->only(['role', 'status', 'email'])]);
 
         return response()->json(['data' => new UserResource($user->fresh())]);
     }
@@ -113,12 +127,15 @@ class TenantUserController extends Controller
      */
     public function resetPassword(Request $request, Tenant $tenant, User $user)
     {
-        $this->authorizeManage($request->user(), $tenant);
+        $acting = $request->user();
+        $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
+        $this->guardTarget($acting, $user);
 
         $temporaryPassword = Str::password(12);
         $user->forceFill(['password_hash' => Hash::make($temporaryPassword)])->save();
         $user->tokens()->delete();
+        $this->recordChange($acting, $user, 'admin_reset_password');
 
         return response()->json([
             'message' => 'Password reset.',
@@ -136,7 +153,7 @@ class TenantUserController extends Controller
         $acting = $request->user();
         $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
-        abort_if($user->isPlatformStaff() && ! $acting->isSuperAdmin(), 403);
+        $this->guardTarget($acting, $user);
         $all = \App\Http\Controllers\Api\RolesController::allKeys();
         $data = $request->validate([
             'grant' => ['present', 'array'], 'grant.*' => ['string', \Illuminate\Validation\Rule::in($all)],
@@ -145,7 +162,9 @@ class TenantUserController extends Controller
         foreach ($data['grant'] as $p) {
             abort_unless($acting->hasPermission($p), 422, "You can't give a right you don't have yourself ({$p}).");
         }
+        abort_if($acting->id === $user->id && $data['grant'] !== [], 403, 'You cannot give yourself extra rights. Ask another admin.');
         $user->forceFill(['permission_overrides' => (array_filter($data) ?: null) ? ['grant' => array_values(array_unique($data['grant'])), 'revoke' => array_values(array_unique($data['revoke']))] : null])->save();
+        $this->recordChange($acting, $user, 'admin_user_rights', ['grant' => $data['grant'], 'revoke' => $data['revoke']]);
 
         return response()->json(['data' => ['id' => $user->id, 'permission_overrides' => $user->permission_overrides, 'catalogue' => config('permissions')]]);
     }
@@ -153,13 +172,39 @@ class TenantUserController extends Controller
     /** Turn off two-factor login for a user who lost their phone. */
     public function resetTwoFactor(Request $request, Tenant $tenant, User $user)
     {
-        $this->authorizeManage($request->user(), $tenant);
+        $acting = $request->user();
+        $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
+        $this->guardTarget($acting, $user);
 
         $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null])->save();
         $user->tokens()->delete();
+        $this->recordChange($acting, $user, 'admin_reset_2fa');
 
         return response()->json(['message' => 'Two-factor login turned off. The user can set it up again after signing in.']);
+    }
+
+    /**
+     * Super admin and staff logins control every account and all the money,
+     * so only a super admin may create one, change one, reset its password or
+     * two-factor login, or give it rights. Without this a staff login could
+     * reset a super admin's password, read the new one from the answer and
+     * sign in as them, or simply make itself a super admin.
+     */
+    protected function guardTarget(User $acting, User $target): void
+    {
+        abort_if($target->isPlatformStaff() && ! $acting->isSuperAdmin(), 403, 'Only a super admin can change a super admin or staff login.');
+    }
+
+    protected function guardPlatformRole(User $acting, string $role): void
+    {
+        abort_if(in_array($role, [User::ROLE_SUPER_ADMIN, User::ROLE_STAFF], true) && ! $acting->isSuperAdmin(), 403, 'Only a super admin can create or promote super admin and staff logins.');
+    }
+
+    /** Admin changes to logins go to the security trail (Change history). */
+    protected function recordChange(User $acting, User $target, string $event, array $extra = []): void
+    {
+        \App\Support\Security\SecurityEvents::record($event, ['email' => $target->email, 'target_user_id' => $target->id, 'by' => $acting->email] + $extra, $acting->id, $target->tenant_id);
     }
 
     /**
