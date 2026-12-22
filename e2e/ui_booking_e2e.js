@@ -291,7 +291,7 @@ async function run(browser, email, svc, opts = {}) {
     await page.goto(FE + '/visa'); await page.waitForLoadState('networkidle');
     await page.fill('main input', 'Thailand'); await page.waitForTimeout(1200);
     await click(page, /^Apply now$/);
-    check('visa: guests are asked to sign in', /to apply for this visa/.test(await bodyText(page)));
+    check('visa: guests get the quick sign-up (name, email, phone) to apply', /Start your application/.test(await bodyText(page)) && /Already have an account\?/.test(await bodyText(page)));
     await ctx.close();
   }
 
