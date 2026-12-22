@@ -33,7 +33,7 @@ function FmtCruiseCity({value,onChange,options,invalid}){
   open&&list.length>0&&fmtH(`ul`,{id:`cruise-destination-list`,role:`listbox`,className:`fcs-list`,"aria-label":`Destinations`},
    list.map((o,i)=>fmtH(`li`,{key:o.city,id:`cruise-dest-${i}`,role:`option`,"aria-selected":i===hi,className:`fcs-opt${i===hi?` is-hi`:``}`,"data-testid":`cruise-dest-opt`,
     onMouseDown:ev=>{ev.preventDefault();pick(o)},onMouseEnter:()=>setHi(i)},
-    fmtH(`span`,{className:`fcs-opt-c`},o.city),o.country||o.region?fmtH(`span`,{className:`fcs-opt-r`},[o.country,o.region].filter(Boolean).filter((v,j,a)=>a.indexOf(v)===j).join(` · `)):null))))}
+    fmtH(`span`,{className:`fcs-opt-c`},o.city),o.country||o.region?fmtH(`span`,{className:`fcs-opt-r`},o.country&&o.region&&!o.region.includes(o.country)?`${o.country} · ${o.region}`:o.country||o.region):null))))}
 
 function FmtCruiseForm({busy,last,travellers,setTravellers,onSearch}){
  let opts=zi({queryKey:[`cruise-options`],queryFn:async()=>(await K.get(`/cruises/options`)).data.data,staleTime:36e5});

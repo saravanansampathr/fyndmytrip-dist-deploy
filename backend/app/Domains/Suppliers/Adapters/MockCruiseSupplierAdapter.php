@@ -228,8 +228,8 @@ class MockCruiseSupplierAdapter implements ListsCruiseCatalogue, SupplierAdapter
 
     /**
      * Every sailing in a month that calls at the city searched
-     * ($request->origin): each cruise line sails it up to twice in the
-     * month, from the city itself or a nearby home port in the same region,
+     * ($request->origin): each cruise line sails it one to three times in
+     * the month, from the city itself or a nearby home port in the same region,
      * for 2-16 nights. Deterministic for the same city and month, like
      * searchAvailability(). Sailings already past (or today) are skipped.
      *
@@ -258,7 +258,7 @@ class MockCruiseSupplierAdapter implements ListsCruiseCatalogue, SupplierAdapter
         $results = [];
         foreach (self::CRUISE_LINES as [$lineName, $code, $shipName, $baseMultiplier]) {
             $lineSeed = strtolower($city).'|'.$month.'|'.$code;
-            $sailings = $this->seededInt($lineSeed.'|count', 0, 2);
+            $sailings = $this->seededInt($lineSeed.'|count', 1, 3);
 
             for ($n = 0; $n < $sailings; $n++) {
                 $seed = $lineSeed.'|'.$n;
