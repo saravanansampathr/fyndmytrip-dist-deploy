@@ -6,8 +6,8 @@
 
 // A small dialog: dark backdrop, white panel, Esc / backdrop click closes, page scroll locked.
 function FmtSheet({title,sub,onClose,children,wide}){let ref=(0,x.useRef)(null);
- (0,x.useEffect)(()=>{let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let ov=document.body.style.overflow;document.body.style.overflow=`hidden`;ref.current&&ref.current.focus();
-  return()=>{document.removeEventListener(`keydown`,k);document.body.style.overflow=ov}},[]);
+ (0,x.useEffect)(()=>{let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let bs=document.body.style,ov=bs.overflow,pr=bs.paddingRight,sw=window.innerWidth-document.documentElement.clientWidth;bs.overflow=`hidden`;sw>0&&(bs.paddingRight=`${sw}px`);ref.current&&ref.current.focus();
+  return()=>{document.removeEventListener(`keydown`,k);bs.overflow=ov;bs.paddingRight=pr}},[]);
  return(0,S.createPortal)(fmtH(`div`,{className:`flc-back`,onClick:e=>{e.target===e.currentTarget&&onClose()}},
   fmtH(`div`,{className:`flc-sheet${wide?` is-wide`:``}`,role:`dialog`,"aria-modal":`true`,"aria-label":title,tabIndex:-1,ref,"data-testid":`flc-sheet`},
    fmtH(`div`,{className:`flc-head`},fmtH(`div`,{},fmtH(`h2`,{},title),sub&&fmtH(`p`,{},sub)),fmtH(`button`,{type:`button`,className:`flc-x`,onClick:onClose,"aria-label":`Close`},`✕`)),

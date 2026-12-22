@@ -389,7 +389,7 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-vi-media{aspect-ratio:16/6}
 .fsp-vi-over span{display:block;margin-top:2px}
 .fsp-vi-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding:16px 22px;border-bottom:1px solid var(--fsp-line);background:#f8fafc}
-.fsp-vi-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 22px;margin:0;flex:1 1 420px}
+.fsp-vi-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px 18px;margin:0;flex:1 1 440px}
 .fsp-vi-facts>div{min-width:0}
 .fsp-vi-facts dt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fsp-muted)}
 .fsp-vi-facts dd{margin:2px 0 0;font-size:14px;font-weight:700;color:var(--fsp-ink);line-height:1.3}

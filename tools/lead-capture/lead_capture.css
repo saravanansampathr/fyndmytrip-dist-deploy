@@ -30,3 +30,5 @@
 .flc-quick-h strong{font-size:16px;color:var(--fsp-ink,#1e1c66)}
 .flc-quick-h small{font-size:13px;color:#64748b;line-height:1.45}
 @media (max-width:640px){.flc-back{align-items:flex-end;padding:0}.flc-sheet{width:100%;border-radius:18px 18px 0 0;max-height:92vh}}
+/* Wide spaces (the visa popup): name and email side by side. */
+@media (min-width:700px){.flc-quick .flc-fields{grid-template-columns:1fr 1fr}.flc-quick .flc-phone,.flc-quick .flc-opt{grid-column:1/-1}.flc-quick .flc-btn{width:auto;min-width:220px;margin-left:auto;margin-right:auto}}

@@ -299,7 +299,7 @@ class HolidayPackageSearchController extends Controller
             report($e);
         }
 
-        return response()->json(['message' => 'Package details sent to '.$data['email'].'.']);
+        return response()->json(['message' => ($pdf ? 'Itinerary sent to ' : 'Package details sent to ').$data['email'].'.']);
     }
 
     /**

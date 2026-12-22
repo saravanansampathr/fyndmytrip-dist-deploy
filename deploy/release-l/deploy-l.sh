@@ -21,8 +21,12 @@ case "${2:-}" in
   check)
     cd "$U" && sha256sum -c --ignore-missing SHA256SUMS12 && [ -f "$SZ" ] && [ -f api-l.zip ]
     ls -d "$HOME/$SITE" "$HOME/$API/artisan"
-    # The three server files this release replaces must be the versions it was built on.
-    (cd "$HOME/$API" && sha256sum -c "$U/api-base-l.sha256") || { echo "API FILES DIFFER FROM THE BUILD BASE: stop and check"; exit 1; }
+    # The three server files this release replaces must be the versions it was built on
+    # (or this release's own, when it is applied again).
+    for f in $(awk '{print $2}' "$U/api-base-l.sha256" | sort -u); do
+      h=$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)
+      grep -q "^$h  $f$" "$U/api-base-l.sha256" && echo "$f: OK" || { echo "$f DIFFERS FROM THE BUILD BASE: stop and check"; exit 1; }
+    done
     echo "db: $(env_get DB_CONNECTION) $(env_get DB_DATABASE)"; echo CHECK-OK;;
   backup)
     mkdir -p "$B"; cd "$HOME"

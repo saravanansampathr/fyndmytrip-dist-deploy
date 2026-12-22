@@ -316,8 +316,8 @@ function FmtVisaTile({r:r,onInfo:onInfo}){let fees=useFmtVisaFees(),svc=fmtVisaS
 // header, a strip of key facts with the price and Apply, then the details.
 // Opening it never moves the cards behind it (Saravanan, 2026-12-22).
 function FmtVisaSheet({cc,name,place,img,facts,price,priceNote,apply,onClose,children}){let ref=(0,x.useRef)(null);
- (0,x.useEffect)(()=>{let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let ov=document.body.style.overflow;document.body.style.overflow=`hidden`;ref.current&&ref.current.focus();
-  return()=>{document.removeEventListener(`keydown`,k);document.body.style.overflow=ov}},[]);
+ (0,x.useEffect)(()=>{let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let bs=document.body.style,ov=bs.overflow,pr=bs.paddingRight,sw=window.innerWidth-document.documentElement.clientWidth;bs.overflow=`hidden`;sw>0&&(bs.paddingRight=`${sw}px`);ref.current&&ref.current.focus();
+  return()=>{document.removeEventListener(`keydown`,k);bs.overflow=ov;bs.paddingRight=pr}},[]);
  return(0,S.createPortal)(fmtH(`div`,{className:`fsp-vi-back`,onClick:e=>{e.target===e.currentTarget&&onClose()}},
   fmtH(`div`,{className:`fsp-vi`,role:`dialog`,"aria-modal":`true`,"aria-label":`${name} visa details`,tabIndex:-1,ref,"data-testid":`fsp-visa-info`},
    fmtH(`div`,{className:`fsp-vi-media${img?``:` is-art`}`},img?fmtH(`img`,{...img,alt:place?`${place}, ${name}`:name}):fmtH(`img`,{src:fmtArtFor(name,`visa`),alt:``,"data-fsp-art":`1`}),
