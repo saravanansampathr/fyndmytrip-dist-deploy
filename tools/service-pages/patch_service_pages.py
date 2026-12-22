@@ -79,7 +79,12 @@ def visa_places():
 
     def row(cc, name, short, place, reg):
         ph, c = photos.get(cc), cat.get(cc, {})
-        r = {'cc': cc, 'name': name, 'short': short, 'place': place or (choices.get(cc, {}).get('place') if ph else ''),
+        # Own photos (import_own_photos.py) carry no credit and no landmark
+        # caption: the caption came with the old licensed photo of that place.
+        own = bool(ph) and ph.get('source') == 'fyndmytrip'
+        if own:
+            place = ''
+        r = {'cc': cc, 'name': name, 'short': short, 'place': place or (choices.get(cc, {}).get('place') if ph and not own else ''),
              'region': reg, 'photo': bool(ph), 'credit': ph['credit'] if ph else None,
              'kind': _visa_kind(c), 'pt': _visa_pt(c), 'info': bool(c)}
         if c.get('name') and c['name'] not in (name, short):
@@ -195,7 +200,7 @@ def main():
         dst = ROOT / 'img' / ('visa' if sub == 'img' else 'flags')
         dst.mkdir(parents=True, exist_ok=True)
         for f in (HERE / 'visa' / sub).glob(pat):
-            if sub == 'img' and f.stem.replace('-800', '') in credited:
+            if sub == 'img' and f.stem.replace('-800', '').replace('-480', '') in credited:
                 continue
             shutil.copy(f, dst / f.name)
     for f in (HERE / 'art').glob('*.svg'):

@@ -241,13 +241,14 @@ function fmtDocIcon(d){let t=String(d).toLowerCase();for(let[r,i]of FMT_DOC_ICON
 // ---- Visa: country photos and flags ---------------------------------------------
 // FMT_VISA_PLACES (from tools/service-pages/visa, injected by the patch): each
 // popular visa country with its famous place, a sharp licensed photo
-// (/img/visa/<cc>.jpg 1280px and <cc>-800.jpg) and its credit, and its flag
+// (/img/visa/<cc>-800.jpg and <cc>-480.jpg) and its credit, and its flag
 // (/img/flags/<cc>.svg, flag-icons, MIT).
 var FMT_VISA_IMG=`/img/visa/`,FMT_FLAG=`/img/flags/`;
 function fmtVisaPlace(cc,name){let c=String(cc||``).toUpperCase(),n=String(name||``).toLowerCase().trim();
  return FMT_VISA_PLACES.find(p=>p.cc===c)||(n?FMT_VISA_PLACES.find(p=>p.name.toLowerCase()===n||p.short.toLowerCase().replace(/ \(.*/,``)===n):null)||null}
 // Country photos that ask for a credit are not shown (Dec 21): the tile keeps its flag and drawn artwork.
-function fmtVisaImg(p,sizes){if(!p||!p.photo||p.credit)return null;let b=FMT_VISA_IMG+p.cc.toLowerCase();return{src:`${b}-800.jpg`,srcSet:`${b}-800.jpg 800w, ${b}.jpg 1280w`,sizes:sizes||`(max-width: 640px) 92vw, 400px`}}
+// FyndMyTrip's own photos (Dec 22, import_own_photos.py) have no credit and come in 480 and 800 px.
+function fmtVisaImg(p,sizes){if(!p||!p.photo||p.credit)return null;let b=FMT_VISA_IMG+p.cc.toLowerCase();return{src:`${b}-800.jpg`,srcSet:`${b}-480.jpg 480w, ${b}-800.jpg 800w`,sizes:sizes||`(max-width: 640px) 92vw, 400px`}}
 function FmtFlag({cc:cc,big:big}){if(!cc||!/^[A-Za-z]{2}$/.test(cc))return null;
  return fmtH(`img`,{className:`fsp-flag${big?` is-big`:``}`,src:`${FMT_FLAG}${cc.toLowerCase()}.svg`,alt:``,"aria-hidden":`true`,width:big?32:22,height:big?24:16,loading:`lazy`,onError:e=>{e.currentTarget.style.display=`none`},"data-fsp-art":`1`})}
 function fmtVisaCc(c){try{return new Intl.DisplayNames([`en`],{type:`region`}).of(c)}catch(_){return c}}
