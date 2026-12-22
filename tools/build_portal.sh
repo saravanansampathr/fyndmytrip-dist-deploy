@@ -94,6 +94,8 @@ python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
 python3 "$ROOT/tools/lead-capture/patch_lead_capture.py" "$TMP/out"
 # Results sorting: lowest price first on every results page, airline / operator / arrival sorts.
 python3 "$ROOT/tools/results-sort/patch_results_sort.py" "$TMP/out"
+# Cruise search card: destination by city, sail month, nights, cruise line.
+python3 "$ROOT/tools/cruise-search/patch_cruise_search.py" "$TMP/out"
 # One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
 python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 # Logo addresses carry a version, so browsers drop a cached older logo at once.
