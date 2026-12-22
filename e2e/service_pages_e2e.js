@@ -46,6 +46,11 @@ const noSideScroll = p => p.evaluate(() => document.documentElement.scrollWidth 
       check(`${svc}: landing sections`, await page.locator(`[data-testid=fsp-landing][data-svc=${svc}] section`).count() >= 2);
       check(`${svc}: service hero with artwork or its photo`, await page.locator(`.fsp-hero--${svc} :is(.fsp-hero-art,.fsp-hero-photo)`).count() === 1);
       check(`${svc}: one menu (tabs shown, header row hidden)`, (await tabsShown(page)) === 1 && !(await headerMenuShown(page)));
+      // offers: the seeded coupons are for flights only, so only the flights page shows the section
+      await page.waitForTimeout(400);
+      const promos = await page.locator('[data-testid=fsp-promos]').count();
+      if (svc === 'flight') check('flights: offers section lists the flight coupon codes', promos === 1 && /SAVE500/.test(await page.locator('[data-testid=fsp-promos]').innerText()) && /FLYFIRST10/.test(await page.locator('[data-testid=fsp-promos]').innerText()));
+      else check(`${svc}: no offers section when the CRM has none for it`, promos === 0);
     }
     await go(page, '/');
     check('home: one menu', (await tabsShown(page)) === 1 && !(await headerMenuShown(page)));

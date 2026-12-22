@@ -75,8 +75,33 @@ class HolidayPackageSearchController extends Controller
             $this->presentPrices($request, $p, withTiers: false, listing: true);
             $this->hideCost($request, $p);
         });
+        $this->addCardPhotos($packages->getCollection());
 
         return response()->json($packages);
+    }
+
+    /**
+     * card_photo: the photo a package card shows. FyndMyTrip shows no photo that needs a credit
+     * (gallery caption "Photo: ..., via Wikimedia Commons"), the same rule as the package page,
+     * so the card takes the cover, or else the first gallery photo, that needs none. Null when every
+     * photo needs a credit: the card then shows a drawing until the package gets its own photos.
+     */
+    private function addCardPhotos($packages): void
+    {
+        $ids = $packages->pluck('id')->all();
+        if (! $ids) {
+            return;
+        }
+        $media = \Illuminate\Support\Facades\DB::table('holiday_package_media')->whereIn('holiday_package_id', $ids)
+            ->where('media_type', 'image')->orderBy('sort_order')->orderBy('id')
+            ->get(['holiday_package_id', 'url', 'caption'])->groupBy('holiday_package_id');
+        foreach ($packages as $p) {
+            $rows = $media[$p->id] ?? collect();
+            $credited = $rows->filter(fn ($m) => str_starts_with((string) $m->caption, 'Photo: '))->pluck('url')->all();
+            $photo = collect([$p->cover_image_url])->merge($rows->pluck('url'))
+                ->first(fn ($u) => $u && ! in_array($u, $credited, true));
+            $p->setAttribute('card_photo', $photo);
+        }
     }
 
     public function show(Request $request, string $slug)

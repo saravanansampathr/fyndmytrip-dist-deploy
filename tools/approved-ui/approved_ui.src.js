@@ -131,7 +131,7 @@ var FMT_AP_DOM=/^(DEL|BOM|BLR|MAA|CCU|HYD|GOI|GOX|COK|AMD|PNQ|JAI|LKO|IXC|SXR|TR
 function FmtApDest({packages:packages,routes:routes,t:t}){
  let tabs=[[`popular`,`Popular`],[`domestic`,`Domestic`],[`international`,`International`]];packages.length&&tabs.push([`holidays`,`Holidays`]);
  let[tab,setTab]=(0,x.useState)(`popular`),cards;
- if(tab===`holidays`)cards=packages.slice(0,6).map(p=>({k:`p`+p.id,to:`/packages/${p.slug||p.id}`,img:p.cover_image_url||fmtLandmark(null,p.destination_city),title:p.destination_city||p.name,sub:p.name||``,price:+p.sell_price||0,word:`Holidays from`}));
+ if(tab===`holidays`)cards=packages.slice(0,6).map(p=>({k:`p`+p.id,to:`/packages/${p.slug||p.id}`,img:(`card_photo` in p?p.card_photo:p.cover_image_url)||fmtLandmark(null,p.destination_city),title:p.destination_city||p.name,sub:p.name||``,price:+p.sell_price||0,word:`Holidays from`}));
  else{let r=routes.filter(x1=>tab===`popular`||(tab===`domestic`)===(FMT_AP_DOM.test(x1.from)&&FMT_AP_DOM.test(x1.to)));
   let seen={};r=r.filter(x1=>!seen[x1.to]&&(seen[x1.to]=1));
   cards=r.slice(0,t.home===`d11`?6:5).map(x1=>({k:x1.from+x1.to,to:fmtFlightPath(x1),img:fmtLandmark(x1.to,x1.toLabel),title:x1.toLabel,sub:`From ${x1.fromLabel} (${x1.from})`,word:`View fares`}))}

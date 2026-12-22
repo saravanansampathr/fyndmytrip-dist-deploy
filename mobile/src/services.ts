@@ -225,7 +225,8 @@ export const SERVICES: Record<string, Service> = {
     id: (o) => String(o.slug),
     price: (o) => Number(o.sell_price),
     refundable: () => false,
-    image: (o) => o.cover_image_url,
+    // card_photo: the cover or first gallery photo that needs no credit (null: no photo yet).
+    image: (o) => ('card_photo' in o ? o.card_photo : o.cover_image_url) || undefined,
     title: (o) => o.name,
     subtitle: (o) => o.route_summary || o.destination_city || '',
     facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.date_available === false ? 'Not available on this date' : o.rate_label, (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : '', o.category, o.hotel_category, o.package_type].filter(Boolean),

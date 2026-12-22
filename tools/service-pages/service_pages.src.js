@@ -160,11 +160,41 @@ function FmtLandSection({s:s,svc:svc}){
  if(s.type===`faq`)return fmtH(`section`,{className:`fsp-ls`},head,fmtH(`div`,{className:`fsp-faq`},s.items.map(([q,a])=>fmtH(`details`,{key:q},fmtH(`summary`,{},q),fmtH(`p`,{},a)))));
  return null}
 
+// ---- offers on each service page (Dec 22): coupon codes and CRM offers for that service ----
+// Only what the CRM holds: active coupons (Coupons) and live Offer / Banner items (Content), for this
+// service or for every service. Anything ending within 3 days is shown first as a last-minute deal.
+// With nothing live for a service the section is not drawn at all.
+var FMT_PROMO_NOUN={flight:`flights`,hotel:`hotels`,bus:`bus tickets`,cab:`cabs`,holiday:`holidays`,cruise:`cruises`,activity:`activities`,insurance:`travel insurance`,visa:`visas`};
+function fmtPrMoney(v){return`₹`+Math.round(+v||0).toLocaleString(`en-IN`)}
+function fmtPrEnds(t){let d=t?new Date(t):null;if(!d||isNaN(d))return null;let h=(d-Date.now())/36e5;if(h<0)return null;
+ return{soon:h<=72,label:h<1?`Ends within the hour`:h<24?`Ends in ${Math.ceil(h)} hours`:h<=72?`Ends in ${Math.ceil(h/24)} days`:`Valid till ${d.toLocaleDateString(`en-IN`,{day:`numeric`,month:`short`,year:`numeric`})}`}}
+function FmtSvcPromos({svc}){
+ let[list,setList]=(0,x.useState)(null),[copied,setCopied]=(0,x.useState)(``);
+ (0,x.useEffect)(()=>{let live=!0;
+  Promise.all([K.get(`/coupons/active`).then(r=>r.data?.data||[]).catch(()=>[]),K.get(`/content`,{params:{type:`offer,banner`,module:svc}}).then(r=>r.data?.data||{}).catch(()=>({}))]).then(([cps,ct])=>{if(!live)return;
+   let out=cps.filter(c=>!c.applicable_modules||!c.applicable_modules.length||c.applicable_modules.includes(svc)).map(c=>({kind:`code`,key:`c-${c.code}`,code:c.code,
+     title:c.discount_type===`percentage`?`${+c.value}% off`:`${fmtPrMoney(c.value)} off`,
+     sub:`${(c.applicable_modules||[]).length?`On ${FMT_PROMO_NOUN[svc]||`bookings`}`:`On any booking`}${+c.min_booking_amount>0?` over ${fmtPrMoney(c.min_booking_amount)}`:``}`,ends:fmtPrEnds(c.valid_to),rank:+c.value||0}));
+   [...(ct.offer||[]),...(ct.banner||[])].forEach(o=>out.push({kind:`deal`,key:`o-${o.id}`,title:o.title,sub:o.body,img:o.image_url,link:o.link_url,code:o.data&&o.data.code,ends:fmtPrEnds(o.ends_at),rank:0}));
+   out.sort((a,b)=>(b.ends&&b.ends.soon?1:0)-(a.ends&&a.ends.soon?1:0)||b.rank-a.rank);setList(out)});
+  return()=>{live=!1}},[svc]);
+ if(!list||!list.length)return null;
+ let copy=c=>{try{navigator.clipboard?.writeText(c)}catch(e){}setCopied(c);setTimeout(()=>setCopied(``),1800)};
+ return fmtH(`section`,{className:`fsp-ls fsp-promos`,"aria-labelledby":`fsp-promos-h`,"data-testid":`fsp-promos`},
+  fmtH(`div`,{className:`fsp-ls-head`},fmtH(`h2`,{id:`fsp-promos-h`,className:`fsp-ls-h`},`Offers on ${FMT_PROMO_NOUN[svc]||`this service`}`),fmtH(`p`,{className:`fsp-ls-sub`},`Coupon codes, deals and last-minute sales. Use the code at checkout.`)),
+  fmtH(`ul`,{className:`fsp-promo-row`},list.slice(0,8).map(o=>{
+   let body=fmtH(x.Fragment,{},o.img&&fmtH(`img`,{className:`fsp-promo-img`,src:o.img,alt:``,loading:`lazy`}),
+    fmtH(`div`,{className:`fsp-promo-txt`},o.ends&&o.ends.soon&&fmtH(`span`,{className:`fsp-promo-flag`},`Last-minute deal`),fmtH(`strong`,{},o.title),o.sub&&fmtH(`p`,{},o.sub),
+     o.ends&&fmtH(`small`,{className:o.ends.soon?`is-soon`:``},o.ends.label)),
+    o.code&&fmtH(`button`,{type:`button`,className:`fsp-promo-code`,onClick:ev=>{ev.preventDefault();copy(o.code)},"aria-label":`Copy code ${o.code}`},fmtH(`code`,{},o.code),fmtH(`span`,{},copied===o.code?`Copied ✓`:`Copy`)));
+   let inner=o.link?(/^\//.test(o.link)?fmtH(Mn,{to:o.link,className:`fsp-promo-in`},body):/^https:\/\//.test(o.link)?fmtH(`a`,{href:o.link,className:`fsp-promo-in`,rel:`noopener`},body):fmtH(`div`,{className:`fsp-promo-in`},body)):fmtH(`div`,{className:`fsp-promo-in`},body);
+   return fmtH(`li`,{key:o.key,className:`fsp-promo${o.ends&&o.ends.soon?` is-soon`:``}${o.img?` has-img`:``}`,"data-kind":o.kind},inner)})))}
+
 function FmtSvcLanding(){let loc=ft(),k=fmtSvcKey(loc.pathname),c=k&&FMT_SVC_CFG[k],[hid,setHid]=(0,x.useState)(()=>window.__fmtSearchedAt===loc.pathname);
  (0,x.useEffect)(()=>{setHid(window.__fmtSearchedAt===loc.pathname);let f=()=>setHid(!0);window.addEventListener(`fmt:searched`,f);return()=>window.removeEventListener(`fmt:searched`,f)},[loc.pathname]);
  let land=fmtLandNow&&fmtLandNow();
  return fmtH(x.Fragment,{},fmtH(FmtOneMenu,{}),c&&!land&&!(hid&&!c.late)&&fmtH(`div`,{className:`fsp-land fsp-land--${k}${c.late?` fsp-land--late`:``}`,"data-testid":`fsp-landing`,"data-svc":k},
-  c.sections.map((s,i)=>fmtH(FmtLandSection,{key:i,s,svc:k}))))}
+  fmtH(FmtSvcPromos,{svc:k}),c.sections.map((s,i)=>fmtH(FmtLandSection,{key:i,s,svc:k}))))}
 
 // ---- hotel results card --------------------------------------------------------
 function fmtHotelPerks(o){let m=String(o.meal_plan||``).toLowerCase(),r=[];
@@ -412,7 +442,7 @@ function FmtResultList({k:k,n:n,total:tot,more:more,busy:busy,children:c}){let[v
   fmtH(`div`,{className:`fsp-rl-items is-${v}`,"data-view":v},c),
   left&&fmtH(`div`,{ref:end,className:`fsp-rl-more`},fmtH(`button`,{type:`button`,"data-testid":`fsp-rl-more`,disabled:!!busy,onClick:more},busy?`Loading more ${label[1]}…`:`Show ${Math.min(12,tot-n)} more ${label[Math.min(12,tot-n)===1?0:1]}`)),
   more&&n>0&&tot<=n&&tot>12&&fmtH(`p`,{className:`fsp-rl-end`,"data-testid":`fsp-rl-end`},`All ${tot} ${label[1]} shown`))}
-function FmtPkgCard({p:p,Link:L}){let img=p.cover_image_url||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
+function FmtPkgCard({p:p,Link:L}){let img=(`card_photo` in p?p.card_photo:fmtPkgFreePhotos(p)[0])||fmtArtFor(`${p.name} ${p.destination_city||``} ${p.category||``}`),inc=fmtPkgIncluded(p),
  price=`₹${Number(p.sell_price||0).toLocaleString(`en-IN`)}`,stops=String(p.route_summary||``).split(/\s*[-–→,]\s*/).filter(Boolean);
  return fmtH(`article`,{className:`fsp-pc`,"data-testid":`fsp-package-card`,"data-place":`${p.destination_city||``} ${p.name}`},
   fmtH(`div`,{className:`fsp-pc-img`},fmtH(`img`,{src:img,alt:p.name,loading:`lazy`,...fmtImgSet(img)}),
