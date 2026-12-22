@@ -375,6 +375,14 @@ Route::middleware('tenant')->group(function () {
         Route::put('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'update']);
         Route::delete('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'destroy']);
         Route::post('/admin/media', [\App\Http\Controllers\Api\ContentController::class, 'upload'])->middleware('throttle:30,1,post-admin-media');
+        // Coupons: codes, offer banners and publishing them to the website (CRM).
+        Route::get('/admin/coupons', [\App\Http\Controllers\Api\CouponAdminController::class, 'index']);
+        Route::post('/admin/coupons', [\App\Http\Controllers\Api\CouponAdminController::class, 'store']);
+        Route::put('/admin/coupons/{coupon}', [\App\Http\Controllers\Api\CouponAdminController::class, 'update']);
+        Route::delete('/admin/coupons/{coupon}', [\App\Http\Controllers\Api\CouponAdminController::class, 'destroy']);
+        Route::post('/admin/coupons/{coupon}/banner', [\App\Http\Controllers\Api\CouponAdminController::class, 'banner'])->middleware('throttle:30,1,post-admin-coupon-banner');
+        Route::post('/admin/coupons/{coupon}/publish', [\App\Http\Controllers\Api\CouponAdminController::class, 'publish']);
+        Route::post('/admin/coupons/{coupon}/unpublish', [\App\Http\Controllers\Api\CouponAdminController::class, 'unpublish']);
         Route::get('/admin/agent-applications', [\App\Http\Controllers\Api\AgentApplicationController::class, 'index']);
         Route::get('/admin/agent-applications/{id}', [\App\Http\Controllers\Api\AgentApplicationController::class, 'show'])->whereNumber('id');
         Route::post('/admin/agent-applications/{id}/approve', [\App\Http\Controllers\Api\AgentApplicationController::class, 'approve'])->whereNumber('id');

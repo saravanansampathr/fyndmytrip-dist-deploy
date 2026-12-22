@@ -433,7 +433,7 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-promo-in{display:flex;flex-direction:column;height:100%;border:1px solid #e5e8f0;border-radius:14px;background:#fff;overflow:hidden;color:inherit;text-decoration:none;transition:box-shadow .15s,transform .15s}
 a.fsp-promo-in:hover{box-shadow:0 8px 24px rgba(15,23,42,.08);transform:translateY(-1px)}
 .fsp-promo.is-soon .fsp-promo-in{border-color:#ff234f}
-.fsp-promo-img{width:100%;aspect-ratio:16/7;object-fit:cover;display:block}
+.fsp-promo-img{width:100%;aspect-ratio:12/5;object-fit:cover;display:block}
 .fsp-promo-txt{padding:14px 16px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
 .fsp-promo-txt strong{font-size:18px;line-height:1.25;color:#1b1f5e}
 .fsp-promo-txt p{margin:0;font-size:13px;color:#475569;line-height:1.4}
