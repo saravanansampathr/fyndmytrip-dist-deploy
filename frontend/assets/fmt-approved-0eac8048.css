@@ -592,6 +592,9 @@ html .fpu-search .space-y-3:has(input[id*="leg-origin"])>.flex.items-center.just
 html .fpu-search .space-y-3:has(input[id*="leg-origin"])>.flex.items-center.justify-between>button{border:1.5px dashed color-mix(in srgb,var(--color-brand-teal) 55%,#fff);border-radius:10px;padding:10px 16px;font-weight:600;text-decoration:none!important;background:color-mix(in srgb,var(--color-brand-teal) 5%,#fff)}
 html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta-row{justify-content:flex-end}
 html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta{min-width:200px;justify-content:center}
+/* home search card: the Search button gets its own full row under the flights, inside the card
+   (the one-row layout put it in a zero-width column, so it hung outside on the left) */
+html.ap .ap-search form.fpu-search:has(input[id*="leg-origin"])>.fpu-cta-row{grid-column:1 / -1!important;width:100%;justify-self:stretch}
 @media (max-width:767px){
  html .fpu-search .fpu-tileN:has(input[id*="leg-origin"]){grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
  html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>div:nth-child(3){border-right:0}

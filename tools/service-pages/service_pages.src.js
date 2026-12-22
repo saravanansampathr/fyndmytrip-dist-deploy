@@ -379,7 +379,7 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
       fmtH(`div`,{},fmtH(`dt`,{},`Our service fee`),fmtH(`dd`,{},`₹${Number(p.our_service_fee||0).toLocaleString(`en-IN`)}`)),
       Number(p.gst_amount)>0&&fmtH(`div`,{},fmtH(`dt`,{},`GST on service fee${p.gst_percent?` (${Number(p.gst_percent)}%)`:``}`),fmtH(`dd`,{},`₹${Number(p.gst_amount).toLocaleString(`en-IN`)}`)))),
     fmtH(`div`,{className:`fsp-visa-btns`},
-     fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},open?`Hide details`:`Details & documents`),
+     fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},`Details & documents`),
      fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
    applying&&Apply&&fmtH(x.Fragment,{},fmtH(Apply,{product:p}),fmtH(FmtVisaTerms,{}))),
    open&&fmtH(FmtVisaSheet,{cc:p.destination_country,name:p.destination_country_name,place:vp&&vp.place,img:fmtVisaImg(vp,`(max-width: 640px) 100vw, 860px`),onClose:onDetails,

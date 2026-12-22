@@ -43,6 +43,7 @@ async function session(browser, opts = {}) {
 
     await page.fill('#cruise-destination', 'Ko');
     const opt = page.locator('[data-testid=cruise-dest-opt]').filter({ hasText: 'Kochi' }).first();
+    await opt.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {}); // ports load from /cruises/options on the first visit
     check(`${label}: typing "Ko" offers Kochi`, await opt.isVisible().catch(() => false));
     await page.screenshot({ path: `${OUT}/shots/cr-${label}-typeahead.png` });
     await opt.click();
