@@ -41,12 +41,16 @@ async function session(browser, opts = {}) {
     const lines = await page.locator('#cruise-line option').allInnerTexts();
     check(`${label}: cruise lines come from our suppliers`, lines.length > 2, lines.join(', '));
 
-    await page.fill('#cruise-destination', 'Ko');
+    // type the way a person does (click, then keys), so focus and input events both fire
+    const dest = page.locator('#cruise-destination').first();
+    await dest.click(); await dest.fill(''); await dest.pressSequentially('Ko', { delay: 80 });
     const opt = page.locator('[data-testid=cruise-dest-opt]').filter({ hasText: 'Kochi' }).first();
     await opt.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {}); // ports load from /cruises/options on the first visit
-    check(`${label}: typing "Ko" offers Kochi`, await opt.isVisible().catch(() => false));
+    const seen = await page.evaluate(() => ({ value: document.querySelector('#cruise-destination')?.value, inputs: document.querySelectorAll('#cruise-destination').length,
+      expanded: document.querySelector('#cruise-destination')?.getAttribute('aria-expanded'), opts: [...document.querySelectorAll('[data-testid=cruise-dest-opt]')].map(o => o.textContent).slice(0, 5) }));
+    check(`${label}: typing "Ko" offers Kochi`, await opt.isVisible().catch(() => false), JSON.stringify(seen));
     await page.screenshot({ path: `${OUT}/shots/cr-${label}-typeahead.png` });
-    await opt.click();
+    await opt.click({ timeout: 8000 }).catch(() => {});
     check(`${label}: picking Kochi fills the destination`, (await page.inputValue('#cruise-destination')) === 'Kochi');
     await page.selectOption('#cruise-month', month);
     await page.selectOption('#cruise-nights', '4-6');
