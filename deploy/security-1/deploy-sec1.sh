@@ -1,13 +1,13 @@
 #!/bin/bash
-# FyndMyTrip security release 1 (Dec 22 2026), on top of release o.
-# What it changes: docs/security/ACCESS_REVIEW_2026-12-22.md (A-1 to A-9).
+# FyndMyTrip security release 1 (Dec 22 2026), on top of release o or p (it touches none of their files).
+# What it changes: docs/security/ACCESS_REVIEW_2026-12-22.md (A-1 to A-9, B-1 to B-6).
 # No database change. The website gets a new .htaccess only.
 #   bash deploy-sec1.sh demo|live check|backup|apply|verify
 # Upload into ~/deploy-uploads/sec1/: this script, SHA256SUMS-sec1, api-sec1.zip,
 # api-sec1.sha256, api-base-sec1.sha256, site-htaccess-sec1, site-base-sec1.sha256
 # Rollback:
 #   cd ~ && tar xzf deploy-backups/sec1-<env>/api.tgz && cp deploy-backups/sec1-<env>/site.htaccess <site>/.htaccess
-#   cd ~/<api dir> && rm -f app/Http/Middleware/EnforceTwoFactorSetup.php app/Http/Middleware/RestrictStaffNetwork.php app/Support/Security/StaffNetwork.php
+#   cd ~/<api dir> && rm -f app/Http/Middleware/ApplySuperAdminOnlySwitches.php app/Http/Middleware/EnforceTwoFactorSetup.php app/Http/Middleware/RestrictStaffNetwork.php app/Support/Security/StaffNetwork.php
 #   php artisan optimize:clear
 set -euo pipefail
 U=$HOME/deploy-uploads/sec1
