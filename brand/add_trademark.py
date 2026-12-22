@@ -19,8 +19,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 FONT = '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
-TM_HEIGHT = 0.22   # height of the ™ glyph, as a share of the wordmark's height
-GAP = 0.03        # space between the wordmark and the ™, same unit
+TM_HEIGHT = 0.13   # height of the ™ glyph, as a share of the wordmark's height (Dec 22: was 0.22, read too big)
+GAP = 0.025       # space between the wordmark and the ™, same unit
 # ™ colour per file: the navy of the wordmark on the colour logo, white on the others.
 COLOURS = {'fyndmytrip-logo': (30, 28, 102, 255), 'fyndmytrip-logo-white': (255, 255, 255, 255),
            'fyndmytrip-logo-ondark': (255, 255, 255, 255)}
