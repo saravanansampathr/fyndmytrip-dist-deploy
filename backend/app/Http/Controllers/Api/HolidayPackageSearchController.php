@@ -67,7 +67,11 @@ class HolidayPackageSearchController extends Controller
             ->when($request->string('sort') === 'price_low', fn ($q) => $q->orderBy('sell_price'))
             ->when($request->string('sort') === 'price_high', fn ($q) => $q->orderByDesc('sell_price'))
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
-            ->when(! $request->filled('sort'), fn ($q) => $q->orderByDesc('created_at'))
+            // Default order: packages with a photo we can show first (a cover that needs a credit is
+            // not shown, the card draws artwork), then newest.
+            ->when(! $request->filled('sort'), fn ($q) => $q
+                ->orderByRaw("exists (select 1 from holiday_package_media m where m.holiday_package_id = holiday_packages.id and m.url = holiday_packages.cover_image_url and m.caption like 'Photo: %')")
+                ->orderByDesc('created_at'))
             ->with(['rates', 'priceTiers'])
             ->paginate(max(1, min(96, $request->integer('per_page', 12))));
 

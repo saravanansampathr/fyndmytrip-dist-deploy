@@ -42,4 +42,15 @@ class HolidayCardPhotoTest extends TestCase
         $this->assertSame('https://cdn.example.com/own/c.jpg', $rows['Credited cover, free gallery']['card_photo']);
         $this->assertNull($rows['Only credited']['card_photo']);
     }
+
+    public function test_default_order_lists_packages_with_a_showable_cover_first(): void
+    {
+        $wiki = 'https://cdn.example.com/wiki/d.jpg';
+        $this->package('Own photo, older', 'https://cdn.example.com/own/e.jpg', []);
+        $this->travel(1)->minutes();
+        $this->package('Credited, newer', $wiki, [[$wiki, 'Photo: Someone, CC BY 4.0, via Wikimedia Commons']]);
+
+        $names = collect($this->getJson('/api/packages?per_page=10')->assertOk()->json('data'))->pluck('name')->all();
+        $this->assertSame(['Own photo, older', 'Credited, newer'], $names);
+    }
 }
