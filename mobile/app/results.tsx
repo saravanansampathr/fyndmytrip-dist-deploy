@@ -16,6 +16,7 @@ import { Button, Empty, SkeletonCards, Tag } from '../src/components/ui';
 import { Sheet } from '../src/components/Sheet';
 import { RangeSlider } from '../src/components/RangeSlider';
 import { ServiceIcon } from '../src/components/ServiceIcon';
+import { VisaAskSheet } from '../src/components/VisaAskSheet';
 import { addDays, dateParts, toISO } from '../src/components/pickers';
 import { C, SVC_COLOR, elevate, shade } from '../src/theme';
 import {
@@ -29,7 +30,7 @@ const mins = (o: any) => Number(o.duration_minutes) || 0;
 // "6 visas found", "17 insurance plans found".
 const NOUN: Record<string, [string, string]> = {
   flight: ['flight', 'flights'], hotel: ['hotel', 'hotels'], bus: ['bus', 'buses'], cab: ['cab', 'cabs'], holiday: ['holiday', 'holidays'],
-  cruise: ['cruise', 'cruises'], activity: ['activity', 'activities'], insurance: ['insurance plan', 'insurance plans'], visa: ['visa', 'visas'],
+  cruise: ['cruise', 'cruises'], activity: ['activity', 'activities'], insurance: ['insurance plan', 'insurance plans'], visa: ['country', 'countries'],
 };
 const noun = (k: string, n: number) => (NOUN[k] || [k, k])[n === 1 ? 0 : 1];
 
@@ -76,7 +77,7 @@ export default function Results() {
     setF((s) => ({ ...s, price: null, max: {} }));
     api(svc.method || 'POST', svc.search, svc.body(q))
       .then((r) => {
-        const lists = round && svc.legOffers ? svc.legOffers(r) : [svc.offers(r)];
+        const lists = round && svc.legOffers ? svc.legOffers(r) : [svc.offers(r, q)];
         if (svc.key === 'hotel') lists[0] = groupHotels(r, lists[0]);
         setLegs(lists);
         flow.offers[svc.key] = lists[0]; setOffers(lists[0]);
@@ -89,7 +90,9 @@ export default function Results() {
     setOnward(picked); setLeg(n); setOffers(legs[n] || []);
     setF(emptyState()); setSort('best');
   };
+  const [ask, setAsk] = useState<any>(null);
   const choose = (o: any) => {
+    if (o.ask) { setAsk(o); return; }
     if (round && leg === 0) { toLeg(1, o); return; }
     const pick = round ? { ...onward, ret: o } : o;
     if (round) flow.offers[svc.key] = [pick];
@@ -105,14 +108,15 @@ export default function Results() {
     flow.query[svc.key] = next; saveRecent(svc.key, next).catch(() => {}); setQ(next);
   };
 
-  const all = offers || [];
+  // Visa countries with fees on request stay after the priced visas, outside sorting and filters.
+  const allRows = offers || [], askRows = useMemo(() => allRows.filter((o) => o.ask), [offers]), all = useMemo(() => allRows.filter((o) => !o.ask), [offers]);
   const scores = useMemo(() => bestScores(svc, all), [offers]);
   const prices = useMemo(() => all.map((o) => svc.price(o)).filter((n) => Number.isFinite(n)), [offers]);
   const pMin = prices.length ? Math.min(...prices) : 0;
   const pMax = prices.length ? Math.max(...prices) : 0;
   const pStep = Math.max(1, Math.round((pMax - pMin) / 100));
   const filtered = useMemo(() => all.filter((o) => passes(svc, groups, f, o)), [offers, f]);
-  const list = useMemo(() => sortOffers(svc, filtered, sort, scores), [filtered, sort, scores]);
+  const list = useMemo(() => [...sortOffers(svc, filtered, sort, scores), ...askRows], [filtered, sort, scores, askRows]);
   const n = activeCount(f);
   const sorts = sortsFor(svc.key);
 
@@ -202,7 +206,7 @@ export default function Results() {
             data={list}
             keyExtractor={(o, i) => svc.id(o) + ':' + i}
             contentContainerStyle={{ paddingBottom: 110 }}
-            ListHeaderComponent={all.length ? (
+            ListHeaderComponent={allRows.length ? (
               <View>
                 {tabs.length ? (
                   <View style={st.tabs} accessibilityRole="tablist">
@@ -228,7 +232,7 @@ export default function Results() {
                   ); })}
                 </ScrollView>
                 <View style={st.countRow}>
-                  <Text testID="result-count" style={st.count}>{list.length === all.length ? `${list.length} ${noun(svc.key, list.length)} found` : `${list.length} of ${all.length} ${noun(svc.key, all.length)}`}</Text>
+                  <Text testID="result-count" style={st.count}>{list.length === (all.length + askRows.length) ? `${list.length} ${noun(svc.key, list.length)} found` : `${list.length} of ${(all.length + askRows.length)} ${noun(svc.key, (all.length + askRows.length))}`}</Text>
                   {n ? <Pressable onPress={clearAll} hitSlop={8} testID="clear-filters"><Text style={{ color: C.primary, fontWeight: '700', fontSize: 13 }}>Clear filters</Text></Pressable>
                     : <Text style={{ color: C.faint, fontSize: 12 }}>{SORT_META[sort].label === 'Best' ? 'Sorted by best' : `Sorted: ${SORT_META[sort].label.toLowerCase()}`}</Text>}
                 </View>
@@ -290,6 +294,7 @@ export default function Results() {
             expanded={!!expanded[g.id]} expand={() => setExpanded((e) => ({ ...e, [g.id]: !e[g.id] }))} />)}
         </ScrollView>
       </Sheet>
+      <VisaAskSheet row={ask} onClose={() => setAsk(null)} />
     </View>
   );
 }
@@ -412,7 +417,7 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
   if (o === top.fast && o !== top.cheap) badges.push(['Fastest', 'plain', 'flash']);
   const stars = svc.key === 'hotel' ? Number(o.star_rating) || 0 : 0;
   return (
-    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={onPress}
+    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${Number.isFinite(price) ? money(price, o.currency) : 'fees on request'}`} onPress={onPress}
       style={({ pressed }) => [st.card, elevate(1), o === top.best && { borderColor: shade(C.primary, 0.6) }, pressed && { transform: [{ scale: 0.99 }] }]}>
       {badges.length ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{badges.map(([b, tone, ic]) => <Tag key={b} text={b} tone={tone} icon={ic} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -424,7 +429,7 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
           {stars ? <Text style={{ color: C.gold, fontSize: 13, letterSpacing: 1 }} accessibilityLabel={`${stars} star`}>{'★'.repeat(stars)}<Text style={{ color: C.line }}>{'★'.repeat(Math.max(0, 5 - stars))}</Text></Text> : null}
           {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
         </View>
-        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
+        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{Number.isFinite(price) ? money(price, o.currency) : 'On request'}</Text><Text style={st.sub}>{o.ask ? 'Visa details' : svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
       </View>
       {t ? (
         <View style={st.times}>

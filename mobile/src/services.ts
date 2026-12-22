@@ -1,5 +1,7 @@
 import { overseas, PaxRules } from './paxRules';
 import { api } from './api';
+import { WEBSITE_URL } from './config';
+import VISA_COUNTRIES from './data/visa_countries.json';
 // Every bookable service: its search form, how to read the API's offers and
 // how to build the hold request. A port of storefront/js/services.js so the
 // app books exactly the way the website does.
@@ -17,7 +19,7 @@ export type Service = {
   search: string; base?: string | null; guest?: string | boolean | null; payBase?: string; seats?: boolean;
   fields: Field[];
   body: (q: any) => Record<string, any>;
-  offers: (r: any) => any[];
+  offers: (r: any, q?: any) => any[];
   pax: (q: any) => number;
   /** How many fares the per-person price is paid for (a lap infant pays a share). */
   fareUnits?: (q: any) => number;
@@ -65,6 +67,10 @@ const hm = (iso?: string) => (iso || '').slice(11, 16);
 export const dur = (m?: number) => (m ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : '');
 const inrN = (n: any) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
+export const INS_PLANS: [string, string][] = [['individual', 'Individual'], ['annual_multi_trip', 'Annual multi-trip'], ['family', 'Family'], ['friends', 'Friends'], ['student', 'Student']];
+// Annual multi-trip covers one year from the start date; family and friends cover 2 or more.
+const insEnd = (q: any) => { if (q?.plan_type !== 'annual_multi_trip' || !q.trip_start_date) return q?.trip_end_date; const d = new Date(`${q.trip_start_date}T00:00:00`); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const insPax = (q: any) => { const n = +q?.travellers || 1; return ['family', 'friends'].includes(q?.plan_type) ? Math.max(2, n) : n; };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** This month and the next 17, as [YYYY-MM, "Jan 2027"]. */
 export function sailMonths(n = 18): [string, string][] {
@@ -271,14 +277,17 @@ export const SERVICES: Record<string, Service> = {
   insurance: {
     ...common, key: 'insurance', label: 'Insurance', noun: 'policy', icon: 'shield-checkmark', base: '/insurance/bookings', guest: null,
     search: '/insurance/search',
+    // Dec 22: insurance type and the country the trip starts from (India unless changed).
     fields: [
-      { name: 'destination', label: 'Destination', value: 'Thailand', kind: 'place' },
+      { name: 'origin_country', label: 'From', value: 'India', kind: 'place' },
+      { name: 'destination', label: 'Travelling to', value: 'Thailand', kind: 'place' },
       { name: 'trip_start_date', label: 'Trip starts', type: 'date', value: () => day(15) },
       { name: 'trip_end_date', label: 'Trip ends', type: 'date', value: () => day(20) },
       { name: 'travellers', label: 'Travellers', type: 'number', value: 1, min: 1, max: 9 },
+      { name: 'plan_type', label: 'Insurance type', type: 'select', value: 'individual', options: INS_PLANS },
     ],
-    body: (q) => ({ destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, travellers: +q.travellers || 1 }),
-    pax: (q) => +q.travellers || 1,
+    body: (q) => ({ origin_country: q.origin_country || 'India', destination: q.destination, plan_type: q.plan_type || 'individual', trip_start_date: q.trip_start_date, trip_end_date: insEnd(q), travellers: insPax(q) }),
+    pax: (q) => insPax(q),
     title: (o) => `${o.carrier_or_provider} ${o.fare_basis}`,
     subtitle: (o) => `Cover up to ${inrN(o.coverage_amount)}`,
     facts: (o) => [`${inrN(o.coverage_amount)} cover`, `${o.policy_term_days} day policy`, `${o.fare_basis} plan`],
@@ -292,7 +301,7 @@ export const SERVICES: Record<string, Service> = {
       hidden: ['passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
       fill: (f, s) => ({ name: nm(f), dob: f.dob, passport_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
     },
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, passengers: pax.map(clean) }),
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], destination: q.destination, origin_country: q.origin_country || 'India', plan_type: q.plan_type || 'individual', trip_start_date: q.trip_start_date, trip_end_date: insEnd(q), passengers: pax.map(clean) }),
   },
   visa: {
     key: 'visa', label: 'Visa', noun: 'visa', icon: 'document-text', method: 'GET', search: '/visa', guest: null, payBase: '/visa-bookings', perTraveller: true,
@@ -301,15 +310,25 @@ export const SERVICES: Record<string, Service> = {
       { name: 'travel_date', label: 'Travel date', type: 'date', value: () => day(30) },
       { name: 'travellers', label: 'Applicants', type: 'number', value: 1, min: 1, max: 10 },
     ],
-    body: (q) => ({ q: q.q, per_page: 50 }),
-    offers: (r) => r.data || [],
+    body: (q) => ({ q: q.q, per_page: 100 }),
+    // Dec 22: every country we help with, priced visas first, then each other country with
+    // fees on request (VisaAskSheet: documents checklist by email, our visa desk).
+    offers: (r, q) => {
+      const priced = r.data || [];
+      const got = new Set(priced.map((v: any) => String(v.destination_country || '').toUpperCase()));
+      const t = String(q?.q || '').trim().toLowerCase();
+      const more = (VISA_COUNTRIES as any[]).filter((c) => !got.has(c.cc) && (!t || `${c.name} ${c.short}`.toLowerCase().includes(t)))
+        .map((c) => ({ id: `c-${c.cc}`, ask: true, cc: c.cc, short: c.short, region: c.region, destination_country: c.cc, destination_country_name: c.name, visa_type: c.kind || 'Visa', processing_time_label: c.pt || '' }));
+      return [...priced, ...more];
+    },
+    image: (o) => `${WEBSITE_URL}/img/visa/${String(o.destination_country || '').toLowerCase()}-480.jpg`,
     pax: (q) => +q.travellers || 1,
     id: (o) => String(o.id),
-    price: (o) => Number(o.sell_price),
+    price: (o) => (o.ask ? NaN : Number(o.sell_price)),
     refundable: () => false,
     title: (o) => `${o.destination_country_name} ${o.visa_type}`,
-    subtitle: (o) => `Processed ${o.processing_time_label}`,
-    facts: (o) => [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`].filter(Boolean),
+    subtitle: (o) => (o.processing_time_label ? `Processed ${o.processing_time_label}` : ''),
+    facts: (o) => (o.ask ? [o.region, 'Fees on request', 'Checklist by email'] : [`${o.entry_type} entry`, `Valid ${o.validity_days} days`, `Stay up to ${o.stay_days} days`]).filter(Boolean),
     traveller: [['name', 'Name as on passport'], ['passport_number', 'Passport number'], ['date_of_birth', 'Date of birth', 'date', null, true], ['nationality', 'Nationality', 'text', null, true], ['passport_issue_date', 'Passport issued (optional)', 'date', null, true], ['passport_expiry_date', 'Passport expiry', 'date']],
     paxRules: (o, q) => ({ passport: true, last: q.travel_date, who: 'Applicant' }),
     bookPath: (o) => `/visa/${o.id}/applications`,
