@@ -28,7 +28,8 @@ export async function gatewayCheckout(bookingId, method, currency) {
     });
     return { razorpay_payment_id: res.razorpay_payment_id, razorpay_order_id: res.razorpay_order_id, razorpay_signature: res.razorpay_signature, fmt_checked: true };
   }
-  if (c.mode === 'stripe') {
+  // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page in a window, then ask until it is paid.
+  if (c.mode === 'stripe' || c.mode === 'hosted') {
     const w = window.open(c.checkout_url, 'fmt_pay', 'width=520,height=760');
     if (!w) { location.href = c.checkout_url; throw new Error('Opening the payment page…'); }
     await new Promise((ok, bad) => {

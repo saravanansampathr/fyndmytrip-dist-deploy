@@ -91,6 +91,10 @@ Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sit
 
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
+// Hosted gateways (PayU, Cashfree, CCAvenue): our page that hands the customer to the gateway (signed
+// link for one payment), and where the gateway sends them back (the reply is checked before use).
+Route::get('/payments/hosted/{transaction}/start', [\App\Http\Controllers\Api\HostedPaymentController::class, 'start'])->whereNumber('transaction')->middleware('throttle:30,1,payments-hosted-start')->name('payments.hosted.start');
+Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Controllers\Api\HostedPaymentController::class, 'return'])->whereIn('gateway', ['payu', 'cashfree', 'ccavenue'])->middleware('throttle:60,1,payments-hosted-return')->name('payments.hosted.return');
 
 Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');

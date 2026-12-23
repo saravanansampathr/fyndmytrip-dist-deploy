@@ -179,6 +179,6 @@ let c=r.data;
 if(c.mode===`razorpay`){await fmtLoadScript(`https://checkout.razorpay.com/v1/checkout.js`);
 let res=await new Promise((ok,bad)=>{let rz=new window.Razorpay({key:c.key_id,order_id:c.order_id,amount:c.amount,currency:c.currency,name:c.name,description:c.description,prefill:c.prefill,theme:{color:`#0b2545`},handler:ok,modal:{ondismiss:()=>bad(Error(`Payment was cancelled. Your booking is still on hold — you can pay again.`))}});rz.on(`payment.failed`,x2=>{});rz.open()});
 Object.assign(body,{razorpay_payment_id:res.razorpay_payment_id,razorpay_order_id:res.razorpay_order_id,razorpay_signature:res.razorpay_signature})}
-else if(c.mode===`stripe`){let w=window.open(c.checkout_url,`fmt_pay`,`width=520,height=760`);if(!w){location.href=c.checkout_url;throw Error(`Opening the payment page…`)}
+else if(c.mode===`stripe`||c.mode===`hosted`){let w=window.open(c.checkout_url,`fmt_pay`,`width=520,height=760`);if(!w){location.href=c.checkout_url;throw Error(`Opening the payment page…`)}
 await new Promise((ok,bad)=>{let n=0,t=setInterval(async()=>{n++;try{let{data:s}=await K.get(`/payments/checkout/${c.transaction_id}/status`);if(s.data.paid){clearInterval(t);try{w.close()}catch(_){}ok()}else if(w.closed&&n>2){clearInterval(t);let{data:s2}=await K.get(`/payments/checkout/${c.transaction_id}/status`);s2.data.paid?ok():bad(Error(`Payment was not completed. Your booking is still on hold — you can pay again.`))}}catch(_){}if(n>400){clearInterval(t);bad(Error(`Payment timed out.`))}},3000)})}
 body.fmt_checked=!0;e.data=body;return e}

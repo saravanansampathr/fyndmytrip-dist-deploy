@@ -418,7 +418,10 @@ class SecurityHardeningTest extends TestCase
             'api/seo/page', 'api/seo/sitemap',
             // QR on staff ID cards: says valid / expired / revoked with name and
             // company only, never email (throttled 30/min, 40-char random token).
-            'api/staff-cards/verify/{token}'];
+            'api/staff-cards/verify/{token}',
+            // Hosted payment pages (PayU, Cashfree, CCAvenue): the start link is signed for one payment;
+            // the return only records a reply the gateway's hash, key or API confirms (throttled).
+            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

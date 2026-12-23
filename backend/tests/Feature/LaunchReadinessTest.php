@@ -39,15 +39,18 @@ class LaunchReadinessTest extends TestCase
         return collect(app(LaunchReadiness::class)->run())->firstWhere('key', $key);
     }
 
-    public function test_no_gateway_blocks_and_unsupported_gateways_never_count(): void
+    public function test_no_gateway_blocks_and_incomplete_keys_never_count(): void
     {
         $this->assertSame('fail', $this->item('gateway')['level']);
 
-        PaymentGatewayConfig::create(['tenant_id' => null, 'gateway' => 'payu', 'is_active' => true, 'priority' => 1,
-            'credentials_encrypted' => ['merchant_key' => 'abc', 'salt' => 'x']]);
+        // PayU charges since Dec 23 2026, but only with both the key and the salt.
+        $payu = PaymentGatewayConfig::create(['tenant_id' => null, 'gateway' => 'payu', 'is_active' => true, 'priority' => 1,
+            'credentials_encrypted' => ['merchant_key' => 'abc']]);
         $this->assertSame('fail', $this->item('gateway')['level']);
-        $this->assertSame('warn', $this->item('gateway_unsupported')['level']);
-        $this->assertStringContainsString('Payu', $this->item('gateway_unsupported')['message']);
+        $this->assertNull($this->item('gateway_unsupported'));
+
+        $payu->update(['credentials_encrypted' => ['merchant_key' => 'abc', 'salt' => 'x']]);
+        $this->assertStringContainsString('TEST keys', $this->item('gateway')['message']);
     }
 
     public function test_test_keys_block_on_production_and_live_keys_pass(): void
@@ -128,8 +131,11 @@ class LaunchReadinessTest extends TestCase
         $rows = collect($this->getJson('/api/payment-gateway-configs')->assertOk()->json('data'))->keyBy('gateway');
         $this->assertTrue($rows['razorpay']['can_charge']);
         $this->assertTrue($rows['stripe']['can_charge']);
-        $this->assertFalse($rows['payu']['can_charge']);
-        $this->assertStringContainsString('coming soon', $rows['ccavenue']['label']);
+        foreach (['payu', 'cashfree', 'ccavenue'] as $g) {
+            $this->assertTrue($rows[$g]['can_charge'], $g);
+            $this->assertStringNotContainsString('coming soon', $rows[$g]['label']);
+            $this->assertContains('mode', array_column($rows[$g]['credential_fields'], 'key'), $g);
+        }
     }
 
     public function test_demo_site_is_not_blocked_by_demo_payments_and_demo_suppliers(): void

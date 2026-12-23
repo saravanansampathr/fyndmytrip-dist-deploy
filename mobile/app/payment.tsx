@@ -96,7 +96,8 @@ export default function Payment() {
       if (!r.ok) throw new Error(r.error || 'Payment was not completed.');
       return { razorpay_payment_id: r.data.razorpay_payment_id, razorpay_order_id: r.data.razorpay_order_id, razorpay_signature: r.data.razorpay_signature, fmt_checked: true };
     }
-    if (c.mode === 'stripe') {
+    // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page, then ask the API whether it was paid.
+    if (c.mode === 'stripe' || c.mode === 'hosted') {
       await WebBrowser.openBrowserAsync(c.checkout_url, { dismissButtonStyle: 'done' });
       // The page is closed (or the customer came back): ask the API, which
       // hears from Stripe's webhook, whether it was paid.
