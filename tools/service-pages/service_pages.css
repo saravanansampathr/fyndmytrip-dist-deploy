@@ -339,6 +339,8 @@ img[data-fsp-art]{object-fit:cover}
 .fsp-visa-terms summary{cursor:pointer;color:#475569;text-decoration:underline;width:max-content}
 .fsp-visa-terms ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
 .fsp-vt-price.is-svc{font-size:15px}
+.fsp-vt-price.is-split{font-size:18px}
+.fsp-vt-price.is-split .fsp-vt-plus{font-weight:500;line-height:1.35;margin-top:2px;max-width:260px}
 .fsp-vt-price .fsp-vt-plus{font-weight:500}
 
 /* Approved look: a real photo behind each service page's heading, darkened on the left for the text. */

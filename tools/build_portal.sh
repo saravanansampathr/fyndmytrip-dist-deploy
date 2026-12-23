@@ -104,6 +104,8 @@ python3 "$ROOT/tools/visa-list/patch_visa_list.py" "$TMP/out"
 python3 "$ROOT/tools/place-photos/patch_place_photos.py" "$TMP/out"
 # Portal shell: the collapsed sidebar opens again, every service tab shows at every width.
 python3 "$ROOT/tools/portal-shell/patch_portal_shell.py" "$TMP/out"
+# Visa fees by country: CRM page for the embassy fee shown with our charge and GST.
+python3 "$ROOT/tools/visa-fees/patch_visa_fees.py" "$TMP/out"
 # One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
 python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 # Logo addresses carry a version, so browsers drop a cached older logo at once.

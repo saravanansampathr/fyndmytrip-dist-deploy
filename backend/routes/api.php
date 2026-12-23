@@ -780,6 +780,9 @@ Route::middleware('tenant')->group(function () {
         // Default service charge + GST for a destination (CRM visa form fills it in).
         Route::get('/visa-products/service-fee', [VisaProductController::class, 'serviceFee']);
         Route::apiResource('visa-products', VisaProductController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Embassy visa fee per country (CRM → Visa fees by country).
+        Route::get('/admin/visa-country-fees', [\App\Http\Controllers\Api\VisaCountryFeeController::class, 'index']);
+        Route::put('/admin/visa-country-fees/{cc}', [\App\Http\Controllers\Api\VisaCountryFeeController::class, 'update'])->where('cc', '[A-Za-z]{2}');
 
         // Holiday Management (DMC) — booking still requires an account
         // (browsing/search/PDF above are public — see backlog: guest checkout

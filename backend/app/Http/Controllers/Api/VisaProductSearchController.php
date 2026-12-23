@@ -54,6 +54,13 @@ class VisaProductSearchController extends Controller
             'standard' => number_format((float) config('visa.service_fee.standard'), 2, '.', ''),
             'gst_percent' => number_format(VisaServiceFee::gstPercent(), 2, '.', ''),
             'premium_countries' => array_values((array) config('visa.premium_countries')),
+            // The embassy's own visa fee per country, where it is known (CRM → Visa fees by country).
+            'country_fees' => \App\Domains\Visa\Models\VisaCountryFee::query()
+                ->whereIn('status', [\App\Domains\Visa\Models\VisaCountryFee::STATUS_FEE, \App\Domains\Visa\Models\VisaCountryFee::STATUS_FREE])
+                ->get(['country_code', 'status', 'fee_inr', 'visa_label'])
+                ->filter(fn ($f) => $f->knownFeeInr() !== null)
+                ->mapWithKeys(fn ($f) => [$f->country_code => ['fee' => number_format($f->knownFeeInr(), 2, '.', ''), 'free' => $f->status === 'free', 'visa' => $f->visa_label]])
+                ->all() ?: new \stdClass,
         ]]);
     }
 
