@@ -24,7 +24,7 @@
 
 /* ---- results layout ---- */
 .fhx-res{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;align-items:start}
-.fhx-side{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:1px solid var(--fhx-line);border-radius:var(--fhx-r);overscroll-behavior:contain}
+.fhx-side{position:sticky;top:84px;background:#fff;border:1px solid var(--fhx-line);border-radius:var(--fhx-r);overscroll-behavior:contain}
 .fhx-sheet-head,.fhx-sheet-foot{display:none}
 .fhx-filters{padding:16px}
 .fhx-fhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}

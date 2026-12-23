@@ -122,7 +122,6 @@
 @media (max-width:1023px){
   html.fmt-sheet-open .fx-filters{border-radius:18px 18px 0 0;border:0}
 }
-@media (min-width:1024px){.fx-filters{max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}
 /* phones: the chat button moves up above the Filters button and the pay bar */
 @media (max-width:1023px){
   body:has(>.fmt-filter-fab) button[title="Chat with our assistant"],html.fmt-has-paybar button[title="Chat with our assistant"]{bottom:84px!important}
