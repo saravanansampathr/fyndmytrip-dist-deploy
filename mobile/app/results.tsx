@@ -1,8 +1,9 @@
 // Search results the way the big OTAs show them: a date strip to move the
 // trip a day either way, sort tabs (Best / Cheapest / Fastest ...) with the
 // top price or time under each, a row of quick filters, result cards with
-// Best / Cheapest / Fastest badges, and full Sort and Filter sheets built
-// per service from the results themselves (src/filters.ts).
+// Best / Cheapest / Fastest badges, and full Sort and Filter pages built
+// per service from the results themselves (src/filters.ts). Sort and Filters
+// sit in one row at the top of the list; nothing floats over the results.
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -228,7 +229,7 @@ export default function Results() {
           <FlatList
             data={list}
             keyExtractor={(o, i) => svc.id(o) + ':' + i}
-            contentContainerStyle={{ paddingBottom: 110 }}
+            contentContainerStyle={{ paddingBottom: 32 }}
             ListHeaderComponent={allRows.length ? (
               <View>
                 {tabs.length ? (
@@ -245,6 +246,11 @@ export default function Results() {
                   <Pressable onPress={() => setSheet('filter')} style={[st.qchip, n ? st.qchipOn : null]} testID="quick-all" accessibilityRole="button" accessibilityLabel={`All filters${n ? `, ${n} on` : ''}`}>
                     <MaterialCommunityIcons name="tune-variant" size={16} color={n ? C.primary : C.ink} />
                     <Text style={[st.qchipT, n ? { color: C.primary } : null]}>Filters{n ? ` · ${n}` : ''}</Text>
+                  </Pressable>
+                  {/* Sort sits in the same row as the filters (Dec 23 2026: no floating button over the list). */}
+                  <Pressable onPress={() => setSheet('sort')} style={st.qchip} testID="sort-btn" accessibilityRole="button" accessibilityLabel={`Sort, now ${SORT_META[sort].label}`}>
+                    <MaterialCommunityIcons name="sort" size={16} color={C.ink} />
+                    <Text style={st.qchipT}>Sort</Text>
                   </Pressable>
                   {quick.map((x) => { const on = quickOn(x); return (
                     <Pressable key={x.label} onPress={() => quickPress(x)} style={[st.qchip, on && st.qchipOn]} testID={`quick-${x.toggle || x.group + '-' + x.value}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
@@ -265,19 +271,6 @@ export default function Results() {
             renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} onPress={() => choose(o)} extra={chained && leg > 0 ? picks.slice(0, leg).reduce((t, x) => t + Number(x?.gross_amount || 0), 0) : 0} extraLabel={multi ? 'all flights' : 'round trip'} />}
           />
         )}
-
-      {all.length ? (
-        <View style={[st.fab, elevate(3)]}>
-          <Pressable onPress={() => setSheet('sort')} style={st.fabBtn} testID="sort-btn" accessibilityRole="button" accessibilityLabel={`Sort, now ${SORT_META[sort].label}`}>
-            <MaterialCommunityIcons name="sort" size={18} color="#fff" /><Text style={st.fabT}>Sort</Text>
-          </Pressable>
-          <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 10 }} />
-          <Pressable onPress={() => setSheet('filter')} style={st.fabBtn} testID="filter-btn" accessibilityRole="button" accessibilityLabel={`Filter${n ? `, ${n} on` : ''}`}>
-            <MaterialCommunityIcons name="tune-variant" size={18} color="#fff" /><Text style={st.fabT}>Filter</Text>
-            {n ? <View style={st.fabBadge}><Text style={{ fontSize: 11, fontWeight: '800', color: C.navy }}>{n}</Text></View> : null}
-          </Pressable>
-        </View>
-      ) : null}
 
       <Sheet open={sheet === 'sort'} onClose={() => setSheet('')} title="Sort by" testID="sort-sheet">
         <ScrollView style={{ paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 8 }}>
@@ -511,10 +504,6 @@ const st = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.faint },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.hair, alignItems: 'center' },
   fact: { fontSize: 11.5, color: C.muted, backgroundColor: C.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
-  fab: { position: 'absolute', bottom: 24, alignSelf: 'center', flexDirection: 'row', backgroundColor: C.navy, borderRadius: 28, paddingHorizontal: 6 },
-  fabBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 13 },
-  fabT: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  fabBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 14, marginBottom: 4 },
   optOn: { backgroundColor: C.primaryTint },
   optIc: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },

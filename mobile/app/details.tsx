@@ -1,6 +1,8 @@
-// One option in full: journey, inclusions, cancellation, bus seats, fare estimate.
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// The one booking page (Dec 23 2026): the trip in full (journey, room or seats,
+// inclusions, cancellation, fare) and, on the same page, who's travelling and
+// the contact details. One button holds the booking and opens payment.
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
@@ -11,6 +13,7 @@ import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyB
 import { C } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 import { visaSplit } from '../src/visaFees';
+import { TravellerForm, TravellerFormHandle } from '../src/components/TravellerForm';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
@@ -29,6 +32,8 @@ export default function Details() {
   const [dropping, setDropping] = useState('');
   const [quote, setQuote] = useState<any>(null);
   const pax = svc.pax(q);
+  const form = useRef<TravellerFormHandle>(null);
+  const [busy, setBusy] = useState(false);
 
   // Holidays: exact price for the date and party size (dated rate + group price).
   useEffect(() => {
@@ -63,17 +68,21 @@ export default function Details() {
   const img = svc.image ? svc.image(o) : null;
   const toggleSeat = (n: string) => setSeats((cur) => cur.includes(n) ? cur.filter((x) => x !== n) : [...(cur.length >= pax ? cur.slice(1) : cur), n]);
 
-  const cont = () => {
+  // What the travellers form books: kept in step with the room and seats chosen above.
+  const pick = { svc: svc.key, offer: o, query: q, extra: { seats, boarding, dropping }, estimate: total };
+  flow.pick = pick;
+  const cont = async () => {
     if (svc.seats && seats.length !== pax) { toast(`Please choose ${pax} seat${pax > 1 ? 's' : ''}.`); return; }
-    flow.pick = { svc: svc.key, offer: o, query: q, extra: { seats, boarding, dropping }, estimate: total };
-    router.push({ pathname: '/travellers', params: { svc: svc.key } });
+    setBusy(true);
+    await form.current?.submit();
+    setBusy(false);
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: svc.label }} />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      <Stack.Screen options={{ title: 'Review and book' }} />
       <Steps at={0} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 190, borderRadius: 18, marginBottom: 12 }} /> : null}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -201,14 +210,15 @@ export default function Details() {
           {quote && quote.available === false ? <Text style={{ color: '#b91c1c', marginTop: 4 }}>{quote.unavailable_reason}</Text> : null}
           {groupOffers.length ? <Muted style={{ marginTop: 6 }}>{'Group offers: ' + groupOffers.map((g) => `${g.size_label} ${g.offer}`).join(' · ')}</Muted> : null}
           <Row label="Estimated total" value={money(total, o.currency)} bold testID="estimate" />
-          <Muted style={{ marginTop: 6 }}>Taxes included. The final price is confirmed on the next step.</Muted>
-          <Trust />
+          <Muted style={{ marginTop: 6 }}>Taxes included. The final price is confirmed on the payment page.</Muted>
         </Card>
+        <TravellerForm ref={form} svc={svc} pick={pick} />
+        <Trust />
       </ScrollView>
       <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : o.more ? ' · multi-city' : ''}` : o.ret ? 'round trip' : o.more ? 'multi-city' : 'incl. taxes'}>
-        <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue'} icon="arrow-forward" onPress={cont} testID="continue-btn" />
+        <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue to payment'} icon="arrow-forward" busy={busy} onPress={cont} testID="to-payment" />
       </StickyBar>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -144,7 +144,7 @@ export default function Payment() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Steps at={2} />
+      <Steps at={1} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }}>
         <Card testID="pay-summary">
           <H2>Booking summary</H2>
