@@ -50,6 +50,10 @@ FyndMyTrip already has store listings from an earlier vendor. Our app is publish
 ## Advertising ID (Dec 23 2026)
 
 The app shows no ads and does no ad tracking, and the Play Console declaration says it does not use the
-advertising ID. A library pulls in `com.google.android.gms.permission.AD_ID`, which makes Play refuse the
-upload against that declaration, so `app.json` lists it under `android.blockedPermissions`. Keep it there
-unless ads are added (then change the Play declaration first).
+advertising ID. Our builds never carried `com.google.android.gms.permission.AD_ID` (1.1.1 in the bundle
+explorer has none), and `app.json` blocks it under `android.blockedPermissions` so no library can add it.
+
+Play checks the declaration against every ACTIVE release, including the old vendor app 1.0.49 still on
+production, which does carry AD_ID. While that version is live, every upload fails with "This release
+includes the ...AD_ID permission". Promote one of our versions to production (it replaces 1.0.49), then
+uploads work again.
