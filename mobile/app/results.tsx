@@ -17,6 +17,7 @@ import { Sheet } from '../src/components/Sheet';
 import { RangeSlider } from '../src/components/RangeSlider';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 import { VisaAskSheet } from '../src/components/VisaAskSheet';
+import { useVisaFees, visaServiceFee, visaSplit } from '../src/visaFees';
 import { addDays, dateParts, toISO } from '../src/components/pickers';
 import { C, SVC_COLOR, elevate, shade } from '../src/theme';
 import {
@@ -416,8 +417,11 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
   if (o === top.cheap) badges.push(['Cheapest', 'ok', 'trending-down']);
   if (o === top.fast && o !== top.cheap) badges.push(['Fastest', 'plain', 'flash']);
   const stars = svc.key === 'hotel' ? Number(o.star_rating) || 0 : 0;
+  const vfees = useVisaFees();
+  const vq = svc.key === 'visa' ? visaSplit(o, vfees) : null;
+  const vsvc = svc.key === 'visa' ? visaServiceFee(vfees, o.cc || o.destination_country) : 0;
   return (
-    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${Number.isFinite(price) ? money(price, o.currency) : 'fees on request'}`} onPress={onPress}
+    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${Number.isFinite(price) ? money(price, o.currency) : vq ? money(vq.total) : 'fees on request'}`} onPress={onPress}
       style={({ pressed }) => [st.card, elevate(1), o === top.best && { borderColor: shade(C.primary, 0.6) }, pressed && { transform: [{ scale: 0.99 }] }]}>
       {badges.length ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{badges.map(([b, tone, ic]) => <Tag key={b} text={b} tone={tone} icon={ic} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -429,8 +433,9 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
           {stars ? <Text style={{ color: C.gold, fontSize: 13, letterSpacing: 1 }} accessibilityLabel={`${stars} star`}>{'★'.repeat(stars)}<Text style={{ color: C.line }}>{'★'.repeat(Math.max(0, 5 - stars))}</Text></Text> : null}
           {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
         </View>
-        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{Number.isFinite(price) ? money(price, o.currency) : 'On request'}</Text><Text style={st.sub}>{o.ask ? 'Visa details' : svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
+        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{Number.isFinite(price) ? money(price, o.currency) : vq ? money(vq.total) : 'On request'}</Text><Text style={st.sub}>{svc.key === 'visa' ? 'per traveller' : svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
       </View>
+      {svc.key === 'visa' ? <Text style={st.vsplit} testID="card-visa-split">{vq ? `${vq.free ? 'No visa fee' : `Visa fee ${money(vq.fee)}`} + FyndMyTrip charge ${money(vq.svc)} + GST ${money(vq.gst)}` : o.ask && vsvc ? `FyndMyTrip charge ${money(vsvc)} + GST, plus the embassy visa fee` : ''}</Text> : null}
       {t ? (
         <View style={st.times}>
           <View><Text style={st.time}>{t.dep}</Text><Text style={st.sub}>{t.from}</Text></View>
@@ -476,6 +481,7 @@ const st = StyleSheet.create({
   thumb: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15.5, fontWeight: '700', color: C.ink },
   sub: { fontSize: 12, color: C.muted },
+  vsplit: { fontSize: 11.5, color: C.muted, marginTop: 8, lineHeight: 16 },
   price: { fontSize: 19, fontWeight: '800', color: C.ink },
   times: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   time: { fontSize: 19, fontWeight: '800', color: C.ink },

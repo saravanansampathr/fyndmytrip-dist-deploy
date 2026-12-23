@@ -10,6 +10,7 @@ import { fmtDate, money } from '../src/money';
 import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
 import { C } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
+import { visaSplit } from '../src/visaFees';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
@@ -54,6 +55,8 @@ export default function Details() {
   const unit = svc.price(o);
   const units = svc.fareUnits ? svc.fareUnits(q) : pax;
   const total = quote ? Number(quote.total_amount) : svc.perTraveller ? Math.round(unit * units * 100) / 100 : unit;
+  // Visa: the embassy fee, our charge and GST on our charge, from the listed visa itself (release t, Dec 23).
+  const vsplit = svc.key === 'visa' ? visaSplit(o, null) : null;
   const legsOf = o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
   const paxLine = svc.key === 'flight' ? [[+q.adults || 1, 'adult'], [+q.children || 0, 'child'], [+q.infants || 0, 'infant']].filter(([n]) => n).map(([n, l]) => `${n} ${l}${Number(n) > 1 ? (l === 'child' ? 'ren' : 's') : ''}`).join(', ') : '';
   const groupOffers: any[] = o.group_offers || [];
@@ -185,6 +188,11 @@ export default function Details() {
             <Row label={`Return fare (per adult)`} value={money(Number(o.ret.gross_amount), o.currency)} />
           </> : null}
           <Row label={svc.key === 'flight' ? `Fare for ${paxLine}` : svc.key === 'hotel' ? (o.room?.name || o.fare_basis || 'Room') : svc.title(o)} value={svc.perTraveller ? money(total, o.currency) : money(unit, o.currency)} />
+          {vsplit ? <View testID="visa-split">
+            <Row label={`Visa fee${pax > 1 ? ` × ${pax}` : ''}`} value={vsplit.free ? 'No visa fee' : money(vsplit.fee * pax)} />
+            <Row label={`FyndMyTrip charge${pax > 1 ? ` × ${pax}` : ''}`} value={money(vsplit.svc * pax)} />
+            <Row label={`GST${vsplit.gstp ? ` (${vsplit.gstp}%)` : ''} on our charge`} value={money(vsplit.gst * pax)} />
+          </View> : null}
           {svc.key === 'flight' && +q.infants ? <Muted>An infant on an adult's lap pays 10% of the adult fare.</Muted> : null}
           {svc.key === 'hotel' ? <Row label="Rooms × nights" value={`${q.rooms} × ${o.nights}`} /> : null}
           {quote?.rate ? <Row label={`Price for ${fmtDate(q.travel_date)}`} value={quote.rate.label} /> : null}

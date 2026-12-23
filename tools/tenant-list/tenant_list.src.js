@@ -5,7 +5,7 @@
    sort and a "needs attention" filter. The money comes from GET /tenants (stats on each row).
    Bundle names used: x = React, fmtH = element helper, Mn = router Link. */
 
-var FMT_TL_LOW = 5000; // "Low balance": less than this to spend (wallet + unused credit)
+var FMT_TL_LOW = 5000; // "Low balance": an account that books (has bookings) with less than this to spend (wallet + unused credit)
 var FMT_TL_SORT = [[`name`, `Name`], [`type`, `Type`], [`status`, `Status`], [`balance`, `Wallet balance`], [`credit_limit`, `Credit limit`], [`credit_used`, `Amount due`],
   [`bookings`, `Total bookings`], [`sales_month`, `Sales this month`], [`last_booking_at`, `Last booking`]];
 var FMT_TL_TEXT = {name: 1, type: 1, status: 1}; // sorted A to Z first; the rest highest first
@@ -26,7 +26,7 @@ function fmtTlToday() { let d = new Date(); return d.getFullYear() + `-` + Strin
 function fmtTlFlags(s) {
   s = s || {};
   let spend = (+s.balance || 0) + (+s.credit_limit || 0);
-  return {low: spend < FMT_TL_LOW, overdue: (+s.credit_used || 0) > 0 && !!s.credit_due_at && s.credit_due_at < fmtTlToday(), spend};
+  return {low: (+s.bookings || 0) > 0 && spend < FMT_TL_LOW, overdue: (+s.credit_used || 0) > 0 && !!s.credit_due_at && s.credit_due_at < fmtTlToday(), spend};
 }
 function fmtTlSortVal(r, k) {
   let s = r.stats || {};
@@ -64,7 +64,7 @@ function FmtTenantTable({rows: all}) {
     fmtH(`div`, {className: `fmt-tl-wrap`},
       fmtH(`table`, {className: `w-full text-sm fmt-tl-table`},
         fmtH(`thead`, null, fmtH(`tr`, {className: `border-b border-slate-200 text-left text-slate-500`},
-          th(`name`, `Name`, `py-2`), th(`type`, `Type`, `tl-md`), th(`status`, `Status`, `tl-md`),
+          th(`name`, `Name`, `py-2`), th(`status`, `Status`, `tl-md`),
           hasStats && th(`balance`, `Wallet balance`, `num`), hasStats && th(`credit_limit`, `Credit`, `num tl-md`),
           hasStats && th(`credit_used`, `Amount due`, `num`), hasStats && th(`bookings`, `Total bookings`, `num`),
           hasStats && th(`sales_month`, `This month`, `num tl-lg`), hasStats && th(`last_booking_at`, `Last booking`, `tl-lg`), fmtH(`th`, null))),
@@ -72,8 +72,7 @@ function FmtTenantTable({rows: all}) {
           let s = e.stats || {}, f = fmtTlFlags(s), dom = e.custom_domain || (e.subdomain ? e.subdomain : ``);
           return fmtH(`tr`, {key: e.id, className: `border-b border-slate-100`, "data-testid": `fmt-tl-row-${e.id}`},
             fmtH(`td`, {className: `py-2 tl-name`}, fmtH(`b`, null, e.name),
-              dom && fmtH(`small`, null, dom, e.custom_domain && e.dns_status ? ` · DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``)),
-            fmtH(`td`, {className: `tl-md`}, String(e.type || ``).replace(`_`, ` `)),
+              fmtH(`small`, null, String(e.type || ``).replace(`_`, ` `), dom ? ` · ${dom}` : ``, e.custom_domain && e.dns_status ? ` · DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``)),
             fmtH(`td`, {className: `tl-md`}, e.status),
             hasStats && fmtH(`td`, {className: `num` + (f.low ? ` tl-warn` : ``), title: `Can spend ${fmtTlInr(f.spend)} (wallet + unused credit)`}, fmtTlInr(Math.max(0, +s.balance || 0)),
               f.low && fmtH(`small`, null, `Low`)),
@@ -86,9 +85,9 @@ function FmtTenantTable({rows: all}) {
             hasStats && fmtH(`td`, {className: `num tl-lg`}, +s.bookings_month ? `${s.bookings_month} · ${fmtTlInr(s.sales_month, 1)}` : `—`),
             hasStats && fmtH(`td`, {className: `tl-lg`}, s.last_booking_at ? fmtTlDay(s.last_booking_at) : `—`),
             fmtH(`td`, {className: `text-right tl-acts`},
-              link(`/tenants/${e.id}/users`, `Manage users`),
-              e.type === `white_label` && link(`/tenants/${e.id}/whitelabel`, `White-label settings`),
-              e.type === `api_partner` && link(`/tenants/${e.id}/api-credentials`, `API credentials`)));
+              link(`/tenants/${e.id}/users`, `Users`),
+              e.type === `white_label` && link(`/tenants/${e.id}/whitelabel`, `White-label`),
+              e.type === `api_partner` && link(`/tenants/${e.id}/api-credentials`, `API keys`)));
         })))),
     show !== `all` && rows.length === 0 && fmtH(`p`, {className: `py-4 text-center text-sm text-slate-500`}, show === `low` ? `No account is low on balance.` : `No account has overdue credit.`));
 }
