@@ -15,6 +15,11 @@
  * deposit went through when it is waiting, and it opens Login security when
  * the API says this login must set up two-factor first.
  *
+ * Profile page: an admin or agent login that changes its email or mobile
+ * number must also give its current password (AuthController::updateProfile).
+ * The compiled profile form doesn't have that box, so when the API asks for
+ * it, askPassword() shows one and the save is sent again with it.
+ *
  *   FMTMoneyApprovals.mount(el)
  */
 (function () {
@@ -71,9 +76,55 @@
       if (e && e.response && e.response.status === 403 && d && d.two_factor_setup_required && location.pathname !== '/account-security') {
         location.assign('/account-security');
       }
+      if (needsPassword(e)) return askPassword(e.config);
       return Promise.reject(e);
     });
     return true;
+  }
+  // A profile save that changes email or mobile came back asking for the
+  // current password (and wasn't already a retry with one).
+  function needsPassword(e) {
+    var c = e && e.config, r = e && e.response;
+    if (!c || !r || r.status !== 422 || !/\/auth\/profile$/.test(c.url || '')) return false;
+    var body = typeof c.data === 'string' ? JSON.parse(c.data || '{}') : (c.data || {});
+    return !!(r.data && r.data.errors && r.data.errors.current_password) && !body.current_password;
+  }
+  function askPassword(config) {
+    return new Promise(function (resolve, reject) {
+      var wrap = document.createElement('div');
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'fmt-pw-title');
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+      wrap.innerHTML = '<form class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">' +
+        '<h2 id="fmt-pw-title" class="text-base font-semibold text-slate-900">Confirm it\'s you</h2>' +
+        '<p class="mt-1 text-sm text-slate-600">Enter your current password to change your email or mobile number.</p>' +
+        '<label class="mt-4 block text-sm font-medium text-slate-700" for="fmt-pw">Current password</label>' +
+        '<input id="fmt-pw" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">' +
+        '<p data-err class="mt-2 hidden text-sm text-rose-600"></p>' +
+        '<div class="mt-4 flex justify-end gap-2">' +
+        '<button type="button" data-cancel class="rounded-lg px-3 py-2 text-sm text-slate-700">Cancel</button>' +
+        '<button type="submit" class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white">Save</button></div></form>';
+      document.body.appendChild(wrap);
+      var form = wrap.querySelector('form'), input = wrap.querySelector('input'), err = wrap.querySelector('[data-err]');
+      input.focus();
+      function close() { wrap.remove(); }
+      wrap.querySelector('[data-cancel]').addEventListener('click', function () {
+        close();
+        reject({ response: { status: 422, data: { message: 'Email and mobile were not changed.' } }, config: config });
+      });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : Object.assign({}, config.data);
+        body.current_password = input.value;
+        window.FMTApi.request(Object.assign({}, config, { data: body })).then(function (r) { close(); resolve(r); }, function (e2) {
+          var m = e2 && e2.response && e2.response.data;
+          err.textContent = (m && m.errors && m.errors.current_password && m.errors.current_password[0]) || errText(e2);
+          err.classList.remove('hidden');
+          input.value = ''; input.focus();
+        });
+      });
+    });
   }
   if (!hook()) { var tries = 0; var iv = setInterval(function () { if (hook() || ++tries > 40) clearInterval(iv); }, 250); }
 
