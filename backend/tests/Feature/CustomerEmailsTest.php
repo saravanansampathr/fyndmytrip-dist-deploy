@@ -65,6 +65,30 @@ class CustomerEmailsTest extends TestCase
         $this->assertStringContainsString('Dear', (string) $mail->getTextBody(), 'plain-text part kept');
     }
 
+    public function test_booking_confirmed_email_carries_the_ticket_pdf(): void
+    {
+        $master = $this->createMasterTenant();
+        $user = $this->createUserForTenant($master, User::ROLE_CUSTOMER);
+        $booking = $this->booking($master, $user, ['booking_code' => 'FMTFL99']);
+        app(NotificationService::class)->sendForBooking('booking_confirmed', $booking);
+
+        $mail = $this->sent()->first();
+        $this->assertNotNull($mail);
+        $files = $mail->getAttachments();
+        $this->assertCount(1, $files, 'the e-ticket is attached');
+        $this->assertSame('FMTFL99-eticket.pdf', $files[0]->getFilename());
+        $this->assertSame('application/pdf', $files[0]->getMediaType().'/'.$files[0]->getMediaSubtype());
+        $this->assertStringStartsWith('%PDF', $files[0]->getBody());
+
+        // Other messages (and bookings without a ticket, like visas) carry no file.
+        app('mailer')->getSymfonyTransport()->messages()->splice(0);
+        app(NotificationService::class)->sendForBooking('booking_cancelled', $booking, ['reason' => 'test']);
+        app(NotificationService::class)->sendForBooking('booking_confirmed', $this->booking($master, $user, ['module' => 'visa']));
+        foreach ($this->sent() as $m) {
+            $this->assertCount(0, $m->getAttachments());
+        }
+    }
+
     public function test_trip_reminder_goes_once_the_day_before(): void
     {
         $master = $this->createMasterTenant();
