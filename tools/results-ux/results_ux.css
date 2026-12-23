@@ -40,7 +40,7 @@ html.fmt-res-mode .fsp-h5>*+*{margin-top:0}
 
 /* ---- filter rail: sticks under the bar and scrolls on its own ----------------------- */
 @media (min-width:1024px){
- html.fmt-res-mode .lg\:sticky.lg\:self-start{top:calc(var(--frx-hh) + 70px)!important;max-height:calc(100vh - var(--frx-hh) - 86px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px}
+ html.fmt-res-mode .lg\:sticky.lg\:self-start{top:calc(var(--frx-hh) + 70px)!important;border-radius:12px}
  html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar{width:6px}
  html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar-thumb{background:#cfd5e1;border-radius:3px}
 }
@@ -200,7 +200,7 @@ html.fmt-res-mode:not(.fmt-res-edit).fsp-one-menu header .fsp-hnav{visibility:vi
 /* results pages: the filter column stays in view below the header and scrolls on its own;
    the results column scrolls with the page */
 @media (min-width:1024px){
- .lg\:grid-cols-\[280px_1fr\]>.lg\:sticky.lg\:top-4.lg\:self-start{top:80px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+ .lg\:grid-cols-\[280px_1fr\]>.lg\:sticky.lg\:top-4.lg\:self-start{top:80px;padding-right:2px}
 }
 .fmt-more-scroll,.fmt-more-end{padding:14px 0;text-align:center;font-size:13px;color:#64748b}
 /* sort header row above the results: one title per column, arrow shows the direction */
