@@ -170,7 +170,7 @@ async function run(browser, email, svc, opts = {}) {
       check(`${label}: guest session is not an account`, me?.data?.is_guest === true && me.data.email === null, JSON.stringify(me).slice(0, 200));
     }
   } catch (e) {
-    check(`${label}: completes`, false, e.message.split('\n')[0]);
+    check(`${label}: completes`, false, e.message.split('\n').filter(Boolean).slice(0, 12).join(' | '));
     await page.screenshot({ path: `${OUT}/shots/fail-${svc}-${(email || 'guest').split('@')[0]}.png`, fullPage: true }).catch(() => {});
   }
   check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
