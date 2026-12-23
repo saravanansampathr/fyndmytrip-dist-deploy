@@ -1,7 +1,7 @@
 // Recent searches kept on the phone (also for guests), newest first, and
 // the popular places offered in the place pickers.
 import { prefs } from './storage';
-import { SERVICES, isRound } from './services';
+import { SERVICES, isMulti, isRound } from './services';
 import { fmtDate } from './money';
 
 export type Recent = { svc: string; q: Record<string, any>; at: number };
@@ -31,6 +31,10 @@ export function describe(r: Recent) {
   const month = r.svc === 'cruise' ? (svc.fields.find((f) => f.name === 'sail_month')?.options || []).find(([v]) => v === r.q.sail_month)?.[1] : '';
   const pax = svc.pax(r.q);
   const round = r.svc === 'flight' && isRound(r.q);
+  if (r.svc === 'flight' && isMulti(r.q)) {
+    const L = r.q.legs;
+    return { title: [L[0].origin, ...L.map((l: any) => l.destination)].join(' → '), sub: [`${fmtDate(L[0].departure_date)} – ${fmtDate(L[L.length - 1].departure_date)}`, `${pax} traveller${pax > 1 ? 's' : ''}`].join(' · ') };
+  }
   return {
     title: places.join(round ? ' ⇄ ' : ' → ') || svc.label,
     sub: [date ? fmtDate(r.q[date.name]) + (round ? ` – ${fmtDate(r.q.return_date)}` : '') : month || '', `${pax} ${r.svc === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · '),

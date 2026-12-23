@@ -57,7 +57,7 @@ export default function Details() {
   const total = quote ? Number(quote.total_amount) : svc.perTraveller ? Math.round(unit * units * 100) / 100 : unit;
   // Visa: the embassy fee, our charge and GST on our charge, from the listed visa itself (release t, Dec 23).
   const vsplit = svc.key === 'visa' ? visaSplit(o, null) : null;
-  const legsOf = o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
+  const legsOf = o.more ? [o, ...o.more].map((l: any, i: number) => [`Flight ${i + 1}`, l]) as [string, any][] : o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
   const paxLine = svc.key === 'flight' ? [[+q.adults || 1, 'adult'], [+q.children || 0, 'child'], [+q.infants || 0, 'infant']].filter(([n]) => n).map(([n, l]) => `${n} ${l}${Number(n) > 1 ? (l === 'child' ? 'ren' : 's') : ''}`).join(', ') : '';
   const groupOffers: any[] = o.group_offers || [];
   const img = svc.image ? svc.image(o) : null;
@@ -187,6 +187,7 @@ export default function Details() {
             <Row label={`Onward fare (per adult)`} value={money(Number(o.gross_amount), o.currency)} />
             <Row label={`Return fare (per adult)`} value={money(Number(o.ret.gross_amount), o.currency)} />
           </> : null}
+          {o.more ? [o, ...o.more].map((l: any, i: number) => <Row key={i} label={`Flight ${i + 1}: ${l.segments?.[0]?.origin || ''} → ${l.segments?.[l.segments.length - 1]?.destination || ''} (per adult)`} value={money(Number(l.gross_amount), o.currency)} />) : null}
           <Row label={svc.key === 'flight' ? `Fare for ${paxLine}` : svc.key === 'hotel' ? (o.room?.name || o.fare_basis || 'Room') : svc.title(o)} value={svc.perTraveller ? money(total, o.currency) : money(unit, o.currency)} />
           {vsplit ? <View testID="visa-split">
             <Row label={`Visa fee${pax > 1 ? ` × ${pax}` : ''}`} value={vsplit.free ? 'No visa fee' : money(vsplit.fee * pax)} />
@@ -204,7 +205,7 @@ export default function Details() {
           <Trust />
         </Card>
       </ScrollView>
-      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : ''}` : o.ret ? 'round trip' : 'incl. taxes'}>
+      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : o.more ? ' · multi-city' : ''}` : o.ret ? 'round trip' : o.more ? 'multi-city' : 'incl. taxes'}>
         <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue'} icon="arrow-forward" onPress={cont} testID="continue-btn" />
       </StickyBar>
     </View>
