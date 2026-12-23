@@ -40,6 +40,7 @@ Disallow: /manage-trip
 Disallow: /marketing-kit
 Disallow: /markup-rules
 Disallow: /mobile-app
+Disallow: /money-approvals
 Disallow: /my-account
 Disallow: /my-bookings
 Disallow: /my-payments

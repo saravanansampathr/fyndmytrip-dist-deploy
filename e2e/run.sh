@@ -33,6 +33,7 @@
 #  24. Approved designs: 24 templates on desktop + phone, bottom bar, D10 agent dashboard
 #  25. Money flows: agent Add money (bank transfer request, finance approves / rejects), wallet
 #      debit for a booking, My bookings history, cancel with refund quote, refund credit, statement download
+#  26. Two-step money approval: staff asks, an accountant checks, a super admin approves (Money approvals page)
 # Usage: e2e/run.sh            (from the repo root, after `composer install` in backend/)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -91,3 +92,4 @@ echo "== ID & business cards + import/export on list pages (6+6 designs, QR chec
 echo "== sign-up chooser + customer journeys (traveller/agent sign-up, business verification, journeys admin, announcements, tracked links, phone)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/ui_engagement_e2e.js"
 echo "== approved designs (24 templates on desktop + phone, bottom bar, D10 agent dashboard, filters kept)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/approved_ui_e2e.js"
 echo "== money flows (agent Add money by bank transfer, finance approve / reject, booking debit, history, cancel + refund, statement download)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/money_flows_e2e.js"
+echo "== two-step money approval (staff asks, accountant checks, super admin approves)"; CACHE_STORE=file "$ROOT/e2e/reset_db.sh" >/dev/null; node "$ROOT/e2e/money_approvals_e2e.js"

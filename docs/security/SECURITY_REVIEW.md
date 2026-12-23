@@ -65,3 +65,5 @@ A second pass over money flows and page access (travellers reaching the back off
 ## 7. December 2026 access review
 
 Staff logins and super admins, enforced two-factor, FyndMyTrip's own payment keys, live-host guards and the optional office allow-list: [ACCESS_REVIEW_2026-12-22.md](ACCESS_REVIEW_2026-12-22.md).
+
+Two-step money approval (staff asks, an accountant checks, a super admin approves): [TWO_STEP_MONEY_APPROVAL.md](TWO_STEP_MONEY_APPROVAL.md).
