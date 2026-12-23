@@ -97,9 +97,10 @@
         return '<button data-ma-filter="' + f[0] + '" class="rounded-full px-3 py-1 text-sm font-semibold ' + (state.status === f[0] ? 'bg-slate-900 text-white' : 'border border-slate-300 bg-white text-slate-700') + '">' + f[1] + '</button>';
       }).join('') + '</div></div>';
     html += '<div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">' +
-      '<p><b>How it works:</b> when a staff login approves a deposit, changes a credit limit, adds points, refunds or marks a settlement paid, nothing happens yet. ' +
-      'Someone with the <b>Check money requests</b> right checks it, then a super admin approves it, and only then the money moves. The person who asked cannot check it, and the checker cannot give the final approval.</p>' +
-      '<p class="mt-2">Two approvals are <b>' + (meta.enabled ? 'on' : 'off') + '</b>.' + (meta.enabled ? '' : ' Staff actions happen straight away until a super admin turns this on.') +
+      '<p><b>How it works:</b> when a staff login approves a deposit, changes a credit limit, adds points, refunds or marks a settlement paid, it happens straight away only if it is within that person\'s own limit. ' +
+      'Above it, nothing happens yet: an accountant or manager checks it (and completes it if it is within their limit), otherwise a super admin approves it. The person who asked never approves their own request.</p>' +
+      (you.amount_limit != null || you.points_limit != null ? '<p class="mt-2">Your own limit: ' + (you.amount_limit != null ? '₹' + Number(you.amount_limit).toLocaleString('en-IN') : 'none') + ' · ' + (you.points_limit != null ? you.points_limit + ' points' : 'no points limit') + '.</p>' : '') +
+      '<p class="mt-2">Money approval is <b>' + (meta.enabled ? 'on' : 'off') + '</b>.' + (meta.enabled ? '' : ' Staff actions happen straight away until a super admin turns this on.') +
       (you.can_approve ? ' <button data-ma-toggle="' + (meta.enabled ? '0' : '1') + '" class="ml-2 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700">' + (meta.enabled ? 'Turn off' : 'Turn on') + '</button>' : '') +
       '</p></div>' + (you.can_approve ? '<section class="rounded-2xl border border-slate-200 bg-white p-4" data-ma-checkers><h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Who checks (accountant / manager)</h2><p class="text-sm text-slate-500">Loading staff logins…</p></section>' : '');
     if (state.error) html += '<p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">' + esc(state.error) + '</p>';
@@ -117,7 +118,7 @@
     var t = el.querySelector('[data-ma-toggle]');
     if (t) t.addEventListener('click', function () {
       var on = t.getAttribute('data-ma-toggle') === '1';
-      if (!window.confirm(on ? 'Turn on two approvals for staff money actions?' : 'Turn off two approvals? Staff money actions will then happen straight away.')) return;
+      if (!window.confirm(on ? 'Turn on money approval for staff money actions?' : 'Turn off money approval? Staff money actions will then happen straight away, whatever their limit.')) return;
       window.FMTApi.put('/admin/settings/security', { two_step_money_approval: on }).then(function () { load(el, state); })
         .catch(function (e) { state.error = errText(e); load(el, state); });
     });
@@ -140,24 +141,33 @@
     });
   }
 
-  // Super admin only: tick the staff logins that may check money requests.
+  // Super admin only: who may check, and each staff login's own limit.
   function checkers(box) {
     window.FMTApi.get('/money-approvals/checkers').then(function (r) {
       var list = (r.data && r.data.data) || [];
-      var h = '<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Who checks (accountant / manager)</h2>' +
-        '<p class="mb-2 text-sm text-slate-500">Tick the staff logins that may check money requests. Super admins can always check, but never approve what they checked.</p>';
-      h += list.length ? '<ul class="space-y-1">' + list.map(function (u) {
-        return '<li><label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" data-ma-checker="' + u.id + '"' + (u.can_check ? ' checked' : '') + '> ' +
-          esc(u.name) + ' <span class="text-slate-400">' + esc(u.email) + (u.status !== 'active' ? ' · ' + esc(u.status) : '') + '</span></label></li>';
+      var input = 'class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-sm"';
+      var h = '<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Accountants and managers</h2>' +
+        '<p class="mb-3 text-sm text-slate-500">Within their own limit a staff login approves money actions itself. Above it, a super admin approves. ' +
+        'Leave a limit empty and everything they do goes for approval. Tick "Checks requests" for the people who check other staff members\' requests.</p>';
+      h += list.length ? '<ul class="divide-y divide-slate-100">' + list.map(function (u) {
+        return '<li class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between" data-ma-person="' + u.id + '">' +
+          '<div class="text-sm text-slate-700">' + esc(u.name) + ' <span class="text-slate-400">' + esc(u.email) + (u.status !== 'active' ? ' · ' + esc(u.status) : '') + '</span></div>' +
+          '<div class="flex flex-wrap items-center gap-2 text-sm">' +
+          '<label class="flex items-center gap-1"><input type="checkbox" data-f="can_check"' + (u.can_check ? ' checked' : '') + '> Checks requests</label>' +
+          '<label class="flex items-center gap-1">Limit ₹ <input type="number" min="0" step="1" inputmode="numeric" data-f="amount_limit" ' + input + ' value="' + (u.amount_limit == null ? '' : esc(u.amount_limit)) + '" placeholder="none"></label>' +
+          '<label class="flex items-center gap-1">Points <input type="number" min="0" step="1" inputmode="numeric" data-f="points_limit" ' + input + ' value="' + (u.points_limit == null ? '' : esc(u.points_limit)) + '" placeholder="none"></label>' +
+          '<button type="button" data-ma-save class="rounded-lg bg-slate-900 px-3 py-1 text-sm font-semibold text-white">Save</button></div></li>';
       }).join('') + '</ul>' : '<p class="text-sm text-slate-500">No staff logins yet. Add one in Tenants → FyndMyTrip (Master) → Manage users.</p>';
       box.innerHTML = h;
-      box.querySelectorAll('[data-ma-checker]').forEach(function (c) {
-        c.addEventListener('change', function () {
-          c.disabled = true;
-          window.FMTApi.put('/money-approvals/checkers/' + c.getAttribute('data-ma-checker'), { can_check: c.checked })
-            .then(function (res) { c.checked = !!(res.data && res.data.data && res.data.data.can_check); })
-            .catch(function (e) { c.checked = !c.checked; window.alert(errText(e)); })
-            .then(function () { c.disabled = false; });
+      box.querySelectorAll('[data-ma-person]').forEach(function (row) {
+        var btn = row.querySelector('[data-ma-save]');
+        btn.addEventListener('click', function () {
+          var val = function (f) { var v = row.querySelector('[data-f="' + f + '"]').value.trim(); return v === '' ? null : Number(v); };
+          btn.disabled = true; btn.textContent = 'Saving…';
+          window.FMTApi.put('/money-approvals/checkers/' + row.getAttribute('data-ma-person'), {
+            can_check: row.querySelector('[data-f="can_check"]').checked, amount_limit: val('amount_limit'), points_limit: val('points_limit'),
+          }).then(function () { btn.textContent = 'Saved'; setTimeout(function () { btn.textContent = 'Save'; btn.disabled = false; }, 1500); })
+            .catch(function (e) { window.alert(errText(e)); btn.textContent = 'Save'; btn.disabled = false; });
         });
       });
     }).catch(function (e) { box.innerHTML = '<p class="text-sm text-rose-600">' + esc(errText(e)) + '</p>'; });

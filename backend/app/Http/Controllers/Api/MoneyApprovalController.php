@@ -44,7 +44,8 @@ class MoneyApprovalController extends Controller
             'meta' => [
                 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(),
                 'enabled' => $this->approvals->enabled(),
-                'you' => ['can_check' => $this->approvals->canCheck($user), 'can_approve' => $user->isSuperAdmin(), 'id' => $user->id],
+                'you' => ['can_check' => $this->approvals->canCheck($user), 'can_approve' => $user->isSuperAdmin(), 'id' => $user->id,
+                    'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points')],
             ],
         ]);
     }
@@ -75,34 +76,68 @@ class MoneyApprovalController extends Controller
         return response()->json(['message' => $message, 'data' => $this->approvals->view($a->fresh())]);
     }
 
-    /** Super admin: the staff logins, and which of them may check money requests. */
+    /** Super admin: the staff logins, who may check money requests, and each one's own limit. */
     public function checkers(Request $request)
     {
         abort_unless($request->user()->isSuperAdmin(), 403, 'Only a super admin can choose who checks money requests.');
 
-        $staff = User::query()->where('role', User::ROLE_STAFF)->orderBy('name')->get(['id', 'name', 'email', 'role', 'status', 'permission_overrides']);
+        $staff = User::query()->where('role', User::ROLE_STAFF)->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'status', 'permission_overrides', 'money_limits']);
 
-        return response()->json(['data' => $staff->map(fn (User $u) => [
-            'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'status' => $u->status, 'can_check' => $u->hasPermission('money.check'),
-        ])->values()]);
+        return response()->json(['data' => $staff->map(fn (User $u) => $this->checkerRow($u))->values()]);
     }
 
-    /** Super admin: give or take away "Check money requests" for one staff login. */
+    /**
+     * Super admin: give or take away "Check money requests" for one staff
+     * login, and set its own limits (rupees for money, points for loyalty
+     * points; empty = no limit, so everything goes to a super admin).
+     */
     public function setChecker(Request $request, User $user)
     {
         $acting = $request->user();
         abort_unless($acting->isSuperAdmin(), 403, 'Only a super admin can choose who checks money requests.');
-        abort_unless($user->role === User::ROLE_STAFF, 422, 'Only a FyndMyTrip staff login can check money requests.');
-        $on = $request->validate(['can_check' => ['required', 'boolean']])['can_check'];
+        abort_unless($user->role === User::ROLE_STAFF, 422, 'Only a FyndMyTrip staff login can check money requests or have a money limit.');
+        $data = $request->validate([
+            'can_check' => ['sometimes', 'boolean'],
+            'amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+        ]);
+        $before = $this->checkerRow($user);
 
-        $o = (array) ($user->permission_overrides ?? []);
-        $grant = array_values(array_diff((array) ($o['grant'] ?? []), ['money.check']));
-        $revoke = array_values(array_diff((array) ($o['revoke'] ?? []), ['money.check']));
-        $on ? $grant[] = 'money.check' : $revoke[] = 'money.check';
-        $user->forceFill(['permission_overrides' => ['grant' => $grant, 'revoke' => $revoke]])->save();
-        SecurityEvents::record('admin_user_rights', ['label' => $user->email, 'target_user_id' => $user->id,
-            ($on ? 'grant' : 'revoke') => ['money.check'], 'by' => $acting->email], $acting->id, $user->tenant_id);
+        if (array_key_exists('can_check', $data)) {
+            $o = (array) ($user->permission_overrides ?? []);
+            $grant = array_values(array_diff((array) ($o['grant'] ?? []), ['money.check']));
+            $revoke = array_values(array_diff((array) ($o['revoke'] ?? []), ['money.check']));
+            $data['can_check'] ? $grant[] = 'money.check' : $revoke[] = 'money.check';
+            $user->permission_overrides = ['grant' => $grant, 'revoke' => $revoke];
+        }
+        if (array_key_exists('amount_limit', $data) || array_key_exists('points_limit', $data)) {
+            $limits = (array) ($user->money_limits ?? []);
+            foreach (['amount_limit' => 'amount', 'points_limit' => 'points'] as $in => $key) {
+                if (array_key_exists($in, $data)) {
+                    $limits[$key] = $data[$in] === null ? null : (float) $data[$in];
+                }
+            }
+            $user->money_limits = array_filter($limits, fn ($v) => $v !== null) ?: null;
+        }
+        $user->save();
 
-        return response()->json(['data' => ['id' => $user->id, 'can_check' => $user->fresh()->hasPermission('money.check')]]);
+        $after = $this->checkerRow($user->fresh());
+        SecurityEvents::record('money_limit_changed', ['label' => $user->email, 'target_user_id' => $user->id,
+            'before' => array_intersect_key($before, array_flip(['can_check', 'amount_limit', 'points_limit'])),
+            'after' => array_intersect_key($after, array_flip(['can_check', 'amount_limit', 'points_limit'])),
+            'by' => $acting->email], $acting->id, $user->tenant_id);
+
+        return response()->json(['data' => $after]);
+    }
+
+    protected function checkerRow(User $u): array
+    {
+        return [
+            'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'status' => $u->status,
+            'can_check' => $u->hasPermission('money.check'),
+            'amount_limit' => $this->approvals->limitFor($u, 'refund'),
+            'points_limit' => $this->approvals->limitFor($u, 'loyalty_points'),
+        ];
     }
 }

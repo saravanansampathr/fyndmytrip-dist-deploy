@@ -1,10 +1,12 @@
 const { chromium } = require('playwright');
 // Two-step money approval in the browser (Admin → Money approvals):
-//   1. super admin turns two approvals on and ticks an accountant as a checker
+//   1. super admin turns money approval on, ticks an accountant as a checker
+//      and gives them a ₹10,000 limit on the same page
 //   2. an agent reports a bank transfer; a staff login presses Approve on
 //      Offline payments: the portal says it was sent for approval, the
 //      deposit stays pending and the wallet does not move
-//   3. the accountant opens Money approvals and marks it as checked
+//   3. the accountant (limit ₹10,000) marks the ₹25,000 request as checked:
+//      above their limit, so it waits for a super admin
 //      (the staff member who asked sees no Mark as checked button)
 //   4. the super admin approves it: the wallet goes up once, and the row
 //      shows who asked, who checked and who approved
@@ -60,15 +62,17 @@ const walletBalance = async tok => parseFloat((await api(tok, 'GET', '/wallet'))
   const ad = await session(browser, ADMIN);
   await go(ad.page, '/money-approvals');
   check('Money approvals is in the admin menu', await ad.page.locator('a[href="/money-approvals"]').count() > 0);
-  check('page says two approvals are off', /Two approvals are\s*off/.test(await ad.page.locator('main').innerText()));
+  check('page says money approval is off', /Money approval is\s*off/.test(await ad.page.locator('main').innerText()));
   await ad.page.locator('[data-ma-toggle="1"]').click();
   await ad.page.waitForTimeout(1200);
-  check('super admin turns two approvals on', /Two approvals are\s*on/.test(await ad.page.locator('main').innerText()));
-  const box = ad.page.locator(`[data-ma-checkers] label`, { hasText: 'accounts-e2e@fyndmytrip.com' }).locator('input');
-  await box.waitFor({ timeout: 8000 }).catch(() => {});
-  await box.check(); await ad.page.waitForTimeout(900);
+  check('super admin turns money approval on', /Money approval is\s*on/.test(await ad.page.locator('main').innerText()));
+  const person = ad.page.locator('[data-ma-person]', { hasText: 'accounts-e2e@fyndmytrip.com' });
+  await person.waitFor({ timeout: 8000 }).catch(() => {});
+  await person.locator('[data-f="can_check"]').check();
+  await person.locator('[data-f="amount_limit"]').fill('10000');
+  await person.locator('[data-ma-save]').click(); await ad.page.waitForTimeout(1200);
   const checkers = (await api(adminTok, 'GET', '/money-approvals/checkers')).json?.data || [];
-  check('accountant ticked as a checker', checkers.some(c => c.email === 'accounts-e2e@fyndmytrip.com' && c.can_check));
+  check('accountant ticked as a checker with a ₹10,000 limit', checkers.some(c => c.email === 'accounts-e2e@fyndmytrip.com' && c.can_check && c.amount_limit === 10000), JSON.stringify(checkers));
   await shot(ad.page, '01-admin-turned-on');
 
   // ---- 2. agent reports a transfer; staff presses Approve ----
@@ -98,7 +102,7 @@ const walletBalance = async tok => parseFloat((await api(tok, 'GET', '/wallet'))
   check('accountant sees the request with the amount', /₹25,000/.test(await ac.page.locator('main').innerText()));
   await ac.page.locator('[data-ma="check"]').first().click();
   await ac.page.waitForTimeout(1200);
-  check('accountant marks it as checked', /Waiting for super admin/.test(await ac.page.locator('main').innerText()));
+  check('above the accountant\'s ₹10,000 limit, it waits for a super admin', /Waiting for super admin/.test(await ac.page.locator('main').innerText()));
   check('accountant has no Approve button', await ac.page.locator('[data-ma="approve"]').count() === 0);
   await shot(ac.page, '03-accountant-checked');
   check('agent wallet still has not moved', (await walletBalance(agentTok)) === b0);

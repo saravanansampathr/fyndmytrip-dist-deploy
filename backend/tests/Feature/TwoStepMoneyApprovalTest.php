@@ -58,7 +58,7 @@ class TwoStepMoneyApprovalTest extends TestCase
     protected function as(User $user): static
     {
         $this->app['auth']->forgetGuards();
-        Sanctum::actingAs($user, ['*']);
+        Sanctum::actingAs($user->fresh(), ['*']);
 
         return $this;
     }
@@ -313,5 +313,81 @@ class TwoStepMoneyApprovalTest extends TestCase
 
         $this->as($this->owner)->putJson("/api/money-approvals/checkers/{$manager->id}", ['can_check' => false])->assertOk()->assertJsonPath('data.can_check', false);
         $this->assertFalse($manager->fresh()->hasPermission('money.check'));
+    }
+
+    // ---- Limits for accountants and managers (Dec 23) ----------------------
+
+    protected function setLimits(User $who, ?float $amount, ?int $points = null): void
+    {
+        $this->as($this->owner)->putJson("/api/money-approvals/checkers/{$who->id}", ['amount_limit' => $amount, 'points_limit' => $points])->assertOk();
+    }
+
+    public function test_within_their_own_limit_a_staff_login_acts_straight_away(): void
+    {
+        $this->setLimits($this->staff, 30000);
+        $small = $this->deposit('25000');
+        $this->as($this->staff)->postJson("/api/offline-payments/{$small->id}/approve")->assertOk();
+        $this->assertEquals(25000, $this->balance($this->agent));
+        $this->assertContains('money_within_limit', AuditLog::query()->where('subject_type', 'Security')->pluck('action')->all());
+
+        $big = $this->deposit('30000.01');
+        $this->as($this->staff)->postJson("/api/offline-payments/{$big->id}/approve")->assertStatus(202)
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_PENDING_CHECK);
+        $this->assertEquals(25000, $this->balance($this->agent));
+    }
+
+    public function test_an_accountant_completes_a_request_within_their_limit_at_the_check(): void
+    {
+        $this->setLimits($this->accountant, 50000);
+        $id = $this->askForDeposit($this->deposit('25000'));
+        $this->as($this->accountant)->postJson("/api/money-approvals/{$id}/check")->assertOk()
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_APPROVED)
+            ->assertJsonPath('data.approved_by.email', 'accounts@example.com');
+        $this->assertEquals(25000, $this->balance($this->agent));
+    }
+
+    public function test_above_the_accountants_limit_a_super_admin_must_approve(): void
+    {
+        $this->setLimits($this->accountant, 10000);
+        $id = $this->askForDeposit($this->deposit('25000'));
+        $this->as($this->accountant)->postJson("/api/money-approvals/{$id}/check")->assertOk()
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_PENDING_FINAL);
+        $this->assertEquals(0, $this->balance($this->agent));
+        $this->as($this->owner)->postJson("/api/money-approvals/{$id}/approve")->assertOk();
+        $this->assertEquals(25000, $this->balance($this->agent));
+    }
+
+    public function test_an_accountant_above_their_own_limit_goes_straight_to_a_super_admin(): void
+    {
+        $this->setLimits($this->accountant, 10000);
+        $deposit = $this->deposit('25000');
+        $id = (int) $this->as($this->accountant)->postJson("/api/offline-payments/{$deposit->id}/approve")->assertStatus(202)
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_PENDING_FINAL)->json('data.id');
+        // Nobody else at their level is needed: the super admin approves.
+        $this->as($this->owner)->postJson("/api/money-approvals/{$id}/approve")->assertOk();
+        $this->assertEquals(25000, $this->balance($this->agent));
+    }
+
+    public function test_loyalty_points_use_the_points_limit(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $this->setLimits($this->staff, 100000, 500);
+        $this->as($this->staff)->postJson('/api/admin/loyalty/adjust', ['user_id' => $customer->id, 'points' => 400, 'note' => 'fix'])->assertCreated();
+        $this->as($this->staff)->postJson('/api/admin/loyalty/adjust', ['user_id' => $customer->id, 'points' => 600, 'note' => 'goodwill'])->assertStatus(202);
+    }
+
+    public function test_only_a_super_admin_sets_limits_and_every_change_is_logged(): void
+    {
+        $this->as($this->accountant)->putJson("/api/money-approvals/checkers/{$this->staff->id}", ['amount_limit' => 1000000])->assertForbidden();
+        $this->as($this->staff)->putJson("/api/money-approvals/checkers/{$this->staff->id}", ['amount_limit' => 1000000])->assertForbidden();
+        $this->as($this->owner)->putJson("/api/money-approvals/checkers/{$this->staff->id}", ['amount_limit' => -5])->assertStatus(422);
+        $this->assertNull($this->staff->fresh()->money_limits);
+
+        $this->setLimits($this->staff, 20000);
+        $this->as($this->owner)->getJson('/api/money-approvals/checkers')->assertOk()
+            ->assertJsonFragment(['email' => 'ops@example.com', 'amount_limit' => 20000, 'can_check' => false]);
+        $this->setLimits($this->staff, null);
+        $this->assertNull($this->staff->fresh()->money_limits);
+        $this->assertSame(2, AuditLog::query()->where('action', 'money_limit_changed')->count());
     }
 }
