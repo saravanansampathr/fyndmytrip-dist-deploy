@@ -17,7 +17,7 @@
 #   crontab deploy-backups/sec5-<env>/crontab.txt
 set -euo pipefail
 U=$HOME/deploy-uploads/sec5
-NEWV=2d6b89e7
+NEWV=8e0ae00b
 case "${1:-}" in
   demo) SITE=demo.fyndmytrip.com; API=api-demo.fyndmytrip.in; APIHOST=api-demo.fyndmytrip.com;;
   live) SITE=fyndmytrip.com;      API=api.fyndmytrip.com;     APIHOST=api.fyndmytrip.com;;
@@ -28,12 +28,13 @@ case "${2:-}" in
   check)
     cd "$U" && sha256sum -c --quiet SHA256SUMS-sec5 && echo "upload: OK"
     while read -r h f; do
-      [ "$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)" = "$h" ] && echo "$f: OK" || { echo "$f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; }
+      now="$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)"
+      if [ "$now" = "$h" ]; then echo "$f: OK"; elif grep -q "$now" "$U/api-sec5.sha256"; then echo "$f: already this version (OK)"; else echo "$f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
     done < "$U/api-base-sec5.sha256"
     for f in $(cat "$U/api-new-sec5.txt"); do
       if [ -e "$HOME/$API/$f" ]; then grep -q "$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)" "$U/api-sec5.sha256" && echo "$f: already this version (OK)" || { echo "$f already on server and different: stop and check"; exit 1; }; fi
     done
-    grep -qx "$(sha256sum "$HOME/$SITE/fmt-money-approvals.js" | cut -d' ' -f1)" "$U/site-base-sec5.sha256" && echo "page script: security-4 or -5 version (OK)" || { echo "page script not the security-4 or -5 version"; exit 1; }
+    grep -qx "$(sha256sum "$HOME/$SITE/fmt-money-approvals.js" | cut -d' ' -f1)" "$U/site-base-sec5.sha256" && echo "page script: a known earlier version (OK)" || { echo "page script is not a known earlier version"; exit 1; }
     echo "cron jobs now:"; crontab -l 2>/dev/null | grep -v '^#' | grep . || echo "  (none)"
     echo "newest backups:"; ls -t "$HOME/$API/storage/app/backups" 2>/dev/null | head -3 || echo "  (none)"
     echo CHECK-OK;;
