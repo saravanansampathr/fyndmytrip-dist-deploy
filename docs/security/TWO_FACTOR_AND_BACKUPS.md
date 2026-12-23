@@ -31,16 +31,16 @@ has not set up two-factor yet does that on the website first.
 
 ## Nightly backups
 
-`backup:run` was written to run every night through Laravel's scheduler, but
-live had no cron job, so no backups were made. `deploy/security-5/deploy-sec5.sh
-live backups` adds one cron job that only runs `backup:run --no-files` at 01:30
-server time (database only; uploaded files are in cPanel's own backups), and
-takes one backup straight away. Backups are kept in `storage/app/backups` for
-the days set in Admin settings → Monitoring (14 by default). They are on the
-same server: copy them off it regularly (owner action S-4 in
-ACCESS_REVIEW_2026-12-22.md).
+`backup:run` runs every night at 01:30 through Laravel's scheduler, and the
+live server already runs the scheduler every minute (cron). But MilesWeb's
+PHP disables `shell_exec`, `exec`, `system` and `popen`, and the command
+called `shell_exec` to look for `mysqldump`, which is a fatal error there, so
+every nightly backup failed. It now checks first and uses its built-in PHP
+dump when those functions are off.
 
-The rest of the scheduler (payment reconciling, expiring unpaid holds,
-customer reminder and offer emails) also needs that one cron line
-(`* * * * * cd <api dir> && php artisan schedule:run`); turning it on starts
-customer emails, so it waits for the owner's decision.
+`deploy/security-5/deploy-sec5.sh <env> backups` adds a backup-only cron job
+only where no scheduler job exists (not needed on demo or live), takes one
+backup straight away and checks that the file is complete. Backups are kept in
+`storage/app/backups` for the days set in Admin settings → Monitoring (14 by
+default). They are on the same server: copy them off it regularly (owner
+action S-4 in ACCESS_REVIEW_2026-12-22.md).

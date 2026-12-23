@@ -1,17 +1,19 @@
 #!/bin/bash
 # FyndMyTrip security release 5 (Dec 23 2026): compulsory two-factor for admin
-# logins (super admin, staff, partner admins), and nightly database backups.
+# logins (super admin, staff, partner admins), and working nightly database backups
+# (the backup now runs where the host disables shell_exec).
 # On top of security release 4. No code that runs today changes: two server
 # commands are added, and the portal opens Login security when two-factor
 # setup is required.
 #   bash deploy-sec5.sh demo|live check|backup|apply|require2fa|backups|verify
 #   require2fa: refuses until a super admin has set up two-factor (Login security
 #               page), so nobody is locked out. Undo: php artisan security:require-two-factor --off
-#   backups:    shows the cron jobs; adds a nightly database backup (01:30 server time)
-#               only if none exists, then takes one backup now.
+#   backups:    adds a nightly backup job only if no scheduler/backup job exists,
+#               then takes one backup now and checks the file is complete.
 # Upload this folder to ~/deploy-uploads/sec5/.
 # Rollback: cp deploy-backups/sec5-<env>/{index.html,fmt-money-approvals.js} <site>/ ;
 #   cp deploy-backups/sec5-<env>/shell.html <site>/seo/shell.html ; remove the two files in api-new-sec5.txt ;
+#   cd ~ && tar xzf deploy-backups/sec5-<env>/api.tgz ;
 #   crontab deploy-backups/sec5-<env>/crontab.txt
 set -euo pipefail
 U=$HOME/deploy-uploads/sec5
@@ -25,14 +27,20 @@ B=$HOME/deploy-backups/sec5-$1
 case "${2:-}" in
   check)
     cd "$U" && sha256sum -c --quiet SHA256SUMS-sec5 && echo "upload: OK"
-    while read -r f; do [ ! -e "$HOME/$API/$f" ] || { echo "$f already on server: stop and check"; exit 1; }; done < "$U/api-new-sec5.txt"
-    [ "$(sha256sum "$HOME/$SITE/fmt-money-approvals.js" | cut -d' ' -f1)" = "$(cat "$U/site-base-sec5.sha256")" ] && echo "page script: security-4 version (OK)" || { echo "page script not the security-4 version"; exit 1; }
+    while read -r h f; do
+      [ "$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)" = "$h" ] && echo "$f: OK" || { echo "$f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; }
+    done < "$U/api-base-sec5.sha256"
+    for f in $(cat "$U/api-new-sec5.txt"); do
+      if [ -e "$HOME/$API/$f" ]; then grep -q "$(sha256sum "$HOME/$API/$f" | cut -d' ' -f1)" "$U/api-sec5.sha256" && echo "$f: already this version (OK)" || { echo "$f already on server and different: stop and check"; exit 1; }; fi
+    done
+    grep -qx "$(sha256sum "$HOME/$SITE/fmt-money-approvals.js" | cut -d' ' -f1)" "$U/site-base-sec5.sha256" && echo "page script: security-4 or -5 version (OK)" || { echo "page script not the security-4 or -5 version"; exit 1; }
     echo "cron jobs now:"; crontab -l 2>/dev/null | grep -v '^#' | grep . || echo "  (none)"
     echo "newest backups:"; ls -t "$HOME/$API/storage/app/backups" 2>/dev/null | head -3 || echo "  (none)"
     echo CHECK-OK;;
   backup)
     mkdir -p "$B" && chmod 700 "$B"; cd "$HOME"
-    cp "$SITE/index.html" "$SITE/fmt-money-approvals.js" "$B/"; cp "$SITE/seo/shell.html" "$B/shell.html"
+    [ -f "$B/shell.html" ] || { cp "$SITE/index.html" "$SITE/fmt-money-approvals.js" "$B/"; cp "$SITE/seo/shell.html" "$B/shell.html"; }
+    tar czf "$B/api.tgz" "$API/$(awk '{print $2}' "$U/api-base-sec5.sha256")"
     crontab -l > "$B/crontab.txt" 2>/dev/null || true
     CNF="$(mktemp)"; trap 'rm -f "$CNF"' EXIT
     DB="$(cd "$HOME/$API" && php "$U/write_mycnf.php" "$CNF")"
@@ -60,6 +68,9 @@ case "${2:-}" in
     fi
     "$PHPBIN" artisan backup:run --no-files
     ls -lt storage/app/backups | head -4
+    f=$(ls -t storage/app/backups/database_*.sql.gz | head -1)
+    t=$(gunzip -c "$f" | grep -c '^CREATE TABLE' || true)
+    gunzip -c "$f" | tail -1 | grep -qE 'FOREIGN_KEY_CHECKS=1|Dump completed' && [ "$t" -gt 20 ] && echo "backup complete: $t tables in $(basename "$f")" || { echo "backup file looks incomplete"; exit 1; }
     echo BACKUPS-OK;;
   verify)
     h=$(curl -s "https://$APIHOST/api/health")
