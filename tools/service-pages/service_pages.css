@@ -444,3 +444,14 @@ a.fsp-promo-in:hover{box-shadow:0 8px 24px rgba(15,23,42,.08);transform:translat
 .fsp-promo-code code{font-weight:700;letter-spacing:.06em;color:#1b1f5e;font-size:14px}
 .fsp-promo-code span{font-size:13px;font-weight:600;color:#e11d48}
 @media (max-width:767px){.fsp-promo-row{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.fsp-promo{scroll-snap-align:start}}
+/* Visa application in the popup (Dec 23): a short photo header, a narrower window and room for the form,
+   so Apply never stretches a card or moves the grid behind it. */
+.fsp-vi.is-apply{width:min(640px,100%)}
+.fsp-vi.is-apply .fsp-vi-media{aspect-ratio:auto;height:150px}
+.fsp-vi.is-apply .fsp-vi-sum{padding:12px 22px}
+.fsp-vi.is-apply .fsp-vi-body{padding-top:4px}
+.fsp-vi.is-apply .fsp-vi-apply{border-top:0}
+.fsp-vi.is-apply .fsp-vi-apply>h3{margin-top:16px}
+.fsp-vi.is-apply .fsp-vi-buy .fsp-visa-more{white-space:nowrap}
+.fsp-vi.is-apply input,.fsp-vi.is-apply select{min-width:0;max-width:100%}
+@media (max-width:640px){.fsp-vi.is-apply .fsp-vi-media{height:120px}.fsp-vi.is-apply .fsp-vi-sum{padding:12px 16px}}
