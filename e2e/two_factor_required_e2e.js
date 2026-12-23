@@ -6,6 +6,8 @@ const crypto = require('crypto');
 //   3. any other back-office page sends them back to Login security
 //   4. they set up two-factor, get recovery codes, and the back office opens
 //   5. the next sign-in asks for the code
+//   6. on the profile page, changing the email asks for the current password;
+//      a wrong one is refused and the right one saves the new email
 // Screenshots: $RESULTS_DIR/shots/tf-*.png. Run after e2e/reset_db.sh.
 const FE = process.env.FE_URL || 'http://127.0.0.1:8020', API = process.env.API_URL || 'http://127.0.0.1:8010';
 const OUT = process.env.RESULTS_DIR || '.';
@@ -75,6 +77,20 @@ const shot = (page, n) => page.screenshot({ path: `${OUT}/shots/tf-${n}.png`, fu
   page.on('dialog', d => d.accept(totp(secret)));
   await login(page, 'staff@fyndmytrip.com');
   check('the next sign-in asks for the code and lets them in', !page.url().includes('/login') && !/\/account-security/.test(page.url()), page.url());
+
+  await page.goto(FE + '/profile'); await page.waitForLoadState('networkidle');
+  const form = page.locator('form', { hasText: 'Save changes' });
+  await form.getByLabel('Email').fill('staff.new@fyndmytrip.com');
+  await form.locator('button[type=submit]').click();
+  const box = page.locator('[role=dialog] input[type=password]');
+  check('changing the email asks for the current password', await box.waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await shot(page, '03-profile-password');
+  await box.fill('wrong-password'); await page.click('[role=dialog] button[type=submit]');
+  check('a wrong password is refused', await page.waitForSelector('[role=dialog] [data-err]:not(.hidden)', { timeout: 8000 }).then(() => true, () => false));
+  await box.fill('password'); await page.click('[role=dialog] button[type=submit]');
+  const saved = await page.waitForSelector('text=Profile updated.', { timeout: 8000 }).then(() => true, () => false);
+  check('the right password saves the new email', saved, 'no "Profile updated." message');
+  check('no page errors on the profile page', errors.length === 0, errors.join(' | '));
   await ctx.close();
 
   await browser.close();
