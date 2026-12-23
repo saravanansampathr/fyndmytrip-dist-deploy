@@ -116,7 +116,9 @@ class TenantController extends Controller
             'max_sub_tenant_depth' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
-        $parent = Tenant::withoutTenantScope()->findOrFail($user->tenant_id);
+        // Tenant is the tenancy root and has no tenant scope to lift (Dec 23 2026: withoutTenantScope() here
+        // made every "Create sub-tenant" fail with a server error).
+        $parent = Tenant::query()->findOrFail($user->tenant_id);
 
         try {
             $tenant = $this->tenantService->createTenant($data, $parent);

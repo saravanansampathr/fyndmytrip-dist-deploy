@@ -247,7 +247,7 @@
       var users = {}; rows.forEach(function (r) { var v = txt(r.cells[ui]).split(' ').slice(0, 6).join(' '); if (v && v !== '—') users[v] = 1; });
       var names = Object.keys(users).sort();
       if (names.length > 1 && names.length <= 300) {
-        var u = el('select', 'lk-user'); u.appendChild(opt('', 'All ' + h[ui].toLowerCase().replace(/^(requested|submitted|raised|booked|created) by$/, 'users')));
+        var u = el('select', 'lk-user'); u.appendChild(opt('', 'All ' + h[ui].toLowerCase().replace(/^(requested|submitted|raised|booked|created) by$/, 'users').replace(/^(account|user|customer|agent|owner|partner|wallet owner)$/, '$1s')));
         names.forEach(function (v) { u.appendChild(opt(v, v, v === st.user)); });
         u.onchange = function () { st.user = u.value; st.page = 1; apply(table); };
         bar.appendChild(u);
