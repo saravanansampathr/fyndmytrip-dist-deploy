@@ -98,10 +98,12 @@ class ImportOwnHolidayPhotos extends Command
     private function hasShowablePhoto(HolidayPackage $p): bool
     {
         $rows = DB::table('holiday_package_media')->where('holiday_package_id', $p->id)->where('media_type', 'image')->get(['url', 'caption']);
-        $credited = $rows->filter(fn ($m) => str_starts_with((string) $m->caption, 'Photo: '))->pluck('url')->all();
+        // the cover may be stored as a storage path and the gallery as a full URL, so compare paths
+        $path = fn ($u) => ltrim((string) preg_replace('#^(https?://[^/]+)?/?(storage/)?#', '', (string) $u), '/');
+        $credited = $rows->filter(fn ($m) => str_starts_with((string) $m->caption, 'Photo: '))->map(fn ($m) => $path($m->url))->all();
         $raw = DB::table('holiday_packages')->where('id', $p->id)->value('cover_image_url');
 
-        return collect([$raw])->merge($rows->pluck('url'))->contains(fn ($u) => $u && ! in_array($u, $credited, true) && ! str_contains((string) $u, '/img/destinations/'));
+        return collect([$raw])->merge($rows->pluck('url'))->contains(fn ($u) => $u && ! in_array($path($u), $credited, true) && ! str_contains((string) $u, '/img/destinations/'));
     }
 
     private static function country(?string $cc): string
