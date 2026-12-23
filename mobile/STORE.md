@@ -46,3 +46,10 @@ Each partner app is published from the partner's **own** Apple Developer and Goo
 ## Replacing the old FyndMyTrip apps
 
 FyndMyTrip already has store listings from an earlier vendor. Our app is published as an update of those listings, not a new app: see [STORE_TAKEOVER.md](STORE_TAKEOVER.md) (ownership, removing the vendor, upload key reset, build numbers, customer import, forced update).
+
+## Advertising ID (Dec 23 2026)
+
+The app shows no ads and does no ad tracking, and the Play Console declaration says it does not use the
+advertising ID. A library pulls in `com.google.android.gms.permission.AD_ID`, which makes Play refuse the
+upload against that declaration, so `app.json` lists it under `android.blockedPermissions`. Keep it there
+unless ads are added (then change the Play declaration first).
