@@ -1,6 +1,7 @@
 /* fyndmytrip tenant list layer (tools/tenant-list). Spliced into the compiled portal by
    patch_tenant_list.py. From Saravanan (Dec 23 2026): "here we need to know the balance details
-   too like Wallet balance, credit and total bookings".
+   too like Wallet balance, credit and total bookings". Later the same day: "no option to list
+   separately the user type and filter option", so Type is its own column (filtered by the list kit).
    The Tenants page table gains each account's wallet, credit, bookings and sales, with a
    sort and a "needs attention" filter. The money comes from GET /tenants (stats on each row).
    Bundle names used: x = React, fmtH = element helper, Mn = router Link. */
@@ -11,6 +12,7 @@ var FMT_TL_SORT = [[`name`, `Name`], [`type`, `Type`], [`status`, `Status`], [`b
 var FMT_TL_TEXT = {name: 1, type: 1, status: 1}; // sorted A to Z first; the rest highest first
 
 var FMT_TL_TYPE = {agent: `Agent`, sub_agent: `Sub-agent`, white_label: `White label`, api_partner: `API`, corporate: `Corporate`};
+function fmtTlType(t) { return FMT_TL_TYPE[t] || String(t || ``).replace(/_/g, ` `).replace(/^./, c => c.toUpperCase()); }
 function fmtTlInr(v, compact) {
   let n = Number(v) || 0, neg = n < 0, a = Math.abs(n), s;
   if (compact && a >= 1e7) s = (a / 1e7).toFixed(1).replace(/\.0$/, ``) + ` Cr`;
@@ -31,6 +33,7 @@ function fmtTlFlags(s) {
 }
 function fmtTlSortVal(r, k) {
   let s = r.stats || {};
+  if (k === `type`) return fmtTlType(r.type).toLowerCase();
   if (FMT_TL_TEXT[k]) return String(r[k] || ``).toLowerCase();
   if (k === `last_booking_at`) return s.last_booking_at || ``;
   return +s[k] || 0;
@@ -65,7 +68,7 @@ function FmtTenantTable({rows: all}) {
     fmtH(`div`, {className: `fmt-tl-wrap`},
       fmtH(`table`, {className: `text-sm fmt-tl-table`},
         fmtH(`thead`, null, fmtH(`tr`, {className: `border-b border-slate-200 text-left text-slate-500`},
-          th(`name`, `Name`, `tl-name-h`), th(`status`, `Status`, `tl-md`),
+          th(`name`, `Name`, `tl-name-h`), th(`type`, `Type`), th(`status`, `Status`, `tl-md`),
           hasStats && th(`balance`, `Balance`, `num`), hasStats && th(`credit_limit`, `Credit`, `num tl-md`),
           hasStats && th(`credit_used`, `Due`, `num`), hasStats && th(`bookings`, `Bookings`, `num`),
           hasStats && th(`sales_month`, `This month`, `num tl-lg`), hasStats && th(`last_booking_at`, `Last booking`, `tl-lg`), fmtH(`th`, {className: `tl-acts-h`}, fmtH(`span`, {className: `sr-only`}, `Actions`)))),
@@ -73,9 +76,9 @@ function FmtTenantTable({rows: all}) {
           let s = e.stats || {}, f = fmtTlFlags(s), dom = e.custom_domain || (e.subdomain ? e.subdomain : ``);
           let tip = [e.name, String(e.type || ``).replace(`_`, ` `), dom, e.custom_domain && e.dns_status ? `DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``].filter(Boolean).join(` · `);
           return fmtH(`tr`, {key: e.id, "data-testid": `fmt-tl-row-${e.id}`},
-            fmtH(`td`, {className: `tl-name`, title: tip}, fmtH(`span`, {className: `tl-nw`},
-              fmtH(`span`, {className: `tl-nm`}, e.name),
-              fmtH(`span`, {className: `tl-type`}, FMT_TL_TYPE[e.type] || String(e.type || ``).replace(`_`, ` `)))),
+            fmtH(`td`, {className: `tl-name`, title: tip}, fmtH(`span`, {className: `tl-nw`}, fmtH(`span`, {className: `tl-nm`}, e.name))),
+            // Type has its own column so the list kit can filter by it ("All types").
+            fmtH(`td`, null, fmtH(`span`, {className: `tl-type`}, fmtTlType(e.type))),
             fmtH(`td`, {className: `tl-md`}, fmtH(`span`, {className: `tl-st tl-st-${e.status}`}, e.status)),
             hasStats && fmtH(`td`, {className: `num`, title: `Can spend ${fmtTlInr(f.spend)} (wallet + unused credit)`},
               f.low && fmtH(`span`, {className: `tl-badge tl-badge-warn`}, `Low`), fmtTlInr(Math.max(0, +s.balance || 0))),
