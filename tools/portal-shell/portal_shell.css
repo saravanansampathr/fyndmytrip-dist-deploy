@@ -1,0 +1,43 @@
+/* FyndMyTrip portal shell fixes (Dec 23, 2026, from Saravanan's screenshots):
+   1. Signed-in sidebar: once collapsed there was no visible way to open it again,
+      because the expand arrow sat under the top bar. The collapsed sidebar now shows
+      its own expand button under the "F", and the "F" itself opens the sidebar too.
+   2. Service tabs (Flights ... Visa) were cut off on the right when the page is
+      narrower than all nine tabs. They now shrink a little, then move onto two rows,
+      so every service stays visible; on phones the row scrolls with a fade at the edge. */
+
+/* 1. Collapsed sidebar */
+.fmt-side .fmt-side-expand{position:static!important;display:flex;align-items:center;justify-content:center;width:40px;height:30px;padding:0;border-radius:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.fmt-side .fmt-side-expand:hover,.fmt-side .fmt-side-expand:focus-visible{background:rgba(255,255,255,.26);outline:none}
+.fmt-side .fmt-side-logo{background:none;border:0;padding:0;cursor:pointer;line-height:1}
+.fmt-side .fmt-side-logo:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:3px;border-radius:4px}
+
+/* 2. Service tabs on the search card: every template */
+.ota-search-card{container:fsvc/inline-size}
+@media (min-width:641px){
+  html.ap[data-ap-search] .ota-search-card .ota-svc,.ota-search-card .ota-svc{flex-wrap:wrap;overflow:visible}
+}
+/* Pills template: the row floats over the card's top edge and must stay on one line there
+   (a floating row that wraps would shrink to half the card), so it shrinks first ... */
+html.ap[data-ap-search=pills] .ota-search-card .ota-svc{flex-wrap:nowrap}
+@container fsvc (max-width:1080px){
+  html.ap[data-ap-search=pills] .ota-search-card .ota-svc{gap:2px}
+  html.ap[data-ap-search=pills] .ota-search-card .ota-svc-tab{padding:8px 11px}
+}
+@container fsvc (max-width:960px){
+  html.ap[data-ap-search=pills] .ota-search-card .ota-svc-tab{padding:7px 8px;font-size:13px;gap:5px}
+  html.ap[data-ap-search=pills] .ota-search-card .ota-svc-tab svg{width:16px;height:16px}
+}
+/* ... and when it still can't fit, it sits inside the card on two rows. */
+@container fsvc (max-width:840px){
+  html.ap[data-ap-search=pills] .ota-search-card .ota-svc{position:static;transform:none;max-width:none;margin:0 0 14px;justify-content:center;flex-wrap:wrap;border-radius:18px;box-shadow:none;border:1px solid var(--ap-line,#e2e8f0)}
+}
+
+/* Sticky service bar that appears when you scroll */
+@media (min-width:641px){
+  .fsx-svcbar-in{flex-wrap:wrap;justify-content:center;overflow:visible;border-radius:20px}
+}
+@media (max-width:640px){
+  .fsx-svcbar-in{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .fsx-svcbar-in.fps-end{-webkit-mask-image:none;mask-image:none}
+}
