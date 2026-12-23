@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 // Two-step money approval in the browser (Admin → Money approvals):
-//   1. super admin turns money approval on, ticks an accountant as a checker
+//   1. money approval is on from the start; the super admin ticks an accountant as a checker
 //      and gives them a ₹10,000 limit on the same page
 //   2. an agent reports a bank transfer; a staff login presses Approve on
 //      Offline payments: the portal says it was sent for approval, the
@@ -62,10 +62,7 @@ const walletBalance = async tok => parseFloat((await api(tok, 'GET', '/wallet'))
   const ad = await session(browser, ADMIN);
   await go(ad.page, '/money-approvals');
   check('Money approvals is in the admin menu', await ad.page.locator('a[href="/money-approvals"]').count() > 0);
-  check('page says money approval is off', /Money approval is\s*off/.test(await ad.page.locator('main').innerText()));
-  await ad.page.locator('[data-ma-toggle="1"]').click();
-  await ad.page.waitForTimeout(1200);
-  check('super admin turns money approval on', /Money approval is\s*on/.test(await ad.page.locator('main').innerText()));
+  check('money approval is on from the start', /Money approval is\s*on/.test(await ad.page.locator('main').innerText()));
   const person = ad.page.locator('[data-ma-person]', { hasText: 'accounts-e2e@fyndmytrip.com' });
   await person.waitFor({ timeout: 8000 }).catch(() => {});
   await person.locator('[data-f="can_check"]').check();
@@ -119,8 +116,6 @@ const walletBalance = async tok => parseFloat((await api(tok, 'GET', '/wallet'))
   const b1 = await walletBalance(agentTok);
   check(`agent wallet goes up by ₹25,000 once (${b0} → ${b1})`, Math.abs(b1 - (b0 + 25000)) < 0.01, b1);
 
-  // Leave the switch as it was for the next suite.
-  await api(adminTok, 'PUT', '/admin/settings/security', { two_step_money_approval: false });
 
   const errs = [...ad.st.errors, ...sf.st.errors, ...ac.st.errors];
   check('no script errors on the pages', errs.length === 0, errs.join(' | '));

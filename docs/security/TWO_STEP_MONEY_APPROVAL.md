@@ -17,14 +17,19 @@ stored in `users.money_limits`, every change logged as `money_limit_changed`):
   failed-booking refunds and settlement payouts.
 - **Points**: for adding or removing loyalty points.
 
-**Default: no limit.** A login without a limit can't complete any of these
-alone while money approval is on: everything it does goes for approval.
+**Default: no limit.** A staff login without a limit can't complete any of
+these alone: everything it does waits on Money approvals for an accountant or
+a super admin. A refund that could never be paid (more than was paid, or
+nothing paid) is refused straight away instead of waiting.
 
 ## What it covers
 
-When **Money needs two approvals** is on (`security.two_step_money_approval`,
-switched on the Money approvals page by a super admin), these actions by a
-FyndMyTrip **staff** login are stored instead of done:
+Money approval (`security.two_step_money_approval`) is **on from the start**
+(Saravanan, 23 Dec: "Lets not take risk. Approval starts switched on";
+migration `2024_02_01_000177` switches it on on existing servers). A super
+admin can switch it off on the Money approvals page. While it is on, these
+actions by a FyndMyTrip **staff** login are stored instead of done, unless
+they are within that person's own limit:
 
 | Action | Screen | Code |
 |---|---|---|
@@ -52,7 +57,9 @@ deposits, and their own-gateway refunds stay with them as before.
 2. **Checked**: a staff login with the right **Check money requests**
    (`money.check`) checks it. Not the person who asked. Within the checker's
    own limit, the action is done right then and the request reads approved.
-3. **Approved**: above the checker's limit, a super admin approves it. Not the person who asked, and not
+3. **Approved**: a super admin approves it. A super admin may also approve
+   before anyone checked it, so with one super admin and no accountant yet,
+   nothing gets stuck. Not the person who asked, and not
    the person who checked. Only now the money moves, inside one database
    transaction. If it can no longer be done (the deposit was handled
    meanwhile, the booking is no longer refundable), everything is rolled back

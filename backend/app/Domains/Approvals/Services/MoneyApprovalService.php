@@ -27,7 +27,8 @@ use Throwable;
  *                   not ask for it. Within the checker's own limit the action
  *                   happens there and then; above it, it goes on to step 2.
  *                   A request made by a checker skips this step.
- *     2. approve(): a super admin who neither asked for it nor checked it.
+ *     2. approve(): a super admin who neither asked for it nor checked it
+ *                   (a super admin may also approve before any check).
  * Only at that last step does the money move (execute()), in one
  * transaction. Anyone who may check, a super admin, or the person who asked
  * can turn a request down. A super admin's own money actions are not queued.
@@ -128,7 +129,10 @@ class MoneyApprovalService
         abort_unless($by->isSuperAdmin(), 403, 'Only a super admin gives the final approval.');
 
         return $this->finish($approval, $by, $note, function (MoneyApproval $a) use ($by) {
-            abort_unless($a->status === MoneyApproval::STATUS_PENDING_FINAL, 409, 'This request has not been checked yet, or is already done.');
+            // A super admin may approve without waiting for a check (with one
+            // super admin and no accountant yet, nothing would move otherwise),
+            // but never a request they asked for or checked themselves.
+            abort_unless($a->isOpen(), 409, 'This request is already done.');
             abort_if($a->requested_by_user_id === $by->id, 403, 'You asked for this, so another super admin must approve it.');
             abort_if($a->checked_by_user_id === $by->id, 403, 'You checked this, so another super admin must approve it.');
 
