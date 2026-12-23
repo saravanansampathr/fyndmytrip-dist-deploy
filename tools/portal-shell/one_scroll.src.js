@@ -5,7 +5,9 @@
      bottom edge instead of getting a scrollbar of its own, so the page scroll reaches all of it.
    - Tables scroll with the page and keep their header row under the top bar; only a table wider
      than its card scrolls sideways (class is-wide).
-   - While a popup or a phone sheet is open the page behind it does not scroll (html.fmt-lock). */
+   - While a popup or a phone sheet is open the page behind it does not scroll (html.fmt-lock).
+   - The results summary bar (Delhi → Mumbai · Modify search) is white only across the content
+     area, so it never covers the sidebar (Saravanan, Dec 23: "its getting merged in sidebar"). */
 (function () {
   if (typeof document === `undefined`) return;
   var STICKY = `#root [class*="lg:sticky"],#root .sticky.top-4,.fhx-side,.fx-filters`;
@@ -32,6 +34,13 @@
     document.querySelectorAll(`#root main div:has(> table)`).forEach(function (w) {
       var t = w.querySelector(`:scope > table`);
       t && w.classList.toggle(`is-wide`, t.offsetWidth > w.clientWidth + 1);
+    });
+    // The results summary bar paints white to the edges of the content area only, never over the sidebar.
+    document.querySelectorAll(`.frx-bar`).forEach(function (bar) {
+      var m = bar.closest(`main`); if (!m) return;
+      var r = bar.getBoundingClientRect(), mr = m.getBoundingClientRect();
+      bar.style.setProperty(`--frx-bl`, Math.max(0, Math.round(r.left - mr.left)) + `px`);
+      bar.style.setProperty(`--frx-br`, Math.max(0, Math.round(mr.right - r.right)) + `px`);
     });
     var open = html.classList.contains(`fmt-sheet-open`) || Array.prototype.some.call(document.querySelectorAll(POPUP), function (m) { return m.getClientRects().length > 0; });
     html.classList.toggle(`fmt-lock`, open);
