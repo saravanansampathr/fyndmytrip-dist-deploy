@@ -92,6 +92,10 @@ class SettingsService
                 // The whole back office for super admins only (staff logins
                 // can only sign in and see their own profile).
                 'back_office_super_admin_only' => false,
+                // On: a staff login's deposit approvals, credit limits, loyalty
+                // points, refunds and settlement payouts wait for a check by a
+                // login with the money.check right, then a super admin's approval.
+                'two_step_money_approval' => false,
             ],
             // Values that used to be .env-only; applyPlatformConfig() puts
             // whatever is saved here over the config defaults at boot.

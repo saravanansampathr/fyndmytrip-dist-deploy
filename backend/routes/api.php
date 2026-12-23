@@ -493,6 +493,15 @@ Route::middleware('tenant')->group(function () {
         Route::post('/offline-payments/{offlinePayment}/reject', [OfflinePaymentController::class, 'reject']);
         Route::get('/offline-payments/{offlinePayment}/attachments/{attachment}', [OfflinePaymentController::class, 'downloadAttachment']);
 
+        // Two-step money approval: staff ask, a money.check login checks, a
+        // super admin approves. See MoneyApprovalService.
+        Route::get('/money-approvals', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'index']);
+        Route::get('/money-approvals/checkers', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'checkers']);
+        Route::put('/money-approvals/checkers/{user}', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'setChecker']);
+        Route::post('/money-approvals/{moneyApproval}/check', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'check'])->middleware('throttle:60,1,post-money-approval-check');
+        Route::post('/money-approvals/{moneyApproval}/approve', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'approve'])->middleware('throttle:60,1,post-money-approval-approve');
+        Route::post('/money-approvals/{moneyApproval}/reject', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'reject'])->middleware('throttle:60,1,post-money-approval-reject');
+
         // Credit system — "enable credit system to partners, Agents, API,
         // Whitelable, Sub Agents, Corporates ... fix the limit." See
         // CreditController/Wallet::debitFloor().
