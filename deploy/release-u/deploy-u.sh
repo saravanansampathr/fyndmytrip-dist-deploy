@@ -7,6 +7,7 @@
 #  - Theme studio becomes the Template gallery (preview only).
 #  - API: White-label settings keep the search button text (theme.cta_label).
 #  - Logged-in pages: the service row that stays at the top while scrolling sits over the content, not the sidebar.
+#  - Results filters on desktop: each option on one line, all services.
 #   bash deploy-u.sh demo|live check|backup|api|site
 # Upload into ~/deploy-uploads/dec20/: this script, SHA256SUMS21, api-u.zip, site-<env>-u.zip
 # Live: only after release t is live (this site build includes it).

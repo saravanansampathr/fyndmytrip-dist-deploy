@@ -69,7 +69,7 @@ function FmtFxFilters({offers:all,filters:f,onChange:set}){
  durs=all.map(o=>+o.duration_minutes||0),dMin=durs.length?Math.min(...durs):0,dMax=durs.length?Math.max(...durs):0,dVal=Math.min(dMax,Math.max(dMin,f.maxDurationMinutes??dMax)),
  extraOn=(f.mealOnly?1:0)+(f.bagOnly?1:0)+(f.sameDay?1:0)+(f.q?1:0)+f.fromAirports.length+f.toAirports.length+f.fares.length,
  [more,setMore]=(0,x.useState)(extraOn>0),
- win=(key,pick)=>FX_WIN.map(([k,l,t])=>fmtH(FxBox,{key:k,on:f[key].includes(k),label:`${l} · ${t}`,count:cnt(o=>fxWinOf(pick(o))===k),dim:!cnt(o=>fxWinOf(pick(o))===k),testid:`fx-${key===`departureWindows`?`dep`:`arr`}-${k}`,onClick:()=>up({[key]:fxToggle(f[key],k)})}));
+ win=(key,pick)=>FX_WIN.map(([k,l,t])=>fmtH(FxBox,{key:k,on:f[key].includes(k),label:fmtH(x.Fragment,{},l,fmtH(`em`,{className:`fx-t`},` · ${t}`)),count:cnt(o=>fxWinOf(pick(o))===k),dim:!cnt(o=>fxWinOf(pick(o))===k),testid:`fx-${key===`departureWindows`?`dep`:`arr`}-${k}`,onClick:()=>up({[key]:fxToggle(f[key],k)})}));
  return fmtH(`div`,{className:`fx-filters fx-live fmt-filters`,"data-testid":`fx-filters`},
   fmtH(`div`,{className:`fx-head`},fmtH(`h3`,{},`Filters`,n?fmtH(`span`,{className:`fx-badge`},n):null),fmtH(`button`,{type:`button`,className:`fx-link`,onClick:()=>set({...v5,...FX_EXTRA}),disabled:!n},`Clear all`)),
   fmtH(FxLive,{title:`Stops`,testid:`fx-sec-stops`},[[0,`Non-stop`],[1,`1 Stop`],[2,`2+ Stops`]].map(([k,l])=>fmtH(FxBox,{key:k,on:f.stopBuckets.includes(k),label:l,count:cnt(o=>Math.min(+o.stops||0,2)===k),dim:!cnt(o=>Math.min(+o.stops||0,2)===k),testid:`fx-stop-${k}`,onClick:()=>up({stopBuckets:fxToggle(f.stopBuckets,k)})}))),
