@@ -145,6 +145,9 @@ function fsxSvcBar(){
  if(bar._sig!==sig){bar._sig=sig;bar.innerHTML=`<div class="fsx-svcbar-in">`+[...src.querySelectorAll(`a`)].map(a=>{let ic=a.querySelector(`.ota-svc-ic`),l=a.querySelector(`.ota-svc-l`);
    return`<a href="${fsxEsc(a.getAttribute(`href`))}" data-to="${fsxEsc(a.getAttribute(`href`))}" class="fsx-sb${a.classList.contains(`is-on`)?` is-on`:``}"${a.classList.contains(`is-on`)?` aria-current="page"`:``}><span class="fsx-sb-ic">${ic?ic.innerHTML:``}</span><span>${fsxEsc(l?l.textContent:``)}</span></a>`}).join(``)+`</div>`}
  let r=src.getBoundingClientRect(),show=r.bottom<hh+4;
+ // Logged-in pages have a sidebar: the bar centres over the content beside it, never over the sidebar.
+ let col=document.querySelector(`#root main`)||hdr,cr=col.getBoundingClientRect();
+ bar.style.left=Math.max(0,Math.round(cr.left))+`px`;bar.style.right=Math.max(0,Math.round(document.documentElement.clientWidth-cr.right))+`px`;
  bar.style.top=hh+`px`;bar.classList.toggle(`is-on`,show);document.documentElement.classList.toggle(`fsx-bar-on`,show);
  bar.inert=!show}
 
