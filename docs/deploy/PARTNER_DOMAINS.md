@@ -41,10 +41,16 @@ If cPanel says *"A DNS entry for the domain already exists"*, the name is held b
 account (it happened with ota.fyndglobal.in, which was set up as its own account on another
 MilesWeb server). MilesWeb support has to remove that account or zone first.
 
-## 3. Certificate
+## 3. Check and certificate: one command
 
-cPanel → **SSL/TLS Status** → **Run AutoSSL**. After 5 to 20 minutes the domain shows a green lock.
-AutoSSL only works once step 1 points at our server (grey cloud on Cloudflare).
+cPanel → **Terminal**:
+
+    bash ~/deploy-uploads/ops/add-partner-domain.sh book.acmetravel.com demo     # or live
+
+It checks the A record, checks that cPanel serves the domain from the right website folder,
+asks AutoSSL for the certificate and waits for it (up to 20 minutes). Each line says OK or STOP
+with the exact fix. Run it again after any fix. (Script source: deploy/ops/add-partner-domain.sh.
+This cPanel's terminal cannot create domains itself, so step 2 stays a form.)
 
 ## 4. Portal: save the domain on the partner's account
 
