@@ -12,7 +12,8 @@
  *
  * It also shows a notice whenever any screen gets the API's 202
  * "sent for approval" answer, so a staff member never thinks a refund or
- * deposit went through when it is waiting.
+ * deposit went through when it is waiting, and it opens Login security when
+ * the API says this login must set up two-factor first.
  *
  *   FMTMoneyApprovals.mount(el)
  */
@@ -62,6 +63,15 @@
     window.FMTApi.interceptors.response.use(function (r) {
       if (r && r.status === 202 && r.data && r.data.approval_required) notice(r.data.message || 'Sent for approval. Nothing has changed yet.');
       return r;
+    }, function (e) {
+      // Two-factor is compulsory for this login's role and not set up yet
+      // (EnforceTwoFactorSetup): open Login security instead of leaving the
+      // page full of errors. Applies to every portal page, not only this one.
+      var d = e && e.response && e.response.data;
+      if (e && e.response && e.response.status === 403 && d && d.two_factor_setup_required && location.pathname !== '/account-security') {
+        location.assign('/account-security');
+      }
+      return Promise.reject(e);
     });
     return true;
   }
