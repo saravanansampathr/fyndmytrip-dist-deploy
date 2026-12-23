@@ -203,6 +203,9 @@ class WhiteLabelController extends Controller
             'theme.accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'theme.font_family' => ['nullable', 'string', Rule::in(array_keys(config('whitelabel_fonts')))],
             'theme.button_style' => ['nullable', 'in:rounded,pill,square'],
+            // The search button's words on the partner's site (Template gallery > Customise),
+            // e.g. "Find trips". Plain text: drawn by CSS, never as HTML.
+            'theme.cta_label' => ['nullable', 'string', 'max:24', 'regex:/^[^<>"\\\\\x00-\x1f]*$/u'],
             // Which icon set (lib/moduleIcons.ts on the frontend) renders
             // the 9 travel-module icons on this tenant's storefront header
             // and B2B top bar — "need different icons to choose to
