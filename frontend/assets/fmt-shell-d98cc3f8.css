@@ -41,3 +41,27 @@ html.ap[data-ap-search=pills] .ota-search-card .ota-svc{flex-wrap:nowrap}
   .fsx-svcbar-in{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
   .fsx-svcbar-in.fps-end{-webkit-mask-image:none;mask-image:none}
 }
+
+/* ---- results filters on desktop: every option on one line, all services (Dec 23) ----
+   Long names end in … (the full name shows on hover where the label has one); the time
+   bands keep their hours in a smaller grey. */
+@media (min-width:1024px){
+  :is(.fmt-filters,.fhx-filters) label{white-space:nowrap;min-width:0;overflow:hidden}
+  :is(.fmt-filters,.fhx-filters) label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :is(.fmt-filters,.fhx-filters) label>small{flex:none;white-space:nowrap}
+  .fx-lbox{font-size:14px}
+  .fx-lbox .fx-t{font-style:normal;font-size:12.5px;color:#64748b}
+  .fx-lbox.is-on .fx-t{font-weight:500}
+}
+
+/* ---- results filters: one scroll, not two (Dec 23) ----
+   The sticky filter column already scrolls (results-ux); the flight filter card inside it
+   scrolled as well, so two scrollbars sat side by side. Only the column scrolls now. */
+@media (min-width:1024px){
+  .lg\:sticky.lg\:self-start > .fmt-filters{max-height:none !important;overflow:visible !important}
+  .lg\:grid-cols-\[280px_1fr\] > .lg\:sticky.lg\:self-start{scrollbar-gutter:stable;padding-bottom:4px}
+}
+/* Phone filter sheet: the last option scrolls clear of the floating "Show results" button. */
+@media (max-width:1023px){
+  html.fmt-sheet-open .fmt-filters{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)) !important}
+}

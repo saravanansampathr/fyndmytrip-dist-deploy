@@ -77,8 +77,10 @@ def palette_css(templates):
         cta_d = text_shade(cta)
         v = {
             '--color-brand-teal': cta, '--color-brand-teal-dark': cta_d, '--color-brand-navy': ink,
-            '--ota-primary': cta, '--ota-primary-strong': cta_d, '--ota-ink': ink,
-            '--frx-pink': cta, '--frx-pink-d': cta_d, '--frx-navy': ink,
+            # Read through the brand variables, so a partner's own colours (set on <html> by
+            # ThemeProvider, or tried in the template gallery) reach every part of the page.
+            '--ota-primary': 'var(--color-brand-teal)', '--ota-primary-strong': 'var(--color-brand-teal-dark)', '--ota-ink': 'var(--color-brand-navy)',
+            '--frx-pink': 'var(--color-brand-teal)', '--frx-pink-d': 'var(--color-brand-teal-dark)', '--frx-navy': 'var(--color-brand-navy)',
             '--ap-accent': t['accent'], '--ap-bg': t['bg'], '--ap-r': f"{t['radius']}px",
             '--ap-font': FONTS[t['font']],
         }
