@@ -94,6 +94,13 @@
     return isNaN(n) ? null : ((m[1] || m[3]) && /[-−]/.test(m[1] + m[3]) ? -n : n);
   }
   function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
+  // A cell's value for the filters: the picked choice when the cell holds a dropdown (role and status
+  // pickers on the users page), otherwise its text.
+  function cellVal(c) {
+    var s = c && c.querySelector && c.querySelector('select');
+    if (s && s.selectedIndex >= 0) return txt(s.options[s.selectedIndex]);
+    return txt(c);
+  }
   function heads(table) {
     var row = table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
     return row ? [].map.call(row.cells, function (c) { return txt(c).replace(/[↕↓↑]/g, '').trim(); }) : [];
@@ -111,6 +118,8 @@
   function colIndex(h, re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; }
   var DATE_RE = /^(date|created|created on|created at|requested|requested on|submitted|booked on|raised|raised on|updated|last updated|depart|departure|check-in|travel|travel date|issued|issued on|paid on|when|at|on|valid from)$/i;
   var USER_RE = /^(user|requested by|submitted by|raised by|booked by|created by|wallet owner|owner|customer|agent|assigned to|account|partner|for)$/i;
+  // Columns that get their own dropdown: [header, first choice, class].
+  var FILTER_COLS = [[/^(type|user type|account type|tenant type)$/i, 'All types', 'lk-type'], [/^role$/i, 'All roles', 'lk-role'], [/^status$/i, 'All statuses', 'lk-status']];
   var MONEY_RE = /amount|total|fare|price|sales|revenue|commission|markup|profit|paid|refund|value|credit used|net/i;
 
   function modeOf(table) {
@@ -186,7 +195,7 @@
     var anchor = anchorOf(table);
     anchor.parentNode.insertBefore(bar, anchor);
     anchor.parentNode.insertBefore(foot, anchor.nextSibling);
-    var st = { mode: m.mode, key: key, bar: bar, foot: foot, page: 1, size: store.get('size:' + key, 25), q: '', status: '', user: '', from: '', to: '', sig: '' };
+    var st = { mode: m.mode, key: key, bar: bar, foot: foot, page: 1, size: store.get('size:' + key, 25), q: '', picked: {}, cols: [], user: '', from: '', to: '', sig: '' };
     table._lk = st;
     if (m.mode === 'server') {
       var pref = serverPrefs();
@@ -216,14 +225,23 @@
     var search = el('input', 'lk-search'); search.type = 'search'; search.placeholder = 'Search this list…'; search.value = st.q;
     search.addEventListener('input', function () { st.q = search.value.toLowerCase(); st.page = 1; apply(table); });
     bar.appendChild(search);
-    var si = colIndex(h, /^status$/i);
-    if (si >= 0) {
-      var vals = {}; rows.forEach(function (r) { var v = txt(r.cells[si]); if (v) vals[v] = 1; });
-      var s = el('select', 'lk-status'); s.appendChild(opt('', 'All statuses'));
-      Object.keys(vals).sort().forEach(function (v) { s.appendChild(opt(v, v, v === st.status)); });
-      s.onchange = function () { st.status = s.value; st.page = 1; apply(table); };
+    // A dropdown for each kind column: type, role, status. Each choice shows how many rows have it
+    // (Saravanan, Dec 23 2026: "no option to list separately the user type and filter option").
+    st.cols = [];
+    FILTER_COLS.forEach(function (fc) {
+      var ci = colIndex(h, fc[0]);
+      if (ci < 0 || st.cols.some(function (c) { return c.i === ci; })) return;
+      var vals = {}; rows.forEach(function (r) { var v = cellVal(r.cells[ci]); if (v && v !== '—') vals[v] = (vals[v] || 0) + 1; });
+      var keys = Object.keys(vals).sort();
+      if (!keys.length) return;
+      var col = { i: ci, v: st.picked[ci] && vals[st.picked[ci]] ? st.picked[ci] : '' };
+      var s = el('select', 'lk-filter ' + fc[2]); s.setAttribute('aria-label', fc[1]);
+      s.appendChild(opt('', fc[1] + ' (' + rows.length + ')'));
+      keys.forEach(function (v) { s.appendChild(opt(v, v.charAt(0).toUpperCase() + v.slice(1) + ' (' + vals[v] + ')', v === col.v)); });
+      s.onchange = function () { col.v = s.value; st.picked[ci] = s.value; st.page = 1; apply(table); };
+      st.cols.push(col);
       bar.appendChild(s);
-    }
+    });
     var ui = colIndex(h, USER_RE);
     if (ui >= 0) {
       var users = {}; rows.forEach(function (r) { var v = txt(r.cells[ui]).split(' ').slice(0, 6).join(' '); if (v && v !== '—') users[v] = 1; });
@@ -244,7 +262,7 @@
       bar.appendChild(dateBox('From', st.from, function (v) { st.from = v; st.page = 1; apply(table); }));
       bar.appendChild(dateBox('To', st.to, function (v) { st.to = v; st.page = 1; apply(table); }));
     }
-    st.si = si; st.ui = ui;
+    st.ui = ui;
     st.money = []; h.forEach(function (x, i) { if (MONEY_RE.test(x) && !/balance|%|percent|rate|priority|bands/i.test(x)) st.money.push(i); });
     bar.appendChild(el('span', 'lk-spacer'));
     bar.appendChild(sizeSelect(st.size, function (n) { st.size = n; st.page = 1; store.set('size:' + st.key, n); build(table); }));
@@ -257,7 +275,7 @@
     if (from && to && from > to) { var x = from; from = new Date(st.to + 'T00:00:00'); to = new Date(x.getFullYear(), x.getMonth(), x.getDate(), 23, 59, 59); }
     var match = rows.filter(function (r) {
       if (st.q && txt(r).toLowerCase().indexOf(st.q) < 0) return false;
-      if (st.status && txt(r.cells[st.si]) !== st.status) return false;
+      if (st.cols.some(function (c) { return c.v && cellVal(r.cells[c.i]) !== c.v; })) return false;
       if (st.user && txt(r.cells[st.ui]).split(' ').slice(0, 6).join(' ') !== st.user) return false;
       if ((from || to) && st.di >= 0) {
         var d = parseDate(txt(r.cells[st.di]));
