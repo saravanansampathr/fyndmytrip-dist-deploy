@@ -6,9 +6,10 @@ html.ap.ap-tf :is(h1, h2, .ap-hero-promo-t b) { font-family: var(--brand-font-fa
 html.ap.ap-bs-pill :is(.fpu-cta, .ap-btn-cta, .ap-btn-ghost, header.sticky a[href="/register"]) { border-radius: 999px !important; }
 html.ap.ap-bs-rounded :is(.fpu-cta, .ap-btn-cta, .ap-btn-ghost, header.sticky a[href="/register"]) { border-radius: 10px !important; }
 html.ap.ap-bs-square :is(.fpu-cta, .ap-btn-cta, .ap-btn-ghost, header.sticky a[href="/register"]) { border-radius: 3px !important; }
-html.ap-cl .fpu-cta { font-size: 0 !important; }
-html.ap-cl .fpu-cta > :not(svg) { display: none !important; }
-html.ap-cl .fpu-cta::after { content: var(--fmt-cta-label); font-size: 16px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+/* (repeated class: wins over the search layers' own !important button sizes) */
+html.ap-cl body .fpu-cta.fpu-cta.fpu-cta { font-size: 0 !important; }
+html.ap-cl body .fpu-cta.fpu-cta.fpu-cta > :not(svg) { display: none !important; }
+html.ap-cl body .fpu-cta.fpu-cta.fpu-cta::after { content: var(--fmt-cta-label); font-size: 16px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 
 /* ---- gallery ---- */
 .fmt-tg { display: flex; flex-direction: column; gap: 14px; }
