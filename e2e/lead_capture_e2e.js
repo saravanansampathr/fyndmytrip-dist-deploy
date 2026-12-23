@@ -67,7 +67,10 @@ const leads = async () => { const t = (await (await fetch(API + '/api/auth/login
       check(`${label}: checklist emailed`, /emailed the .* visa checklist/.test(await page.locator('[data-testid=flc-sheet]').innerText()));
       await page.locator('[data-testid=flc-sheet] .flc-btn').click(); await page.keyboard.press('Escape');
       // Apply on a listed visa without an account: quick sign-up, code from the mail log, then the application form.
+      const before2 = await pos();
       await cards.first().getByRole('button', { name: /Apply now/ }).click(); await page.waitForTimeout(500);
+      check(`${label}: visa Apply opens in the popup`, await page.locator('[data-testid=fsp-visa-info][data-mode=apply]').isVisible());
+      check(`${label}: visa cards stay in place when Apply opens`, before2 === await pos(), `${before2} / ${await pos()}`);
       const qs = page.locator('[data-testid=visa-quick-signup]');
       check(`${label}: visa Apply offers the quick sign-up`, await qs.isVisible());
       const su = `signup-${label}-${Date.now()}@example.com`;

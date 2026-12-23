@@ -347,11 +347,11 @@ function FmtVisaTile({r:r,onInfo:onInfo}){let fees=useFmtVisaFees(),svc=fmtVisaS
 // The visa popup, shared by every country tile and every listed visa card: photo
 // header, a strip of key facts with the price and Apply, then the details.
 // Opening it never moves the cards behind it (Saravanan, 2026-12-22).
-function FmtVisaSheet({cc,name,place,img,facts,price,priceNote,apply,onClose,children}){let ref=(0,x.useRef)(null);
+function FmtVisaSheet({cc,name,place,img,facts,price,priceNote,apply,onClose,mode,children}){let ref=(0,x.useRef)(null);
  (0,x.useEffect)(()=>{let k=e=>{e.key===`Escape`&&onClose()};document.addEventListener(`keydown`,k);let bs=document.body.style,ov=bs.overflow,pr=bs.paddingRight,sw=window.innerWidth-document.documentElement.clientWidth;bs.overflow=`hidden`;sw>0&&(bs.paddingRight=`${sw}px`);ref.current&&ref.current.focus();
   return()=>{document.removeEventListener(`keydown`,k);bs.overflow=ov;bs.paddingRight=pr}},[]);
  return(0,S.createPortal)(fmtH(`div`,{className:`fsp-vi-back`,onClick:e=>{e.target===e.currentTarget&&onClose()}},
-  fmtH(`div`,{className:`fsp-vi`,role:`dialog`,"aria-modal":`true`,"aria-label":`${name} visa details`,tabIndex:-1,ref,"data-testid":`fsp-visa-info`},
+  fmtH(`div`,{className:`fsp-vi${mode===`apply`?` is-apply`:``}`,role:`dialog`,"aria-modal":`true`,"aria-label":`${name} visa ${mode===`apply`?`application`:`details`}`,tabIndex:-1,ref,"data-testid":`fsp-visa-info`,"data-mode":mode||`details`},
    fmtH(`div`,{className:`fsp-vi-media${img?``:` is-art`}`},img?fmtH(`img`,{...img,alt:place?`${place}, ${name}`:name}):fmtH(`img`,{src:fmtArtFor(name,`visa`),alt:``,"data-fsp-art":`1`}),
     fmtH(`button`,{type:`button`,className:`fsp-vi-x`,onClick:onClose,"aria-label":`Close`},`✕`),
     fmtH(`div`,{className:`fsp-vi-over`},fmtH(`h2`,{},fmtH(FmtFlag,{cc,big:!0}),`${name} visa`),fmtH(`span`,{},`For Indian passport holders`))),
@@ -373,22 +373,22 @@ function FmtVisaInfo({r:r,onClose:onClose}){let[d,setD]=(0,x.useState)(null),[er
   kinds=[...new Set(types.map(t=>t.kind).filter(Boolean))].join(` / `),
   facts=[[`Visa`,kinds||fmtVisaMeta(r)||null,`🛂`],[`Processing`,t0.processing||null,`⏱️`],[`Stay`,t0.stay||null,`🗓️`],[`Validity`,t0.validity||null,`📅`]],
   desk=`/contact-us?topic=visa&country=${encodeURIComponent(r.name)}`,
-  apply=fmtH(`button`,{type:`button`,className:`fsp-btn`,"data-testid":`fsp-vi-apply`,onClick:()=>{setApplying(!0);setTimeout(()=>body.current&&body.current.scrollIntoView({behavior:`smooth`,block:`start`}),50)}},`Apply now`);
- return fmtH(FmtVisaSheet,{cc:r.cc,name:label,place:r.place,img,facts,price:svc?`₹${svc.toLocaleString(`en-IN`)} + GST`:null,priceNote:svc?`our service charge, plus the embassy visa fee`:null,apply,onClose},
+  apply=fmtH(`button`,{type:`button`,className:`fsp-btn`,"data-testid":`fsp-vi-apply`,onClick:()=>{setApplying(!0);setTimeout(()=>body.current&&body.current.closest(`.fsp-vi-back`)?.scrollTo({top:0}),30)}},`Apply now`);
+ return fmtH(FmtVisaSheet,{cc:r.cc,name:label,place:r.place,img,facts,price:svc?`₹${svc.toLocaleString(`en-IN`)} + GST`:null,priceNote:svc?`our service charge, plus the embassy visa fee`:null,apply:applying?fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>setApplying(!1)},`Details & documents`):apply,onClose,mode:applying?`apply`:null},
   fmtH(`div`,{ref:body,className:`fsp-vi-anchor`}),
   applying&&!user&&fmtH(`section`,{className:`fsp-vi-sec fsp-vi-apply`},fmtH(FmtQuickSignup,{cc:r.cc,country:r.name,note:`Our visa desk will contact you to start your ${label} visa. Your details create your account so you can follow the application.`})),
   applying&&user&&fmtH(`p`,{className:`fsp-vi-ok`,"data-testid":`fsp-vi-applied`},`✓ Thanks${user.name?`, ${user.name.split(` `)[0]}`:``}. Tell our visa desk your travel dates and they will start your ${label} visa. `,fmtH(Mn,{to:desk,onClick:onClose},`Send travel dates`)),
-  !d&&!err&&fmtH(`p`,{className:`fsp-vi-load`},`Loading visa details…`),
-  err&&fmtH(`p`,{},`Visa details for ${label} are being updated. Our visa desk will tell you the visa types, fees and documents.`),
-  types.length>0&&fmtH(`section`,{className:`fsp-vi-sec`},fmtH(`h3`,{},types.length>1?`Visa types (${types.length})`:`Visa type`),
+  !applying&&!d&&!err&&fmtH(`p`,{className:`fsp-vi-load`},`Loading visa details…`),
+  !applying&&err&&fmtH(`p`,{},`Visa details for ${label} are being updated. Our visa desk will tell you the visa types, fees and documents.`),
+  !applying&&types.length>0&&fmtH(`section`,{className:`fsp-vi-sec`},fmtH(`h3`,{},types.length>1?`Visa types (${types.length})`:`Visa type`),
    fmtH(`div`,{className:`fsp-vi-types`},types.map((t,i)=>fmtH(`div`,{key:i,className:`fsp-vi-type`},
     fmtH(`div`,{className:`fsp-vi-type-h`},fmtH(`strong`,{},t.name),t.kind&&fmtH(`span`,{className:`fsp-vi-tag`},t.kind)),
     fmtH(`dl`,{},[[`Entry`,t.entry],[`Stay`,t.stay],[`Validity`,t.validity],[`Processing`,t.processing]].filter(f=>f[1]).map(([k,v])=>fmtH(`div`,{key:k},fmtH(`dt`,{},k),fmtH(`dd`,{},v)))))))),
-  docs.length>0&&fmtH(FmtVisaDocs,{cc:r.cc,name:label},docs.map((g,i)=>fmtH(`div`,{key:i,className:`fsp-vi-docs`},g.title&&fmtH(`h4`,{},g.title),
+  !applying&&docs.length>0&&fmtH(FmtVisaDocs,{cc:r.cc,name:label},docs.map((g,i)=>fmtH(`div`,{key:i,className:`fsp-vi-docs`},g.title&&fmtH(`h4`,{},g.title),
    fmtH(`ul`,{className:`fsp-visa-docs`},g.items.map((it,j)=>fmtH(`li`,{key:j},fmtH(`span`,{"aria-hidden":`true`},fmtDocIcon(it.name)),fmtH(`div`,{},fmtH(`strong`,{},it.name,it.optional?fmtH(`em`,{},` (if applicable)`):null),it.note&&fmtH(`small`,{},it.note)))))))),
-  fmtH(FmtVisaDosDonts,{notes}),
+  !applying&&fmtH(FmtVisaDosDonts,{notes}),
   fmtH(FmtVisaTerms,{}),
-  fmtH(`p`,{className:`fsp-visa-note`},`Visa rules, fees and processing times are set by each country and can change without notice. Our visa desk confirms the latest rules, fees and documents before you pay.`))}
+  !applying&&fmtH(`p`,{className:`fsp-visa-note`},`Visa rules, fees and processing times are set by each country and can change without notice. Our visa desk confirms the latest rules, fees and documents before you pay.`))}
 var FMT_VISA_DOS=[`Apply well before your travel date: at least 2–4 weeks for sticker visas and about a week for e-visas.`,`Keep your passport valid for at least 6 months after your return date, with 2 or more blank pages.`,`Give true, complete details that match your passport exactly, and clear colour scans of every document.`,`Book refundable flights and hotels until your visa is granted.`];
 var FMT_VISA_DONTS=[`Don't book non-refundable tickets or travel before the visa is issued.`,`Don't submit fake, edited or borrowed documents (bank statements, letters, bookings): this leads to refusal and can lead to a ban.`,`Don't overstay or work on a tourist visa.`,`Don't rely on an estimated date: the embassy can take longer or ask for more documents.`];
 
@@ -412,8 +412,12 @@ function FmtVisaCard({p:p,open:open,onDetails:onDetails,applying:applying,onAppl
       Number(p.gst_amount)>0&&fmtH(`div`,{},fmtH(`dt`,{},`GST on service fee${p.gst_percent?` (${Number(p.gst_percent)}%)`:``}`),fmtH(`dd`,{},`₹${Number(p.gst_amount).toLocaleString(`en-IN`)}`)))),
     fmtH(`div`,{className:`fsp-visa-btns`},
      fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:onDetails,"aria-expanded":!!open},`Details & documents`),
-     fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply},applying?`Close`:`Apply now`))),
-   applying&&Apply&&fmtH(x.Fragment,{},fmtH(Apply,{product:p}),fmtH(FmtVisaTerms,{}))),
+     fmtH(`button`,{type:`button`,className:`fsp-btn`,onClick:onApply,"aria-haspopup":`dialog`},`Apply now`)))),
+   // Apply opens the application in the same popup as the details, so the card and the grid never change size (Saravanan, 2026-12-23).
+   applying&&Apply&&fmtH(FmtVisaSheet,{cc:p.destination_country,name:p.destination_country_name,place:vp&&vp.place,img:fmtVisaImg(vp,`(max-width: 640px) 100vw, 860px`),onClose:onApply,mode:`apply`,
+    facts:[[`Visa`,p.visa_type,`🛂`],[`Processing`,p.processing_time_label&&p.processing_time_label.replace(/^in\s+/i,``),`⏱️`]],price,priceNote:`per traveller`,
+    apply:fmtH(`button`,{type:`button`,className:`fsp-visa-more`,onClick:()=>{onApply();open||onDetails()}},`Details & documents`)},
+    fmtH(`section`,{className:`fsp-vi-sec fsp-vi-apply`},fmtH(`h3`,{},`Apply for your ${p.destination_country_name} visa`),fmtH(Apply,{product:p})),fmtH(FmtVisaTerms,{})),
    open&&fmtH(FmtVisaSheet,{cc:p.destination_country,name:p.destination_country_name,place:vp&&vp.place,img:fmtVisaImg(vp,`(max-width: 640px) 100vw, 860px`),onClose:onDetails,
     facts:[[`Visa`,p.visa_type,`🛂`],[`Processing`,p.processing_time_label&&p.processing_time_label.replace(/^in\s+/i,``),`⏱️`],[`Stay`,p.stay_days&&`Up to ${p.stay_days} days`,`🗓️`],[`Validity`,p.validity_days&&`${p.validity_days} days`,`📅`]],
     price,priceNote:`per traveller${p.visa_fee!=null?`, embassy fee, our service fee and GST included`:``}`,
