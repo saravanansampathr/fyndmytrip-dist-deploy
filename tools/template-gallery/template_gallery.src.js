@@ -84,7 +84,14 @@ function fmtTgUse() {
   }, []);
   let th = window.FMT_PV ? window.FMT_PV.th : (u && u.tenant_theme) || (q.data && q.data.theme) || null;
   let key = JSON.stringify(th || {});
-  (0, x.useEffect)(() => { fmtTgApply(th ? {...th} : null); }, [key]);
+  // In the preview frame ThemeProvider (an ancestor, so its effect runs after this one) also
+  // sets the colours from the first answer: apply after it, and again when that answer arrives.
+  (0, x.useEffect)(() => {
+    let run = () => fmtTgApply(th ? {...th} : null);
+    if (!window.FMT_PV) { run(); return; }
+    let id = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(id);
+  }, [key, window.FMT_PV ? q.dataUpdatedAt || 0 : 0]);
 }
 
 // ---- gallery data ---------------------------------------------------------------------------
@@ -158,10 +165,14 @@ function FmtTgPreview({list, startId, brand, fonts, baseTheme, savedId, canPick,
   let idx = list.indexOf(tpl), go = d => { let n = list[(idx + d + list.length) % list.length]; setId(n.id); setTheme(startTheme(n.id)); };
   // The frame loads once per template and page; colour changes go to it live.
   let src = (0, x.useMemo)(() => fmtTgPreviewUrl(tpl, brand, theme, fonts, page), [tpl.id, page]);
-  (0, x.useEffect)(() => {
-    let f = fonts && theme.font_family && fonts[theme.font_family];
-    try { ref.current && ref.current.contentWindow && ref.current.contentWindow.postMessage({type: `fmt-pv-update`, theme, fp: f ? f.google_param : ``, fs: f ? f.stack : ``}, location.origin); } catch (_) {}
-  }, [JSON.stringify(theme)]);
+  // Send the look being tried to the frame: on every change, and again each time the frame
+  // loads (switching laptop / phone or page loads it afresh).
+  let themeNow = (0, x.useRef)(theme); themeNow.current = theme;
+  let push = () => {
+    let th = themeNow.current, f = fonts && th.font_family && fonts[th.font_family];
+    try { ref.current && ref.current.contentWindow && ref.current.contentWindow.postMessage({type: `fmt-pv-update`, theme: th, fp: f ? f.google_param : ``, fs: f ? f.stack : ``}, location.origin); } catch (_) {}
+  };
+  (0, x.useEffect)(push, [JSON.stringify(theme)]);
   (0, x.useEffect)(() => {
     let k = e => {
       if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -202,7 +213,7 @@ function FmtTgPreview({list, startId, brand, fonts, baseTheme, savedId, canPick,
         fmtH(`div`, {className: `fmt-tg-device`, style: dsk ? {width: Math.round(FMT_TG_DESK * sc), height: Math.round(availH), flex: `none`} : null},
           device === `desktop` && fmtH(`div`, {className: `fmt-tg-chrome`}, fmtH(`i`, null), fmtH(`i`, null), fmtH(`i`, null), fmtH(`span`, null, fmtTgHost(brand.domain) + page)),
           fmtH(`div`, {className: `fmt-tg-view`},
-            fmtH(`iframe`, {ref, key: tpl.id + page, src, title: `${tpl.name} preview`, "data-testid": `fmt-tg-frame`,
+            fmtH(`iframe`, {ref, key: tpl.id + page, src, onLoad: () => setTimeout(push, 300), title: `${tpl.name} preview`, "data-testid": `fmt-tg-frame`,
               style: dsk ? {width: FMT_TG_DESK, height: Math.round((availH - 34) / sc), transform: `scale(${sc})`, transformOrigin: `0 0`} : null})))),
       panel && fmtH(`aside`, {className: `fmt-tg-side`, "aria-label": `Customise`},
         fmtH(`h3`, null, `Customise`),

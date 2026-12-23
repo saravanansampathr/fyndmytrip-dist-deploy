@@ -9,10 +9,13 @@ import { AirportSheet, Button, Segmented, airportCity } from './ui';
 import { CalendarSheet, PaxSheet, PlaceSheet, addDays, dateParts } from './pickers';
 import { placesFor } from '../recent';
 import { C, T } from '../theme';
+import { useApp } from '../store';
+import { ctaLabel, ctaShape } from '../brandTheme';
 
 const ICON: Record<string, any> = { origin: 'airplane-outline', destination: 'location-outline' };
 
 export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?: Record<string, any>; onSearch: (q: Record<string, any>) => void }) {
+  const { brand } = useApp();
   const [q, setQ] = useState<Record<string, any>>(() => ({ ...defaults(svc), ...(initial || {}) }));
   const [open, setOpen] = useState<string>('');
   const places = svc.fields.filter((f) => f.kind);
@@ -116,7 +119,7 @@ export function SearchForm({ svc, initial, onSearch }: { svc: Service; initial?:
           <Ionicons name="chevron-down" size={20} color={C.faint} />
         </Pressable>
       ) : null}
-      <Button title={`Search ${svc.label.toLowerCase()}`} icon="search" onPress={() => onSearch(q)} testID="search-btn" style={{ marginTop: 16 }} />
+      <Button title={ctaLabel(brand) || `Search ${svc.label.toLowerCase()}`} icon="search" onPress={() => onSearch(q)} testID="search-btn" style={{ marginTop: 16, ...ctaShape(brand) }} />
 
       {places.map((f, i) => f.kind === 'airport'
         ? <AirportSheet key={f.name} open={open === f.name} title={i === 0 ? 'Flying from' : 'Flying to'} onClose={() => setOpen('')} onPick={(v) => { set({ [f.name]: v }); setOpen(''); }} testID={`f-${f.name}`} />

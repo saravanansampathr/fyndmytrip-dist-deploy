@@ -10,9 +10,12 @@ import { api } from '../api';
 import { useApp } from '../store';
 import { WEBSITE_URL } from '../config';
 import { C, T } from '../theme';
+import { money } from '../money';
+import { useVisaFees, visaServiceFee, visaSplit } from '../visaFees';
 
 export function VisaAskSheet({ row, onClose }: { row: any | null; onClose: () => void }) {
   const { user } = useApp() as any;
+  const fees = useVisaFees();
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState('');
   const [offers, setOffers] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('');
   useEffect(() => { if (row) { setName(user?.name || ''); setEmail(user?.email || ''); setPhone(user?.phone || ''); setOffers(false); setMsg(''); setErr(''); } }, [row]);
@@ -34,7 +37,7 @@ export function VisaAskSheet({ row, onClose }: { row: any | null; onClose: () =>
             <View key={t} style={{ backgroundColor: C.bg, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{t}</Text></View>
           ))}
         </View>
-        <Text style={[T.body, { color: C.muted, marginBottom: 14 }]}>Fees for {country} are on request: our service charge plus the embassy fee. We check your documents and file the application for you.</Text>
+        <VisaFeeLine q={visaSplit(row, fees)} svc={visaServiceFee(fees, row.cc)} country={country} />
         <Text style={[T.h, { marginBottom: 8 }]}>Email me the documents checklist</Text>
         {msg ? <Text style={{ color: C.ok, fontWeight: '700', marginBottom: 12 }} testID="visa-ask-sent">{msg}</Text> : (<>
           <Input label="Full name" value={name} onChangeText={setName} testID="visa-ask-name" autoComplete="name" />
@@ -52,4 +55,16 @@ export function VisaAskSheet({ row, onClose }: { row: any | null; onClose: () =>
       </ScrollView>
     </Sheet>
   );
+}
+
+// Per traveller: the embassy fee where it is confirmed, else our charge with the embassy fee on top.
+function VisaFeeLine({ q, svc, country }: { q: ReturnType<typeof visaSplit>; svc: number; country: string }) {
+  if (q) return (
+    <View style={{ backgroundColor: C.bg, borderRadius: 12, padding: 12, marginBottom: 14 }} testID="visa-ask-split">
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{money(q.total)} <Text style={{ color: C.muted, fontWeight: '500', fontSize: 13 }}>per traveller</Text></Text>
+      <Text style={{ color: C.muted, marginTop: 4 }}>{q.free ? 'No visa fee' : `Visa fee ${money(q.fee)}`} + FyndMyTrip charge {money(q.svc)} + GST {money(q.gst)}</Text>
+      <Text style={{ color: C.muted, marginTop: 6, fontSize: 12 }}>We check your documents and file the application for you.</Text>
+    </View>
+  );
+  return <Text style={[T.body, { color: C.muted, marginBottom: 14 }]}>{svc ? `FyndMyTrip charge ${money(svc)} + GST, plus the embassy visa fee for ${country}.` : `Fees for ${country} are on request: our service charge plus the embassy fee.`} We check your documents and file the application for you.</Text>;
 }
