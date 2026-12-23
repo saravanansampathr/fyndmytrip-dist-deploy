@@ -52,7 +52,8 @@ class TwoStepMoneyApprovalTest extends TestCase
         $this->accountant->forceFill(['permission_overrides' => ['grant' => ['money.check'], 'revoke' => []]])->save();
         $wl = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL);
         $this->agent = $this->createUserForTenant($this->createChildTenant($wl, Tenant::TYPE_AGENT), User::ROLE_AGENT, ['email' => 'agent@example.com']);
-        app(SettingsService::class)->put('security', ['two_step_money_approval' => true]);
+        // On by default since Dec 23 (migration 000177); nothing to switch on.
+        $this->assertTrue((bool) app(SettingsService::class)->value('security', 'two_step_money_approval'));
     }
 
     protected function as(User $user): static
@@ -99,8 +100,6 @@ class TwoStepMoneyApprovalTest extends TestCase
 
         // The person who asked cannot check it, and a plain staff login has no right to.
         $this->as($this->staff)->postJson("/api/money-approvals/{$id}/check")->assertForbidden();
-        // The super admin cannot skip the check.
-        $this->as($this->owner)->postJson("/api/money-approvals/{$id}/approve")->assertStatus(409);
 
         $this->as($this->accountant)->postJson("/api/money-approvals/{$id}/check", ['note' => 'UTR seen in bank statement'])
             ->assertOk()->assertJsonPath('data.status', MoneyApproval::STATUS_PENDING_FINAL);
@@ -389,5 +388,25 @@ class TwoStepMoneyApprovalTest extends TestCase
         $this->setLimits($this->staff, null);
         $this->assertNull($this->staff->fresh()->money_limits);
         $this->assertSame(2, AuditLog::query()->where('action', 'money_limit_changed')->count());
+    }
+
+    public function test_with_one_super_admin_and_no_accountant_yet_the_super_admin_approves_alone(): void
+    {
+        $id = $this->askForDeposit($this->deposit());
+        $this->as($this->owner)->postJson("/api/money-approvals/{$id}/approve")->assertOk()
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_APPROVED)->assertJsonPath('data.checked_by', null);
+        $this->assertEquals(25000, $this->balance($this->agent));
+    }
+
+    public function test_an_impossible_refund_is_refused_before_it_waits_for_approval(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $booking = Booking::withoutTenantScope()->create([
+            'tenant_id' => $this->master->id, 'created_by_user_id' => $customer->id, 'module' => Booking::MODULE_FLIGHT, 'supplier_code' => 'MOCKAIR',
+            'gross_amount' => '1000.00', 'total_amount' => '1000.00', 'supplier_net_amount' => '900.00', 'status' => Booking::STATUS_CANCELLED,
+            'travel_date_start' => now()->addDays(10)->toDateString(),
+        ]);
+        $this->as($this->staff)->postJson("/api/reports/bookings/{$booking->id}/refunds", ['method' => 'wallet', 'amount' => 1000])->assertStatus(422);
+        $this->assertSame(0, MoneyApproval::query()->count());
     }
 }
