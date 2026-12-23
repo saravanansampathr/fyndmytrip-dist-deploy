@@ -90,3 +90,20 @@ No database change. Backend files: `app/`, `bootstrap/app.php`, `config/app.php`
 for two-factor or `STAFF_IP_ALLOWLIST` is set, except: staff can no longer
 touch super admin/staff logins, FyndMyTrip's own gateway keys, or the Security
 and Monitoring tabs (a super admin can).
+
+## 6. Deployed (23 Dec 2026, about 09:15 IST)
+
+`deploy/security-1/deploy-sec1.sh` on demo, then live, on Saravanan's "move all to live"
+(run from the signed-in cPanel tab of the release task). Check: every replaced server file
+matched release o/p; live `.env` has `APP_ENV=production`, `APP_DEBUG=false`,
+`PAYMENTS_ALLOW_SIMULATED` off, `TRUSTED_PROXIES` set, `STAFF_IP_ALLOWLIST` unset.
+Backups of every replaced file and the website `.htaccess`: `~/deploy-backups/sec1-demo`
+and `~/deploy-backups/sec1-live`. Verify on both: signed-out admin and wallet 401, health
+200, website 200, `/.env` 403, `frame-ancestors` and HSTS headers present.
+
+Seen after the deploy: live `/api/health` still reports **no backup**, and it now also
+looks for dump files on disk, so `storage/app/backups` on live holds no `database_…`
+file: the nightly `backup:run` is not producing backups. To look into next (S-3).
+
+Switches B-6 and the office allow-list stay off. Not yet tried on the live portal: a
+signed-in super admin and staff session.
