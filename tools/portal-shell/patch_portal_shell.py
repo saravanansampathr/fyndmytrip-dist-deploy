@@ -8,6 +8,8 @@ on sidebar, minimise can and expand don't have a options".
   opens the sidebar too. The choice is still remembered (fyndmytrip_sidebar_collapsed).
 - Service tabs: tools/portal-shell/portal_shell.css lets the row shrink, then wrap, so all
   nine services show at every width.
+- One page scroll (one_scroll.src.js, Dec 23): "wherever 2 scroll comes within page its getting
+  stuck". No panel, table or filter column scrolls on its own inside the page.
 
 Runs after tools/place-photos, before tools/brand-buttons, in tools/build_portal.sh:
     python3 tools/portal-shell/patch_portal_shell.py <built frontend dir>
@@ -52,6 +54,10 @@ def main():
     s = sub_once(s, 'function Use(){', MARK + '\n(function(){if(typeof document===`undefined`)return;'
                  'document.addEventListener(`scroll`,e=>{let t=e.target;if(t&&t.classList&&t.classList.contains(`fsx-svcbar-in`))'
                  't.classList.toggle(`fps-end`,t.scrollLeft+t.clientWidth>=t.scrollWidth-4)},true)})();\nfunction Use(){', 'insert point')
+
+    # One page scroll: sticky panels fit the window, tables keep their header row, popups lock the page.
+    one = (HERE / 'one_scroll.src.js').read_text(encoding='utf-8').strip()
+    s = sub_once(s, 'function Use(){', one + '\nfunction Use(){', 'one page scroll')
 
     css = (HERE / 'portal_shell.css').read_text(encoding='utf-8')
     css_name = f'fmt-shell-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

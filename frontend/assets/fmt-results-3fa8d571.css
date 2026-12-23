@@ -25,7 +25,7 @@ html.fmt-res-mode .fsp-h5>*+*{margin-top:0}
 
 /* ---- the bar ---------------------------------------------------------------------- */
 .frx-bar{width:100%;box-sizing:border-box;position:sticky;top:var(--frx-hh);z-index:35;grid-column:1/-1;align-self:start;margin:0 0 4px;background:#fff;
- box-shadow:0 0 0 100vmax #fff,0 1px 0 100vmax var(--frx-line);clip-path:inset(0 -100vmax -1px)}
+ box-shadow:0 0 0 100vmax #fff,0 1px 0 100vmax var(--frx-line);clip-path:inset(0 calc(-1 * var(--frx-br,0px)) -1px calc(-1 * var(--frx-bl,0px)))}
 .frx-bar-in{display:flex;align-items:center;gap:18px;min-height:58px;padding:8px 0}
 .frx-bar-route{display:flex;align-items:center;gap:10px;min-width:0;color:var(--frx-navy)}
 .frx-bar-route strong{display:flex;align-items:baseline;gap:6px;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -40,7 +40,7 @@ html.fmt-res-mode .fsp-h5>*+*{margin-top:0}
 
 /* ---- filter rail: sticks under the bar and scrolls on its own ----------------------- */
 @media (min-width:1024px){
- html.fmt-res-mode .lg\:sticky.lg\:self-start{top:calc(var(--frx-hh) + 70px)!important;max-height:calc(100vh - var(--frx-hh) - 86px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px}
+ html.fmt-res-mode .lg\:sticky.lg\:self-start{top:calc(var(--frx-hh) + 70px)!important;border-radius:12px}
  html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar{width:6px}
  html.fmt-res-mode .lg\:sticky.lg\:self-start::-webkit-scrollbar-thumb{background:#cfd5e1;border-radius:3px}
 }
@@ -63,7 +63,10 @@ html.fmt-res-mode .ota-date.is-on .ota-date-d{color:var(--frx-navy);font-weight:
 .frx-fc{background:#fff;border:1px solid var(--frx-line);border-radius:12px;transition:border-color .15s,box-shadow .15s}
 .frx-fc:hover{border-color:#cdd3df;box-shadow:0 6px 18px -10px rgba(15,23,42,.25)}
 .frx-fc.is-best{border-color:color-mix(in srgb,var(--frx-pink) 45%,var(--frx-line))}
-.frx-fc-main{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(250px,2fr) minmax(120px,.9fr) auto;align-items:center;gap:20px;padding:16px 18px 12px}
+.frx-fc-main{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(200px,2fr) minmax(110px,.9fr) auto;align-items:center;gap:16px;padding:16px 18px 12px}
+/* Laptop with the sidebar open: the card is about 690px wide, so the columns may shrink that far (Dec 23). */
+.frx-fc-main>*{min-width:0}
+@media (min-width:1024px){.frx-fc-air{min-width:0;overflow:hidden}.frx-fc-air>*{min-width:0}.frx-fc-air>:last-child>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frx-fc-fare .fx-deal{white-space:normal;display:block;text-align:right;line-height:1.3}}
 .frx-fc-air{display:flex;align-items:center;gap:10px;min-width:0}
 .frx-fc-air b{display:block;font-size:14px;font-weight:700;color:var(--frx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frx-fc-air small{display:block;font-size:12px;color:var(--frx-muted)}
@@ -200,7 +203,7 @@ html.fmt-res-mode:not(.fmt-res-edit).fsp-one-menu header .fsp-hnav{visibility:vi
 /* results pages: the filter column stays in view below the header and scrolls on its own;
    the results column scrolls with the page */
 @media (min-width:1024px){
- .lg\:grid-cols-\[280px_1fr\]>.lg\:sticky.lg\:top-4.lg\:self-start{top:80px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+ .lg\:grid-cols-\[280px_1fr\]>.lg\:sticky.lg\:top-4.lg\:self-start{top:80px;padding-right:2px}
 }
 .fmt-more-scroll,.fmt-more-end{padding:14px 0;text-align:center;font-size:13px;color:#64748b}
 /* sort header row above the results: one title per column, arrow shows the direction */

@@ -154,7 +154,7 @@
 /* holiday pricing */
 .fa-split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px}
 @media (max-width:900px){.fa-split{grid-template-columns:1fr}}
-.fa-plist{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.fa-plist{display:flex;flex-direction:column;gap:6px}
 .fa-pitem{border:1px solid var(--fa-line);border-radius:11px;padding:9px 11px;background:#fff;text-align:left;cursor:pointer}
 .fa-pitem[aria-current=true]{border-color:var(--fa-acc);box-shadow:0 0 0 1px var(--fa-acc)}
 .fa-pitem b{display:block;font-size:13px}

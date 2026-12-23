@@ -10,6 +10,7 @@ var FMT_TL_SORT = [[`name`, `Name`], [`type`, `Type`], [`status`, `Status`], [`b
   [`bookings`, `Total bookings`], [`sales_month`, `Sales this month`], [`last_booking_at`, `Last booking`]];
 var FMT_TL_TEXT = {name: 1, type: 1, status: 1}; // sorted A to Z first; the rest highest first
 
+var FMT_TL_TYPE = {agent: `Agent`, sub_agent: `Sub-agent`, white_label: `White label`, api_partner: `API`, corporate: `Corporate`};
 function fmtTlInr(v, compact) {
   let n = Number(v) || 0, neg = n < 0, a = Math.abs(n), s;
   if (compact && a >= 1e7) s = (a / 1e7).toFixed(1).replace(/\.0$/, ``) + ` Cr`;
@@ -62,32 +63,34 @@ function FmtTenantTable({rows: all}) {
       fmtH(`label`, {className: `fmt-tl-sort`}, `Sort by `,
         fmtH(`select`, {value: sort.k, onChange: e => setSortState({k: e.target.value, d: FMT_TL_TEXT[e.target.value] ? 1 : -1}), "data-testid": `fmt-tl-sort`}, FMT_TL_SORT.map(([k, l]) => fmtH(`option`, {key: k, value: k}, l))))),
     fmtH(`div`, {className: `fmt-tl-wrap`},
-      fmtH(`table`, {className: `w-full text-sm fmt-tl-table`},
+      fmtH(`table`, {className: `text-sm fmt-tl-table`},
         fmtH(`thead`, null, fmtH(`tr`, {className: `border-b border-slate-200 text-left text-slate-500`},
-          th(`name`, `Name`, `py-2`), th(`status`, `Status`, `tl-md`),
-          hasStats && th(`balance`, `Wallet balance`, `num`), hasStats && th(`credit_limit`, `Credit`, `num tl-md`),
-          hasStats && th(`credit_used`, `Amount due`, `num`), hasStats && th(`bookings`, `Total bookings`, `num`),
-          hasStats && th(`sales_month`, `This month`, `num tl-lg`), hasStats && th(`last_booking_at`, `Last booking`, `tl-lg`), fmtH(`th`, null))),
+          th(`name`, `Name`, `tl-name-h`), th(`status`, `Status`, `tl-md`),
+          hasStats && th(`balance`, `Balance`, `num`), hasStats && th(`credit_limit`, `Credit`, `num tl-md`),
+          hasStats && th(`credit_used`, `Due`, `num`), hasStats && th(`bookings`, `Bookings`, `num`),
+          hasStats && th(`sales_month`, `This month`, `num tl-lg`), hasStats && th(`last_booking_at`, `Last booking`, `tl-lg`), fmtH(`th`, {className: `tl-acts-h`}, fmtH(`span`, {className: `sr-only`}, `Actions`)))),
         fmtH(`tbody`, null, rows.map(e => {
           let s = e.stats || {}, f = fmtTlFlags(s), dom = e.custom_domain || (e.subdomain ? e.subdomain : ``);
-          return fmtH(`tr`, {key: e.id, className: `border-b border-slate-100`, "data-testid": `fmt-tl-row-${e.id}`},
-            fmtH(`td`, {className: `py-2 tl-name`}, fmtH(`b`, null, e.name),
-              fmtH(`small`, null, String(e.type || ``).replace(`_`, ` `), dom ? ` · ${dom}` : ``, e.custom_domain && e.dns_status ? ` · DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``)),
-            fmtH(`td`, {className: `tl-md`}, e.status),
-            hasStats && fmtH(`td`, {className: `num` + (f.low ? ` tl-warn` : ``), title: `Can spend ${fmtTlInr(f.spend)} (wallet + unused credit)`}, fmtTlInr(Math.max(0, +s.balance || 0)),
-              f.low && fmtH(`small`, null, `Low`)),
-            hasStats && fmtH(`td`, {className: `num tl-md`},
-              +s.credit_limit > 0 ? fmtH(x.Fragment, null, fmtTlInr(s.credit_limit, 1), fmtH(`small`, null, `${fmtTlInr(s.credit_used, 1)} used`)) : `—`),
-            hasStats && fmtH(`td`, {className: `num` + (f.overdue ? ` tl-bad` : ``), "data-testid": `fmt-tl-due-${e.id}`},
-              +s.credit_used > 0 ? fmtH(x.Fragment, null, fmtTlInr(s.credit_used),
-                s.credit_due_at && fmtH(`small`, null, f.overdue ? `Overdue since ${fmtTlDay(s.credit_due_at)}` : `Due ${fmtTlDay(s.credit_due_at)}`)) : `—`),
+          let tip = [e.name, String(e.type || ``).replace(`_`, ` `), dom, e.custom_domain && e.dns_status ? `DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``].filter(Boolean).join(` · `);
+          return fmtH(`tr`, {key: e.id, "data-testid": `fmt-tl-row-${e.id}`},
+            fmtH(`td`, {className: `tl-name`, title: tip}, fmtH(`span`, {className: `tl-nw`},
+              fmtH(`span`, {className: `tl-nm`}, e.name),
+              fmtH(`span`, {className: `tl-type`}, FMT_TL_TYPE[e.type] || String(e.type || ``).replace(`_`, ` `)))),
+            fmtH(`td`, {className: `tl-md`}, fmtH(`span`, {className: `tl-st tl-st-${e.status}`}, e.status)),
+            hasStats && fmtH(`td`, {className: `num`, title: `Can spend ${fmtTlInr(f.spend)} (wallet + unused credit)`},
+              f.low && fmtH(`span`, {className: `tl-badge tl-badge-warn`}, `Low`), fmtTlInr(Math.max(0, +s.balance || 0))),
+            hasStats && fmtH(`td`, {className: `num tl-md`, title: +s.credit_limit > 0 ? `${fmtTlInr(s.credit_used)} of ${fmtTlInr(s.credit_limit)} used` : undefined},
+              +s.credit_limit > 0 ? fmtTlInr(s.credit_limit, 1) : `—`),
+            hasStats && fmtH(`td`, {className: `num` + (f.overdue ? ` tl-bad` : ``), "data-testid": `fmt-tl-due-${e.id}`,
+              title: +s.credit_used > 0 && s.credit_due_at ? (f.overdue ? `Overdue since ${fmtTlDay(s.credit_due_at)}` : `Due ${fmtTlDay(s.credit_due_at)}`) : undefined},
+              +s.credit_used > 0 ? fmtH(x.Fragment, null, f.overdue && fmtH(`span`, {className: `tl-badge tl-badge-bad`}, `Overdue`), fmtTlInr(s.credit_used)) : `—`),
             hasStats && fmtH(`td`, {className: `num`}, (+s.bookings || 0).toLocaleString(`en-IN`)),
             hasStats && fmtH(`td`, {className: `num tl-lg`}, +s.bookings_month ? `${s.bookings_month} · ${fmtTlInr(s.sales_month, 1)}` : `—`),
             hasStats && fmtH(`td`, {className: `tl-lg`}, s.last_booking_at ? fmtTlDay(s.last_booking_at) : `—`),
-            fmtH(`td`, {className: `text-right tl-acts`},
+            fmtH(`td`, {className: `tl-acts`},
               link(`/tenants/${e.id}/users`, `Users`),
-              e.type === `white_label` && link(`/tenants/${e.id}/whitelabel`, `White-label`),
-              e.type === `api_partner` && link(`/tenants/${e.id}/api-credentials`, `API keys`)));
+              e.type === `white_label` && link(`/tenants/${e.id}/whitelabel`, `Site`),
+              e.type === `api_partner` && link(`/tenants/${e.id}/api-credentials`, `Keys`)));
         })))),
     show !== `all` && rows.length === 0 && fmtH(`p`, {className: `py-4 text-center text-sm text-slate-500`}, show === `low` ? `No account is low on balance.` : `No account has overdue credit.`));
 }
