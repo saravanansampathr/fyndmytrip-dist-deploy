@@ -11,6 +11,9 @@
 
 var FMT_TG_HOME = {d01: `Banner`, d04: `Scenic photo`, d11: `Floating search`, d02: `Board`};
 var FMT_TG_PAGES = [[`/`, `Home`], [`/flights`, `Flights`], [`/hotels`, `Hotels`], [`/packages`, `Holidays`], [`/visa`, `Visa`]];
+var FMT_TG_DESK = 1440;
+// The address shown above the laptop preview: the partner's own domain, or this site's.
+function fmtTgHost(d) { return d && /\./.test(d) ? d : location.host; }
 var FMT_TG_SHAPES = [[`rounded`, `Rounded`], [`pill`, `Pill`], [`square`, `Square`]];
 var FMT_TG_FONT_NAME = {inter: `Inter`, poppins: `Poppins`, manrope: `Manrope`, quicksand: `Quicksand`, lexend: `Lexend`, playfair: `Playfair Display`};
 
@@ -88,7 +91,8 @@ function fmtTgUse() {
 function fmtTgB64(o) {
   return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, `-`).replace(/\//g, `_`).replace(/=+$/, ``);
 }
-function fmtTgLook(t) { return FMT_AP_BY[t && t.id] || null; }
+// The layer's own list has the layout; the API's approved_layout adds the palette (cta, ink, accent, bg, radius).
+function fmtTgLook(t) { let a = FMT_AP_BY[t && t.id]; return a ? {...a, ...((t && t.approved_layout) || {})} : null; }
 // Which templates this screen offers: FyndMyTrip's own site may use all 24; a partner the other 20.
 function fmtTgList(all, master) {
   return (all || []).filter(t => t && t.family === `approved` && FMT_AP_BY[t.id] && (master || t.audience !== `admin`));
@@ -137,7 +141,15 @@ function FmtTgCard({t, current, chosen, canPick, onPreview, onPick}) {
 // ---- full-screen preview with Customise -------------------------------------------------------
 function FmtTgPreview({list, startId, brand, fonts, baseTheme, savedId, canPick, onPick, onClose}) {
   let [id, setId] = (0, x.useState)(startId), [device, setDevice] = (0, x.useState)(`desktop`), [page, setPage] = (0, x.useState)(`/`);
-  let [panel, setPanel] = (0, x.useState)(canPick), ref = (0, x.useRef)(null);
+  let [panel, setPanel] = (0, x.useState)(canPick), ref = (0, x.useRef)(null), stage = (0, x.useRef)(null), [box, setBox] = (0, x.useState)({w: 0, h: 0});
+  // Laptop view draws the site at a real laptop width (1440 px) and scales it to fit, so the
+  // preview shows the desktop layout and not the tablet one.
+  (0, x.useEffect)(() => {
+    let el = stage.current; if (!el || !window.ResizeObserver) return;
+    let ro = new ResizeObserver(() => { let r = el.getBoundingClientRect(); setBox({w: r.width, h: r.height}); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Customise starts from the saved colours only on the template already live; any other
   // template starts from its own palette.
   let startTheme = tid => tid === savedId ? fmtTgCleanTheme(baseTheme) : fmtTgCleanTheme({font_family: baseTheme && baseTheme.font_family, button_style: baseTheme && baseTheme.button_style, cta_label: baseTheme && baseTheme.cta_label});
@@ -161,6 +173,8 @@ function FmtTgPreview({list, startId, brand, fonts, baseTheme, savedId, canPick,
     document.body.style.overflow = `hidden`;
     return () => { window.removeEventListener(`keydown`, k); document.body.style.overflow = ``; };
   }, [idx]);
+  let availW = Math.max(320, box.w - 36), availH = Math.max(320, box.h - 36);
+  let dsk = device === `desktop` && box.w > 0, sc = Math.min(1, availW / FMT_TG_DESK);
   let set = (k, v) => setTheme(o => { let n = {...o}; v === `` || v == null ? delete n[k] : n[k] = v; return n; });
   let fontList = Object.entries(fonts || {});
   let colour = (k, label, hint, dflt) => fmtH(`label`, {className: `fmt-tg-field`},
@@ -184,10 +198,12 @@ function FmtTgPreview({list, startId, brand, fonts, baseTheme, savedId, canPick,
         canPick && fmtH(`button`, {type: `button`, className: `fmt-btn fmt-btn-primary`, onClick: () => onPick(tpl, theme), "data-testid": `fmt-tg-use`}, `Use this template`),
         fmtH(`button`, {type: `button`, className: `fmt-tg-x`, onClick: onClose, "aria-label": `Close preview`}, `✕`))),
     fmtH(`div`, {className: `fmt-tg-pv-body`},
-      fmtH(`div`, {className: `fmt-tg-stage ` + device},
-        fmtH(`div`, {className: `fmt-tg-device`},
-          device === `desktop` && fmtH(`div`, {className: `fmt-tg-chrome`}, fmtH(`i`, null), fmtH(`i`, null), fmtH(`i`, null), fmtH(`span`, null, (brand.domain || location.host) + page)),
-          fmtH(`iframe`, {ref, key: tpl.id + page, src, title: `${tpl.name} preview`, "data-testid": `fmt-tg-frame`}))),
+      fmtH(`div`, {className: `fmt-tg-stage ` + device, ref: stage},
+        fmtH(`div`, {className: `fmt-tg-device`, style: dsk ? {width: Math.round(FMT_TG_DESK * sc), height: Math.round(availH), flex: `none`} : null},
+          device === `desktop` && fmtH(`div`, {className: `fmt-tg-chrome`}, fmtH(`i`, null), fmtH(`i`, null), fmtH(`i`, null), fmtH(`span`, null, fmtTgHost(brand.domain) + page)),
+          fmtH(`div`, {className: `fmt-tg-view`},
+            fmtH(`iframe`, {ref, key: tpl.id + page, src, title: `${tpl.name} preview`, "data-testid": `fmt-tg-frame`,
+              style: dsk ? {width: FMT_TG_DESK, height: Math.round((availH - 34) / sc), transform: `scale(${sc})`, transformOrigin: `0 0`} : null})))),
       panel && fmtH(`aside`, {className: `fmt-tg-side`, "aria-label": `Customise`},
         fmtH(`h3`, null, `Customise`),
         fmtH(`p`, null, canPick ? `Changes show here at once. They go live only when you choose the template and press Save.` : `Try colours and fonts here. Choose a template for a partner under Tenants › White-label settings.`),
