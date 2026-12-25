@@ -281,13 +281,15 @@ $qs = ltrim((string) $qs, '&');
 if ($mode === 'robots') {
     $data = fmt_api('/seo/page', ['path' => '/'], $host);
     $site = $data['site'] ?? fmt_default_site($host);
-    // AI crawlers and AI page fetchers may not read or train on the site (the
-    // website's .htaccess also refuses them). Search engines may index it.
+    // AI training crawlers may not read or train on the site (the website's
+    // .htaccess also refuses them). Search engines and AI search agents
+    // (ChatGPT search, Claude, Perplexity...) may read it: the owner chose to
+    // allow AI search on Dec 25.
     // Signed-in pages are not listed here: listing them would hand out a map
     // of the back office, and each of them already tells search engines
     // "noindex, nofollow" itself.
-    $out = ['# '.$site['name'].' content, design and prices may not be copied, scraped or used to train AI.', ''];
-    foreach (['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent', 'meta-externalfetcher', 'FacebookBot', 'Diffbot', 'cohere-ai', 'cohere-training-data-crawler', 'YouBot', 'AI2Bot', 'ImagesiftBot', 'Timpibot', 'omgili', 'MistralAI-User', 'DuckAssistBot', 'PanguBot', 'Webzio-Extended', 'GoogleOther'] as $bot) {
+    $out = ['# '.$site['name'].' content, design and prices may not be copied, scraped or used to train AI. Search engines and AI search may read it.', ''];
+    foreach (['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent', 'FacebookBot', 'Diffbot', 'cohere-ai', 'cohere-training-data-crawler', 'AI2Bot', 'ImagesiftBot', 'Timpibot', 'omgili', 'PanguBot', 'Webzio-Extended', 'GoogleOther'] as $bot) {
         $out[] = 'User-agent: '.$bot;
     }
     $out[] = 'Disallow: /';

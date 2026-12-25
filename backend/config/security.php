@@ -123,12 +123,13 @@ return [
     // and GPS data), PDFs with scripts, launch actions or attached files are
     // refused. 'virus_scanner' = path of clamdscan/clamscan if the host has
     // one (cPanel: /usr/local/cpanel/3rdparty/bin/clamscan); empty = off.
-    // AI crawlers and AI page fetchers refused by the API (BlockAiCrawlers).
+    // AI training crawlers and scrapers refused by the API (BlockAiCrawlers). AI search
+    // agents (ChatGPT search, Claude, Perplexity...) are allowed: the owner's choice, Dec 25.
     // Matched anywhere in the User-Agent, case-insensitive. Empty SECURITY_AI_CRAWLERS="" turns it off.
     'ai_crawlers' => array_values(array_filter(array_map('trim', explode(',', env('SECURITY_AI_CRAWLERS',
-        'GPTBot,ChatGPT-User,OAI-SearchBot,ClaudeBot,Claude-User,Claude-SearchBot,Claude-Web,anthropic-ai,PerplexityBot,Perplexity-User,'
-        .'CCBot,Bytespider,Amazonbot,meta-externalagent,meta-externalfetcher,FacebookBot,Diffbot,cohere-ai,YouBot,AI2Bot,'
-        .'ImagesiftBot,Timpibot,omgili,MistralAI-User,DuckAssistBot,PanguBot,Webzio-Extended,img2dataset,GoogleOther,Scrapy'))))),
+        'GPTBot,ClaudeBot,Claude-Web,anthropic-ai,'
+        .'CCBot,Bytespider,Amazonbot,meta-externalagent,FacebookBot,Diffbot,cohere-ai,AI2Bot,'
+        .'ImagesiftBot,Timpibot,omgili,PanguBot,Webzio-Extended,img2dataset,GoogleOther,Scrapy'))))),
 
     'uploads' => [
         'virus_scanner' => (string) env('UPLOADS_VIRUS_SCANNER', ''),

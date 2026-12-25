@@ -2,9 +2,9 @@
 # FyndMyTrip security release 7 (Dec 25 2026): copy and clone deterrents.
 # docs/security/ANTI_COPY.md says what this does and what it can't stop. In short:
 #  - API: guests, travellers and agents see stand-in supplier codes (HideSupplierCodes);
-#    AI crawlers and AI page fetchers get 403 (BlockAiCrawlers, config security.ai_crawlers).
-#  - Website: robots.txt tells AI crawlers no and stops listing back-office pages (seo.php);
-#    .htaccess refuses AI agents, scraping tools and *.map files, and sends no-AI / TDM headers;
+#    AI training crawlers get 403 (BlockAiCrawlers, config security.ai_crawlers); AI search may read it.
+#  - Website: robots.txt tells AI training crawlers no and stops listing back-office pages (seo.php);
+#    .htaccess refuses AI training crawlers, scraping tools and *.map files, sends no-AI / TDM headers;
 #    /.well-known/tdmrep.json; fmt-guard.js (no picture dragging or right-click save, console notice)
 #    on the portal pages and the storefront.
 # Builds on release 6 (bootstrap/app.php and config/security.php must be release 6's).
@@ -31,12 +31,12 @@ case "${2:-}" in
     cd "$U" && sha256sum -c --quiet SHA256SUMS-sec7 && echo "upload: OK"
     while read -r h f; do
       now="$(sha256sum "$API/$f" | cut -d' ' -f1)"
-      if [ "$now" = "$h" ]; then :; elif grep -q "$now" "$U/api-sec7.sha256"; then echo "$f: already this version"; else echo "API $f DIFFERS FROM RELEASE 6: stop and check"; exit 1; fi
+      if [ "$now" = "$h" ]; then :; elif grep -q "$now" "$U/api-sec7.sha256"; then echo "$f: already this version"; elif grep -q "$now" "$U/sec7-previous.sha256"; then echo "$f: earlier copy of this release (replaced)"; else echo "API $f DIFFERS FROM RELEASE 6: stop and check"; exit 1; fi
     done < "$U/api-base-sec7.sha256"
     echo "api files: OK"
     while read -r h f; do
       now="$(sha256sum "$S/$f" | cut -d' ' -f1)"
-      if [ "$now" = "$h" ]; then echo "site $f: OK"; elif [ "$now" = "$(sha256sum "$U/site/$f" | cut -d' ' -f1)" ]; then echo "site $f: already this version"; else echo "site $f DIFFERS FROM RELEASE 6: stop and check"; exit 1; fi
+      if [ "$now" = "$h" ]; then echo "site $f: OK"; elif [ "$now" = "$(sha256sum "$U/site/$f" | cut -d' ' -f1)" ]; then echo "site $f: already this version"; elif grep -q "$now" "$U/sec7-previous.sha256"; then echo "site $f: earlier copy of this release (replaced)"; else echo "site $f DIFFERS FROM RELEASE 6: stop and check"; exit 1; fi
     done < "$U/site-base-sec7.sha256"
     grep -q '^RewriteBase /' "$S/.htaccess" || { echo ".htaccess has no RewriteBase line: stop and check"; exit 1; }
     T2=$(mktemp -d); mkdir -p "$T2/seo" "$T2/store"; for f in $SITEFILES; do cp "$S/$f" "$T2/$f"; done; cp "$U/site/fmt-guard.js" "$T2/"
@@ -61,6 +61,7 @@ case "${2:-}" in
   verify)
     ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
     bot='Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)'
+    srch='Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot'
     home=$(curl -s -o /dev/null -w '%{http_code}' -A "$ua" "https://$SITE/")
     sbot=$(curl -s -o /dev/null -w '%{http_code}' -A "$bot" "https://$SITE/")
     rob=$(curl -s -A "$bot" "https://$SITE/robots.txt" | grep -c 'User-agent: GPTBot' || true)
@@ -68,9 +69,10 @@ case "${2:-}" in
     hdr=$(curl -sI -A "$ua" "https://$SITE/" | grep -ci 'x-robots-tag: noai' || true)
     tdm=$(curl -s -o /dev/null -w '%{http_code}' -A "$ua" "https://$SITE/.well-known/tdmrep.json")
     grd=$(curl -s -A "$ua" "https://$SITE/" | grep -c 'fmt-guard.js' || true)
+    ssrch=$(curl -s -o /dev/null -w '%{http_code}' -A "$srch" "https://$SITE/")
     api=$(curl -s -o /dev/null -w '%{http_code}' -A "$ua" "https://$APIHOST/api/packages")
     abot=$(curl -s -o /dev/null -w '%{http_code}' -A "$bot" "https://$APIHOST/api/packages")
-    echo "site=$home (want 200) site-ai-bot=$sbot (want 403) robots-ai-rule=$rob (want 1) robots-admin-map=$adm (want 0) no-ai-header=$hdr (want 1+) tdmrep=$tdm (want 200) guard=$grd (want 1) api=$api (want 200) api-ai-bot=$abot (want 403)"
-    [ "$home" = 200 ] && [ "$sbot" = 403 ] && [ "$rob" -ge 1 ] && [ "$adm" = 0 ] && [ "$hdr" -ge 1 ] && [ "$tdm" = 200 ] && [ "$grd" -ge 1 ] && [ "$api" = 200 ] && [ "$abot" = 403 ] && echo VERIFY-OK;;
+    echo "site=$home (want 200) site-ai-bot=$sbot (want 403) site-ai-search=$ssrch (want 200) robots-ai-rule=$rob (want 1) robots-admin-map=$adm (want 0) no-ai-header=$hdr (want 1+) tdmrep=$tdm (want 200) guard=$grd (want 1) api=$api (want 200) api-ai-bot=$abot (want 403)"
+    [ "$home" = 200 ] && [ "$sbot" = 403 ] && [ "$ssrch" = 200 ] && [ "$rob" -ge 1 ] && [ "$adm" = 0 ] && [ "$hdr" -ge 1 ] && [ "$tdm" = 200 ] && [ "$grd" -ge 1 ] && [ "$api" = 200 ] && [ "$abot" = 403 ] && echo VERIFY-OK;;
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
 esac

@@ -75,13 +75,20 @@ class AntiCopyTest extends TestCase
         $this->assertNotSame(SupplierAlias::encode('TBO'), SupplierAlias::encode('TRIPJACK'));
     }
 
-    public function test_ai_crawlers_cannot_read_the_api(): void
+    public function test_ai_training_crawlers_cannot_read_the_api_but_ai_search_can(): void
     {
         $this->master();
         $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)'])
             ->getJson('/api/packages')->assertStatus(403);
-        $this->withHeaders(['User-Agent' => 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0)'])
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)'])
             ->getJson('/api/visa')->assertStatus(403);
+        // AI search may read it (the owner's choice): ChatGPT search, Claude, Perplexity.
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot'])
+            ->getJson('/api/packages')->assertOk();
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0; +https://openai.com/bot'])
+            ->getJson('/api/packages')->assertOk();
+        $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'])
+            ->getJson('/api/packages')->assertOk();
         $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'])
             ->getJson('/api/packages')->assertOk();
         $this->withHeaders(['User-Agent' => 'okhttp/4.12.0'])->getJson('/api/packages')->assertOk();

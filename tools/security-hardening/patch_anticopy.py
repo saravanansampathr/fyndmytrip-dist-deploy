@@ -10,7 +10,7 @@ bundle, so it works on any build already on a server.
    pictures can't be dragged off or right-click saved; the console shows a
    copyright and anti-scam notice. Text stays selectable for travellers.
 2. .htaccess:
-   - AI crawlers, AI "fetch this page" agents and scraping tools get 403;
+   - AI training crawlers and scraping tools get 403 (AI search agents may read it);
    - source maps (*.map) are never served;
    - X-Robots-Tag noai/noimageai and the W3C TDM reservation header
      (text and data mining not allowed) on every response.
@@ -27,15 +27,18 @@ if len(sys.argv) != 2:
 site = Path(sys.argv[1])
 changed = []
 
-# AI crawlers and AI agents that fetch a page when someone pastes its link,
-# plus common scraping tools. Search engines (Googlebot, Bingbot) and link
-# previews (WhatsApp, Facebook, X, LinkedIn) are not on this list.
+# AI training crawlers and data collectors, plus common scraping tools.
+# Not on this list (Dec 25, the owner chose to allow AI search): search engines
+# (Googlebot, Bingbot), AI search and answer agents (OAI-SearchBot,
+# ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User,
+# DuckAssistBot, MistralAI-User, YouBot, meta-externalfetcher), and link
+# previews (WhatsApp, Facebook, X, LinkedIn).
 AI_AGENTS = [
-    'GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'Claude-Web',
-    'anthropic-ai', 'PerplexityBot', 'Perplexity-User', 'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent',
-    'meta-externalfetcher', 'FacebookBot', 'Diffbot', 'cohere-ai', 'cohere-training-data-crawler', 'YouBot',
-    'AI2Bot', 'Ai2Bot-Dolma', 'ImagesiftBot', 'Timpibot', 'omgili', 'MistralAI-User', 'DuckAssistBot',
-    'PanguBot', 'Kangaroo Bot', 'Webzio-Extended', 'img2dataset', 'iaskspider', 'Novellum', 'GoogleOther',
+    'GPTBot', 'ClaudeBot', 'Claude-Web',
+    'anthropic-ai', 'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent',
+    'FacebookBot', 'Diffbot', 'cohere-ai', 'cohere-training-data-crawler',
+    'AI2Bot', 'Ai2Bot-Dolma', 'ImagesiftBot', 'Timpibot', 'omgili',
+    'PanguBot', 'Kangaroo Bot', 'Webzio-Extended', 'img2dataset', 'Novellum', 'GoogleOther',
 ]
 SCRAPERS = ['python-requests', 'python-urllib', 'aiohttp', 'Scrapy', 'HeadlessChrome', 'PhantomJS', 'Go-http-client',
             'node-fetch', 'HTTrack', 'SiteSucker', 'WebCopier', 'Offline Explorer', 'WebZIP', 'Teleport Pro']
@@ -65,7 +68,7 @@ if ht.exists():
     before = h
     ua = '|'.join(a.replace('.', '\\.').replace(' ', '\\s') for a in AI_AGENTS + SCRAPERS)
     rw = ('# BEGIN fmt-anticopy (patch_anticopy.py)\n'
-          '# AI crawlers, AI page fetchers and scraping tools may not copy this site; robots.txt says the same.\n'
+          '# AI training crawlers and scraping tools may not copy this site; robots.txt says the same. AI search may read it.\n'
           f'RewriteCond %{{HTTP_USER_AGENT}} ({ua}) [NC]\n'
           'RewriteRule ^(?!robots\\.txt$) - [F]\n'
           '# Source maps are never served.\n'
