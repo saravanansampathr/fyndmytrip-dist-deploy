@@ -1,0 +1,10 @@
+# The inbox page is static. Never cache the page itself (new versions show at once).
+<IfModule mod_headers.c>
+    <FilesMatch "\.html$">
+        Header set Cache-Control "no-store"
+        Header set X-Frame-Options "DENY"
+        Header set X-Content-Type-Options "nosniff"
+        Header set Referrer-Policy "no-referrer"
+    </FilesMatch>
+</IfModule>
+Options -Indexes

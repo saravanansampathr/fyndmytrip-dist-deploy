@@ -1,0 +1,334 @@
+/*
+ * WhatsApp inbox (wa.fyndmytrip.com). Plain JavaScript, no build step.
+ * Talks to the same server's /api. Everything customers write is put on the
+ * page with textContent, never as HTML.
+ */
+(function () {
+  'use strict';
+
+  var API = '/api';
+  var TOKEN_KEY = 'wa_inbox_token';
+  var POLL_MS = 10000;
+  var state = { token: sessionStorage.getItem(TOKEN_KEY), me: null, open: null, list: [], agents: [], pollTimer: null, captcha: null, captchaToken: null, tplGateway: null };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function when(iso) {
+    if (!iso) return '';
+    var d = new Date(iso), now = new Date();
+    return d.toDateString() === now.toDateString()
+      ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function api(method, path, body) {
+    var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch(API + path, { method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: 'omit' })
+      .then(function (res) {
+        return res.text().then(function (t) {
+          var data = {};
+          try { data = t ? JSON.parse(t) : {}; } catch (e) { data = { message: 'Unexpected answer from the server.' }; }
+          if (res.status === 401 && path !== '/auth/login') { signedOut(); }
+          if (!res.ok) { var err = new Error(data.message || ('Error ' + res.status)); err.status = res.status; err.data = data; throw err; }
+          return data;
+        });
+      });
+  }
+
+  // ---------- sign in ----------
+  function showLogin() {
+    $('main').hidden = true; $('login').hidden = false;
+    api('GET', '/bot-check').then(setupCaptcha).catch(function () {});
+  }
+
+  function setupCaptcha(cfg) {
+    if (!cfg || !cfg.enabled || state.captcha) return;
+    state.captcha = cfg;
+    var s = document.createElement('script');
+    s.src = cfg.script; s.async = true;
+    s.onload = function () {
+      var opts = { sitekey: cfg.site_key, callback: function (t) { state.captchaToken = t; } };
+      var box = $('captcha');
+      if (cfg.provider === 'turnstile' && window.turnstile) window.turnstile.render(box, opts);
+      if (cfg.provider === 'recaptcha' && window.grecaptcha) window.grecaptcha.ready(function () { window.grecaptcha.render(box, opts); });
+      if (cfg.provider === 'hcaptcha' && window.hcaptcha) window.hcaptcha.render(box, opts);
+    };
+    document.head.appendChild(s);
+  }
+
+  $('login-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target, body = { email: f.email.value.trim(), password: f.password.value };
+    if (f.two_factor_code.value.trim()) body.two_factor_code = f.two_factor_code.value.trim();
+    if (state.captchaToken) body.captcha_token = state.captchaToken;
+    $('login-error').textContent = '';
+    api('POST', '/auth/login', body).then(function (data) {
+      if (!data.token) throw new Error(data.message || 'Sign-in failed.');
+      state.token = data.token; sessionStorage.setItem(TOKEN_KEY, data.token);
+      f.password.value = ''; f.two_factor_code.value = '';
+      start();
+    }).catch(function (e) {
+      if (e.data && e.data.two_factor_required) { $('otp-row').hidden = false; f.two_factor_code.focus(); }
+      $('login-error').textContent = (e.data && e.data.errors && Object.values(e.data.errors)[0] && Object.values(e.data.errors)[0][0]) || e.message;
+      if (state.captcha) { state.captchaToken = null; try { (window.turnstile || window.hcaptcha || window.grecaptcha).reset(); } catch (x) {} }
+    });
+  });
+
+  $('logout').addEventListener('click', function () {
+    api('POST', '/auth/logout').catch(function () {}).then(signedOut);
+  });
+
+  function signedOut() {
+    state.token = null; sessionStorage.removeItem(TOKEN_KEY);
+    clearInterval(state.pollTimer); showLogin();
+  }
+
+  function start() {
+    api('GET', '/auth/me').then(function (me) {
+      state.me = me.user || me.data || me;
+      $('me').textContent = state.me.name || state.me.email || '';
+      $('login').hidden = true; $('main').hidden = false;
+      return api('GET', '/whatsapp/agents');
+    }).then(function (a) {
+      state.agents = a.data || [];
+      loadList();
+      clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(function () { if (!document.hidden) { loadList(); if (state.open) loadChat(state.open, true); } }, POLL_MS);
+    }).catch(function (e) {
+      if (e.data && e.data.two_factor_setup_required) {
+        $('login').hidden = false; $('main').hidden = true;
+        $('login-error').textContent = 'Turn on two-factor login in the back office (Login security) first, then sign in here.';
+      } else if (e.status === 403) {
+        $('login').hidden = false; $('main').hidden = true;
+        $('login-error').textContent = 'This login cannot use the WhatsApp inbox. Ask an admin to give it the "WhatsApp inbox" right.';
+      } else if (e.status !== 401) {
+        $('login-error').textContent = e.message;
+      }
+    });
+  }
+
+  // ---------- tabs ----------
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('active', x === b); });
+      $('chats').hidden = b.dataset.view !== 'chats';
+      $('templates').hidden = b.dataset.view !== 'templates';
+      if (b.dataset.view === 'templates') loadTemplates();
+    });
+  });
+
+  // ---------- chat list ----------
+  var searchTimer;
+  $('filter').addEventListener('change', loadList);
+  $('search').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 350); });
+
+  function loadList() {
+    var qs = '?status=' + encodeURIComponent($('filter').value) + '&q=' + encodeURIComponent($('search').value.trim());
+    return api('GET', '/whatsapp/conversations' + qs).then(function (res) {
+      state.list = res.data || [];
+      var c = res.counts || {};
+      $('counts').textContent = (c.waiting_agent || 0) + ' waiting · ' + (c.unread || 0) + ' unread · ' + (c.mine || 0) + ' mine';
+      var ul = $('conversations'); ul.textContent = '';
+      if (!state.list.length) ul.appendChild(el('li', 'muted', 'No chats here yet.'));
+      state.list.forEach(function (cv) {
+        var li = el('li', state.open === cv.id ? 'active' : '');
+        var who = el('span', 'who', cv.name || cv.number);
+        if (cv.status === 'waiting_agent') who.appendChild(el('span', 'tag wait', 'waiting'));
+        if (cv.status === 'closed') who.appendChild(el('span', 'tag', 'closed'));
+        if (cv.bot_active && cv.status !== 'closed') who.appendChild(el('span', 'tag', 'bot'));
+        var right = el('span', 'when', when(cv.last_message_at));
+        if (cv.unread) { right.appendChild(document.createTextNode(' ')); right.appendChild(el('span', 'badge', String(cv.unread))); }
+        li.appendChild(who); li.appendChild(right);
+        li.appendChild(el('span', 'preview', (cv.assigned_to && cv.assigned_to.name ? cv.assigned_to.name + ': ' : '') + (cv.preview || '')));
+        li.addEventListener('click', function () { openChat(cv.id); });
+        ul.appendChild(li);
+      });
+    }).catch(function (e) { $('counts').textContent = e.message; });
+  }
+
+  // ---------- one chat ----------
+  function openChat(id) {
+    state.open = id; $('chats').classList.add('open');
+    $('empty').hidden = true; $('chat').hidden = false; $('chat-error').textContent = '';
+    loadChat(id, false).then(function () { api('POST', '/whatsapp/conversations/' + id + '/read').then(loadList).catch(function () {}); });
+  }
+
+  $('back').addEventListener('click', function () { $('chats').classList.remove('open'); state.open = null; });
+
+  function loadChat(id, quiet) {
+    return api('GET', '/whatsapp/conversations/' + id).then(function (res) {
+      if (state.open !== id) return;
+      var cv = res.conversation;
+      state.conv = cv;
+      $('chat-name').textContent = cv.name || cv.number;
+      $('chat-number').textContent = cv.number + (cv.opted_out ? ' · offers stopped (STOP)' : '');
+      renderAssign(cv);
+      $('bot-toggle').textContent = cv.bot_active ? 'Take over from bot' : 'Hand back to bot';
+      $('close-toggle').textContent = cv.status === 'closed' ? 'Reopen' : 'Close chat';
+      renderMessages(res.messages || [], quiet);
+      renderBookings(res.bookings || [], res.stages || []);
+      var open = cv.window_open;
+      $('reply').disabled = !open; $('composer').querySelector('button').disabled = !open;
+      var note = $('window-note'); note.textContent = '';
+      if (!open) {
+        note.hidden = false;
+        note.appendChild(el('span', '', 'The customer last wrote over 24 hours ago, so WhatsApp only allows an approved message. Send the follow-up; you can write freely once they reply.'));
+        var b = el('button', 'secondary', 'Send follow-up');
+        b.addEventListener('click', function () { sendFollowUp(cv); });
+        note.appendChild(b);
+      } else {
+        note.hidden = true;
+      }
+    }).catch(function (e) { if (!quiet) $('chat-error').textContent = e.message; });
+  }
+
+  function renderAssign(cv) {
+    var s = $('assign'); s.textContent = '';
+    var none = el('option', '', 'Not assigned'); none.value = ''; s.appendChild(none);
+    state.agents.forEach(function (a) { var o = el('option', '', a.name); o.value = a.id; s.appendChild(o); });
+    s.value = cv.assigned_to ? String(cv.assigned_to.id) : '';
+  }
+
+  function renderMessages(list, quiet) {
+    var box = $('messages');
+    var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.textContent = '';
+    list.forEach(function (m) {
+      var li = el('li', 'msg ' + (m.type === 'note' ? 'note' : m.direction));
+      li.appendChild(document.createTextNode(m.body || (m.template_name ? '[' + m.template_name + ']' : '[' + m.type + ']')));
+      if (m.has_media) {
+        var a = el('button', 'link', 'Open file');
+        a.addEventListener('click', function () { openMedia(m.id); });
+        li.appendChild(document.createElement('br')); li.appendChild(a);
+      }
+      var meta = el('span', 'meta');
+      var who = m.type === 'note' ? 'Note for agents' : (m.direction === 'in' ? 'Customer' : (m.sent_by || (m.event && m.event.indexOf('bot_') === 0 ? 'Bot' : 'Automatic')));
+      meta.appendChild(document.createTextNode(who + ' · ' + when(m.at) + (m.direction === 'out' && m.type !== 'note' ? ' · ' + m.status : '')));
+      if (m.error) meta.appendChild(el('span', 'failed', ' · ' + m.error));
+      li.appendChild(meta);
+      box.appendChild(li);
+    });
+    if (!quiet || atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function renderBookings(bookings, stages) {
+    var ul = $('bookings'); ul.textContent = '';
+    if (!bookings.length) ul.appendChild(el('li', 'muted', 'No bookings made with this number.'));
+    var sel = $('stage-booking'); sel.textContent = '';
+    bookings.forEach(function (b) {
+      var li = el('li');
+      li.appendChild(el('strong', '', b.code));
+      li.appendChild(document.createTextNode(' · ' + b.module + ' · ' + b.status));
+      li.appendChild(el('div', 'muted', b.trip + (b.travel_date ? ' · ' + b.travel_date : '') + ' · ' + b.amount));
+      ul.appendChild(li);
+      var o = el('option', '', b.code + ' (' + b.module + ')'); o.value = b.id; o.dataset.module = b.module; sel.appendChild(o);
+    });
+    var st = $('stage-select');
+    if (!st.options.length) stages.forEach(function (s) { var o = el('option', '', s.label); o.value = s.key; st.appendChild(o); });
+    $('stage-form').hidden = !bookings.length;
+    stageFields();
+  }
+
+  function stageFields() {
+    var v = $('stage-select').value;
+    $('stage-reason').hidden = v !== 'visa_documents_needed';
+    $('stage-date-row').hidden = v !== 'visa_submitted';
+  }
+  $('stage-select').addEventListener('change', stageFields);
+
+  $('stage-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target, label = $('stage-select').selectedOptions[0].textContent;
+    if (!window.confirm('Send "' + label + '" to the customer on WhatsApp (and email/SMS where set up)?')) return;
+    var body = { booking_id: Number(f.booking_id.value), stage: f.stage.value };
+    if (!$('stage-reason').hidden) body.reason = f.reason.value.trim();
+    if (!$('stage-date-row').hidden) body.expected_date = f.expected_date.value;
+    api('POST', '/whatsapp/conversations/' + state.open + '/stage', body)
+      .then(function (r) { $('chat-error').textContent = r.message; loadChat(state.open, true); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  });
+
+  function openMedia(messageId) {
+    fetch(API + '/whatsapp/conversations/' + state.open + '/messages/' + messageId + '/media', { headers: { 'Authorization': 'Bearer ' + state.token } })
+      .then(function (r) { if (!r.ok) return r.json().then(function (d) { throw new Error(d.message || 'Could not open the file.'); }); return r.blob(); })
+      .then(function (blob) { var url = URL.createObjectURL(blob); window.open(url, '_blank', 'noopener'); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  }
+
+  $('composer').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = $('reply').value.trim();
+    if (!text || !state.open) return;
+    var btn = ev.target.querySelector('button'); btn.disabled = true;
+    api('POST', '/whatsapp/conversations/' + state.open + '/messages', { text: text })
+      .then(function () { $('reply').value = ''; $('chat-error').textContent = ''; return loadChat(state.open, false); })
+      .catch(function (e) { $('chat-error').textContent = e.message; })
+      .then(function () { btn.disabled = false; loadList(); });
+  });
+  $('reply').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) $('composer').requestSubmit();
+  });
+
+  function sendFollowUp(cv) {
+    if (!window.confirm('Send the approved follow-up message to ' + (cv.name || cv.number) + '?')) return;
+    api('POST', '/whatsapp/conversations/' + cv.id + '/follow-up', cv.booking_id ? { booking_id: cv.booking_id } : {})
+      .then(function (r) { $('chat-error').textContent = r.message; loadChat(cv.id, true); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  }
+
+  function patch(body) {
+    return api('PATCH', '/whatsapp/conversations/' + state.open, body)
+      .then(function () { loadChat(state.open, true); loadList(); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  }
+  $('assign').addEventListener('change', function () { patch({ assigned_to_user_id: this.value ? Number(this.value) : null }); });
+  $('bot-toggle').addEventListener('click', function () { patch({ bot_active: !state.conv.bot_active, status: state.conv.bot_active ? 'open' : state.conv.status }); });
+  $('close-toggle').addEventListener('click', function () { patch({ status: state.conv.status === 'closed' ? 'open' : 'closed' }); });
+
+  // ---------- templates ----------
+  function loadTemplates() {
+    var qs = state.tplGateway ? '?gateway_config_id=' + state.tplGateway : '';
+    api('GET', '/whatsapp/templates' + qs).then(renderTemplates).catch(function (e) { $('tpl-msg').textContent = e.message; });
+  }
+
+  function renderTemplates(res) {
+    var sel = $('tpl-number'); sel.textContent = '';
+    (res.numbers || []).forEach(function (n) { var o = el('option', '', 'Number #' + n.id + (n.tenant_id ? ' (partner ' + n.tenant_id + ')' : ' (platform)') + (n.verified ? '' : ' · not tested')); o.value = n.id; sel.appendChild(o); });
+    if (!res.numbers || !res.numbers.length) sel.appendChild(el('option', '', 'No Meta WhatsApp number connected yet'));
+    if (res.gateway_config_id) { sel.value = res.gateway_config_id; state.tplGateway = res.gateway_config_id; }
+    $('tpl-submit').hidden = !(res.can_submit && res.gateway_config_id);
+    $('tpl-sync').disabled = !res.gateway_config_id;
+    var rows = $('tpl-rows'); rows.textContent = '';
+    (res.templates || []).forEach(function (t) {
+      var tr = el('tr');
+      var stage = el('td'); stage.appendChild(el('strong', '', t.stage)); stage.appendChild(el('div', 'muted small', t.when)); tr.appendChild(stage);
+      var body = el('td', 'body', t.body);
+      if (t.buttons.length) body.appendChild(el('div', 'muted small', 'Buttons: ' + t.buttons.join(' · ')));
+      if (t.problems.length) body.appendChild(el('div', 'error small', t.problems.join('; ')));
+      tr.appendChild(body);
+      tr.appendChild(el('td', '', t.category.toLowerCase() + '\n' + t.name));
+      var st = el('td', 'st-' + t.status, t.status.replace('_', ' '));
+      if (t.rejected_reason) st.appendChild(el('div', 'small', t.rejected_reason));
+      tr.appendChild(st);
+      rows.appendChild(tr);
+    });
+  }
+
+  $('tpl-number').addEventListener('change', function () { state.tplGateway = Number(this.value) || null; loadTemplates(); });
+  $('tpl-sync').addEventListener('click', function () {
+    api('POST', '/whatsapp/templates/sync', { gateway_config_id: state.tplGateway })
+      .then(function (r) { $('tpl-msg').textContent = r.changed + ' changed.'; loadTemplates(); })
+      .catch(function (e) { $('tpl-msg').textContent = e.message; });
+  });
+  $('tpl-submit').addEventListener('click', function () {
+    if (!window.confirm('Send all templates that are not approved yet to Meta for approval? Meta reviews each one; an approved name cannot be changed later.')) return;
+    api('POST', '/whatsapp/templates/submit', { gateway_config_id: state.tplGateway, confirm: true })
+      .then(function (r) { var bad = r.results.filter(function (x) { return !x.ok; }); $('tpl-msg').textContent = (r.results.length - bad.length) + ' sent or already there' + (bad.length ? '; problems: ' + bad.map(function (x) { return x.name + ' (' + x.message + ')'; }).join(', ') : '.'); loadTemplates(); })
+      .catch(function (e) { $('tpl-msg').textContent = e.message; });
+  });
+
+  // ---------- go ----------
+  if (state.token) start(); else showLogin();
+})();

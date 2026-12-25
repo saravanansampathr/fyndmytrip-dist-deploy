@@ -412,7 +412,7 @@ class SecurityHardeningTest extends TestCase
         // Each route in the signed-in area must use auth:sanctum, the partner
         // API guard, or be on the short public list below. A new route that
         // forgets its guard fails here.
-        $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
+        $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/whatsapp/webhook', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
             'api/partner/v1/openapi.json', 'api/partner/v1/docs', 'api/bot-check', 'api/bot-check/widget',
             // Public read-only SEO data for the website (throttled; guest prices only).
             'api/seo/page', 'api/seo/sitemap',

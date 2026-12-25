@@ -139,6 +139,7 @@ class BotProtectionTest extends TestCase
         $exempt = [
             'api/payments/webhooks/{gateway}',   // gateways, signature-checked
             'api/payments/hosted/{gateway}/return', // PayU/CCAvenue post back here; hash, key or API checked
+            'api/whatsapp/webhook',              // Meta, signature-checked (X-Hub-Signature-256)
             'api/partner/v1/token',              // partner API keys
             'api/bot-check',                     // where the check is solved
             'api/passport-scans/{uuid}',         // secret per-scan link from a checked upload
