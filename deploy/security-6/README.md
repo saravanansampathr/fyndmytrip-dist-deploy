@@ -10,7 +10,7 @@ What it fixes: `docs/security/SECURITY_PASS_2026-12-25.md`.
 | `api-sec6.zip`, `api-files.txt`, `api-sec6.sha256` | API files (new versions) and their hashes |
 | `api-base-sec6.sha256` | hashes the changed API files must have on the server before (release aa + security 1-5) |
 | `api-new-sec6.txt` | API files that are new (delete these on rollback) |
-| `site/` | new `seo.php`, `fmt-preview-boot.js`, `bot-check.js`, storefront `store/js/*.js`, and the two build steps run on the server (`patch_web_security.py`, `name_bundle.py`) |
+| `site/` | new `seo.php`, `fmt-preview-boot.js`, `bot-check.js`, and the build steps run on the server (`patch_web_security.py`, `name_bundle.py`, `patch_store.py` for the storefront scripts) |
 | `site-base-sec6.sha256` | hashes those site files must have before |
 | `SHA256SUMS-sec6` | hashes of everything in this folder |
 
@@ -20,7 +20,7 @@ What it fixes: `docs/security/SECURITY_PASS_2026-12-25.md`.
 2. cPanel Terminal: `bash ~/deploy-uploads/sec6/deploy-sec6.sh demo check` → `CHECK-OK`.
 3. `... demo backup` → `BACKUP-OK` (site and changed API files into `~/deploy-backups/sec6-demo/`).
 4. `... demo apply` → `API-OK`, `SITE-OK`, `APPLY-OK`, then the `security:check` list.
-5. `... demo verify` → `VERIFY-OK`.
+5. `... demo verify` → `VERIFY-OK`. If it also prints a `NOTE` about CSP reports, the host firewall (ModSecurity) blocks the `application/csp-report` type that browsers use. The site still works; only the report-only CSP reports don't arrive. That's a host setting: ask MilesWeb to allow that type on `/api/security/csp-report`. Don't change it from cPanel.
 6. Try in a browser: sign in, a search, a booking page, Admin → White-label settings, Template gallery preview.
 
 No database migration. Nothing in `.env` must change. Optional `.env` settings: `UPLOADS_VIRUS_SCANNER`, `TENANCY_PLATFORM_DOMAINS`, `SUPPLIER_HOSTS_<CODE>`.

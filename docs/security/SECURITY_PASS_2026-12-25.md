@@ -40,6 +40,8 @@ Deploy package: `deploy/security-6/` (see its README). Tests: `backend/tests/Fea
 | **Virus scanning**: ask MilesWeb whether ClamAV can be used from the account; then set `UPLOADS_VIRUS_SCANNER` (for example `/usr/local/cpanel/3rdparty/bin/clamscan`). | Uploads are already checked and redrawn; a virus scanner adds a second layer for PDFs. |
 | **Cloudflare (or host WAF) in front of the site and API**, with rate limits on `/api/*` and the website. | Stops floods before they reach shared hosting. |
 | Run `php artisan security:check` after the deploy and clear anything it lists (partner domains, supplier addresses). | Old data saved before these checks. |
+| **Ask MilesWeb to allow `Content-Type: application/csp-report` on `/api/security/csp-report`.** On demo (Dec 25) the host firewall returns 403 for that type, while the same report sent as JSON gets 204. | Browsers send CSP reports with that type, so none arrive until the host allows it. |
+| Demo only: change the password of `admin@fyndmytrip.com` (security:check found a well-known password). Simulated payments are on in demo, which is expected there and must stay off on live. | Found by the post-deploy check on demo. |
 | After two weeks of clean CSP reports, switch the website policy from report-only to enforced. | Blocks injected scripts even if an XSS bug appears later. |
 
 ModSecurity and other server settings were not changed (host-controlled).

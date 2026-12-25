@@ -7,7 +7,8 @@
 #    supplier, mail and webhook addresses limited; safer password resets; CSV exports.
 #  - Website: seo.php escapes partner names; safe ?redirect=; preview links only in the gallery;
 #    .htaccess security headers (CSP report-only + safe parts enforced), no stray PHP, no listings.
-#  - Storefront (store/): banner links, payment window and bot-check script addresses checked.
+#  - Storefront (store/): banner links, payment window and bot-check script addresses checked
+#    (patched in place by site/patch_store.py, because servers may run an older storefront build).
 # No database migration.
 #   bash deploy-sec6.sh demo|live check|backup|apply|verify
 # Upload this folder (deploy-sec6.sh, SHA256SUMS-sec6, api-sec6.zip, api-*.txt, api-*.sha256,
@@ -35,10 +36,12 @@ case "${2:-}" in
     done < "$U/api-base-sec6.sha256"
     echo "api files: OK"
     while read -r h f; do
+      case "$f" in store/*) continue;; esac   # storefront scripts are patched in place (patch_store.py)
       if [ ! -e "$S/$f" ]; then echo "site $f: not on this server (skipped)"; continue; fi
       now="$(sha256sum "$S/$f" | cut -d' ' -f1)"
       if [ "$now" = "$h" ]; then echo "site $f: OK"; elif [ "$now" = "$(sha256sum "$U/site/$f" | cut -d' ' -f1)" ]; then echo "site $f: already this version"; else echo "site $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
     done < "$U/site-base-sec6.sha256"
+    if [ -d "$S/store/js" ]; then T2=$(mktemp -d); cp "$S/store/js/"{extras,checkout,bot-check}.js "$T2/" 2>/dev/null || true; python3 "$U/site/patch_store.py" "$T2" || { rm -rf "$T2"; echo "storefront scripts: a line to patch was not found: stop and check"; exit 1; }; rm -rf "$T2"; fi
     echo "site bundle now: $(grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1)"
     echo CHECK-OK;;
   backup)
@@ -59,7 +62,7 @@ case "${2:-}" in
     echo API-OK
     # Website: new files, then the security layer and bundle naming run on the server's own build.
     for f in seo.php fmt-preview-boot.js bot-check.js; do cp "$U/site/$f" "$S/$f"; done
-    for f in extras.js checkout.js bot-check.js; do [ -d "$S/store/js" ] && cp "$U/site/store/js/$f" "$S/store/js/$f"; done
+    [ -d "$S/store/js" ] && python3 "$U/site/patch_store.py" "$S/store/js"
     python3 "$U/site/patch_web_security.py" "$S"
     python3 "$U/site/name_bundle.py" "$S"
     PV=$(sha256sum "$S/fmt-preview-boot.js" | cut -c1-8); BC=$(sha256sum "$S/bot-check.js" | cut -c1-8)
@@ -69,7 +72,11 @@ case "${2:-}" in
     echo APPLY-OK;;
   verify)
     h=$(curl -s "https://$APIHOST/api/health" | head -c 300)
-    csp=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/csp-report' --data '{"csp-report":{"document-uri":"https://'"$SITE"'/","blocked-uri":"inline","effective-directive":"script-src"}}' "https://$APIHOST/api/security/csp-report")
+    body='{"csp-report":{"document-uri":"https://'"$SITE"'/","blocked-uri":"inline","effective-directive":"script-src"}}'
+    # The route itself is checked with a JSON body. Browsers send application/csp-report;
+    # if the host firewall blocks that type, reports can't arrive. That's a host setting (see README).
+    csp=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "$body" "https://$APIHOST/api/security/csp-report")
+    cspb=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/csp-report' --data "$body" "https://$APIHOST/api/security/csp-report")
     hdr=$(curl -sI "https://$SITE/" | grep -ci 'content-security-policy-report-only' || true)
     fa=$(curl -sI "https://$SITE/" | grep -i "^content-security-policy:" | grep -c "frame-ancestors 'self'" || true)
     php=$(curl -s -o /dev/null -w '%{http_code}' "https://$SITE/write_mycnf.php")
@@ -77,6 +84,7 @@ case "${2:-}" in
     pa=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer 0|not-a-real-token' "https://$APIHOST/api/auth/me")
     echo "csp-report=$csp (want 204) report-only-header=$hdr (want 1) frame-ancestors=$fa (want 1) stray-php=$php (want 403/404) bundle=$b safe-redirect=$r (want 1+) signed-out-me=$pa (want 401)"
     echo "health: $h"
+    [ "$cspb" = 204 ] || echo "NOTE: browser-style CSP reports get $cspb, so the host firewall blocks them. Ask the host to allow Content-Type application/csp-report on /api/security/csp-report."
     [ "$csp" = 204 ] && [ "$hdr" -ge 1 ] && [ "$fa" -ge 1 ] && [ "$r" -ge 1 ] && [ "$pa" = 401 ] && echo VERIFY-OK;;
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
 esac
