@@ -1,0 +1,47 @@
+[
+ {
+  "file": "app/Domains/Seo/Services/SeoService.php",
+  "old": "\n    public const CMS_PAGES = ['about-us', 'privacy-policy', 'terms-and-conditions', 'refund-policy', 'cancellation-policy', 'disclaimer'];\n\n",
+  "new": "\n    public const CMS_PAGES = ['about-us', 'privacy-policy', 'terms-and-conditions', 'refund-policy', 'cancellation-policy', 'disclaimer', 'cookie-policy', 'grievance-redressal'];\n\n"
+ },
+ {
+  "file": "app/Domains/Seo/Services/SeoService.php",
+  "old": "        $name = $page?->title ?: ($starter['title'] ?? Str::title(str_replace('-', ' ', $slug)));\n        $body = $page ? trim(strip_tags((string) $page->body)) : '';\n        $desc = $page?->meta_description ?: ($body !== ''\n            ? self::clip($body)\n",
+  "new": "        $name = $page?->title ?: ($starter['title'] ?? Str::title(str_replace('-', ' ', $slug)));\n        $body = $page ? trim(html_entity_decode(strip_tags(\\App\\Domains\\Cms\\Services\\LegalDetails::fill((string) $page->body, \\App\\Domains\\Cms\\Services\\LegalDetails::tenantFor($tenant))), ENT_QUOTES)) : '';\n        $meta = $page?->meta_description ? html_entity_decode(\\App\\Domains\\Cms\\Services\\LegalDetails::fill($page->meta_description, \\App\\Domains\\Cms\\Services\\LegalDetails::tenantFor($tenant)), ENT_QUOTES) : null;\n        $desc = $meta ?: ($body !== ''\n            ? self::clip($body)\n"
+ },
+ {
+  "file": "app/Domains/Seo/Services/SeoService.php",
+  "old": "                ->where(fn ($q) => $q->where('tenant_id', $tenant?->id ?? 0)->orWhereNull('tenant_id'))->orderByDesc('tenant_id')->first();\n            if ($page && ! $page->is_published) {\n                continue;\n",
+  "new": "                ->where(fn ($q) => $q->where('tenant_id', $tenant?->id ?? 0)->orWhereNull('tenant_id'))->orderByDesc('tenant_id')->first();\n            // Pages without a built-in version (cookie, grievance) exist only once published.\n            if (($page && ! $page->is_published) || (! $page && in_array($slug, ['cookie-policy', 'grievance-redressal'], true))) {\n                continue;\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CmsPageController.php",
+  "old": "use App\\Domains\\Cms\\Models\\CmsPage;\nuse App\\Domains\\Tenancy\\Services\\TenantContext;\n",
+  "new": "use App\\Domains\\Cms\\Models\\CmsPage;\nuse App\\Domains\\Cms\\Services\\LegalDetails;\nuse App\\Domains\\Tenancy\\Models\\Tenant;\nuse App\\Domains\\Tenancy\\Services\\TenantContext;\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CmsPageController.php",
+  "old": " * white-label partner can publish its own version; otherwise the\n * platform's page is shown.\n */\n",
+  "new": " * white-label partner can publish its own version; otherwise the\n * platform's page is shown. Company details on the legal pages are\n * {{tokens}} filled from LegalDetails, so they are entered once.\n */\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CmsPageController.php",
+  "old": "            'title' => $page->title,\n            'body' => self::clean((string) $page->body), // pages saved before the allow-list cleaner too\n            'meta_description' => $page->meta_description,\n            'updated_at' => $page->updated_at?->toDateString(),\n",
+  "new": "            'title' => $page->title,\n            // Cleaned again: pages saved before the allow-list cleaner too.\n            'body' => self::clean(LegalDetails::fill((string) $page->body, LegalDetails::tenantFor($tenant))),\n            'meta_description' => $page->meta_description !== null\n                ? html_entity_decode(LegalDetails::fill($page->meta_description, LegalDetails::tenantFor($tenant)), ENT_QUOTES) : null,\n            'updated_at' => $page->updated_at?->toDateString(),\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CmsPageController.php",
+  "old": "\n    /** Strips scripts and inline event handlers so a page can't run code on the site. */\n",
+  "new": "\n    /** Admin: the company details the legal pages fill in, for this admin's site. */\n    public function legalDetails(Request $request)\n    {\n        return response()->json(['data' => $this->detailsPayload($this->detailsTenant($request->user()))]);\n    }\n\n    public function saveLegalDetails(Request $request)\n    {\n        $tenant = $this->detailsTenant($request->user());\n        abort_unless($tenant, 422, 'The platform company record is missing.');\n        $data = $request->validate([\n            'legal_name' => ['nullable', 'string', 'max:255'],\n            'business_address' => ['nullable', 'string', 'max:2000'],\n            'business_registration_no' => ['nullable', 'string', 'max:100'],\n            'support_email' => ['nullable', 'email', 'max:191'],\n            'support_phone' => ['nullable', 'string', 'max:30'],\n            'cin' => ['nullable', 'string', 'max:30'],\n            'grievance_name' => ['nullable', 'string', 'max:191'],\n            'grievance_designation' => ['nullable', 'string', 'max:191'],\n            'grievance_email' => ['nullable', 'email', 'max:191'],\n            'grievance_phone' => ['nullable', 'string', 'max:30'],\n            'privacy_email' => ['nullable', 'email', 'max:191'],\n        ]);\n\n        $columns = [];\n        foreach (['legal_name', 'business_address', 'business_registration_no', 'support_email', 'support_phone'] as $f) {\n            if (array_key_exists($f, $data)) {\n                $columns[$f] = $data[$f] === null || trim($data[$f]) === '' ? null : trim($data[$f]);\n            }\n        }\n        $legal = (array) ($tenant->config['legal'] ?? []);\n        foreach (LegalDetails::CONFIG_FIELDS as $f) {\n            if (array_key_exists($f, $data)) {\n                $legal[$f] = trim((string) $data[$f]);\n            }\n        }\n        $config = $tenant->config ?? [];\n        $config['legal'] = $legal;\n        $tenant->update($columns + ['config' => $config]);\n\n        return response()->json(['data' => $this->detailsPayload($tenant->fresh())]);\n    }\n\n    protected function detailsPayload(?Tenant $tenant): array\n    {\n        $values = LegalDetails::values($tenant);\n\n        return [\n            'fields' => LegalDetails::editable($tenant),\n            // What each {{token}} shows today, for the editor's preview.\n            'values' => collect($values)->map(fn ($v, $k) => $v !== '' ? $v : '['.LegalDetails::TOKENS[$k].']')->all(),\n            'tokens' => LegalDetails::TOKENS,\n            'missing' => LegalDetails::missing($tenant),\n        ];\n    }\n\n    /** Platform staff fill the platform's details; a partner admin fills its own site's. */\n    protected function detailsTenant(User $user): ?Tenant\n    {\n        $tenantId = $this->scopeTenantId($user);\n\n        return $tenantId === null ? LegalDetails::master() : Tenant::query()->find($tenantId);\n    }\n\n    /** Strips scripts and inline event handlers so a page can't run code on the site. */\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CmsPageController.php",
+  "old": "            'body' => $page->body ?? $starter['body'] ?? '',\n            'meta_description' => $page?->meta_description,\n            'is_published' => (bool) ($page?->is_published),\n",
+  "new": "            'body' => $page->body ?? $starter['body'] ?? '',\n            // FyndMyTrip's own text, so an admin can go back to it.\n            'starter_body' => $starter['body'] ?? null,\n            'meta_description' => $page?->meta_description ?? $starter['meta_description'] ?? null,\n            'is_published' => (bool) ($page?->is_published),\n"
+ },
+ {
+  "file": "routes/api.php",
+  "old": "        Route::get('/admin/pages', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'index']);\n        Route::put('/admin/pages/{slug}', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'upsert']);\n",
+  "new": "        Route::get('/admin/pages', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'index']);\n        Route::get('/admin/page-legal-details', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'legalDetails']);\n        Route::put('/admin/page-legal-details', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'saveLegalDetails']);\n        Route::put('/admin/pages/{slug}', [\\App\\Http\\Controllers\\Api\\CmsPageController::class, 'upsert']);\n"
+ }
+]
