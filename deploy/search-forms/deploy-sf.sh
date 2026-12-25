@@ -4,8 +4,11 @@
 #    take the trip (one way, round trip, multi-stop, airport, pickup/return times; prices in
 #    config/cab.php); cruise month search takes adults/children/infants; /packages takes nights and
 #    hotel_category. All optional: the app versions already installed keep working. No migration.
-#  - Site: one new bundle + one stylesheet (tools/search-forms). index.html and seo/shell.html are
-#    edited in place (bundle name + stylesheet link), so script tags other releases added stay.
+#  - Site: one new bundle + one stylesheet (tools/search-forms). The bundle is built from a merge of
+#    this branch with the travel assistant (sn2eim), WhatsApp CRM (pizd9d) and security pass (37ihzk)
+#    branches, so their site layers stay. index.html and seo/shell.html are edited in place (bundle name
+#    + stylesheet link), so script tags other releases added stay. check stops if the bundle on the
+#    server has a layer this bundle does not.
 #  - App preview (demo only): the new app at https://demo.fyndmytrip.com/app-preview/.
 #   bash deploy-sf.sh demo|live check|backup|api|site|preview|verify
 # Upload into ~/deploy-uploads/sf/: this script, SHA256SUMS-sf, api-sf.zip, api-base-sf.sha256,
@@ -16,13 +19,13 @@
 set -euo pipefail
 U=$HOME/deploy-uploads/sf
 PHP=/opt/cpanel/ea-php85/root/usr/bin/php; [ -x "$PHP" ] || PHP=php
-OLDJS=index-838f4298.js
 case "${1:-}" in
   demo) SITE=$HOME/demo.fyndmytrip.com; API=$HOME/api-demo.fyndmytrip.in; APIHOST=api-demo.fyndmytrip.com; HOST=demo.fyndmytrip.com; SZ=site-demo-sf.zip;;
   live) SITE=$HOME/fyndmytrip.com;      API=$HOME/api.fyndmytrip.com;     APIHOST=api.fyndmytrip.com;      HOST=fyndmytrip.com;      SZ=site-live-sf.zip;;
   *) echo "usage: $0 demo|live check|backup|api|site|preview|verify"; exit 1;;
 esac
 B=$HOME/deploy-backups/sf-$1
+OLDJS=$(grep -o '/assets/index-[0-9a-f]*\.js' "$SITE/index.html" | head -1 | sed 's#/assets/##')
 NEWJS=$(cd "$U" && unzip -Z1 "$SZ" | grep -E '^assets/index-[0-9a-f]+\.js$' | head -1 | sed 's#assets/##')
 CSS=$(cd "$U" && unzip -Z1 "$SZ" | grep -E '^assets/fmt-search-forms-[0-9a-f]+\.css$' | head -1 | sed 's#assets/##')
 case "${2:-}" in
@@ -33,9 +36,14 @@ case "${2:-}" in
       [ "$have" = "$h" ] && echo "$f: base (OK)" || { [ "$have" = "$new" ] && echo "$f: already this release (OK)" || { echo "$f differs from the release base: stop and compare"; exit 1; }; }
     done < "$U/api-base-sf.sha256"
     for f in $(cat "$U/api-new-sf.txt"); do [ -e "$API/$f" ] && { grep -q "$(sha256sum "$API/$f" | cut -c1-64)  $f" "$U/api-sf.sha256" && echo "$f: already this release (OK)" || { echo "$f already on the server and different: stop"; exit 1; }; } || true; done
-    # The site must still run the bundle this release was built on (or already this release).
-    for p in "$SITE/index.html" "$SITE/seo/shell.html"; do grep -qE "/assets/($OLDJS|$NEWJS)" "$p" || { echo "$p runs another bundle: stop and compare"; grep -o '/assets/index-[0-9a-f]*\.js' "$p"; exit 1; }; done
-    [ -f "$SITE/assets/$OLDJS" ] && [ "$(sha256sum "$SITE/assets/$OLDJS" | cut -c1-64)" = 977d01001ab53f286d64fae55209e745f20b63fda2168441fe69b266f81b02e4 ] && echo "site bundle: base (OK)" || grep -q "$NEWJS" "$SITE/index.html" || { echo "site bundle differs from the base: stop"; exit 1; }
+    # Both pages run the same bundle; every site layer in it must also be in the new bundle.
+    echo "site runs $OLDJS, new bundle $NEWJS"
+    grep -q "/assets/$OLDJS" "$SITE/seo/shell.html" || { echo "index.html and seo/shell.html run different bundles: stop"; exit 1; }
+    T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; (cd "$T" && unzip -q "$U/$SZ" "assets/$NEWJS")
+    LAYERS=$(grep -o '/\* fyndmytrip [a-zA-Z0-9 ,/&().-]\{3,40\}' "$SITE/assets/$OLDJS" | sort -u)
+    MISSING=$(echo "$LAYERS" | while read -r l; do [ -n "$l" ] && ! grep -qF "$l" "$T/assets/$NEWJS" && echo "$l"; done || true)
+    [ -z "$MISSING" ] && echo "site layers: all $(echo "$LAYERS" | wc -l) kept (OK)" || { echo "the server bundle has layers this bundle lacks: stop"; echo "$MISSING"; exit 1; }
+    grep -q 'fmtRoomsPicker\|FmtRoomsPicker' "$T/assets/$NEWJS" && echo "new bundle has the search forms (OK)"
     grep -o 'src="[^"]*"' "$SITE/index.html" | sed 's/^/kept script: /'
     echo CHECK-OK;;
   backup)
@@ -54,7 +62,7 @@ case "${2:-}" in
     [ -f "$B/index.html" ] || { echo "RUN backup FIRST"; exit 1; }
     cd "$SITE" && unzip -o -q "$U/$SZ" "assets/*"
     for p in "$SITE/index.html" "$SITE/seo/shell.html"; do
-      sed -i "s#/assets/$OLDJS#/assets/$NEWJS#" "$p"
+      [ "$OLDJS" = "$NEWJS" ] || sed -i "s#/assets/$OLDJS#/assets/$NEWJS#" "$p"
       grep -q "$CSS" "$p" || sed -i "0,/<\/head>/s##    <link rel=\"stylesheet\" href=\"/assets/$CSS\">\n  </head>#" "$p"
       [ "$(grep -c "/assets/$NEWJS" "$p")" = 1 ] && [ "$(grep -c "$CSS" "$p")" = 1 ] || { echo "$p not updated once: restoring"; cp "$B/index.html" "$SITE/index.html"; cp "$B/shell.html" "$SITE/seo/shell.html"; exit 1; }
     done
