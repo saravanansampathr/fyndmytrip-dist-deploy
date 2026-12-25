@@ -264,6 +264,20 @@ class SettingsService
                 ],
                 'steps' => \App\Domains\Engagement\Services\EngagementService::defaultSteps(),
             ],
+            // Travel assistant (website chat, phone app, WhatsApp, voice calls).
+            // See docs/assistant/README.md. Secrets are stored encrypted.
+            'assistant' => [
+                'enabled' => true,
+                'channels' => ['web' => true, 'app' => true, 'whatsapp' => false, 'voice' => false],
+                'keep_days' => 180,           // conversations are deleted after this many days
+                'voice' => [
+                    'provider' => 'none',     // none | hosted (Bolna, Vapi, Retell…) | plivo
+                    'tool_secret' => '',      // shared secret the hosted voice agent signs tool calls with
+                    'plivo_auth_token' => '', // to check Plivo's X-Plivo-Signature-V3
+                    'transfer_number' => '',  // staff number calls are passed to (E.164, e.g. +9180…)
+                    'language' => 'en-IN',    // first language the call starts in
+                ],
+            ],
             // Optional: an AI model of your own for nicer wording. Nothing
             // needs it; without it every feature uses its built-in rules.
             'ai' => [

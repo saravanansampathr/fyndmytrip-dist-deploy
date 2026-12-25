@@ -89,6 +89,7 @@ export default function Account() {
         </Group>
 
         <Group title="Help & information">
+          <ListItem icon="chatbubbles-outline" title="Chat with us" detail="Bookings, searches, visas, or our team" onPress={() => router.push('/assistant')} testID="acct-assistant" />
           <ListItem icon="headset-outline" title="Contact us" onPress={() => open('/contact-us')} />
           <ListItem icon="business-outline" title="Partner with us" detail="For travel agents and businesses" onPress={() => open('/partners')} />
           <ListItem icon="document-text-outline" title="Terms & conditions" onPress={() => open('/terms-and-conditions')} />

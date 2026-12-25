@@ -143,6 +143,10 @@ class BotProtectionTest extends TestCase
             'api/bot-check',                     // where the check is solved
             'api/passport-scans/{uuid}',         // secret per-scan link from a checked upload
             'api/security/csp-report',           // browsers' policy reports (no person behind them; log only, throttled)
+            'api/assistant/voice/turn',          // voice platform, shared secret or HMAC checked
+            'api/assistant/voice/greeting',      // voice platform, shared secret or HMAC checked
+            'api/assistant/voice/plivo/answer',  // Plivo, X-Plivo-Signature-V3 checked
+            'api/assistant/voice/plivo/input',   // Plivo, X-Plivo-Signature-V3 checked
         ];
         $missing = [];
         foreach (Route::getRoutes() as $route) {
