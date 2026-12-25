@@ -341,6 +341,42 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $this->patchJson("/api/whatsapp/conversations/{$convs[2]->id}", ['marketing_opt_in' => true])->assertOk()->assertJsonPath('data.offers_ok', true);
     }
 
+    public function test_a_regular_offer_goes_out_again_next_week_until_its_next_round_is_cancelled(): void
+    {
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        $this->postSignedText('919876500011', 'Hi', 'wamid.RO1');
+        WhatsAppConversation::query()->sole()->forceFill(['marketing_opt_in_at' => now()])->save();
+        WhatsAppTemplateApproval::query()->create(['gateway_config_id' => $this->gateway->id, 'name' => 'promotion_v1', 'language' => 'en', 'category' => 'MARKETING', 'status' => 'approved']);
+        config(['whatsapp.broadcasts.pause_microseconds' => 0]);
+
+        Sanctum::actingAs($admin, ['*']);
+        $this->postJson('/api/whatsapp/broadcasts', ['name' => 'Weekend deals', 'template_key' => 'promotion', 'repeat' => 'yearly', 'values' => ['offer_title' => 'x', 'offer_code' => 'y']])->assertStatus(422);
+        $id = $this->postJson('/api/whatsapp/broadcasts', ['name' => 'Weekend deals', 'template_key' => 'promotion', 'repeat' => 'weekly', 'values' => ['offer_title' => 'weekend hotel deals', 'offer_code' => 'WKND']])
+            ->assertCreated()->assertJsonPath('data.repeat', 'weekly')->json('data.id');
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true])->assertOk();
+        $first = WhatsAppBroadcast::query()->find($id);
+
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertSame('done', $first->fresh()->status);
+        $next = WhatsAppBroadcast::query()->where('repeat_of_id', $id)->sole();
+        $this->assertSame('scheduled', $next->status);
+        $this->assertSame('weekly', $next->repeat);
+        $this->assertTrue($next->scheduled_at->between($first->scheduled_at->copy()->addWeek()->subMinute(), $first->scheduled_at->copy()->addWeek()->addMinute()));
+
+        // Not due yet: nothing more goes out, and running again does not add a second round.
+        $before = count($this->sentMessages());
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertCount($before, $this->sentMessages());
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('repeat_of_id', $id)->count());
+
+        // Cancelling the scheduled round stops the series.
+        $this->postJson("/api/whatsapp/broadcasts/{$next->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->travel(8)->days();
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertCount($before, $this->sentMessages());
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('repeat_of_id', $id)->count());
+    }
+
     /* ---------- helpers ---------- */
 
     protected function postSignedText(string $from, string $body, string $id)

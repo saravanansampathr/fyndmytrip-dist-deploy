@@ -138,6 +138,13 @@ Only approved MARKETING templates, only to chats that agreed to offers
 STOP. A manager saves a draft (shows how many people), then starts it with a
 confirmation; `whatsapp:broadcasts` sends about 10 a second, each person once.
 
+A draft can carry a send time and a repeat (`repeat` = `weekly` or `monthly`,
+migration 000180). When a round of a regular offer has gone out,
+`Broadcasts::scheduleNextRound` schedules the next round (`repeat_of_id` = the
+first broadcast) for whoever matches the filters then, started by the same
+manager. Cancelling the scheduled round ends the series; a template that Meta
+no longer approves also ends it.
+
 ## One-time setup (owner)
 
 1. **Meta**: in Meta Business Suite → WhatsApp Manager, note the number's

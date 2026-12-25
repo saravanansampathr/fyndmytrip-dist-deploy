@@ -53,6 +53,8 @@ class WhatsAppBroadcastController extends Controller
             'template_key' => ['required', 'string', 'max:60'],
             'values' => ['nullable', 'array', 'max:10'],
             'values.*' => ['nullable', 'string', 'max:200'],
+            'repeat' => ['nullable', Rule::in(WhatsAppBroadcast::REPEATS)],
+            'send_at' => ['nullable', 'date', 'after:now'],
         ]);
         $gateway = $this->gateway($user);
         abort_unless($gateway, 422, 'Connect a WhatsApp number first.');
@@ -110,6 +112,7 @@ class WhatsAppBroadcastController extends Controller
     {
         return [
             'id' => $b->id, 'name' => $b->name, 'template_key' => $b->template_key, 'audience' => $b->audience, 'values' => $b->values,
+            'repeat' => $b->repeat ?? 'none', 'repeat_of_id' => $b->repeat_of_id,
             'status' => $b->status, 'total' => $b->total, 'sent' => $b->sent, 'failed' => $b->failed,
             'scheduled_at' => $b->scheduled_at?->toIso8601String(), 'finished_at' => $b->finished_at?->toIso8601String(),
             'created_at' => $b->created_at?->toIso8601String(),

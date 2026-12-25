@@ -120,6 +120,11 @@
           <label>Chatted in the last <input name="active_days" type="number" min="0" max="3650" value="0"> days (0 = any time)</label>
           <label>Booked before <select name="booked"><option value="any">Doesn't matter</option><option value="yes">Yes</option><option value="no">No</option></select></label>
         </fieldset>
+        <fieldset>
+          <legend>When</legend>
+          <label>Send at <input name="send_at" type="datetime-local"> (empty = when you press Start)</label>
+          <label>Repeat <select name="repeat"><option value="none">Just once</option><option value="weekly">Every week (regular offer)</option><option value="monthly">Every month (regular offer)</option></select></label>
+        </fieldset>
         <p id="bc-count" class="muted"></p>
         <button type="submit" class="secondary">Save as draft</button>
       </form>
@@ -168,6 +173,6 @@
   </section>
 </div>
 <script src="/wa/wa.js?v=2"></script>
-<script src="/wa/wa-crm.js?v=2"></script>
+<script src="/wa/wa-crm.js?v=3"></script>
 </body>
 </html>

@@ -14,10 +14,13 @@ class WhatsAppBroadcast extends Model
     public const STATUS_DONE = 'done';
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** How often a regular offer goes out again. */
+    public const REPEATS = ['none', 'weekly', 'monthly'];
+
     protected $table = 'whatsapp_broadcasts';
 
     protected $fillable = [
-        'tenant_id', 'gateway_config_id', 'name', 'template_key', 'audience', 'values', 'status', 'scheduled_at',
+        'tenant_id', 'gateway_config_id', 'name', 'template_key', 'audience', 'values', 'repeat', 'repeat_of_id', 'status', 'scheduled_at',
         'started_at', 'finished_at', 'total', 'sent', 'failed', 'created_by_user_id', 'started_by_user_id',
     ];
 
@@ -28,6 +31,18 @@ class WhatsAppBroadcast extends Model
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
     ];
+
+    /** When the next round of a regular offer goes out, counted from this round's planned time. */
+    public function nextRoundAt(): ?\Carbon\CarbonInterface
+    {
+        $from = ($this->scheduled_at ?? now())->copy();
+
+        return match ($this->repeat) {
+            'weekly' => $from->addWeek(),
+            'monthly' => $from->addMonthNoOverflow(),
+            default => null,
+        };
+    }
 
     public function recipients(): HasMany
     {

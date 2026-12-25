@@ -63,7 +63,9 @@
     ev.preventDefault();
     var f = ev.target, values = {};
     Array.prototype.forEach.call(f.querySelectorAll('[name^="v_"]'), function (i) { values[i.name.slice(2)] = i.value.trim(); });
-    api('POST', '/whatsapp/broadcasts', { name: f.name.value.trim(), template_key: f.template_key.value, values: values, audience: audience() })
+    var body = { name: f.name.value.trim(), template_key: f.template_key.value, values: values, audience: audience(), repeat: f.repeat.value };
+    if (f.send_at.value) body.send_at = new Date(f.send_at.value).toISOString();
+    api('POST', '/whatsapp/broadcasts', body)
       .then(function (r) { $('bc-msg').textContent = 'Draft saved for ' + r.data.total + ' people. Press Start when you are ready.'; WA.views.broadcasts(); })
       .catch(function (e) { $('bc-msg').textContent = firstError(e); });
   });
@@ -73,14 +75,17 @@
     if (!list.length) { var tr0 = el('tr'); tr0.appendChild(el('td', 'muted', 'No broadcasts yet.')); rows.appendChild(tr0); }
     list.forEach(function (b) {
       var tr = el('tr');
-      var name = el('td'); name.appendChild(el('strong', '', b.name)); name.appendChild(el('div', 'muted small', b.template_key + ' · ' + when(b.created_at))); tr.appendChild(name);
+      var name = el('td'); name.appendChild(el('strong', '', b.name)); var every = { weekly: ' · every week', monthly: ' · every month' }[b.repeat] || '';
+      name.appendChild(el('div', 'muted small', b.template_key + every + ' · ' + when(b.created_at))); tr.appendChild(name);
       tr.appendChild(el('td', 'st-' + b.status, b.status + (b.scheduled_at && b.status === 'scheduled' ? ' · ' + when(b.scheduled_at) : '')));
       tr.appendChild(el('td', '', b.sent + ' of ' + b.total + (b.failed ? ' · ' + b.failed + ' failed' : '')));
       var act = el('td');
       if (b.status === 'draft') {
         var go = el('button', 'primary', 'Start');
         go.addEventListener('click', function () {
-          if (!window.confirm('Send "' + b.name + '" to ' + b.total + ' people on WhatsApp now? Meta charges for each message, and sent messages cannot be taken back.')) return;
+          var whenText = b.scheduled_at ? 'on ' + when(b.scheduled_at) : 'now';
+          var again = { weekly: ' It then goes out again every week, to whoever matches then, until you cancel the next round.', monthly: ' It then goes out again every month, to whoever matches then, until you cancel the next round.' }[b.repeat] || '';
+          if (!window.confirm('Send "' + b.name + '" to ' + b.total + ' people on WhatsApp ' + whenText + '? Meta charges for each message, and sent messages cannot be taken back.' + again)) return;
           api('POST', '/whatsapp/broadcasts/' + b.id + '/start', { confirm: true })
             .then(function () { $('bc-msg').textContent = 'Started. Messages go out over the next few minutes.'; WA.views.broadcasts(); })
             .catch(function (e) { $('bc-msg').textContent = firstError(e); });
@@ -88,9 +93,10 @@
         act.appendChild(go);
       }
       if (b.status === 'draft' || b.status === 'scheduled' || b.status === 'sending') {
-        var stop = el('button', 'secondary', 'Cancel');
+        var series = b.repeat && b.repeat !== 'none';
+        var stop = el('button', 'secondary', series ? 'Cancel and stop repeating' : 'Cancel');
         stop.addEventListener('click', function () {
-          if (!window.confirm('Cancel "' + b.name + '"? Messages already sent stay sent.')) return;
+          if (!window.confirm('Cancel "' + b.name + '"? Messages already sent stay sent.' + (series ? ' No more rounds of this offer will go out.' : ''))) return;
           api('POST', '/whatsapp/broadcasts/' + b.id + '/cancel', {}).then(WA.views.broadcasts).catch(function (e) { $('bc-msg').textContent = e.message; });
         });
         act.appendChild(stop);

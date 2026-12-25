@@ -24,7 +24,10 @@ use Throwable;
  *  - only people who agreed to get offers on WhatsApp and have not sent STOP;
  *  - each person once per broadcast, sent steadily (php artisan
  *    whatsapp:broadcasts runs every minute) rather than all at once;
- *  - a broadcast is a draft until a manager starts it, and can be cancelled.
+ *  - a broadcast is a draft until a manager starts it, and can be cancelled;
+ *  - a regular offer (repeat weekly or monthly) schedules its next round when
+ *    a round has gone out, for whoever matches the filters then. Cancelling
+ *    the scheduled round stops the series.
  */
 class Broadcasts
 {
@@ -88,6 +91,8 @@ class Broadcasts
             $values[$f] = Str::limit(preg_replace('/\s+/u', ' ', strip_tags($v)), 200, '');
         }
         $audience = array_intersect_key((array) ($data['audience'] ?? []), array_flip(self::AUDIENCE_KEYS));
+        $repeat = in_array($data['repeat'] ?? 'none', WhatsAppBroadcast::REPEATS, true) ? ($data['repeat'] ?? 'none') : 'none';
+        $at = isset($data['send_at']) ? \Illuminate\Support\Carbon::parse($data['send_at']) : null;
 
         return WhatsAppBroadcast::query()->create([
             'tenant_id' => $tenantId,
@@ -96,6 +101,8 @@ class Broadcasts
             'template_key' => $key,
             'audience' => $audience,
             'values' => $values,
+            'repeat' => $repeat,
+            'scheduled_at' => $at && $at->isFuture() ? $at : null,
             'status' => WhatsAppBroadcast::STATUS_DRAFT,
             'total' => $this->audienceQuery($tenantId, $audience)->count(),
             'created_by_user_id' => $by->id,
@@ -113,6 +120,8 @@ class Broadcasts
         if (! $approved) {
             throw new RuntimeException("Meta has not approved \"{$name}\" for this number yet. Check the Templates tab.");
         }
+
+        $at ??= $b->scheduled_at;
 
         DB::transaction(function () use ($b, $by, $at) {
             $rows = [];
@@ -220,8 +229,54 @@ class Broadcasts
 
         if (! WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->exists()) {
             $b->forceFill(['status' => WhatsAppBroadcast::STATUS_DONE, 'finished_at' => now()])->save();
+            $this->scheduleNextRound($b);
         }
 
         return $count;
+    }
+
+    /**
+     * A regular offer's next round: a copy with the same message and filters,
+     * started by whoever started this round, at the next week or month. If
+     * Meta has since stopped approving the template, the series ends here.
+     */
+    public function scheduleNextRound(WhatsAppBroadcast $b): ?WhatsAppBroadcast
+    {
+        $at = $b->nextRoundAt();
+        $by = User::query()->find($b->started_by_user_id);
+        if (! $at || ! $by || $by->status !== User::STATUS_ACTIVE) {
+            return null;
+        }
+        $seriesId = $b->repeat_of_id ?? $b->id;
+        if (WhatsAppBroadcast::query()->where('repeat_of_id', $seriesId)->where('id', '>', $b->id)->exists()) {
+            return null; // already scheduled
+        }
+        // A round that ran late (server down) never lets the series pile up rounds in the past.
+        $step = $b->replicate()->forceFill(['scheduled_at' => $at]);
+        while ($at->isPast()) {
+            $at = $step->nextRoundAt();
+            $step->scheduled_at = $at;
+        }
+        $next = WhatsAppBroadcast::query()->create([
+            'tenant_id' => $b->tenant_id,
+            'gateway_config_id' => $b->gateway_config_id,
+            'name' => $b->name,
+            'template_key' => $b->template_key,
+            'audience' => $b->audience,
+            'values' => $b->values,
+            'repeat' => $b->repeat,
+            'repeat_of_id' => $seriesId,
+            'status' => WhatsAppBroadcast::STATUS_DRAFT,
+            'total' => 0,
+            'created_by_user_id' => $b->created_by_user_id,
+        ]);
+        try {
+            return $this->start($next, $by, $at);
+        } catch (Throwable $e) {
+            $next->forceFill(['status' => WhatsAppBroadcast::STATUS_CANCELLED, 'finished_at' => now()])->save();
+            Log::info("WhatsApp regular offer {$seriesId} stopped: ".Str::limit($e->getMessage(), 200));
+
+            return null;
+        }
     }
 }
