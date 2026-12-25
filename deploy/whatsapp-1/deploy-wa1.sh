@@ -2,7 +2,7 @@
 # FyndMyTrip WhatsApp CRM, release 1 (Dec 25 2026): Meta WhatsApp Cloud API,
 # signed webhook, auto-reply menu, booking stage messages, agents' inbox
 # (public/wa, served at wa.fyndmytrip.com once that subdomain points to the
-# API's public folder). On top of security release 5 (branch gyf5ej).
+# API's public folder). On top of security pass 2 (PR 83) and the travel assistant (PR 84).
 # Nothing is sent to customers on WhatsApp until a "Meta WhatsApp Cloud API"
 # number is saved in Notification gateways and Meta has approved the templates.
 #   bash deploy-wa1.sh demo|live check|backup|apply|verify
