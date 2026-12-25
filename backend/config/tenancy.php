@@ -12,4 +12,8 @@ return [
     // Default *.fyndmytrip.com hosting suffix used to resolve a tenant from the
     // request Host header when no custom_domain match is found.
     'default_hosting_suffix' => env('TENANCY_DEFAULT_HOSTING_SUFFIX', '.fyndmytrip.com'),
+
+    // FyndMyTrip's own domains. No partner may claim one of these, or any
+    // address under them, as their custom domain (App\Support\Security\PartnerDomain).
+    'platform_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('TENANCY_PLATFORM_DOMAINS', 'fyndmytrip.com'))))),
 ];

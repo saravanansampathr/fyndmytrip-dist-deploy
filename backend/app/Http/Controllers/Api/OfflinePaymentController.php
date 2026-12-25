@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
 use App\Domains\Approvals\Services\MoneyApprovalService;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\OfflinePaymentAttachment;
@@ -85,7 +87,7 @@ class OfflinePaymentController extends Controller
             'transaction_ref_number' => ['required', 'string', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'attachments' => ['nullable', 'array', 'max:5'],
-            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'], // 5MB each
+            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', UploadGuard::rule(UploadGuard::DOCUMENTS)], // 5MB each
         ]);
 
         $wallet = Wallet::query()->firstOrCreate([

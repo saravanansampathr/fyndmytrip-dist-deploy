@@ -421,7 +421,9 @@ class SecurityHardeningTest extends TestCase
             'api/staff-cards/verify/{token}',
             // Hosted payment pages (PayU, Cashfree, CCAvenue): the start link is signed for one payment;
             // the return only records a reply the gateway's hash, key or API confirms (throttled).
-            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return'];
+            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return',
+            // Browsers' Content-Security-Policy reports (security log only, throttled 60/min).
+            'api/security/csp-report'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

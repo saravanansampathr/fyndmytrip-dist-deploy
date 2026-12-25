@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\PartnerDomain;
+use App\Support\Security\SafeText;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Auth\Models\ApiPartnerCredential;
 use App\Domains\Booking\Models\Booking;
@@ -60,10 +62,10 @@ class PartnerFinanceController extends Controller
 
         $data = $request->validate([
             'type' => ['required', Rule::in([Tenant::TYPE_WHITE_LABEL, Tenant::TYPE_AGENT, Tenant::TYPE_SUB_AGENT, Tenant::TYPE_API_PARTNER])],
-            'name' => ['required', 'string', 'max:191'],
-            'legal_name' => ['nullable', 'string', 'max:255'],
-            'subdomain' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:tenants,subdomain'],
-            'custom_domain' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i', 'unique:tenants,custom_domain'],
+            'name' => ['required', 'string', 'max:191', SafeText::NAME],
+            'legal_name' => ['nullable', 'string', 'max:255', SafeText::NAME],
+            'subdomain' => ['nullable', 'string', 'min:3', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:tenants,subdomain', Rule::notIn(Tenant::RESERVED_SUBDOMAINS)],
+            'custom_domain' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i', PartnerDomain::rule(), 'unique:tenants,custom_domain'],
             'support_email' => ['nullable', 'email', 'max:191'],
             'support_phone' => ['nullable', 'string', 'max:30'],
             'business_address' => ['nullable', 'string', 'max:500'],
@@ -318,14 +320,14 @@ class PartnerFinanceController extends Controller
 
         if (($data['format'] ?? 'json') === 'csv') {
             $out = fopen('php://temp', 'r+');
-            fputcsv($out, ['Account', 'Opening', 'Top-ups', 'Bookings', 'Refunds', 'Commission', 'Other', 'Closing', 'Stored balance', 'Difference']);
+            \App\Support\Security\CsvSafe::put($out, ['Account', 'Opening', 'Top-ups', 'Bookings', 'Refunds', 'Commission', 'Other', 'Closing', 'Stored balance', 'Difference']);
             foreach ($rows as $r) {
-                fputcsv($out, [$r['account'], $r['opening'], $r['top_ups'], $r['bookings'], $r['refunds'], $r['commission'], $r['other'], $r['closing'], $r['stored_balance'], $r['difference']]);
+                \App\Support\Security\CsvSafe::put($out, [$r['account'], $r['opening'], $r['top_ups'], $r['bookings'], $r['refunds'], $r['commission'], $r['other'], $r['closing'], $r['stored_balance'], $r['difference']]);
             }
-            fputcsv($out, []);
-            fputcsv($out, ['Booking', 'Account', 'Problem', 'Amount']);
+            \App\Support\Security\CsvSafe::put($out, []);
+            \App\Support\Security\CsvSafe::put($out, ['Booking', 'Account', 'Problem', 'Amount']);
             foreach ($issues as $i) {
-                fputcsv($out, [$i['booking_code'], $i['account'], $i['problem'], $i['amount']]);
+                \App\Support\Security\CsvSafe::put($out, [$i['booking_code'], $i['account'], $i['problem'], $i['amount']]);
             }
             rewind($out);
 

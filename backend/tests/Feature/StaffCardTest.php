@@ -128,7 +128,7 @@ class StaffCardTest extends TestCase
         $r = $this->post("/api/staff-cards/{$agent->id}/photo", ['photo' => UploadedFile::fake()->image('me.jpg', 300, 400)], ['Accept' => 'application/json'])->assertOk();
         $this->assertStringStartsWith('data:image/', $r->json('data.photo'));
         $this->assertTrue($r->json('data.card.has_photo'));
-        $this->post("/api/staff-cards/{$agent->id}/photo", ['photo' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->post("/api/staff-cards/{$agent->id}/photo", ['photo' => $this->fakePdf('x.pdf')], ['Accept' => 'application/json'])->assertStatus(422);
         $this->deleteJson("/api/staff-cards/{$agent->id}/photo")->assertOk()->assertJsonPath('data.photo', null);
         $this->assertCount(0, Storage::disk('local')->files('staff-cards'));
     }

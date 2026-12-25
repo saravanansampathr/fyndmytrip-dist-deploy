@@ -64,8 +64,17 @@ class SupplierRoutingTest extends TestCase
         Sanctum::actingAs($as ?? $this->customer, ['*']);
         $res = $this->postJson('/api/flights/search', ['origin' => 'DEL', 'destination' => 'BOM', 'departure_date' => now()->addDays($days)->toDateString()]);
         $res->assertOk();
+        $offers = $res->json('data.legs.0.offers');
+        // Travellers see stand-in supplier codes (HideSupplierCodes); read them back as real codes here.
+        if (($as ?? $this->customer)->role === User::ROLE_CUSTOMER) {
+            foreach ($offers as &$o) {
+                $this->assertTrue(\App\Support\Security\SupplierAlias::isAlias($o['supplier_code']));
+                $o['supplier_code'] = \App\Support\Security\SupplierAlias::decode($o['supplier_code']);
+            }
+            unset($o);
+        }
 
-        return $res->json('data.legs.0.offers');
+        return $offers;
     }
 
     protected function offerFor(array $offers, string $flight): ?array
@@ -387,7 +396,7 @@ class SupplierRoutingTest extends TestCase
         $this->assertLessThan(count($a) + count($b), count($offers));
         $merged = array_values(array_filter($offers, fn ($o) => ($o['compared_suppliers'] ?? 1) > 1));
         $this->assertNotEmpty($merged);
-        $this->assertContains('MOCKHOTEL2', array_column($offers, 'supplier_code'));
+        $this->assertContains(\App\Support\Security\SupplierAlias::encode('MOCKHOTEL2'), array_column($offers, 'supplier_code'));
 
         $pick = $merged[0];
         $res = $this->postJson('/api/hotels/bookings', [
@@ -397,7 +406,7 @@ class SupplierRoutingTest extends TestCase
         ]);
         $res->assertCreated();
         $booking = Booking::withoutTenantScope()->find($res->json('data.id'));
-        $this->assertSame($pick['supplier_code'], $booking->supplier_code);
+        $this->assertSame(\App\Support\Security\SupplierAlias::decode($pick['supplier_code']), $booking->supplier_code);
         $this->assertCount(2, $booking->metadata['supplier_routing']['comparison']);
     }
 

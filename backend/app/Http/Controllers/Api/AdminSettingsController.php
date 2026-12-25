@@ -365,9 +365,9 @@ class AdminSettingsController extends Controller
 
         if ($request->query('format') === 'csv') {
             $out = fopen('php://temp', 'r+');
-            fputcsv($out, ['Number', 'Type', 'Date', 'Against invoice', 'Booking', 'Service', 'Buyer GSTIN', 'SAC', 'GST rate %', 'Taxable value', 'GST', 'TCS', 'Total']);
+            \App\Support\Security\CsvSafe::put($out, ['Number', 'Type', 'Date', 'Against invoice', 'Booking', 'Service', 'Buyer GSTIN', 'SAC', 'GST rate %', 'Taxable value', 'GST', 'TCS', 'Total']);
             foreach ($rows as $r) {
-                fputcsv($out, array_values($r));
+                \App\Support\Security\CsvSafe::put($out, array_values($r));
             }
             rewind($out);
 

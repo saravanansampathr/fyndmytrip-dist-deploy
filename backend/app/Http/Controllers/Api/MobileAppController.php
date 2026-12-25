@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
 use App\Domains\Cms\Models\MediaFile;
 use App\Domains\MobileApps\Models\MobileApp;
 use App\Domains\MobileApps\Services\MobileAppService;
@@ -161,10 +163,10 @@ class MobileAppController extends Controller
         $this->authorizeAccess($user, $tenant);
         $data = $request->validate([
             'kind' => ['required', 'in:icon,splash,screenshot'],
-            'file' => ['required', 'file', 'max:8192', 'mimes:png,jpg,jpeg'],
+            'file' => ['required', 'file', 'max:8192', 'mimes:png,jpg,jpeg', UploadGuard::rule(UploadGuard::IMAGES)],
         ]);
         $app = $this->appFor($tenant);
-        $file = $request->file('file');
+        $file = UploadGuard::clean($request->file('file'));
         $info = $this->svc->imageInfo($file->getRealPath());
         if (! $info) {
             abort(422, 'Upload a PNG or JPEG image.');

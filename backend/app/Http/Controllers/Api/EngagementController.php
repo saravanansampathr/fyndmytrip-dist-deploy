@@ -90,7 +90,7 @@ class EngagementController extends Controller
             'steps.*.cooldown' => ['nullable', 'integer', 'min:1', 'max:730'],
             'steps.*.audience' => ['nullable', Rule::in(['all', 'customers', 'agents'])],
             'steps.*.coupon_code' => ['nullable', 'string', 'max:64'],
-            'steps.*.path' => ['nullable', 'string', 'max:300', 'regex:~^(/[^\s]*|https://[^\s]+)?$~'],
+            'steps.*.path' => ['nullable', 'string', 'max:300', 'regex:~^(/(?![/\\\\])[^\s]*|https://[^\s]+)?$~'],
             'settings' => ['nullable', 'array'],
             'settings.enabled' => ['nullable', 'boolean'],
             'settings.send_from_hour' => ['nullable', 'integer', 'min:0', 'max:23'],
@@ -255,7 +255,7 @@ class EngagementController extends Controller
                 'body' => ['required', 'string', 'max:3000'],
                 'coupon_code' => ['nullable', 'string', 'max:64'],
                 'cta_label' => ['nullable', 'string', 'max:28'],
-                'cta_path' => ['nullable', 'string', 'max:300', 'regex:~^(/[^\s]*|https://[^\s]+)$~'],
+                'cta_path' => ['nullable', 'string', 'max:300', 'regex:~^(/(?![/\\\\])[^\s]*|https://[^\s]+)$~'],
             ];
         }
         $d = $request->validate($rules);
