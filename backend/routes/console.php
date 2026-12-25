@@ -54,3 +54,5 @@ Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->
 // Customer journeys: welcome / services / offer / need-help / can-we-help
 // emails, announcements and conversion tracking (Admin → Customer journeys).
 Schedule::command(\App\Console\Commands\RunCustomerJourneys::class)->everyFifteenMinutes()->withoutOverlapping();
+// Travel assistant: delete conversations older than the kept period (default 180 days).
+Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dailyAt('03:30')->withoutOverlapping();
