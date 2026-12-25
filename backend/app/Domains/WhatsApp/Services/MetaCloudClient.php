@@ -246,7 +246,29 @@ class MetaCloudClient
     /** Sends this business account's webhooks (messages, history, echoes) to our app. */
     public function subscribeApp(string $wabaId, string $token): void
     {
-        $this->ok($this->http(['access_token' => $token])->post($this->url(preg_replace('/\D/', '', $wabaId).'/subscribed_apps')));
+        $this->ok($this->http(['access_token' => $token])->post(
+            $this->url(preg_replace('/\D/', '', $wabaId).'/subscribed_apps'),
+            self::webhookOverride(),
+        ));
+    }
+
+    /**
+     * Sends this business account's webhooks to our own endpoint instead of
+     * the Meta app's callback URL, which other products on the same app use.
+     * Meta checks the URL with the verify token before saving it. Returns no
+     * override when either is missing, and then the app's URL is used.
+     *
+     * @return array{override_callback_uri?: string, verify_token?: string}
+     */
+    public static function webhookOverride(): array
+    {
+        $url = (string) config('whatsapp.webhook_url') ?: rtrim((string) config('app.url'), '/').'/api/whatsapp/webhook';
+        $token = (string) config('whatsapp.verify_token');
+        if (! str_starts_with($url, 'https://') || strlen($token) < 16) {
+            return [];
+        }
+
+        return ['override_callback_uri' => $url, 'verify_token' => $token];
     }
 
     /**

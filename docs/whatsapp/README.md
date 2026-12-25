@@ -94,7 +94,14 @@ number from the inbox (Number tab → *Connect WhatsApp*) without copying keys:
 3. The server swaps the code for the business's token (`oauth/access_token`
    with `META_APP_ID` + `WHATSAPP_APP_SECRET`), checks the number is in that
    account, subscribes our app to the account's webhooks, and saves the number
-   as the business's Notification gateway (provider `meta_cloud`).
+   as the business's Notification gateway (provider `meta_cloud`). The
+   subscription sets this account's own webhook address
+   (`override_callback_uri` = `WHATSAPP_WEBHOOK_URL`, or APP_URL +
+   `/api/whatsapp/webhook`, checked by Meta with `WHATSAPP_VERIFY_TOKEN`), so
+   the Meta app's callback URL, which other products on the same app may use,
+   is not changed. The app must be subscribed to the fields `messages`,
+   `history`, `smb_app_state_sync`, `smb_message_echoes` and `account_update`
+   (App dashboard → WhatsApp → Configuration → Webhook fields).
 4. For a number on the WhatsApp Business app it asks Meta once for the app's
    contacts and last 6 months of 1:1 chats (`/smb_app_data`, allowed once,
    within 24 hours). They arrive as `smb_app_state_sync` and `history`

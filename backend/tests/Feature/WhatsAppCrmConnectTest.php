@@ -82,6 +82,7 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
     public function test_a_manager_connects_a_number_that_stays_on_the_business_app_and_history_is_requested(): void
     {
         NotificationGatewayConfig::query()->delete();
+        config(['whatsapp.webhook_url' => 'https://api-demo.example.com/api/whatsapp/webhook', 'whatsapp.verify_token' => self::VERIFY]);
         $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
         Sanctum::actingAs($admin, ['*']);
 
@@ -101,6 +102,10 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
 
         $paths = collect($this->calls)->map(fn ($c) => $c[0].' '.$c[1]);
         $this->assertTrue($paths->contains(fn ($p) => str_ends_with($p, '/2222/subscribed_apps') && str_starts_with($p, 'POST')));
+        // Its webhooks go to our endpoint; the Meta app's own callback URL is left alone.
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/2222/subscribed_apps')
+            && $r['override_callback_uri'] === 'https://api-demo.example.com/api/whatsapp/webhook'
+            && $r['verify_token'] === self::VERIFY);
         $this->assertSame(2, $paths->filter(fn ($p) => str_ends_with($p, '/7777/smb_app_data'))->count());
         // A number on the WhatsApp Business app is already registered: no register call.
         $this->assertFalse($paths->contains(fn ($p) => str_ends_with($p, '/register')));

@@ -16,6 +16,12 @@ return [
     'app_secret' => env('WHATSAPP_APP_SECRET'),
     'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
 
+    // Where Meta sends the webhooks of numbers connected through "Connect
+    // WhatsApp". Set per business account when it is connected, so the Meta
+    // app's own callback URL (used by other products on the same app) stays
+    // as it is. Empty: APP_URL + /api/whatsapp/webhook.
+    'webhook_url' => env('WHATSAPP_WEBHOOK_URL', ''),
+
     // "Connect WhatsApp" in the inbox (Meta Embedded Signup, Tech Provider).
     // app_id: the FyndMyTrip Meta app. config_id: its Facebook Login for
     // Business configuration (WhatsApp Embedded Signup). Both are public ids;
