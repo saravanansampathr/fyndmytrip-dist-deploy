@@ -63,6 +63,7 @@ case "${2:-}" in
     cd "$SITE" && unzip -o -q "$U/$SZ" "assets/*"
     for p in "$SITE/index.html" "$SITE/seo/shell.html"; do
       [ "$OLDJS" = "$NEWJS" ] || sed -i "s#/assets/$OLDJS#/assets/$NEWJS#" "$p"
+      sed -i "s#/assets/fmt-search-forms-[0-9a-f]*\.css#/assets/$CSS#" "$p"   # an earlier copy of this stylesheet
       grep -q "$CSS" "$p" || sed -i "0,/<\/head>/s##    <link rel=\"stylesheet\" href=\"/assets/$CSS\">\n  </head>#" "$p"
       [ "$(grep -c "/assets/$NEWJS" "$p")" = 1 ] && [ "$(grep -c "$CSS" "$p")" = 1 ] || { echo "$p not updated once: restoring"; cp "$B/index.html" "$SITE/index.html"; cp "$B/shell.html" "$SITE/seo/shell.html"; exit 1; }
     done
