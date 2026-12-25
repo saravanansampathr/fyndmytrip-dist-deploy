@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://js.hcaptcha.com https://*.hcaptcha.com; frame-src https://challenges.cloudflare.com https://www.google.com https://www.recaptcha.net https://*.hcaptcha.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.hcaptcha.com; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>WhatsApp inbox</title>
+<link rel="icon" href="/wa/favicon.png">
+<link rel="stylesheet" href="/wa/wa.css?v=1">
+</head>
+<body>
+<div id="app">
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="card" autocomplete="on">
+      <h1>WhatsApp inbox</h1>
+      <p class="muted">Sign in with your back-office login.</p>
+      <label>Email <input name="email" type="email" required autocomplete="username"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <label id="otp-row" hidden>Code from your authenticator app <input name="two_factor_code" inputmode="numeric" autocomplete="one-time-code" maxlength="20"></label>
+      <div id="captcha"></div>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <section id="main" class="main" hidden>
+    <header class="topbar">
+      <strong>WhatsApp inbox</strong>
+      <nav>
+        <button data-view="chats" class="tab active">Chats</button>
+        <button data-view="templates" class="tab">Templates</button>
+      </nav>
+      <span id="me" class="muted"></span>
+      <button id="logout" class="link">Sign out</button>
+    </header>
+
+    <div id="chats" class="chats">
+      <aside class="list-pane">
+        <div class="filters">
+          <select id="filter" aria-label="Show">
+            <option value="waiting_agent">Waiting for an agent</option>
+            <option value="mine">Mine</option>
+            <option value="unread">Unread</option>
+            <option value="all" selected>All chats</option>
+            <option value="closed">Closed</option>
+          </select>
+          <input id="search" type="search" placeholder="Name, number or booking ID" maxlength="60">
+        </div>
+        <p id="counts" class="muted small"></p>
+        <ul id="conversations" class="conversations"></ul>
+      </aside>
+
+      <main class="chat-pane" id="chat-pane">
+        <div id="empty" class="empty muted">Choose a chat on the left.</div>
+        <div id="chat" hidden>
+          <div class="chat-head">
+            <button id="back" class="link only-phone">‹ Chats</button>
+            <div>
+              <div id="chat-name" class="title"></div>
+              <div id="chat-number" class="muted small"></div>
+            </div>
+            <div class="chat-actions">
+              <select id="assign" aria-label="Assigned to"></select>
+              <button id="bot-toggle" class="secondary"></button>
+              <button id="close-toggle" class="secondary"></button>
+            </div>
+          </div>
+          <div class="chat-body">
+            <ol id="messages" class="messages"></ol>
+            <aside class="side">
+              <h3>Bookings with this number</h3>
+              <ul id="bookings" class="bookings"></ul>
+              <form id="stage-form" class="stage" hidden>
+                <h3>Send a booking update</h3>
+                <select name="booking_id" id="stage-booking" required></select>
+                <select name="stage" id="stage-select" required></select>
+                <input name="reason" id="stage-reason" placeholder="Documents needed (passport copy, photo...)" maxlength="300" hidden>
+                <label id="stage-date-row" hidden>Decision expected by <input name="expected_date" type="date"></label>
+                <button type="submit" class="secondary">Send update</button>
+              </form>
+            </aside>
+          </div>
+          <div id="window-note" class="window-note" hidden></div>
+          <form id="composer" class="composer">
+            <textarea id="reply" rows="2" maxlength="4000" placeholder="Type a reply"></textarea>
+            <button type="submit" class="primary">Send</button>
+          </form>
+          <p id="chat-error" class="error" role="alert"></p>
+        </div>
+      </main>
+    </div>
+
+    <div id="templates" class="templates" hidden>
+      <div class="tpl-head">
+        <select id="tpl-number" aria-label="WhatsApp number"></select>
+        <button id="tpl-sync" class="secondary">Check Meta's decisions</button>
+        <button id="tpl-submit" class="primary" hidden>Send for approval</button>
+      </div>
+      <p id="tpl-msg" class="muted"></p>
+      <table class="tpl-table">
+        <thead><tr><th>Stage</th><th>Message</th><th>Type</th><th>Meta</th></tr></thead>
+        <tbody id="tpl-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="/wa/wa.js?v=1"></script>
+</body>
+</html>

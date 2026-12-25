@@ -3,6 +3,8 @@
 namespace App\Domains\Notifications\Services;
 
 use App\Domains\Notifications\Models\NotificationGatewayConfig;
+use App\Domains\WhatsApp\Services\MetaCloudClient;
+use App\Domains\WhatsApp\Services\TemplateCatalogue;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
@@ -26,7 +28,7 @@ class ChannelSender
         return match ($channel) {
             'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand, $vars['__html'] ?? null),
             'sms' => $this->sms($gateway, $creds, $to, $body, $providerTemplateId, $vars),
-            'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params),
+            'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params, $vars),
             default => throw new RuntimeException("Unknown channel {$channel}"),
         };
     }
@@ -142,11 +144,26 @@ class ChannelSender
         }
     }
 
-    protected function whatsapp(NotificationGatewayConfig $gateway, array $c, string $to, string $body, ?string $templateId, array $params): ?string
+    protected function whatsapp(NotificationGatewayConfig $gateway, array $c, string $to, string $body, ?string $templateId, array $params, array $vars = []): ?string
     {
         $phone = $this->phone($to);
 
         switch ($gateway->provider) {
+            case MetaCloudClient::PROVIDER:
+                // Meta WhatsApp Cloud API: the event's approved template
+                // (config/whatsapp_templates.php), or the name typed against
+                // the message in Admin settings → Messages.
+                $catalogue = app(TemplateCatalogue::class);
+                $meta = app(MetaCloudClient::class);
+                if ($parts = $catalogue->sendParts((string) ($vars['__event'] ?? ''), $vars, $templateId)) {
+                    return $meta->sendTemplate($gateway, $phone, $parts['name'], $parts['language'], $parts['body'], $parts['buttons'], $parts['category'] === 'AUTHENTICATION');
+                }
+                if ($named = $catalogue->splitOverride($templateId)) {
+                    return $meta->sendTemplate($gateway, $phone, $named[0], $named[1], $params);
+                }
+                // Test message: the sample template every new Meta account has.
+                return $meta->sendTemplate($gateway, $phone, 'hello_world', 'en_US', []);
+
             case 'gupshup':
                 $source = preg_replace('/\D/', '', $c['source_number'] ?? $gateway->sender_id ?? '');
                 if ($templateId) {

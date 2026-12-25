@@ -47,6 +47,7 @@ class GatewayTester
             'ses' => $this->ses($c),
             'smtp' => $this->smtp($c),
             // Interakt has no read-only check: a test message proves the key.
+            'meta_cloud' => $this->metaCloud($config),
             'interakt' => $testTo ? ['ok' => true, 'message' => 'Key accepted.', 'live' => true] : ['ok' => false, 'message' => 'Interakt keys can only be checked by sending a test message: enter a phone number to send it to.', 'live' => null],
             default => ['ok' => false, 'message' => 'Unknown provider.', 'live' => null],
         };
@@ -140,6 +141,27 @@ class GatewayTester
         }
 
         return $this->call(fn () => Http::timeout(15)->withHeaders(['apikey' => $c['api_key']])->acceptJson()->get('https://api.gupshup.io/sm/api/v2/wallet/balance'), 'Gupshup', true);
+    }
+
+    /** Meta WhatsApp Cloud API: reads the business number's name, which needs a working token. */
+    protected function metaCloud(\App\Domains\Notifications\Models\NotificationGatewayConfig $config): array
+    {
+        $c = $config->credentials_encrypted ?? [];
+        foreach (['phone_number_id' => 'phone number ID', 'waba_id' => 'WhatsApp Business Account ID', 'access_token' => 'access token', 'app_secret' => 'app secret', 'verify_token' => 'webhook verify token'] as $key => $label) {
+            if (empty($c[$key])) {
+                return ['ok' => false, 'message' => "Enter the {$label}.", 'live' => null];
+            }
+        }
+        if (strlen((string) $c['verify_token']) < 16) {
+            return ['ok' => false, 'message' => 'Make the webhook verify token at least 16 characters long.', 'live' => null];
+        }
+        try {
+            $info = app(\App\Domains\WhatsApp\Services\MetaCloudClient::class)->phoneInfo($config);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => $this->clean($e->getMessage(), $c), 'live' => null];
+        }
+
+        return ['ok' => true, 'message' => 'Connected to WhatsApp number '.($info['display_phone_number'] ?? '?').' ('.($info['verified_name'] ?? 'name not approved yet').', quality '.($info['quality_rating'] ?? 'unknown').').', 'live' => true];
     }
 
     protected function sendgrid(array $c): array

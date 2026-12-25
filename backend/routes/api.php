@@ -91,6 +91,9 @@ Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sit
 
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
+// WhatsApp (Meta Cloud API) webhook: Meta's verify check and signed customer messages / delivery ticks.
+Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1,get-whatsapp-webhook');
+Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:1200,1,post-whatsapp-webhook');
 
 Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');
@@ -495,6 +498,20 @@ Route::middleware('tenant')->group(function () {
 
         // Two-step money approval: staff ask, a money.check login checks, a
         // super admin approves. See MoneyApprovalService.
+        // WhatsApp inbox (wa.fyndmytrip.com) and templates.
+        Route::get('/whatsapp/conversations', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'index']);
+        Route::get('/whatsapp/conversations/{conversation}', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'show'])->whereNumber('conversation');
+        Route::patch('/whatsapp/conversations/{conversation}', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'update'])->whereNumber('conversation');
+        Route::post('/whatsapp/conversations/{conversation}/messages', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:60,1,post-whatsapp-reply');
+        Route::post('/whatsapp/conversations/{conversation}/follow-up', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'followUp'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-follow-up');
+        Route::post('/whatsapp/conversations/{conversation}/stage', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'stage'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-stage');
+        Route::post('/whatsapp/conversations/{conversation}/read', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'read'])->whereNumber('conversation');
+        Route::get('/whatsapp/conversations/{conversation}/messages/{message}/media', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'media'])->whereNumber('conversation')->whereNumber('message')->middleware('throttle:30,1,get-whatsapp-media');
+        Route::get('/whatsapp/agents', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'agents']);
+        Route::get('/whatsapp/templates', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'index']);
+        Route::post('/whatsapp/templates/submit', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'submit'])->middleware('throttle:5,1,post-whatsapp-templates-submit');
+        Route::post('/whatsapp/templates/sync', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'sync'])->middleware('throttle:10,1,post-whatsapp-templates-sync');
+
         Route::get('/money-approvals', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'index']);
         Route::get('/money-approvals/checkers', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'checkers']);
         Route::put('/money-approvals/checkers/{user}', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'setChecker']);

@@ -54,3 +54,6 @@ Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->
 // Customer journeys: welcome / services / offer / need-help / can-we-help
 // emails, announcements and conversion tracking (Admin → Customer journeys).
 Schedule::command(\App\Console\Commands\RunCustomerJourneys::class)->everyFifteenMinutes()->withoutOverlapping();
+
+// WhatsApp: read Meta's approval decisions for the message templates.
+Schedule::command(\App\Console\Commands\WhatsAppTemplates::class, ['sync'])->dailyAt('06:20')->withoutOverlapping();

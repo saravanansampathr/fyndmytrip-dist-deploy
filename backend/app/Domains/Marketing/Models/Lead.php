@@ -13,7 +13,9 @@ class Lead extends Model
 
     public const SOURCE_VISA_APPLY = 'visa_apply';
 
-    public const SOURCES = [self::SOURCE_HOLIDAY_ITINERARY, self::SOURCE_VISA_CHECKLIST, self::SOURCE_VISA_APPLY];
+    public const SOURCE_WHATSAPP = 'whatsapp';
+
+    public const SOURCES = [self::SOURCE_HOLIDAY_ITINERARY, self::SOURCE_VISA_CHECKLIST, self::SOURCE_VISA_APPLY, self::SOURCE_WHATSAPP];
 
     protected $table = 'marketing_leads';
 
