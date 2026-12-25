@@ -64,6 +64,37 @@ class WhatsAppConnectController extends Controller
         ], 201);
     }
 
+    /**
+     * Link a number added in WhatsApp Manager with a permanent key (system user
+     * token) and, optionally, its 6-digit PIN. Neither is logged or sent back.
+     */
+    public function storeKey(Request $request, NumberConnector $connector)
+    {
+        $user = $this->waManager($request);
+        $data = $request->validate([
+            'access_token' => ['required', 'string', 'min:20', 'max:1024', 'regex:/^[A-Za-z0-9_\-|.]+$/'],
+            'waba_id' => ['required', 'string', 'regex:/^\d{3,32}$/'],
+            'phone_number_id' => ['nullable', 'string', 'regex:/^\d{3,32}$/'],
+            'pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
+        ]);
+
+        try {
+            $out = $connector->linkWithKey($user, $this->waTenantId($user), $data['access_token'], $data['waba_id'], $data['phone_number_id'] ?? null, $data['pin'] ?? null);
+        } catch (Throwable $e) {
+            SecurityEvents::record('whatsapp_connect_failed', ['user' => $user->id, 'via' => 'key']);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => empty($data['pin'])
+                ? 'Linked. Add the PIN and link again if Meta still shows the number as pending.'
+                : 'Linked and registered. New messages to this number now come to the inbox.',
+            'warnings' => $out['warnings'],
+            'connection' => $this->row($out['connection']),
+        ], 201);
+    }
+
     /** Ask Meta again for the app's contacts or history if the first request failed (allowed within 24 hours). */
     public function sync(Request $request, int $connection, NumberConnector $connector)
     {

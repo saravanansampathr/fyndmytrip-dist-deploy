@@ -52,6 +52,7 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
                 str_contains($path, '/oauth/access_token') => Http::response(['access_token' => 'EAAB-business-token', 'token_type' => 'bearer']),
                 str_ends_with($path, '/phone_numbers') => Http::response(['data' => [['id' => '7777', 'display_phone_number' => '+91 90000 00000', 'verified_name' => 'FyndMyTrip']]]),
                 str_ends_with($path, '/subscribed_apps') => Http::response(['success' => true]),
+                str_ends_with($path, '/register') => Http::response(['success' => true]),
                 str_ends_with($path, '/smb_app_data') => Http::response(['messaging_product' => 'whatsapp', 'request_id' => 'req-'.count($this->calls)]),
                 str_ends_with($path, '/media') => Http::response(['id' => 'media-1']),
                 default => Http::response(['messages' => [['id' => 'wamid.OUT'.(++$this->sent)]]]),
@@ -129,6 +130,33 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         Sanctum::actingAs($partnerAdmin->fresh(), ['*']);
         $this->postJson('/api/whatsapp/connect', ['code' => 'y', 'waba_id' => '2222', 'coexistence' => false])
             ->assertStatus(422)->assertJsonPath('message', 'This number is already connected to another business on this platform.');
+    }
+
+    public function test_a_number_added_in_whatsapp_manager_is_linked_with_a_permanent_key_and_registered_with_its_pin(): void
+    {
+        NotificationGatewayConfig::query()->delete();
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+
+        $this->postJson('/api/whatsapp/connect/key', ['access_token' => 'EAAG-system-user-key-0123456789', 'waba_id' => '2222', 'phone_number_id' => '7777', 'pin' => '12345'])
+            ->assertStatus(422)->assertJsonValidationErrors('pin');
+        $res = $this->postJson('/api/whatsapp/connect/key', ['access_token' => 'EAAG-system-user-key-0123456789', 'waba_id' => '2222', 'phone_number_id' => '7777', 'pin' => '246810'])
+            ->assertCreated()->assertJsonPath('connection.display_phone_number', '+91 90000 00000');
+
+        $gateway = NotificationGatewayConfig::query()->sole();
+        $this->assertSame('EAAG-system-user-key-0123456789', $gateway->credentials_encrypted['access_token']);
+        $this->assertFalse(WhatsAppConnection::query()->sole()->coexistence);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/7777/register') && $r['pin'] === '246810');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/2222/subscribed_apps'));
+        // No app history to copy for a number that is only on the Cloud API.
+        $this->assertFalse(collect($this->calls)->contains(fn ($c) => str_ends_with($c[1], '/smb_app_data')));
+        // The key and PIN never come back to the page.
+        $this->assertStringNotContainsString('EAAG', $res->getContent());
+        $this->assertStringNotContainsString('246810', $res->getContent());
+
+        $agentUser = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($agentUser, ['*']);
+        $this->postJson('/api/whatsapp/connect/key', ['access_token' => 'EAAG-system-user-key-0123456789', 'waba_id' => '2222'])->assertForbidden();
     }
 
     /* ---------- WhatsApp Business app: history, contacts, phone replies ---------- */
@@ -375,6 +403,24 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
         $this->assertCount($before, $this->sentMessages());
         $this->assertSame(1, WhatsAppBroadcast::query()->where('repeat_of_id', $id)->count());
+    }
+
+    public function test_the_inbox_can_be_shown_inside_the_crm_sites_only(): void
+    {
+        config(['app.frontend_url' => 'https://demo.example.com', 'whatsapp.embed_parents' => 'crm.example.org, not a host']);
+        $this->master->forceFill(['custom_domain' => 'partner.example.net', 'status' => 'active'])->save();
+
+        $res = $this->get('/api/whatsapp/embed')->assertOk();
+        $csp = (string) $res->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString('frame-ancestors https://demo.example.com https://crm.example.org', $csp);
+        $this->assertStringContainsString('https://partner.example.net', $csp);
+        $this->assertStringNotContainsString('not', $csp);
+        $this->assertNull($res->headers->get('X-Frame-Options'));
+        $this->assertStringContainsString('data-embed="1"', $res->getContent());
+        $this->assertStringContainsString('data-parents="https://demo.example.com https://crm.example.org', $res->getContent());
+
+        // Everything else in the API still refuses to be framed.
+        $this->assertSame('DENY', $this->getJson('/api/whatsapp/connect')->headers->get('X-Frame-Options'));
     }
 
     /* ---------- helpers ---------- */

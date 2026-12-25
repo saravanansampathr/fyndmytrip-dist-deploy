@@ -423,7 +423,10 @@ class SecurityHardeningTest extends TestCase
             // the return only records a reply the gateway's hash, key or API confirms (throttled).
             'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return',
             // Browsers' Content-Security-Policy reports (security log only, throttled 60/min).
-            'api/security/csp-report'];
+            'api/security/csp-report',
+            // The WhatsApp inbox page for the CRM's own frame: the same static page as /wa/,
+            // holding no data; it signs in with the CRM's token (throttled, framable by CRM sites only).
+            'api/whatsapp/embed'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

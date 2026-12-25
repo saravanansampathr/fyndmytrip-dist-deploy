@@ -180,6 +180,16 @@
     }).catch(function (e) { $('connect-msg').textContent = e.message; });
   };
 
+  $('key-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    var body = { waba_id: f.waba_id.value.trim(), phone_number_id: f.phone_number_id.value.trim() || null, access_token: f.access_token.value.trim(), pin: f.pin.value.trim() || null };
+    $('connect-msg').textContent = 'Linking…';
+    api('POST', '/whatsapp/connect/key', body)
+      .then(function (r) { f.access_token.value = ''; f.pin.value = ''; $('connect-msg').textContent = r.message + ((r.warnings || []).length ? ' ' + r.warnings.join(' ') : ''); WA.views.connect(); })
+      .catch(function (e) { f.pin.value = ''; $('connect-msg').textContent = firstError(e); });
+  });
+
   function loadSdk(cb) {
     if (signup.sdk && window.FB) return cb();
     window.fbAsyncInit = function () {

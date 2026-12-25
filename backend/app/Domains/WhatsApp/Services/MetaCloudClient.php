@@ -243,6 +243,21 @@ class MetaCloudClient
         return (array) $res->json('data', []);
     }
 
+    /**
+     * Registers a number for the Cloud API with its 6-digit two-step PIN, so it
+     * can send messages. The PIN is passed straight to Meta and never stored.
+     */
+    public function registerNumber(string $phoneNumberId, string $token, string $pin): void
+    {
+        if (! preg_match('/^\d{6}$/', $pin)) {
+            throw new RuntimeException('The PIN must be 6 digits.');
+        }
+        $this->ok($this->http(['access_token' => $token])->post(
+            $this->url(preg_replace('/\D/', '', $phoneNumberId).'/register'),
+            ['messaging_product' => 'whatsapp', 'pin' => $pin],
+        ));
+    }
+
     /** Sends this business account's webhooks (messages, history, echoes) to our app. */
     public function subscribeApp(string $wabaId, string $token): void
     {

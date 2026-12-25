@@ -103,3 +103,7 @@ input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid va
 .composer #suggest { white-space: nowrap; }
 .st-draft { color: #475569; } .st-sending, .st-scheduled { color: #b45309; } .st-done { color: #15803d; } .st-cancelled { color: #b91c1c; }
 @media (max-width: 760px) { .composer { flex-wrap: wrap; } .chat-actions { flex-wrap: wrap; } }
+
+/* Inside the CRM's WhatsApp menu (/api/whatsapp/embed): the CRM has its own sign-out. */
+.embed-wait { padding: 2rem; text-align: center; }
+html.embedded #logout { display: none; }

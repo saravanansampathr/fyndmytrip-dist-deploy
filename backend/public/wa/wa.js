@@ -85,8 +85,38 @@
   });
 
   function signedOut() {
+    if (EMBED && state.token) rejectedToken = state.token; // the CRM's login has ended: don't take it again
     state.token = null; sessionStorage.removeItem(TOKEN_KEY);
-    clearInterval(state.pollTimer); showLogin();
+    clearInterval(state.pollTimer);
+    if (EMBED) { askParentForLogin(); return; }
+    showLogin();
+  }
+
+  // ---------- inside the CRM (one login) ----------
+  // /api/whatsapp/embed serves this page for the CRM's WhatsApp menu, with
+  // data-embed and the CRM sites allowed to show it (data-parents). The CRM
+  // page sends its own sign-in token by postMessage, so there is no second
+  // login. Messages from any other site are ignored.
+  var EMBED = document.documentElement.getAttribute('data-embed') === '1';
+  var PARENTS = (document.documentElement.getAttribute('data-parents') || '').split(' ').filter(Boolean);
+  var rejectedToken = null;
+  function askParentForLogin() {
+    $('login').hidden = true; $('main').hidden = true;
+    $('embed-wait').hidden = false;
+    $('embed-wait').textContent = rejectedToken ? 'Your CRM sign-in has ended. Sign in to the CRM again to see WhatsApp.' : 'Opening WhatsApp…';
+    if (window.parent !== window) window.parent.postMessage({ type: 'fmt-wa-ready' }, '*'); // carries nothing; the answer is checked below
+  }
+  if (EMBED) {
+    document.documentElement.classList.add('embedded');
+    window.addEventListener('message', function (ev) {
+      if (ev.source !== window.parent || PARENTS.indexOf(ev.origin) === -1) return;
+      var d = ev.data || {};
+      if (d.type !== 'fmt-wa-token' || typeof d.token !== 'string' || d.token.length < 20 || d.token.length > 400) return;
+      if (state.token === d.token || rejectedToken === d.token) return;
+      state.token = d.token; sessionStorage.setItem(TOKEN_KEY, d.token);
+      $('embed-wait').hidden = true;
+      start();
+    });
   }
 
   function start() {
@@ -416,5 +446,6 @@
   });
 
   // ---------- go ----------
-  if (state.token) start(); else showLogin();
+  if (EMBED) askParentForLogin();
+  else if (state.token) start(); else showLogin();
 })();

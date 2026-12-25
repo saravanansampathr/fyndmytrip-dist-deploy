@@ -21,8 +21,9 @@ use Throwable;
  *  4. for a number that stays on the WhatsApp Business app, ask Meta for the
  *     app's contacts and last 6 months of chats (allowed once, within 24 hours).
  *
- * No number registration call: a number on the WhatsApp Business app is already
- * registered, and a new number finishes registration inside Meta's window.
+ * Embedded Signup needs no registration call: a number on the WhatsApp Business
+ * app is already registered, and a new number finishes registration inside
+ * Meta's window. A number linked with a permanent key is registered with its PIN.
  */
 class NumberConnector
 {
@@ -33,17 +34,44 @@ class NumberConnector
     /** @return array{connection: WhatsAppConnection, gateway: NotificationGatewayConfig, warnings: array<int, string>} */
     public function connect(User $by, ?int $tenantId, string $code, string $wabaId, ?string $phoneNumberId, bool $coexistence): array
     {
-        $wabaId = preg_replace('/\D/', '', $wabaId);
-        $phoneNumberId = $phoneNumberId !== null ? preg_replace('/\D/', '', $phoneNumberId) : null;
-        if ($wabaId === '') {
+        if (preg_replace('/\D/', '', $wabaId) === '') {
             throw new RuntimeException('Meta did not send the WhatsApp Business Account. Please try Connect again.');
         }
 
-        $token = $this->meta->exchangeCode($code);
+        return $this->link($by, $tenantId, $this->meta->exchangeCode($code), $wabaId, $phoneNumberId, $coexistence);
+    }
+
+    /**
+     * Links a number with a permanent key (a Meta system user's token) that the
+     * business made for its own WhatsApp account, for numbers added in
+     * WhatsApp Manager instead of through Embedded Signup. With the number's
+     * 6-digit PIN it also finishes registration, so the number can send.
+     *
+     * @return array{connection: WhatsAppConnection, gateway: NotificationGatewayConfig, warnings: array<int, string>}
+     */
+    public function linkWithKey(User $by, ?int $tenantId, string $token, string $wabaId, ?string $phoneNumberId, ?string $pin): array
+    {
+        if (preg_replace('/\D/', '', $wabaId) === '') {
+            throw new RuntimeException('Enter the WhatsApp account id from WhatsApp Manager.');
+        }
+        $out = $this->link($by, $tenantId, $token, $wabaId, $phoneNumberId, false);
+        if ($pin !== null && $pin !== '') {
+            $this->meta->registerNumber($out['connection']->phone_number_id, $token, $pin);
+        }
+
+        return $out;
+    }
+
+    /** @return array{connection: WhatsAppConnection, gateway: NotificationGatewayConfig, warnings: array<int, string>} */
+    protected function link(User $by, ?int $tenantId, string $token, string $wabaId, ?string $phoneNumberId, bool $coexistence): array
+    {
+        $wabaId = preg_replace('/\D/', '', $wabaId);
+        $phoneNumberId = $phoneNumberId !== null && $phoneNumberId !== '' ? preg_replace('/\D/', '', $phoneNumberId) : null;
+
         $numbers = $this->meta->phoneNumbers($wabaId, $token);
         $number = collect($numbers)->first(fn ($n) => $phoneNumberId ? (string) ($n['id'] ?? '') === $phoneNumberId : true);
         if (! $number || empty($number['id'])) {
-            throw new RuntimeException('That WhatsApp number is not in the business account you shared with us. Please try Connect again and pick the number.');
+            throw new RuntimeException('That WhatsApp number is not in the business account you shared with us. Please check the ids and try again.');
         }
         $phoneNumberId = (string) $number['id'];
 

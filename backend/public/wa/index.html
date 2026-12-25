@@ -8,10 +8,11 @@
 <meta name="referrer" content="no-referrer">
 <title>WhatsApp inbox</title>
 <link rel="icon" href="/wa/favicon.png">
-<link rel="stylesheet" href="/wa/wa.css?v=2">
+<link rel="stylesheet" href="/wa/wa.css?v=3">
 </head>
 <body>
 <div id="app">
+  <p id="embed-wait" class="embed-wait muted" role="status" hidden>Opening WhatsApp…</p>
   <section id="login" class="login" hidden>
     <form id="login-form" class="card" autocomplete="on">
       <h1>WhatsApp inbox</h1>
@@ -155,6 +156,17 @@
         <button id="connect-btn" class="primary">Connect WhatsApp</button>
         <p id="connect-msg" class="muted" role="status"></p>
       </div>
+      <details class="card wide">
+        <summary>Link a number added in WhatsApp Manager</summary>
+        <form id="key-form" autocomplete="off">
+          <p class="muted small">Make a permanent key for a system user in Meta's Business settings, with the whatsapp_business_management and whatsapp_business_messaging permissions on this WhatsApp account. The key and PIN go straight to Meta and are kept encrypted; nobody can read them back here.</p>
+          <label>WhatsApp account id <input name="waba_id" inputmode="numeric" required pattern="\d{3,32}"></label>
+          <label>Phone number id <input name="phone_number_id" inputmode="numeric" pattern="\d{3,32}"></label>
+          <label>Permanent key <input name="access_token" type="password" required minlength="20" autocomplete="off" spellcheck="false"></label>
+          <label>6-digit PIN for the number <input name="pin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off"></label>
+          <button type="submit" class="secondary">Link number</button>
+        </form>
+      </details>
       <ul id="connections" class="team-list"></ul>
     </div>
 
@@ -172,7 +184,7 @@
     </div>
   </section>
 </div>
-<script src="/wa/wa.js?v=2"></script>
-<script src="/wa/wa-crm.js?v=4"></script>
+<script src="/wa/wa.js?v=3"></script>
+<script src="/wa/wa-crm.js?v=5"></script>
 </body>
 </html>

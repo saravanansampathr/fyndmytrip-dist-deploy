@@ -41,6 +41,10 @@ return [
     // the inbox page from public/wa/.
     'inbox_host' => env('WHATSAPP_INBOX_HOST', 'wa.fyndmytrip.com'),
 
+    // The inbox inside the CRM: besides FRONTEND_URL and the companies' own
+    // domains, other CRM sites allowed to show it (comma list, e.g. the demo site).
+    'embed_parents' => env('WHATSAPP_EMBED_PARENTS', ''),
+
     // Website used in template buttons when submitting to Meta (approved
     // templates keep it). Set to the live site on demo. Empty: FRONTEND_URL.
     'template_site' => env('WHATSAPP_TEMPLATE_SITE', ''),
