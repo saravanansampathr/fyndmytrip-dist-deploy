@@ -98,8 +98,8 @@ export function PaxSheet({ open, svcKey, q, onClose, onDone, fields }: {
   );
 }
 
-export function PlaceSheet({ open, title, value, popular, onClose, onPick, testID, placeholder }: {
-  open: boolean; title: string; value: string; popular: string[]; onClose: () => void; onPick: (v: string) => void; testID?: string; placeholder?: string;
+export function PlaceSheet({ open, title, value, popular, onClose, onPick, testID, placeholder, listTitle }: {
+  open: boolean; title: string; value: string; popular: string[]; onClose: () => void; onPick: (v: string) => void; testID?: string; placeholder?: string; listTitle?: string;
 }) {
   const [q, setQ] = useState(value);
   useEffect(() => { if (open) setQ(''); }, [open]);
@@ -118,7 +118,7 @@ export function PlaceSheet({ open, title, value, popular, onClose, onPick, testI
             <Text style={{ flex: 1, fontSize: 15, color: C.ink }}>Use “<Text style={{ fontWeight: '700' }}>{q.trim()}</Text>”</Text>
           </Pressable>
         ) : null}
-        <Text style={[T.tiny, { marginHorizontal: 16, marginTop: 8, marginBottom: 4 }]}>Popular</Text>
+        <Text style={[T.tiny, { marginHorizontal: 16, marginTop: 8, marginBottom: 4 }]}>{listTitle || 'Popular'}</Text>
         {list.map((p) => (
           <Pressable key={p} testID={testID ? `${testID}-opt-${p}` : undefined} onPress={() => onPick(p)} style={({ pressed }) => [ui.apRow, pressed && { backgroundColor: C.hair }]}>
             <View style={ui.apIcon}><Ionicons name="location-outline" size={16} color={C.muted} /></View>

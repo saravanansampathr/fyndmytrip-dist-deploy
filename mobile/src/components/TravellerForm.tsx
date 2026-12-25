@@ -50,6 +50,8 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
     const p: Record<string, string> = {};
     for (const [name, , type, opts] of fieldsFor(i)) p[name] = type === 'select' && opts ? opts[0] : '';
     for (const name of pp?.hidden || []) if (!(name in p)) p[name] = '';
+    // What the search card already knows (a child's age, a date of birth, room sharing).
+    Object.assign(p, (pick && svc.prefill ? svc.prefill(q, i) : null) || {});
     if (i === 0 && user && !partner) { p.name = user.name; p.first_name = user.name.split(' ')[0]; p.last_name = user.name.split(' ').slice(1).join(' '); }
     return p;
   }));
