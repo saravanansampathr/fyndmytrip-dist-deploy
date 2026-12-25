@@ -164,7 +164,7 @@ $map = [];
 foreach (array_keys($rename) as $f) {
     $map[$f] = $f === $main
         ? 'index-'.$tag.'.js'
-        : preg_replace('/\.js$/', '', $f).'-lg'.substr(hash('sha256', $f.$tag), 0, 6).'.js';
+        : preg_replace('/(-lg[0-9a-f]{6})*\.js$/', '', $f).'-lg'.substr(hash('sha256', $f.$tag), 0, 6).'.js';
 }
 foreach ($map as $old => $to) {
     if (file_exists("$site/assets/$to")) {

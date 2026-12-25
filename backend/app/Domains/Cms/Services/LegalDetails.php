@@ -101,7 +101,7 @@ class LegalDetails
             'gstin' => strtoupper(preg_replace('/\s+/', '', $e['business_registration_no'])),
             'support_email' => trim($e['support_email']),
             'support_phone' => trim($e['support_phone']),
-            'whatsapp' => trim((string) ($t?->config['social_links']['whatsapp_number'] ?? '')),
+            'whatsapp' => self::phoneForDisplay((string) ($t?->config['social_links']['whatsapp_number'] ?? '')),
             'privacy_email' => trim($e['privacy_email']) ?: trim($e['support_email']),
             'grievance_name' => trim($e['grievance_name']),
             'grievance_designation' => trim($e['grievance_designation']),
@@ -132,5 +132,22 @@ class LegalDetails
     public static function missing(?Tenant $t): array
     {
         return collect(self::values($t))->filter(fn ($v) => $v === '')->keys()->values()->all();
+    }
+
+    /**
+     * The WhatsApp setting is stored as digits only (919840594820) for the chat link.
+     * On a page it reads better as +91 98405 94820.
+     */
+    public static function phoneForDisplay(string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', $raw);
+        if ($digits === '') {
+            return '';
+        }
+        if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
+            return '+91 '.substr($digits, 2, 5).' '.substr($digits, 7);
+        }
+
+        return '+'.$digits;
     }
 }

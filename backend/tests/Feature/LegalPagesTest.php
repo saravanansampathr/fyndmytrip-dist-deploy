@@ -113,4 +113,11 @@ class LegalPagesTest extends TestCase
         $this->artisan('cms:publish-legal', ['--apply' => true, '--only' => 'cookie-policy'])->assertSuccessful();
         $this->assertContains('/cookie-policy', $paths());
     }
+
+    public function test_whatsapp_number_reads_as_a_phone_number_on_the_pages(): void
+    {
+        $this->assertSame('+91 98405 94820', \App\Domains\Cms\Services\LegalDetails::phoneForDisplay('919840594820'));
+        $this->assertSame('+971501234567', \App\Domains\Cms\Services\LegalDetails::phoneForDisplay('+971 50 123 4567'));
+        $this->assertSame('', \App\Domains\Cms\Services\LegalDetails::phoneForDisplay(''));
+    }
 }
