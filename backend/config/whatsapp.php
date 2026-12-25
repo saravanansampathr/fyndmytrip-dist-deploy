@@ -20,6 +20,10 @@ return [
     // the inbox page from public/wa/.
     'inbox_host' => env('WHATSAPP_INBOX_HOST', 'wa.fyndmytrip.com'),
 
+    // Website used in template buttons when submitting to Meta (approved
+    // templates keep it). Set to the live site on demo. Empty: FRONTEND_URL.
+    'template_site' => env('WHATSAPP_TEMPLATE_SITE', ''),
+
     'bot' => [
         'enabled' => env('WHATSAPP_BOT_ENABLED', true),
         // Most bot replies one conversation gets in a minute (stops loops

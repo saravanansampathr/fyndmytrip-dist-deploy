@@ -284,6 +284,19 @@ class WhatsAppCrmTest extends TestCase
         $this->assertSame('https://fyndmytrip.com/{{1}}', $p['components'][2]['buttons'][0]['url']);
     }
 
+    public function test_templates_submitted_from_demo_carry_the_live_site_in_their_buttons(): void
+    {
+        config(['app.frontend_url' => 'https://demo.fyndmytrip.com']);
+        $this->artisan('whatsapp:templates', ['action' => 'submit', '--gateway' => $this->gateway->id, '--only' => 'payment_pending', '--site' => 'https://fyndmytrip.com', '--yes' => true])->assertExitCode(0);
+        $this->artisan('whatsapp:templates', ['action' => 'submit', '--gateway' => $this->gateway->id, '--site' => 'http://evil.example/x', '--yes' => true])->assertExitCode(1);
+
+        $posted = collect(Http::recorded())->map(fn ($pair) => $pair[0])
+            ->filter(fn (HttpRequest $r) => str_ends_with($r->url(), '/2222/message_templates') && $r->method() === 'POST')
+            ->map(fn (HttpRequest $r) => $r->data())->values();
+        $this->assertCount(1, $posted);
+        $this->assertSame('https://fyndmytrip.com/{{1}}', $posted[0]['components'][2]['buttons'][0]['url']);
+    }
+
     /* ---------- inbox ---------- */
 
     public function test_inbox_shows_partners_only_their_own_chats_and_customers_nothing(): void

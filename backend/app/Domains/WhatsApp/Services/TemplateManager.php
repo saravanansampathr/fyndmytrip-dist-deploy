@@ -22,10 +22,12 @@ class TemplateManager
     }
 
     /** Site address and brand name the templates are made for. */
-    public function siteAndBrand(NotificationGatewayConfig $gateway): array
+    public function siteAndBrand(NotificationGatewayConfig $gateway, ?string $site = null): array
     {
         $tenant = $gateway->tenant_id ? Tenant::query()->find($gateway->tenant_id) : null;
-        $site = rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/');
+        // Approved templates keep their button address, so a demo server can
+        // submit them with the live website (WHATSAPP_TEMPLATE_SITE or --site).
+        $site = rtrim((string) ($site ?: ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : (config('whatsapp.template_site') ?: config('app.frontend_url')))), '/');
         if (! str_starts_with($site, 'https://')) {
             throw new RuntimeException('The website address must start with https:// (APP_FRONTEND_URL or the partner\'s domain).');
         }
@@ -34,9 +36,9 @@ class TemplateManager
     }
 
     /** @return array<int, array{key: string, name: string, ok: bool, message: string}> */
-    public function submit(NotificationGatewayConfig $gateway, ?array $keys = null, ?int $userId = null): array
+    public function submit(NotificationGatewayConfig $gateway, ?array $keys = null, ?int $userId = null, ?string $site = null): array
     {
-        [$site, $brand] = $this->siteAndBrand($gateway);
+        [$site, $brand] = $this->siteAndBrand($gateway, $site);
         $out = [];
         foreach ($this->catalogue->all() as $key => $def) {
             if ($keys !== null && ! in_array($key, $keys, true)) {
