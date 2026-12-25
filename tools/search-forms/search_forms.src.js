@@ -67,6 +67,8 @@ var FMT_HOL_STARS=[[``,`Any hotel`],[`3`,`3 star`],[`4`,`4 star`],[`5`,`5 star`]
 // The travellers picked on the list go with the package page (sessionStorage, this tab only).
 function fmtHolPaxLoad(){try{let v=JSON.parse(sessionStorage.getItem(`fmt.holiday.pax`)||`null`);if(v&&v.adults)return v}catch{}return{adults:2,children:0,infants:0}}
 function fmtHolPaxSave(v){try{sessionStorage.setItem(`fmt.holiday.pax`,JSON.stringify(v))}catch{}}
+// The package page starts with one traveller row per adult, child and infant picked on the list.
+function fmtHolFromPax(){let v=null;try{v=JSON.parse(sessionStorage.getItem(`fmt.holiday.pax`)||`null`)}catch{}if(!v||!v.adults)return[fmtHolNew()];let out=[];for(let i=0;i<(+v.adults||1);i++)out.push(fmtHolNew(`adult_sharing`));for(let i=0;i<(+v.children||0);i++)out.push(fmtHolNew(`child_with_bed`));for(let i=0;i<(+v.infants||0);i++)out.push(fmtHolNew(`infant`));return out}
 function FmtHolExtra({nights,setNights,stars,setStars,pax,setPax}){
  let sel=(v,on,list,tid,label)=>fmtH(`select`,{value:v,onChange:e=>on(e.target.value),"data-testid":tid,"aria-label":label,className:`rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-teal focus:outline-none focus:ring-1 focus:ring-brand-teal`},list.map(([k,l])=>fmtH(`option`,{key:k,value:k},l)));
  return[sel(nights,setNights,FMT_HOL_NIGHTS,`holiday-nights`,`Trip length`),sel(stars,setStars,FMT_HOL_STARS,`holiday-stars`,`Hotel`),

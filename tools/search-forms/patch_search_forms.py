@@ -9,7 +9,8 @@
   trip; the results line says which trip it is.
 - /cruises: Travellers becomes adults, children and infants (FmtPaxMix); the cruise line
   picker was already there (tools/cruise-search).
-- /holidays: trip length, hotel stars and adults / children / infants beside the search box.
+- /holidays: trip length, hotel stars and adults / children / infants beside the search box; the
+  package page starts with one traveller row per adult, child and infant picked there.
 
 Insurance dates of birth (tools/holiday-desk), bus round trip and flight route-first round
 trip (tools/search-ux) and the 201 visa countries (tools/visa-list) were already on the site.
@@ -113,6 +114,11 @@ def main():
     s = sub_in(s, L0, L1, 'month:hdW.month||void 0},fmtPk=', 'month:hdW.month||void 0,nights:fmtHn||void 0,hotel_category:fmtHs||void 0},fmtPk=', 'holiday query')
     s = sub_in(s, L0, 'children:`All package types`', '(0,U.jsx)(FmtApHolSearch,{value:d,onChange:f}),',
                '(0,U.jsx)(FmtApHolSearch,{value:d,onChange:f}),...FmtHolExtra({nights:fmtHn,setNights:fmtSetHn,stars:fmtHs,setStars:fmtSetHs,pax:fmtHp,setPax:v=>{fmtSetHp(v),fmtHolPaxSave(v)}}),', 'holiday controls')
+
+    # ---- holiday package page: traveller rows from the travellers picked on the list ----
+    n = s.count('[fmtHolNew()]),[o,s]=(0,x.useState)(``)')
+    assert n == 1, f'holiday package travellers: expected 1, found {n}'
+    s = s.replace('[fmtHolNew()]),[o,s]=(0,x.useState)(``)', '[...fmtHolFromPax()]),[o,s]=(0,x.useState)(``)')
 
     css = (HERE / 'search_forms.css').read_text(encoding='utf-8')
     css_name = f'fmt-search-forms-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'
