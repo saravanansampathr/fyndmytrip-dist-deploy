@@ -35,3 +35,12 @@ tar xzf deploy-backups/sec6-<env>/api.tgz -C <api folder>
 # delete the files in api-new-sec6.txt from the api folder, then:
 php artisan config:clear && php artisan route:clear
 ```
+
+## Live (Dec 25 2026)
+
+Live already ran the travel assistant (PR 84) when this release went on, so live
+gets `live/routes-api.php`: this release's routes merged with the assistant's
+routes (a clean three-way merge; the combined code passes all tests). `check`
+accepts the assistant's routes file on live (hash in `live/routes-base.sha256`).
+The Permissions-Policy keeps `microphone=(self)` so the assistant's mic works.
+Applied on live Dec 25, 6:24 PM IST, backup in `~/deploy-backups/sec6-live/`: VERIFY-OK.
