@@ -26,6 +26,7 @@ use App\Domains\Wallet\Services\WalletService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Models\User;
+use App\Support\Search\TravellerMix;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -273,7 +274,16 @@ class CruiseBookingController extends Controller
             'nights' => ['nullable', 'string', 'in:'.implode(',', array_keys(config('cruise.night_ranges')))],
             'cruise_line' => ['nullable', 'string', 'max:100'],
             'travellers' => ['nullable', 'integer', 'min:1', 'max:12'],
+            // Adults, children and infants (Dec 25): travellers is their sum.
+            ...TravellerMix::rules(12),
         ]);
+        $mix = TravellerMix::from($data);
+        if ($mix && TravellerMix::total($mix, 1) > 12) {
+            return response()->json(['message' => 'A cabin search takes up to 12 travellers. For a larger group, send a group request.', 'errors' => ['adults' => ['Up to 12 travellers in one search.']]], 422);
+        }
+        if ($mix) {
+            $data['travellers'] = TravellerMix::total($mix, 1);
+        }
 
         $monthStart = Carbon::createFromFormat('!Y-m', $data['sail_month']);
         if ($monthStart->lt(now()->startOfMonth()) || $monthStart->gt(now()->startOfMonth()->addMonths((int) config('cruise.months_ahead', 18) - 1))) {
@@ -362,6 +372,7 @@ class CruiseBookingController extends Controller
                 'nights' => $data['nights'] ?? null,
                 'cruise_line' => $data['cruise_line'] ?? null,
                 'travellers' => $travellerCount,
+                'traveller_mix' => $mix,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
             ],
