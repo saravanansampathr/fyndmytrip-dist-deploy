@@ -230,7 +230,7 @@ class AssistantEngine
                 return $out($this->replies->say('insurance_info', $lang), $voice ? [] : ['actions' => [$this->search->link($intent, [], $this->linkBase($c, $site))]]);
 
             case 'visa_info':
-                return $this->visaAnswer($c, $slots['country'] ?? null, $lang, $site, $voice);
+                return $this->visaAnswer($c, $slots['country'] ?? null, $lang, $site, $voice, $text);
 
             case 'faq':
                 $hit = $this->faq->find($text, $site, $slots['topic'] ?? null);
@@ -318,7 +318,7 @@ class AssistantEngine
             $slots = $rules['slots'];
             unset($slots['guessed']);
             if ($intent === 'visa_info') {
-                return $this->visaAnswer($c, $slots['country'] ?? (trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '') ?: null), $lang, $site, $c->channel === AssistantConversation::CHANNEL_VOICE);
+                return $this->visaAnswer($c, $slots['country'] ?? (trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '') ?: null), $lang, $site, $c->channel === AssistantConversation::CHANNEL_VOICE, $text);
             }
             if ($intent === 'search_hotel' && empty($slots['city'])) {
                 $slots['city'] = trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '') ?: null;
@@ -380,8 +380,13 @@ class AssistantEngine
         return ['intent' => 'booking_status', 'reply' => $reply, 'actions' => $actions];
     }
 
-    protected function visaAnswer(AssistantConversation $c, ?string $country, string $lang, ?Tenant $site, bool $voice): array
+    protected function visaAnswer(AssistantConversation $c, ?string $country, string $lang, ?Tenant $site, bool $voice, string $text = ''): array
     {
+        // The words after "visa" may not be the country ("dubai visa fee"): look through the whole message too.
+        $found = $text !== '' && ! ($country && $this->visa->countryCode($country)) ? $this->visa->findIn($text) : null;
+        if ($found) {
+            $country = $found;
+        }
         if (! $country) {
             $c->update(['state' => ['awaiting' => 'slot', 'intent' => 'visa_info']]);
 

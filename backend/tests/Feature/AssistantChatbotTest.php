@@ -122,6 +122,10 @@ class AssistantChatbotTest extends TestCase
         $this->assertStringContainsString('United Arab Emirates', $r['reply']);
         $this->assertStringContainsString('₹13,855', $r['reply']);
         $this->assertStringContainsString('non-refundable', $r['reply']);
+
+        // The country can come before "visa", and words after it ("fee") are not a country.
+        $this->assertStringContainsString('United Arab Emirates', $this->say('dubai visa fee')['reply']);
+        $this->assertStringContainsString('Thailand', $this->say('what are the visa fees for thailand please')['reply']);
     }
 
     public function test_card_numbers_and_otps_are_never_processed_or_stored(): void
