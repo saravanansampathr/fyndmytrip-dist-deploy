@@ -32,3 +32,8 @@ tar xzf deploy-backups/sec7-<env>/api.tgz -C <api folder>
 # delete the files in api-new-sec7.txt from the api folder, <site>/fmt-guard.js and
 # <site>/.well-known/tdmrep.json, then: php artisan config:clear && php artisan route:clear
 ```
+
+## Done
+
+- Demo: Dec 25, 6:41 PM IST; re-applied 7:03 PM IST with AI search allowed. VERIFY-OK.
+- Live: Dec 25, 7:05 PM IST, backup in `~/deploy-backups/sec7-live/`. VERIFY-OK; chatbot, store and search pages checked in a browser.
