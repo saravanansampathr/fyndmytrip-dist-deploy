@@ -162,6 +162,12 @@ class WhatsAppBot
             return;
         }
 
+        // A question in the customer's own words: the travel assistant answers
+        // it when it is switched on for WhatsApp (Admin → Travel assistant).
+        if ($text !== '' && ! $this->isGreeting($lower) && $lower !== 'menu' && $this->tryAssistant($conv, $text)) {
+            return;
+        }
+
         // A greeting, MENU, the first message in a while, or anything the bot
         // doesn't understand right after showing the menu.
         $menuShownRecently = $conv->messages()->where('event', 'bot_menu')->where('created_at', '>', now()->subMinutes(10))->exists();
@@ -172,6 +178,44 @@ class WhatsAppBot
         }
 
         $this->menu($conv);
+    }
+
+    /**
+     * The travel assistant (docs/assistant), when it is installed and switched
+     * on for WhatsApp. Returns false when it isn't, so the menu answers.
+     */
+    protected function tryAssistant(WhatsAppConversation $conv, string $text): bool
+    {
+        $engine = 'App\\Domains\\Assistant\\Services\\AssistantEngine';
+        $finder = 'App\\Domains\\Assistant\\Services\\ConversationFinder';
+        if (! class_exists($engine) || ! class_exists($finder)) {
+            return false;
+        }
+        $settings = app(\App\Domains\Settings\Services\SettingsService::class);
+        if (! $settings->value('assistant', 'enabled', false) || empty(((array) $settings->value('assistant', 'channels', []))['whatsapp'])) {
+            return false;
+        }
+        $site = $conv->tenant_id ? Tenant::query()->find($conv->tenant_id) : null;
+        $chat = app($finder)->forExternal('whatsapp', $conv->wa_id, $site);
+        $out = app($engine)->handle($chat, $text, ['site' => $site, 'contact' => ['phone' => '+'.$conv->wa_id]]);
+
+        $reply = trim((string) ($out['reply'] ?? ''));
+        foreach ((array) ($out['actions'] ?? []) as $a) {
+            if (! empty($a['url']) && str_starts_with((string) $a['url'], 'https://')) {
+                $reply .= "\n".Str::limit((string) ($a['label'] ?? 'Open'), 40).': '.$a['url'];
+            }
+        }
+        if (! empty($out['handoff'])) {
+            $this->handover($conv, 'The travel assistant passed this chat on: '.Str::limit($text, 300), $reply !== '' ? $reply : null);
+
+            return true;
+        }
+        if ($reply === '') {
+            return false;
+        }
+        $this->say($conv, $reply."\n\nReply MENU for options, or AGENT to chat with a person.", 'bot_assistant');
+
+        return true;
     }
 
     public function menu(WhatsAppConversation $conv): void

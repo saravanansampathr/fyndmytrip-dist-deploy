@@ -217,6 +217,19 @@ class WhatsAppCrmTest extends TestCase
         $this->assertCount($before + 1, $this->sentToMeta(), 'booking messages still go after STOP');
     }
 
+    public function test_free_text_questions_go_to_the_travel_assistant_when_it_is_on_for_whatsapp(): void
+    {
+        if (! class_exists(\App\Domains\Assistant\Services\AssistantEngine::class)) {
+            $this->markTestSkipped('Travel assistant not in this build.');
+        }
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('assistant', ['enabled' => true, 'channels' => ['web' => true, 'app' => true, 'whatsapp' => true, 'voice' => false]]);
+
+        $this->webhook([$this->text('Do I need a visa for Thailand?', 'wamid.IN1')]);
+        $msg = WhatsAppMessage::query()->where('direction', 'out')->latest('id')->first();
+        $this->assertSame('bot_assistant', $msg->event);
+        $this->assertNotSame('', trim((string) $msg->body));
+    }
+
     /* ---------- booking stage templates ---------- */
 
     public function test_booking_confirmed_goes_as_the_approved_template_with_values_in_order_and_shows_in_the_chat(): void
