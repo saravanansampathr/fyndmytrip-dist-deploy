@@ -215,8 +215,10 @@
     if (!signup.cfg || !signup.cfg.ready) return;
     $('connect-msg').textContent = 'Opening Meta…';
     loadSdk(function () {
-      var extras = { setup: {} };
+      var extras = { setup: {}, sessionInfoVersion: '3' };
       if (signup.cfg.es_version) extras.version = signup.cfg.es_version;
+      // Offers "Connect your existing WhatsApp Business app": the number stays on the phone app.
+      if (signup.cfg.es_feature) extras.featureType = signup.cfg.es_feature;
       window.FB.login(function (response) {
         var code = response && response.authResponse && response.authResponse.code;
         if (!code) { $('connect-msg').textContent = 'Connecting was not finished.'; return; }

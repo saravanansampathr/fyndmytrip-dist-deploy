@@ -31,6 +31,7 @@ class WhatsAppConnectController extends Controller
             'config_id' => (string) config('whatsapp.embedded_signup.config_id'),
             'graph_version' => (string) config('whatsapp.graph_version'),
             'es_version' => (string) config('whatsapp.embedded_signup.version'),
+            'es_feature' => (string) config('whatsapp.embedded_signup.feature_type'),
             'ready' => config('whatsapp.embedded_signup.app_id') && config('whatsapp.embedded_signup.config_id') && config('whatsapp.app_secret'),
             'connections' => WhatsAppConnection::query()->where('tenant_id', $tenantId)->orderByDesc('id')->get()->map(fn ($c) => $this->row($c))->values(),
         ]);

@@ -31,6 +31,10 @@ return [
         'config_id' => env('META_ES_CONFIG_ID', ''),
         // v5: a number already on the WhatsApp Business app can stay on it.
         'version' => env('META_ES_VERSION', 'v5'),
+        // Shows "Connect your existing WhatsApp Business app" in Meta's window,
+        // so a number on the phone app stays there (coexistence). Empty: the
+        // window only offers new numbers, which takes a number off the phone app.
+        'feature_type' => env('META_ES_FEATURE_TYPE', 'whatsapp_business_app_onboarding'),
     ],
 
     // The inbox website (wa.fyndmytrip.com). Requests to this host's / get

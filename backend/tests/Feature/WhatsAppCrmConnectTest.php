@@ -86,7 +86,7 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
         Sanctum::actingAs($admin, ['*']);
 
-        $this->getJson('/api/whatsapp/connect')->assertOk()->assertJsonPath('app_id', '123456')->assertJsonPath('config_id', '654321')->assertJsonPath('ready', true);
+        $this->getJson('/api/whatsapp/connect')->assertOk()->assertJsonPath('app_id', '123456')->assertJsonPath('config_id', '654321')->assertJsonPath('ready', true)->assertJsonPath('es_feature', 'whatsapp_business_app_onboarding');
         $res = $this->postJson('/api/whatsapp/connect', ['code' => 'one-time-code', 'waba_id' => '2222', 'phone_number_id' => '7777', 'coexistence' => true])->assertCreated();
         $this->assertSame([], $res->json('warnings'));
 
