@@ -123,6 +123,9 @@ python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fynd
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
 # Security headers in .htaccess (needs the API address the steps above wrote).
 python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
+# Copy and clone deterrents: AI crawlers and scrapers refused, no-AI headers, picture guard (docs/security/ANTI_COPY.md).
+cp "$ROOT/tools/security-hardening/fmt-guard.js" "$TMP/out/fmt-guard.js"
+python3 "$ROOT/tools/security-hardening/patch_anticopy.py" "$TMP/out"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "${OUT_DIR:-$ROOT/frontend}"
 cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"

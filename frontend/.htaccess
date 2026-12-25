@@ -5,6 +5,13 @@ DirectoryIndex seo.php index.html
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteBase /
+# BEGIN fmt-anticopy (patch_anticopy.py)
+# AI crawlers, AI page fetchers and scraping tools may not copy this site; robots.txt says the same.
+RewriteCond %{HTTP_USER_AGENT} (GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Web|anthropic-ai|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|meta-externalagent|meta-externalfetcher|FacebookBot|Diffbot|cohere-ai|cohere-training-data-crawler|YouBot|AI2Bot|Ai2Bot-Dolma|ImagesiftBot|Timpibot|omgili|MistralAI-User|DuckAssistBot|PanguBot|Kangaroo\sBot|Webzio-Extended|img2dataset|iaskspider|Novellum|GoogleOther|python-requests|python-urllib|aiohttp|Scrapy|HeadlessChrome|PhantomJS|Go-http-client|node-fetch|HTTrack|SiteSucker|WebCopier|Offline\sExplorer|WebZIP|Teleport\sPro) [NC]
+RewriteRule ^(?!robots\.txt$) - [F]
+# Source maps are never served.
+RewriteRule \.map$ - [F,NC]
+# END fmt-anticopy
 # Never serve hidden files (.env, .git), archives, database dumps, logs or
 # scripts, even if a deploy leaves one in this folder by mistake.
 RewriteRule (^|/)\.(?!well-known/) - [F]
@@ -44,3 +51,10 @@ Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
 # Browsers ignore this header on plain http, so it is safe to send always.
 Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
+# BEGIN fmt-anticopy-headers (patch_anticopy.py)
+<IfModule mod_headers.c>
+# No AI training on text or pictures; text and data mining reserved (W3C TDMRep).
+Header always set X-Robots-Tag "noai, noimageai"
+Header always set tdm-reservation "1"
+</IfModule>
+# END fmt-anticopy-headers

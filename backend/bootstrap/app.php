@@ -34,6 +34,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             // per_page 1..500 and page >= 1 on every list.
             \App\Http\Middleware\NormalizeListPaging::class,
+            // AI crawlers and AI page fetchers may not read the API (config security.ai_crawlers).
+            \App\Http\Middleware\BlockAiCrawlers::class,
+            // Guests, travellers and agents see stand-in supplier codes (which suppliers we use stays private).
+            \App\Http\Middleware\HideSupplierCodes::class,
             // Every 403 for a signed-in user goes to the security audit trail.
             \App\Http\Middleware\AuditForbiddenResponses::class,
             // Guest checkout tokens only work on their own booking's pages.
