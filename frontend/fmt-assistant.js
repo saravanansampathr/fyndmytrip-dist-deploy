@@ -37,7 +37,11 @@
   // Listen: the device's own voices read replies aloud (speechSynthesis).
   // Both are free for us and the customer. The mic and speaker buttons only
   // show where the browser supports them.
-  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // The site's Permissions-Policy header must allow microphone=(self), or the
+  // browser refuses the mic; then no mic button is shown and customers type.
+  var policy = document.permissionsPolicy || document.featurePolicy;
+  var micAllowed = !policy || typeof policy.allowsFeature !== 'function' || policy.allowsFeature('microphone');
+  var Rec = micAllowed ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
   var canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
   var LOCALE = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', 'hi-Latn': 'hi-IN' };
   var rec = null, listening = false, replyLang = 'en';
