@@ -18,3 +18,10 @@ pages, editable in **Admin settings → Website pages**.
 - **Deploy:** `release/deploy-legal1.sh demo|live check|backup|api|publish|site|verify`
   with the files listed in its header uploaded to `~/deploy-uploads/legal1/`.
 - **Tests:** `backend/tests/Feature/LegalPagesTest.php`, `e2e/ui_legal_pages_e2e.js`.
+
+## Updating a site that already has the layer
+
+Running `patch_legal_pages.php <site> legal_pages.src.js apply` on a bundle that already has the legal pages
+layer replaces the old copy with the new one and renames the bundle again, so browsers fetch the new file.
+The catch-all route, footer links and `seo/pages.json` are left alone, since the first run already set them.
+If the layer is already the same version, it prints "nothing to do".
