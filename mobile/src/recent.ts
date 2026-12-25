@@ -3,6 +3,7 @@
 import { prefs } from './storage';
 import { SERVICES, isMulti, isRound } from './services';
 import { fmtDate } from './money';
+import VISA_COUNTRIES from './data/visa_countries.json';
 
 export type Recent = { svc: string; q: Record<string, any>; at: number };
 const KEY = 'fmt_recent_searches_v1';
@@ -49,10 +50,14 @@ export const PLACES: Record<string, string[]> = {
   holiday: ['Kashmir', 'Kerala', 'Goa', 'Bali', 'Andaman', 'Himachal', 'Rajasthan', 'Dubai', 'Thailand', 'Maldives'],
 };
 
+const VISA_LIST: string[] = [...new Set((VISA_COUNTRIES as any[]).map((c) => String(c.name)))].sort((a, b) => a.localeCompare(b));
+
 export function placesFor(svc: string, field: string): string[] {
   if (svc === 'holiday') return PLACES.holiday;
   if (svc === 'cruise') return PLACES.port;
-  if (svc === 'insurance' || svc === 'visa') return PLACES.country;
+  // Visas: every country our visa desk files for (201), not a short list (Dec 25).
+  if (svc === 'visa') return VISA_LIST;
+  if (svc === 'insurance') return PLACES.country;
   if (svc === 'hotel' || svc === 'activity') return PLACES.city;
   return field ? PLACES.road : PLACES.city;
 }

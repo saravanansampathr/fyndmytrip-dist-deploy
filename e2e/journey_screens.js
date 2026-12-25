@@ -76,7 +76,7 @@ const flows = {
   },
   async hotels(page) {
     await page.goto(FE + '/hotels'); await settle(page);
-    await page.fill('#hotel-rooms', '1'); await page.fill('#hotel-guests', '2');
+    // Default card: 1 room, 2 adults (Rooms & guests picker, Dec 25).
     await snap(page, 'Search');
     await click(page, /^Search hotels$/); await snap(page, 'Results');
     await click(page, /^View rooms$/, { scope: 'a' }); await snap(page, 'Hotel and rooms');

@@ -38,7 +38,7 @@ export default function Details() {
   // Holidays: exact price for the date and party size (dated rate + group price).
   useEffect(() => {
     if (!o || svc.key !== 'holiday' || !q.travel_date) return;
-    api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, () => ({ occupancy_type: 'adult_sharing' })) })
+    api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, (_, i) => ({ occupancy_type: svc.prefill?.(q, i)?.occupancy_type || 'adult_sharing' })) })
       .then((r) => setQuote(r.data)).catch(() => {});
   }, [o]);
 

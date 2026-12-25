@@ -28,6 +28,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\Search\RoomOccupancy;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -253,6 +254,7 @@ class HotelBookingController extends Controller
             'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
             'rooms' => ['nullable', 'integer', 'min:1', "max:{$maxRooms}"],
             'guests' => ['nullable', 'integer', 'min:1', "max:{$maxGuests}"],
+            ...RoomOccupancy::rules($maxRooms),
         ], [
             'rooms.max' => $maxRooms === self::MAX_ROOMS_STANDARD
                 ? "You can search for up to {$maxRooms} rooms at once. For more, request a Group Booking quote instead."
@@ -262,8 +264,11 @@ class HotelBookingController extends Controller
                 : "You can book up to {$maxGuests} guests at once here. For a larger group, submit a Group Booking request instead.",
         ]);
 
-        $rooms = $data['rooms'] ?? 1;
-        $guestCount = $data['guests'] ?? 1;
+        // Room by room (adults, children, child ages) when the card sends it.
+        $occupancy = RoomOccupancy::from($data);
+        $rooms = $occupancy ? count($occupancy) : ($data['rooms'] ?? 1);
+        $guestCount = $occupancy ? RoomOccupancy::guests($occupancy) : ($data['guests'] ?? 1);
+        abort_if($guestCount > $maxGuests, 422, "You can search for up to {$maxGuests} guests at once. For more, request a Group Booking quote instead.");
         $nights = (int) ((strtotime($data['check_out_date']) - strtotime($data['check_in_date'])) / 86400);
         $tenant = $user?->tenant ?? app(TenantContext::class)->get();
         $role = $this->markupRoleFor($user);
@@ -278,6 +283,7 @@ class HotelBookingController extends Controller
             departureDate: $data['check_in_date'],
             returnDate: $data['check_out_date'],
             passengerCount: $guestCount,
+            extra: $occupancy ? ['rooms' => $occupancy] : [],
         );
 
         $offers = $this->orchestrator->search($tenant, $searchRequest);
@@ -340,6 +346,7 @@ class HotelBookingController extends Controller
                 'nights' => $nights,
                 'rooms' => $rooms,
                 'guests' => $guestCount,
+                'room_occupancy' => $occupancy,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
                 'properties' => (object) $properties,
@@ -488,7 +495,12 @@ class HotelBookingController extends Controller
             'guests.*.name' => ['required', 'string', 'max:191'],
             // 0 = a baby under 1 (hotels list children 0-17).
             'guests.*.age' => ['required', 'integer', 'min:0', 'max:120'],
+            ...RoomOccupancy::rules($maxRooms),
         ]);
+        $occupancy = RoomOccupancy::from($data);
+        if ($occupancy) {
+            $data['rooms'] = count($occupancy);
+        }
 
         $tenant = $user->tenant;
         $role = $this->markupRoleFor($user);
@@ -560,6 +572,8 @@ class HotelBookingController extends Controller
             'metadata' => [
                 'group_pricing' => $pricing['group_pricing'] ?? null,
                 'rooms' => $data['rooms'] ?? 1,
+                'room_occupancy' => $occupancy ?: null,
+                'room_occupancy_label' => $occupancy ? RoomOccupancy::label($occupancy) : null,
                 'special_requests' => $data['special_requests'] ?? null,
                 'hotel_name' => $segment['carrier_or_provider'] ?? $segment['destination'] ?? null,
                 'city' => $segment['origin'] ?? null,

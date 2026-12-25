@@ -26,6 +26,7 @@ use App\Domains\Wallet\Services\WalletService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Models\User;
+use App\Support\Search\CabTrip;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -128,8 +129,12 @@ class CabBookingController extends Controller
             'destination' => ['required', 'string', 'max:100'],
             'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'passengers' => ['nullable', 'integer', 'min:1', 'max:8'],
+            ...CabTrip::rules(),
         ]);
 
+        // One way, round trip, multi-stop or airport transfer, with times (Dec 25).
+        $trip = CabTrip::from($data, $data['travel_date']);
+        $factor = CabTrip::factor($trip, $data['travel_date']);
         $passengerCount = $data['passengers'] ?? 1;
         $user = $request->user();
         $tenant = $user?->tenant ?? app(TenantContext::class)->get();
@@ -143,13 +148,25 @@ class CabBookingController extends Controller
             origin: $data['origin'],
             destination: $data['destination'],
             departureDate: $data['travel_date'],
+            returnDate: $trip['return_date'],
             passengerCount: $passengerCount,
+            extra: ['trip' => $trip],
         );
 
         $offers = $this->orchestrator->search($tenant, $searchRequest);
         array_push($offers, ...$this->ownInventoryOffers($tenant, $data['origin'], $data['destination'], $data['travel_date']));
 
-        $offers = array_map(function (array $item) use ($tenant, $role, $data, $passengerCount) {
+        $offers = array_map(function (array $item) use ($tenant, $role, $data, $passengerCount, $trip, $factor) {
+            // A supplier quotes one leg; the trip may drive it twice or stop on the way.
+            if ($factor !== 1.0) {
+                $item['net_amount_one_way'] = $item['net_amount'];
+                $item['net_amount'] = (string) BigDecimal::of((string) $item['net_amount'])->multipliedBy((string) $factor)->toScale(2, RoundingMode::HALF_UP);
+                if (isset($item['included_km'])) {
+                    $item['included_km'] = (int) round($item['included_km'] * CabTrip::kmFactor($trip));
+                }
+            }
+            $item['trip_type'] = $trip['trip_type'];
+            $item['trip_label'] = CabTrip::label($trip);
             $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_CAB, $role, $item['net_amount'], [
                 'passenger_count' => $passengerCount,
                 'origin' => $data['origin'],
@@ -184,6 +201,7 @@ class CabBookingController extends Controller
                 'destination' => $data['destination'],
                 'travel_date' => $data['travel_date'],
                 'passengers' => $passengerCount,
+                'trip' => $trip,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
             ],
@@ -239,7 +257,10 @@ class CabBookingController extends Controller
             'passengers' => ['required', 'array', 'min:1', 'max:8'],
             'passengers.*.name' => ['required', 'string', 'max:191'],
             'passengers.*.age' => ['required', 'integer', 'min:1', 'max:120'],
+            ...CabTrip::rules(),
         ]);
+        $trip = CabTrip::from($data, $data['travel_date']);
+        $factor = CabTrip::factor($trip, $data['travel_date']);
 
         $user = $request->user();
         $tenant = $user->tenant;
@@ -274,7 +295,10 @@ class CabBookingController extends Controller
             return response()->json(['message' => 'This cab is no longer available. Please search again.'], 409);
         }
 
-        $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_CAB, $role, $fareRule->confirmedNetAmount, [
+        // The same trip multiplier search used, so checkout charges what the card showed.
+        $tripNet = (string) BigDecimal::of($fareRule->confirmedNetAmount)->multipliedBy((string) $factor)->toScale(2, RoundingMode::HALF_UP);
+
+        $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_CAB, $role, $tripNet, [
             'passenger_count' => $passengerCount,
             'origin' => $segment['origin'] ?? null,
             'destination' => $segment['destination'] ?? null,
@@ -291,9 +315,10 @@ class CabBookingController extends Controller
             'supplier_code' => $data['supplier_code'],
             'is_international' => false,
             'gross_amount' => $pricing['gross_amount'],
-            'supplier_net_amount' => (string) BigDecimal::of($fareRule->confirmedNetAmount)->toScale(2, RoundingMode::HALF_UP),
+            'supplier_net_amount' => $tripNet,
             'markup_amount' => $pricing['markup_amount'],
             'travel_date_start' => $data['travel_date'],
+            'travel_date_end' => $trip['return_date'],
             'passenger_count' => $passengerCount,
             'contact_email' => $data['contact_email'] ?? $user->email,
             'contact_phone' => $data['contact_phone'] ?? $user->phone,
@@ -303,8 +328,14 @@ class CabBookingController extends Controller
                 'destination' => $segment['destination'] ?? null,
                 'provider_name' => $segment['carrier_or_provider'] ?? null,
                 'car_type' => $segment['car_type'] ?? $segment['fare_basis'] ?? null,
-                'pickup_time' => isset($segment['departure_at']) ? Carbon::parse($segment['departure_at'])->format('h:i A') : null,
-                'included_km' => $segment['included_km'] ?? null,
+                'pickup_time' => $trip['pickup_time'] ? Carbon::parse('2000-01-01 '.$trip['pickup_time'])->format('h:i A') : (isset($segment['departure_at']) ? Carbon::parse($segment['departure_at'])->format('h:i A') : null),
+                'trip_type' => $trip['trip_type'],
+                'trip_label' => CabTrip::label($trip),
+                'return_date' => $trip['return_date'],
+                'return_time' => $trip['return_time'],
+                'stops' => $trip['stops'] ?: null,
+                'airport_direction' => $trip['airport_direction'],
+                'included_km' => isset($segment['included_km']) ? (int) round($segment['included_km'] * CabTrip::kmFactor($trip)) : null,
                 'extra_km_fare' => $segment['extra_km_fare'] ?? null,
             ],
         ]);

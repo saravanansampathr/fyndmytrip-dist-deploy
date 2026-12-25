@@ -89,6 +89,15 @@ const couponRail = (list) => `<div class="h-rail h-rail-coupons"><div class="h-t
 
 function bindSearch(root, ctx) {
   kit.bindSwap(root);
+  // Fields shown only for some choices (cab trip type): follow the choice as it changes.
+  root.querySelectorAll('form[data-search]').forEach((f) => {
+    const sync = () => f.querySelectorAll('[data-show-when]').forEach((el) => {
+      const [name, vals] = el.dataset.showWhen.split(':');
+      const on = vals.split(',').includes(String((f.elements[name] || {}).value ?? ''));
+      el.hidden = !on; el.querySelectorAll('input,select').forEach((i) => { i.disabled = !on; });
+    });
+    f.addEventListener('change', sync); sync();
+  });
   root.querySelectorAll('.svc-switch [data-svc]').forEach((b) => b.addEventListener('click', () => go('#/?s=' + b.dataset.svc)));
   root.querySelectorAll('form[data-search]').forEach((f) => f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -296,7 +305,9 @@ export async function travellers(root, ctx) {
   const u = auth.member;
   const people = Array.from({ length: pax }, (_, i) => i);
   const pp = svc.passport && svc.passport.when(pick.offer, pick.query) ? svc.passport : null;
-  const block = (i) => `<div class="pax" data-pax="${i}">${travellerFields(svc, i, i === 0 && u ? { name: u.name, first_name: u.name.split(' ')[0], last_name: u.name.split(' ').slice(1).join(' ') } : {}, pick, pp)}</div>`;
+  // What the search form already knows (a child's age, a date of birth, room sharing), then the signed-in name.
+  const known = (i) => ({ ...((svc.prefill && pick && svc.prefill(pick.query || {}, i)) || {}), ...(i === 0 && u ? { name: u.name, first_name: u.name.split(' ')[0], last_name: u.name.split(' ').slice(1).join(' ') } : {}) });
+  const block = (i) => `<div class="pax" data-pax="${i}">${travellerFields(svc, i, known(i), pick, pp)}</div>`;
   const rules = svc.paxRules ? svc.paxRules(pick.offer, pick.query) : { last: lastDate(pick.query) };
   const note = rules.passport ? `<p class="muted small" data-pax-note>${paxr.passportNote(rules.last)}</p>` : '';
   const contact = `<div class="grid-2"><label class="fld" for="c-email"><span>Email</span><input id="c-email" name="contact_email" type="email" required value="${esc(u?.email || '')}"></label><label class="fld" for="c-phone"><span>Mobile</span><input id="c-phone" name="contact_phone" type="tel" value="${esc(u?.phone || '')}" placeholder="+91"></label></div>`;

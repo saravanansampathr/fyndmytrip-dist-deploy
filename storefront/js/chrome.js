@@ -74,11 +74,13 @@ function footerInner(ctx) {
 function input(f, q, cls = '') {
   const val = q[f.name] ?? '';
   const id = 'f-' + f.name;
+  // A field shown only for some choices of another (a cab's return date on a round trip).
+  if (f.showWhen) return `<span class="fld-when" data-show-when="${f.showWhen[0]}:${f.showWhen[1].join(',')}" ${f.showWhen[1].includes(String(q[f.showWhen[0]] ?? '')) ? '' : 'hidden'}>${input({ ...f, showWhen: null }, q, cls)}</span>`;
   if (f.type === 'select') {
     return `<label class="fld ${cls}" for="${id}"><span>${esc(f.label)}</span><select id="${id}" name="${f.name}">${f.options.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   }
   const t = f.type || 'text';
-  const extra = t === 'number' ? `min="${f.min || 1}" max="${f.max || 9}"` : '';
+  const extra = t === 'number' ? `min="${f.min ?? 1}" max="${f.max || 9}"` : t === 'time' ? 'step="900"' : '';
   return `<label class="fld ${cls}" for="${id}"><span>${esc(f.label)}</span><input id="${id}" name="${f.name}" type="${t}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" ${extra} ${f.kind === 'place' && f.name !== 'q' ? 'required' : ''}></label>`;
 }
 

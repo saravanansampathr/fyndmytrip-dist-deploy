@@ -16,6 +16,37 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // This month and the next 17, as [YYYY-MM, "Jan 2027"] (cruise sail month).
 const sailMonths = (n = 18) => { const d = new Date(); return Array.from({ length: n }, (_, i) => { const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
 
+// Dec 25 2026 (Saravanan's list, as in the portal and the app): hotel children with ages,
+// cab trip types and times, adults / children / infants for cruises and holidays, every
+// insured traveller's date of birth. "5, 8" style lists are read here.
+const nums = (v) => String(v || '').split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isFinite(n));
+const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+// Adults and children spread over the rooms, each child with an age (age list in order).
+function roomOccupancy(q) {
+  const rooms = Math.max(1, +q.rooms || 1), adults = Math.max(rooms, +q.adults || 2), kids = Math.max(0, +q.children || 0), ages = nums(q.child_ages);
+  let k = 0;
+  return Array.from({ length: rooms }, (_, i) => {
+    const a = Math.floor(adults / rooms) + (i < adults % rooms ? 1 : 0), c = Math.floor(kids / rooms) + (i < kids % rooms ? 1 : 0);
+    const room = { adults: a, children: c, child_ages: ages.slice(k, k + c) };
+    k += c;
+    return room;
+  });
+}
+const mixBody = (q) => ({ adults: +q.adults || 1, children: +q.children || 0, infants: +q.infants || 0 });
+const mixPax = (q) => (+q.adults || 1) + (+q.children || 0) + (+q.infants || 0);
+const MIX = (max) => [
+  { name: 'adults', label: 'Adults (12+)', type: 'number', value: 2, min: 1, max },
+  { name: 'children', label: 'Children (2-11)', type: 'number', value: 0, min: 0, max },
+  { name: 'infants', label: 'Infants (under 2)', type: 'number', value: 0, min: 0, max: 4 },
+];
+function cabTrip(q) {
+  const t = ['one_way', 'round_trip', 'multi_stop', 'airport_transfer'].includes(q.trip_type) ? q.trip_type : 'one_way';
+  return { trip_type: t, pickup_time: q.pickup_time || undefined,
+    ...(t === 'round_trip' ? { return_date: q.return_date || undefined, return_time: q.return_time || undefined } : {}),
+    ...(t === 'multi_stop' ? { stops: list(q.stops) } : {}),
+    ...(t === 'airport_transfer' ? { airport_direction: q.airport_direction || 'to_airport' } : {}) };
+}
+
 const common = {
   offers: (r) => r.data.offers || [],
   price: (o) => Number(o.gross_amount),
@@ -62,16 +93,20 @@ export const SERVICES = {
       { name: 'check_in_date', label: 'Check-in', type: 'date', value: () => day(10) },
       { name: 'check_out_date', label: 'Check-out', type: 'date', value: () => day(12) },
       { name: 'rooms', label: 'Rooms', type: 'number', value: 1, min: 1, max: 9 },
-      { name: 'guests', label: 'Guests', type: 'number', value: 2, min: 1, max: 20 },
+      { name: 'adults', label: 'Adults', type: 'number', value: 2, min: 1, max: 20 },
+      { name: 'children', label: 'Children', type: 'number', value: 0, min: 0, max: 8 },
+      { name: 'child_ages', label: 'Child ages (e.g. 5, 8)', placeholder: '0 to 17', value: '' },
     ],
-    body: (q) => ({ city: q.city, check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: +q.rooms || 1, guests: +q.guests || 1 }),
-    pax: (q) => +q.guests || 1,
+    body: (q) => { const occ = roomOccupancy(q); return { city: q.city, check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: occ.length, guests: occ.reduce((t, r) => t + r.adults + r.children, 0), room_occupancy: occ }; },
+    pax: (q) => ('adults' in q ? (+q.adults || 1) + (+q.children || 0) : +q.guests || 1),
     title: (o) => o.carrier_or_provider,
     subtitle: (o) => `${o.fare_basis} · ${o.meal_plan || ''}`,
     stars: (o) => o.star_rating,
     facts: (o) => [`${o.star_rating || '-'}★ hotel`, o.meal_plan, `${o.nights} night${o.nights > 1 ? 's' : ''}`, `${o.seats_available} rooms left`].filter(Boolean),
     traveller: [['name', 'Full name'], ['age', 'Age', 'number']],
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: +q.rooms || 1, guests: pax.map((p) => ({ name: p.name, age: +p.age || 30 })) }),
+    // Guests in order: every adult, then each child with the age given on the search form.
+    prefill: (q, i) => { const a = +q.adults || 0, ages = nums(q.child_ages); return i >= a && ages[i - a] != null ? { age: String(ages[i - a]) } : {}; },
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], check_in_date: q.check_in_date, check_out_date: q.check_out_date, rooms: +q.rooms || 1, ...('adults' in q ? { room_occupancy: roomOccupancy(q) } : {}), guests: pax.map((p) => ({ name: p.name, age: p.age === '' || p.age == null ? 30 : +p.age })) }),
   },
   bus: {
     ...common, key: 'bus', label: 'Buses', noun: 'bus', icon: 'bus', base: '/bus/bookings', guest: '/bus/guest-bookings',
@@ -100,18 +135,24 @@ export const SERVICES = {
     ...common, key: 'cab', label: 'Cabs', noun: 'cab', icon: 'car', base: '/cabs/bookings', guest: null,
     search: '/cabs/search',
     fields: [
+      { name: 'trip_type', label: 'Trip', type: 'select', value: 'one_way', options: [['one_way', 'One way'], ['round_trip', 'Round trip'], ['multi_stop', 'Multi-stop'], ['airport_transfer', 'Airport transfer']] },
       { name: 'origin', label: 'Pickup', value: 'Chennai', kind: 'place' },
       { name: 'destination', label: 'Drop', value: 'Pondicherry', kind: 'place' },
+      { name: 'stops', label: 'Stops on the way (comma separated)', placeholder: 'Mahabalipuram, Auroville', value: '', showWhen: ['trip_type', ['multi_stop']] },
       { name: 'travel_date', label: 'Pickup date', type: 'date', value: () => day(6) },
+      { name: 'pickup_time', label: 'Pickup time', type: 'time', value: '09:00' },
+      { name: 'return_date', label: 'Return date', type: 'date', value: () => day(6), showWhen: ['trip_type', ['round_trip']] },
+      { name: 'return_time', label: 'Return time', type: 'time', value: '18:00', showWhen: ['trip_type', ['round_trip']] },
+      { name: 'airport_direction', label: 'Transfer', type: 'select', value: 'to_airport', options: [['to_airport', 'Drop at the airport'], ['from_airport', 'Pickup from the airport']], showWhen: ['trip_type', ['airport_transfer']] },
       { name: 'passengers', label: 'Passengers', type: 'number', value: 1, min: 1, max: 7 },
     ],
-    body: (q) => ({ origin: q.origin, destination: q.destination, travel_date: q.travel_date, passengers: +q.passengers || 1 }),
+    body: (q) => ({ origin: q.origin, destination: q.destination, travel_date: q.travel_date, passengers: +q.passengers || 1, ...cabTrip(q) }),
     pax: () => 1,
     title: (o) => o.car_type,
     subtitle: (o) => o.carrier_or_provider,
-    facts: (o) => [`${o.included_km} km included`, `₹${o.extra_km_fare}/extra km`, dur(o.duration_minutes), o.is_refundable ? 'Free cancellation' : ''].filter(Boolean),
+    facts: (o) => [o.trip_label && o.trip_type !== 'one_way' ? o.trip_label : '', `${o.included_km} km included`, `₹${o.extra_km_fare}/extra km`, dur(o.duration_minutes), o.is_refundable ? 'Free cancellation' : ''].filter(Boolean),
     traveller: [['name', 'Lead passenger'], ['age', 'Age', 'number']],
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], travel_date: q.travel_date, passengers: pax.map((p) => ({ name: p.name, age: +p.age || 30 })) }),
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], travel_date: q.travel_date, ...cabTrip(q), passengers: pax.map((p) => ({ name: p.name, age: +p.age || 30 })) }),
   },
   cruise: {
     ...common, key: 'cruise', label: 'Cruises', noun: 'cruise', icon: 'ship', base: '/cruises/bookings', guest: null,
@@ -121,10 +162,10 @@ export const SERVICES = {
       { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
       { name: 'sail_month', label: 'Sail month', type: 'select', value: () => sailMonths()[0][0], options: sailMonths() },
       { name: 'nights', label: 'Nights', type: 'select', value: '', options: [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']] },
-      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 9 },
+      ...MIX(12),
     ],
-    body: (q) => ({ destination: q.destination, sail_month: q.sail_month, nights: q.nights || undefined, travellers: +q.travellers || 1 }),
-    pax: (q) => +q.travellers || 1,
+    body: (q) => ({ destination: q.destination, sail_month: q.sail_month, nights: q.nights || undefined, ...('adults' in q ? mixBody(q) : { travellers: +q.travellers || 1 }) }),
+    pax: (q) => ('adults' in q ? mixPax(q) : +q.travellers || 1),
     title: (o) => o.ship_name || o.carrier_or_provider,
     subtitle: (o) => `${o.carrier_or_provider} · ${o.segments?.[0]?.origin} → ${o.segments?.[0]?.destination}`,
     facts: (o) => [o.sail_date ? `Sails ${o.sail_date}` : '', `${o.nights} nights`, `${o.fare_basis} cabin`, `${o.seats_available} cabins left`, o.is_refundable ? 'Refundable' : 'Non-refundable'].filter(Boolean),
@@ -154,10 +195,11 @@ export const SERVICES = {
       { name: 'destination', label: 'Destination', value: 'Thailand', kind: 'place' },
       { name: 'trip_start_date', label: 'Trip starts', type: 'date', value: () => day(15) },
       { name: 'trip_end_date', label: 'Trip ends', type: 'date', value: () => day(20) },
-      { name: 'travellers', label: 'Travellers', type: 'number', value: 1, min: 1, max: 9 },
+      { name: 'dobs', label: 'Dates of birth, one per traveller (YYYY-MM-DD, comma separated)', placeholder: '1988-04-12, 1990-09-30', value: '' },
     ],
-    body: (q) => ({ destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, travellers: +q.travellers || 1 }),
-    pax: (q) => +q.travellers || 1,
+    // The premium depends on each traveller's age: one date of birth per traveller.
+    body: (q) => { const d = list(q.dobs).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)); return { destination: q.destination, trip_start_date: q.trip_start_date, trip_end_date: q.trip_end_date, travellers: d.length || +q.travellers || 1, ...(d.length ? { traveller_dobs: d } : {}) }; },
+    pax: (q) => list(q.dobs).length || +q.travellers || 1,
     title: (o) => `${o.carrier_or_provider} ${o.fare_basis}`,
     subtitle: (o) => `Cover up to ₹${Number(o.coverage_amount).toLocaleString('en-IN')}`,
     facts: (o) => [`₹${Number(o.coverage_amount).toLocaleString('en-IN')} cover`, `${o.policy_term_days} day policy`, `${o.fare_basis} plan`],
@@ -165,6 +207,7 @@ export const SERVICES = {
     // the optional passport upload fills those same fields.
     traveller: (o, q) => (q && overseas(q.destination) ? [['name', 'Insured person (as on passport)'], ['dob', 'Date of birth', 'date'], ['passport_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] : [['name', 'Insured person'], ['dob', 'Date of birth (optional)', 'date', null, true]]),
     paxRules: (o, q) => ({ passport: overseas(q.destination), dobRequired: overseas(q.destination), last: q.trip_end_date }),
+    prefill: (q, i) => { const d = list(q.dobs)[i]; return d ? { dob: d } : {}; },
     passport: {
       when: (o, q) => overseas(q.destination), date: (q) => q.trip_end_date,
       fields: [],
@@ -178,13 +221,14 @@ export const SERVICES = {
     fields: [
       { name: 'q', label: 'Destination or package', placeholder: 'Kashmir, Kerala, Bali…', value: '', kind: 'place' },
       { name: 'travel_date', label: 'Travel date', type: 'date', value: () => day(30) },
-      { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 60 },
+      { name: 'nights', label: 'Trip length', type: 'select', value: '', options: [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10+', '10+ nights']] },
+      ...MIX(30),
     ],
     // The travel date prices each package for that day (month / season /
     // departure rates), so results match checkout.
-    body: (q) => ({ q: q.q, per_page: 24, travel_date: q.travel_date || undefined }),
+    body: (q) => ({ q: q.q, per_page: 24, travel_date: q.travel_date || undefined, nights: q.nights || undefined }),
     offers: (r) => r.data || [],
-    pax: (q) => +q.travellers || 1,
+    pax: (q) => ('adults' in q ? mixPax(q) : +q.travellers || 1),
     id: (o) => o.slug,
     price: (o) => Number(o.sell_price),
     refundable: () => false,
@@ -193,6 +237,7 @@ export const SERVICES = {
     subtitle: (o) => o.route_summary || o.destination_city,
     facts: (o) => [`${o.duration_nights}N / ${o.duration_days}D`, o.date_available === false ? 'Not available on this date' : o.rate_label, (o.group_offers || [])[0] ? `Groups ${o.group_offers[0].size_label}: ${o.group_offers[0].offer}` : null, o.category, o.hotel_category, o.package_type].filter(Boolean),
     traveller: [['name', 'Full name'], ['occupancy_type', 'Room sharing', 'select', ['adult_sharing', 'adult_single', 'child_with_bed', 'child_without_bed', 'infant']]],
+    prefill: (q, i) => { if (!('adults' in q)) return {}; const a = +q.adults || 1, c = +q.children || 0; return { occupancy_type: i < a ? 'adult_sharing' : i < a + c ? 'child_with_bed' : 'infant' }; },
     bookPath: (o, guest) => `/packages/${o.slug}/${guest ? 'guest-bookings' : 'bookings'}`,
     payBase: '/holiday-bookings',
     guest: true,
