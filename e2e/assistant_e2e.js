@@ -20,7 +20,9 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok }); console.log((o
       try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); }
     });
     await page.goto(FE + '/'); await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForTimeout(800);
-    check(`${label}: one chat button`, (await page.locator('.fmt-ai-fab').count()) === 1 && (await page.locator('button[title="Chat with our assistant"]').count()) === 1);
+    // The bundle's older chat button stays in the page but hidden; only the new one shows.
+    check(`${label}: one chat button`, (await page.locator('.fmt-ai-fab').count()) === 1 && (await page.locator('button[title="Chat with our assistant"]:visible').count()) <= 1
+      && !(await page.locator('button[title="Chat with our assistant"]:not(.fmt-ai-fab)').first().isVisible()));
     // On the home page the button steps aside while the search form is in view (existing rule).
     await page.evaluate(() => window.scrollTo(0, 1400)); await page.waitForTimeout(700);
     await page.click('.fmt-ai-fab');
@@ -67,6 +69,11 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok }); console.log((o
     check(`${label}: hand-off saved`, /request L\d+/.test(r7), r7);
     await page.screenshot({ path: `${OUT}/assistant-${label}-5-handoff.png` });
 
+    // Pages without the public layout (sign-in, staff portal) never show the window.
+    await page.goto(FE + '/login'); await page.waitForTimeout(1200);
+    const oldHere = await page.locator('button[title="Chat with our assistant"]:not(.fmt-ai-fab)').count();
+    const mineHere = await page.locator('.fmt-ai-fab:visible').count();
+    check(`${label}: window shows only where the public chat would (${oldHere ? 'public' : 'not public'} page)`, mineHere === (oldHere ? 1 : 0), `old=${oldHere} mine=${mineHere}`);
     check(`${label}: no script errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }

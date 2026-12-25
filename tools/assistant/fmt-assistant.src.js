@@ -10,6 +10,10 @@
  *   POST /assistant/messages             { conversation_id, message, language, channel: 'web' }
  *   GET  /assistant/conversations/{id}   earlier messages and staff replies
  *
+ * On the React site it appears on public pages only (where the site's old
+ * built-in chat button is drawn, which it hides); no change to the site
+ * bundle is needed. On the template storefront it appears on every page.
+ *
  * API client: the portal's own axios instance (window.FMTApi: sign-in token,
  * X-Storefront-Host and the bot-check pass already attached) when present,
  * otherwise fetch() to window.FMT_CONFIG.apiBase with the same headers.
@@ -267,9 +271,27 @@
     open: function (text) { if (!root) this.mount(); toggle(true); if (text) send(text); }
   };
 
-  // Pages without the React site (storefront templates) mount on their own.
-  if (!document.querySelector('script[src*="/assets/index-"]')) {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { window.FMTAssistant.mount(document.body); });
-    else window.FMTAssistant.mount(document.body);
+  // The React site keeps its older built-in chat widget in the bundle; it is
+  // hidden here and this window shows wherever that one would (public pages
+  // only, never the staff portal). This needs no change to the site bundle.
+  var OLD = 'button[title="Chat with our assistant"]:not(.fmt-ai-fab)';
+  var hide = document.createElement('style');
+  hide.textContent = OLD + '{display:none!important}';
+  (document.head || document.documentElement).appendChild(hide);
+
+  function sync() {
+    var publicPage = !!document.querySelector(OLD);
+    if (publicPage && !root) window.FMTAssistant.mount(document.body);
+    if (root) root.hidden = !publicPage || (cfg && cfg.enabled === false);
   }
+  function boot() {
+    if (document.querySelector('script[src*="/assets/index-"]')) {
+      sync();
+      new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+    } else {
+      window.FMTAssistant.mount(document.body); // template storefront: every page is public
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

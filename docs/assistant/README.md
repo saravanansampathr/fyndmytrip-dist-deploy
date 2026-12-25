@@ -5,7 +5,7 @@ input into text, calls `AssistantEngine::handle()`, and shows or speaks the repl
 
 | Channel | Where | Code |
 |---|---|---|
-| Website chat window | every public page of `frontend/` and `storefront/` | `tools/assistant/fmt-assistant.src.js` → `frontend/fmt-assistant.js`, `storefront/js/fmt-assistant.js` |
+| Website chat window | every public page of `frontend/` (not the staff portal) and `storefront/` | `tools/assistant/fmt-assistant.src.js` → `frontend/fmt-assistant.js`, `storefront/js/fmt-assistant.js` |
 | Android / iOS app | Home (chat icon) and Account → Chat with us | `mobile/app/assistant.tsx` |
 | WhatsApp (wa.fyndmytrip.com) | inbound messages | call `AssistantEngine` from the WhatsApp webhook (see "WhatsApp" below) |
 | Phone calls | hosted voice agent or Plivo | `AssistantVoiceController`, see [VOICE.md](VOICE.md) |
@@ -133,9 +133,11 @@ Backend (cPanel; same steps as every release):
 4. `php artisan config:cache && php artisan route:cache`.
 5. Check: `GET /api/assistant/config` answers `{"data":{"enabled":true,...}}`.
 
-Website: upload `frontend/fmt-assistant.js`, the new `frontend/assets/index-*.js` bundle and `frontend/index.html`
-(and `frontend/seo/shell.html`), built with `bash tools/build_portal.sh` (live: `tools/domains/retarget.py --profile live`
-on a copy). The template storefront (`storefront/`) already loads `js/fmt-assistant.js`.
+Website: the site bundle does not change. Upload `frontend/fmt-assistant.js` to the site root and add
+`<script src="/fmt-assistant.js?v=<version>" defer></script>` before the `/assets/index-*.js` script tag in
+`index.html` and `seo/shell.html` (what `tools/assistant/patch_assistant.py` does in the build). The script
+hides the bundle's older built-in chat button and shows the new window on the same public pages; removing the
+script tag brings the old one back. The template storefront (`storefront/`) already loads `js/fmt-assistant.js`.
 
 App: the screen ships with the next app build (`mobile/`, EAS); nothing changes for the API.
 
