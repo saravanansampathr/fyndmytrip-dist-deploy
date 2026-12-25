@@ -112,6 +112,8 @@ python3 "$ROOT/tools/tenant-list/patch_tenant_list.py" "$TMP/out"
 python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 # Logo addresses carry a version, so browsers drop a cached older logo at once.
 python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
+# Security layer: safe ?redirect= after sign-in, payment windows only to our API or Stripe.
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
@@ -119,6 +121,8 @@ python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fynd
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
+# Security headers in .htaccess (needs the API address the steps above wrote).
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "${OUT_DIR:-$ROOT/frontend}"
 cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"

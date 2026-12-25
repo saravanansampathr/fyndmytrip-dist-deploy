@@ -125,6 +125,31 @@ class SecurityAudit
         } catch (Throwable) {
         }
 
+        try {
+            // A partner custom domain that is one of FyndMyTrip's own addresses (saved before the check existed).
+            $bad = PartnerDomain::offendingTenants();
+            $add($bad ? 'fail' : 'ok', 'partner_domains', $bad
+                ? 'These accounts claim a FyndMyTrip address as their own domain (ignored for visitors, but clear it): '.collect($bad)->map(fn ($t) => '#'.$t['id'].' '.$t['name'].' ('.$t['custom_domain'].')')->implode(', ').'.'
+                : 'No partner claims a FyndMyTrip address as its own domain.');
+        } catch (Throwable) {
+        }
+
+        try {
+            // Supplier API addresses typed by partners must be on that supplier's own servers.
+            $badSup = \App\Domains\Suppliers\Models\TenantSupplierConfig::withoutGlobalScopes()->with('supplier')->get()
+                ->filter(fn ($c) => ! empty($c->credentials_encrypted['base_url'] ?? null)
+                    && SupplierEndpoint::problem((string) $c->credentials_encrypted['base_url'], (string) optional($c->supplier)->code) !== null)
+                ->map(fn ($c) => '#'.$c->tenant_id.' '.optional($c->supplier)->code);
+            $add($badSup->isNotEmpty() ? 'fail' : 'ok', 'supplier_endpoints', $badSup->isNotEmpty()
+                ? 'Supplier connections with an API address outside the supplier\'s own servers (calls are refused): '.$badSup->implode(', ').'.'
+                : 'Every supplier API address points at that supplier.');
+        } catch (Throwable) {
+        }
+
+        $add(config('security.uploads.virus_scanner') ? 'ok' : 'warn', 'virus_scan', config('security.uploads.virus_scanner')
+            ? 'Uploads are virus-scanned ('.basename((string) config('security.uploads.virus_scanner')).').'
+            : 'Uploads are checked by content and pictures are redrawn, but not virus-scanned. If the host has ClamAV, set UPLOADS_VIRUS_SCANNER.');
+
         $store = (string) config('cache.default');
         $add(in_array($store, ['array', 'null'], true) && $prod ? 'fail' : 'ok', 'cache_locks', in_array($store, ['array', 'null'], true) && $prod
             ? 'CACHE_STORE='.$store.' cannot hold the one-payment-at-a-time booking locks. Use file, database or redis.'

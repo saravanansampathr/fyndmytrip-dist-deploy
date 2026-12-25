@@ -160,6 +160,10 @@ class AiProvider
     {
         $base = $c['base_url'] ?: 'https://api.openai.com/v1';
         $req = Http::timeout(30);
+        if ($c['base_url'] !== '') {
+            // A typed address must be on the public internet, connected to as checked.
+            $req = $req->withOptions(\App\Support\Security\UrlGuard::pinnedOptions($base, true));
+        }
         if ($c['key'] !== '') {
             $req = $req->withToken($c['key']);
         }
@@ -175,7 +179,7 @@ class AiProvider
 
     protected function anthropic(array $c, string $system, array $messages, int $max): ?string
     {
-        $r = Http::timeout(30)->withHeaders(['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'])
+        $r = Http::timeout(30)->withOptions($c['base_url'] !== '' ? \App\Support\Security\UrlGuard::pinnedOptions($c['base_url'], true) : [])->withHeaders(['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'])
             ->post(($c['base_url'] ?: 'https://api.anthropic.com').'/v1/messages', [
                 'model' => $c['model'],
                 'system' => $system,

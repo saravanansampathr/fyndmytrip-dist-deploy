@@ -23,7 +23,7 @@ export default function Search() {
   const { svc: p } = useLocalSearchParams<{ svc?: string }>();
   const { services, partner } = useApp();
   const order = services ? ORDER.filter((k) => services.includes(k)) : ORDER;
-  const [key, setKey] = useState(p && SERVICES[p] ? p : order[0] || 'flight');
+  const [key, setKey] = useState(p && Object.prototype.hasOwnProperty.call(SERVICES, p) ? p : order[0] || 'flight');
   const [recent, setRecent] = useState<Recent[]>([]);
   useFocusEffect(useCallback(() => { loadRecent().then(setRecent); }, []));
   const svc = SERVICES[key];

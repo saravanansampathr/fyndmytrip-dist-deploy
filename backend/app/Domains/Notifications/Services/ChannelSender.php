@@ -53,6 +53,10 @@ class ChannelSender
                 return $res->header('X-Message-Id') ?: null;
 
             case 'ses':
+                // Checked again before each send (MailEndpoint): a region is never a host name.
+                if ($problem = \App\Support\Security\MailEndpoint::problem('ses', $c)) {
+                    throw new \RuntimeException('Amazon SES: '.$problem);
+                }
                 $region = $c['region'] ?? 'ap-south-1';
                 $payload = json_encode([
                     'FromEmailAddress' => $fromName ? "\"{$fromName}\" <{$from}>" : $from,
@@ -72,6 +76,9 @@ class ChannelSender
                 return $res->json('MessageId');
 
             case 'smtp':
+                if ($problem = \App\Support\Security\MailEndpoint::problem('smtp', $c)) {
+                    throw new \RuntimeException('SMTP: '.$problem);
+                }
                 $mailer = Mail::build([
                     'transport' => 'smtp',
                     'host' => $c['host'] ?? '',

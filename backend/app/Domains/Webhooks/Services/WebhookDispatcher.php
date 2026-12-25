@@ -86,10 +86,9 @@ class WebhookDispatcher
         try {
             // Checked again at send time: the partner's DNS may have been
             // pointed at our own network since the URL was saved.
-            if ($problem = \App\Support\Security\UrlGuard::problem((string) $endpoint->url)) {
-                throw new \RuntimeException('Blocked: '.$problem);
-            }
-            $res = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders([
+            // pinnedOptions() also makes the request connect to the address that was checked.
+            $pinned = \App\Support\Security\UrlGuard::pinnedOptions((string) $endpoint->url);
+            $res = Http::timeout(10)->withOptions($pinned)->withHeaders([
                 'X-FyndMyTrip-Event' => $delivery->event,
                 'X-FyndMyTrip-Delivery' => (string) $delivery->id,
                 'X-FyndMyTrip-Timestamp' => $ts,
@@ -98,7 +97,9 @@ class WebhookDispatcher
             ])->withBody($body, 'application/json')->post($endpoint->url);
             $code = $res->status();
             $ok = $res->successful();
-            $error = $ok ? null : mb_substr('HTTP '.$code.': '.$res->body(), 0, 500);
+            // Only the status: the partner's server answer is not stored or shown back
+            // (it would let a webhook URL read pages it should not reach).
+            $error = $ok ? null : 'HTTP '.$code;
         } catch (Throwable $e) {
             $ok = false;
             $error = mb_substr($e->getMessage(), 0, 500);

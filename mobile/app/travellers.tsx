@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { SERVICES } from '../src/services';
+import { SERVICES, serviceFor } from '../src/services';
 import { flow } from '../src/store';
 import { money } from '../src/money';
 import { Button, Empty, StickyBar, Trust } from '../src/components/ui';
@@ -11,7 +11,7 @@ import { TravellerForm, TravellerFormHandle } from '../src/components/TravellerF
 
 export default function Travellers() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const pick = flow.pick;
   const form = useRef<TravellerFormHandle>(null);
   const [busy, setBusy] = useState(false);

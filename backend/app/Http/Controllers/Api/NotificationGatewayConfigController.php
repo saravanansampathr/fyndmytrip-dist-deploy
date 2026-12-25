@@ -70,6 +70,11 @@ class NotificationGatewayConfigController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
+        // Where our server connects (SES region, SMTP host/port) must be a public mail service.
+        if ($problem = \App\Support\Security\MailEndpoint::problem($data['provider'], $data['credentials'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credentials' => [$problem]]);
+        }
+
         $tenantId = $this->resolveTenantId($user, $data['target'] ?? 'own');
 
         $config = NotificationGatewayConfig::query()->updateOrCreate(
@@ -109,6 +114,10 @@ class NotificationGatewayConfigController extends Controller
             $incoming = array_filter($data['credentials'], fn ($v) => $v !== null && $v !== '');
             $data['credentials_encrypted'] = array_merge($existing, $incoming);
             unset($data['credentials']);
+        }
+        $provider = $data['provider'] ?? $notificationGatewayConfig->provider;
+        if ($problem = \App\Support\Security\MailEndpoint::problem((string) $provider, $data['credentials_encrypted'] ?? ($notificationGatewayConfig->credentials_encrypted ?? []))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credentials' => [$problem]]);
         }
 
         $notificationGatewayConfig->update($data);

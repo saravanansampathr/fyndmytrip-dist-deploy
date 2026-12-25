@@ -19,6 +19,7 @@ import { Button, Card, Choice, DateField, Empty, H1, H2, Input, ListItem, Muted,
 import { C, elevate } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 import { today } from '../src/paxRules';
+import { openWeb } from '../src/safeOpen';
 
 const hm = (iso?: string | null) => (iso && /T\d\d:\d\d/.test(iso) ? iso.slice(11, 16) : '');
 const when = (iso?: string | null) => (iso ? `${fmtDate(iso)} ${hm(iso)}`.trim() : '');
@@ -129,10 +130,10 @@ export default function Trip() {
                 <View style={{ flex: 1, alignItems: 'flex-end' }}><Text style={st.time}>{hm(f.arrival_at)}</Text><Text style={st.code}>{f.destination}</Text></View>
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                {f.checkin_state === 'open' && f.checkin_url ? <Button small title="Web check-in" icon="checkmark-done-outline" onPress={() => WebBrowser.openBrowserAsync(f.checkin_url)} testID="trip-checkin" /> : null}
+                {f.checkin_state === 'open' && f.checkin_url ? <Button small title="Web check-in" icon="checkmark-done-outline" onPress={() => openWeb(f.checkin_url)} testID="trip-checkin" /> : null}
                 {f.checkin_state === 'not_open' ? <Tag tone="plain" icon="time-outline" text={`Check-in opens ${when(f.checkin_opens_at)}`} /> : null}
                 {f.checkin_state === 'closed' ? <Tag tone="plain" text="Web check-in closed" /> : null}
-                {f.status_url ? <Button small kind="ghost" title="Flight status" icon="radio-outline" onPress={() => WebBrowser.openBrowserAsync(f.status_url)} testID="trip-status" /> : null}
+                {f.status_url ? <Button small kind="ghost" title="Flight status" icon="radio-outline" onPress={() => openWeb(f.status_url)} testID="trip-status" /> : null}
               </View>
             </View>
           ))}

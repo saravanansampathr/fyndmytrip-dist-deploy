@@ -354,7 +354,13 @@ class TBOFlightSupplierAdapter implements SupplierAdapterInterface
 
     protected function baseUrl(array $credentials): string
     {
-        return rtrim($credentials['base_url'] ?? config('suppliers.tbo.base_url'), '/');
+        $url = rtrim($credentials['base_url'] ?? config('suppliers.tbo.base_url'), '/');
+        // A partner-typed address may only reach this supplier's own servers (SSRF guard).
+        if (isset($credentials['base_url']) && ($problem = \App\Support\Security\SupplierEndpoint::problem($url, 'TBO'))) {
+            throw new SupplierException($this->code(), 'API base URL refused: '.$problem);
+        }
+
+        return $url;
     }
 
     /**
@@ -363,7 +369,7 @@ class TBOFlightSupplierAdapter implements SupplierAdapterInterface
     protected function post(string $url, array $payload): array
     {
         try {
-            $response = Http::timeout(15)->acceptJson()->asJson()->post($url, $payload);
+            $response = Http::timeout(15)->withOptions(['allow_redirects' => false])->acceptJson()->asJson()->post($url, $payload);
         } catch (\Throwable $e) {
             throw new SupplierException($this->code(), "TBO request to {$url} failed: {$e->getMessage()}");
         }
