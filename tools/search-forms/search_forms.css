@@ -52,3 +52,6 @@ html .fsf-done:disabled{opacity:.45;cursor:default}
 .fsf-ages.fsf-ages.fsf-ages.fsf-ages.fsf-ages select{border:1px solid #cbd5e1!important;border-radius:8px!important;padding:6px 8px!important;background:#fff!important;min-height:36px;width:100%}
 .fsf-ages.fsf-ages.fsf-ages.fsf-ages.fsf-ages select.is-due{border-color:#ff234f!important;border-style:dashed!important}
 .fsf-pop.fsf-pop.fsf-pop .fsf-done.fsf-done.fsf-done{padding:0 18px!important}
+/* Phone: the picker opens as a bottom sheet, but it sits inside the search tile, so the bottom tab bar
+   (.ap-tabbar) would cover its Done button. Hide the tab bar while a sheet is open. */
+@media (max-width:640px){body:has(.fsf-pop:not([hidden])) .ap-tabbar{display:none!important}}
