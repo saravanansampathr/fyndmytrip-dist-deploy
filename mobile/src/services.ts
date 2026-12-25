@@ -61,6 +61,10 @@ const nm = (f: Record<string, string>) => [f.first_name, f.last_name].filter(Boo
 
 /** A flight search that asks for both directions. */
 export const isRound = (q: any) => q?.trip_type === 'round_trip' && !!q?.return_date;
+/** Multi-city: 2 to 6 legs, each with from, to and date. */
+export const isMulti = (q: any) => q?.trip_type === 'multi_city' && Array.isArray(q?.legs) && q.legs.length >= 2 && q.legs.every((l: any) => l?.origin && l?.destination && l?.departure_date);
+/** The flights of a picked offer in order: onward, return, or every multi-city leg. */
+const chain = (o: any): any[] => [o, o?.ret, ...(o?.more || [])].filter(Boolean);
 const legList = (r: any, i: number) => { const l = r?.data?.legs?.[i]; return l ? (l.offers || []).map((o: any) => ({ ...o, is_international: !!l.is_international })) : []; };
 export const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const hm = (iso?: string) => (iso || '').slice(11, 16);
@@ -113,8 +117,10 @@ export const SERVICES: Record<string, Service> = {
       { name: 'nearby', label: 'Airports', type: 'select', value: 'no', options: [['no', 'Only these airports'], ['yes', 'Include nearby airports']] },
     ],
     body: (q) => ({
-      origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date,
-      ...(isRound(q) ? { trip_type: 'round_trip', return_date: q.return_date } : { trip_type: 'one_way' }),
+      ...(isMulti(q)
+        ? { trip_type: 'multi_city', legs: q.legs.map((l: any) => ({ origin: String(l.origin).toUpperCase(), destination: String(l.destination).toUpperCase(), departure_date: l.departure_date })) }
+        : { origin: String(q.origin).toUpperCase(), destination: String(q.destination).toUpperCase(), departure_date: q.departure_date,
+            ...(isRound(q) ? { trip_type: 'round_trip', return_date: q.return_date } : { trip_type: 'one_way' }) }),
       adults: +q.adults || 1, children: +q.children || 0, infants: +q.infants || 0, cabin_class: q.cabin_class,
       include_nearby_airports: q.nearby === 'yes',
     }),
@@ -126,18 +132,19 @@ export const SERVICES: Record<string, Service> = {
     fareUnits: (q) => (+q.adults || 1) + (+q.children || 0) + 0.1 * (+q.infants || 0),
     paxType: (q, i) => { const a = +q.adults || 1, c = +q.children || 0; return i < a ? 'adult' : i < a + c ? 'child' : 'infant'; },
     // A round trip is the onward offer with the chosen return offer as `ret`.
-    id: (o) => String(o.external_id) + (o.ret ? '|' + o.ret.external_id : ''),
-    price: (o) => Number(o.gross_amount) + (o.ret ? Number(o.ret.gross_amount) : 0),
-    refundable: (o) => !!o.is_refundable && (!o.ret || !!o.ret.is_refundable),
-    title: (o) => (o.ret && o.ret.carrier_or_provider !== o.carrier_or_provider ? `${o.carrier_or_provider} + ${o.ret.carrier_or_provider}` : o.carrier_or_provider),
-    subtitle: (o) => (o.ret ? `Round trip · ${[o.flight_number, o.ret.flight_number].filter(Boolean).join(' / ')}` : [o.flight_number, o.aircraft_type].filter(Boolean).join(' · ')),
+    // A multi-city trip is the first leg's offer with the later legs as `more`.
+    id: (o) => chain(o).map((l) => String(l.external_id)).join('|'),
+    price: (o) => chain(o).reduce((t, l) => t + Number(l.gross_amount), 0),
+    refundable: (o) => chain(o).every((l) => !!l.is_refundable),
+    title: (o) => [...new Set(chain(o).map((l) => l.carrier_or_provider))].join(' + '),
+    subtitle: (o) => (o.more ? `Multi-city · ${chain(o).map((l) => l.flight_number).filter(Boolean).join(' / ')}` : o.ret ? `Round trip · ${[o.flight_number, o.ret.flight_number].filter(Boolean).join(' / ')}` : [o.flight_number, o.aircraft_type].filter(Boolean).join(' · ')),
     times: (o) => { const s = o.segments[0], e = o.segments[o.segments.length - 1]; return { from: s.origin, to: e.destination, dep: hm(s.departure_at), arr: hm(e.arrival_at), dur: dur(o.duration_minutes) }; },
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
     // International flights ask for date of birth and passport up front; the
     // optional passport upload fills those same fields.
     traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
       ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] as TravellerField[] : [['dob', 'Date of birth (optional)', 'date', null, true]] as TravellerField[])],
-    paxRules: (o, q) => ({ passport: !!(o && o.is_international), dobRequired: !!(o && o.is_international), last: (o && o.ret && q.return_date) || q.departure_date, who: 'Passenger' }),
+    paxRules: (o, q) => { const intl = chain(o).some((l) => l.is_international); return { passport: intl, dobRequired: intl, last: (o && o.ret && q.return_date) || (o && o.more && isMulti(q) ? q.legs[q.legs.length - 1].departure_date : q.departure_date), who: 'Passenger' }; },
     passport: {
       when: (o) => !!o.is_international, date: (q) => q.departure_date,
       fields: [],
@@ -145,8 +152,10 @@ export const SERVICES: Record<string, Service> = {
       fill: (f, s) => ({ first_name: f.first_name, last_name: f.last_name, gender: f.gender, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s?.id }),
     },
     hold: (o, q, pax) => ({
-      legs: [o, o.ret].filter(Boolean).map((l: any) => ({ supplier_code: l.supplier_code, external_id: l.external_id, segments: l.segments })),
-      travel_date: q.departure_date, ...(o.ret && q.return_date ? { travel_date_end: q.return_date } : {}),
+      legs: chain(o).map((l: any) => ({ supplier_code: l.supplier_code, external_id: l.external_id, segments: l.segments })),
+      ...(o.more && isMulti(q)
+        ? { travel_date: q.legs[0].departure_date, travel_date_end: q.legs[q.legs.length - 1].departure_date }
+        : { travel_date: q.departure_date, ...(o.ret && q.return_date ? { travel_date_end: q.return_date } : {}) }),
       passengers: pax.map((p, i) => { const x: Record<string, any> = { ...clean(p), passenger_type: SERVICES.flight.paxType!(q, i) }; if (x.document_number) x.document_type = 'passport'; return x; }),
     }),
   },
@@ -368,3 +377,8 @@ export const POPULAR: Record<string, string[][]> = {
 
 /** The PDF each service issues once confirmed (…/bookings/{id}/<file>). */
 export const DOCS: Record<string, string> = { flight: 'ticket.pdf', hotel: 'voucher.pdf', bus: 'ticket.pdf', cab: 'voucher.pdf', cruise: 'ticket.pdf', activity: 'voucher.pdf', insurance: 'policy.pdf' };
+
+/** The service for a key from a link or screen param; unknown keys (or "constructor") fall back to flights. */
+export function serviceFor(key: unknown): Service {
+  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(SERVICES, key) ? SERVICES[key] : SERVICES.flight;
+}

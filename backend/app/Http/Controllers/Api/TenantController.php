@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\SafeText;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Exceptions\MaxHierarchyDepthExceededException;
 use App\Domains\Tenancy\Models\Tenant;
@@ -110,13 +111,15 @@ class TenantController extends Controller
 
         $data = $request->validate([
             'type' => ['required', 'in:white_label,agent,sub_agent,api_partner'],
-            'name' => ['required', 'string', 'max:191'],
-            'legal_name' => ['nullable', 'string', 'max:255'],
-            'subdomain' => ['nullable', 'string', 'max:100', 'unique:tenants,subdomain'],
+            'name' => ['required', 'string', 'max:191', SafeText::NAME],
+            'legal_name' => ['nullable', 'string', 'max:255', SafeText::NAME],
+            'subdomain' => ['nullable', 'string', 'min:3', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:tenants,subdomain', \Illuminate\Validation\Rule::notIn(Tenant::RESERVED_SUBDOMAINS)],
             'max_sub_tenant_depth' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
-        $parent = Tenant::withoutTenantScope()->findOrFail($user->tenant_id);
+        // Tenant is the tenancy root and has no tenant scope to lift (Dec 23 2026: withoutTenantScope() here
+        // made every "Create sub-tenant" fail with a server error).
+        $parent = Tenant::query()->findOrFail($user->tenant_id);
 
         try {
             $tenant = $this->tenantService->createTenant($data, $parent);

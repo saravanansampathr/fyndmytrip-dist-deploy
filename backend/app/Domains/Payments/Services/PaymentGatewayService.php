@@ -228,7 +228,8 @@ class PaymentGatewayService
         }
 
         self::assertLiveKeysAllowed($client, $config, $transaction);
-        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
+        // PayU, Cashfree and CCAvenue take rupees only, whatever currency prices are shown in.
+        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, GatewayClient::hosted($gateway) ? null : $currency);
         // Razorpay India accounts take INR unless international payments
         // are enabled; Stripe takes the customer's currency.
         $transaction->update([

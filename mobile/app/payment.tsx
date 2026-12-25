@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES } from '../src/services';
+import { SERVICES, serviceFor } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { charging, fmtDate, fx, inr, money } from '../src/money';
 import { fareRows } from '../src/fare';
@@ -17,6 +17,7 @@ import { RazorpaySheet, RzpOptions } from '../src/components/RazorpaySheet';
 import { PointsCard, isCustomer } from '../src/components/Points';
 import { C, elevate } from '../src/theme';
 import { WEBSITE_URL } from '../src/config';
+import { isPaymentPage } from '../src/safeOpen';
 
 const METHODS: Record<string, [string, any, string]> = {
   upi: ['UPI', 'phone-portrait-outline', 'Google Pay, PhonePe, Paytm or any UPI app'],
@@ -30,7 +31,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function Payment() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const { user, partner, hasSession, toast } = useApp();
   const [b, setB] = useState<any>(null);
   const [err, setErr] = useState('');
@@ -96,7 +97,10 @@ export default function Payment() {
       if (!r.ok) throw new Error(r.error || 'Payment was not completed.');
       return { razorpay_payment_id: r.data.razorpay_payment_id, razorpay_order_id: r.data.razorpay_order_id, razorpay_signature: r.data.razorpay_signature, fmt_checked: true };
     }
-    if (c.mode === 'stripe') {
+    // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page, then ask the API whether it was paid.
+    if (c.mode === 'stripe' || c.mode === 'hosted') {
+      // Only our API's hosted payment page or Stripe Checkout (never another address).
+      if (!isPaymentPage(c.checkout_url)) throw new Error('This payment page address is not allowed. Please try again.');
       await WebBrowser.openBrowserAsync(c.checkout_url, { dismissButtonStyle: 'done' });
       // The page is closed (or the customer came back): ask the API, which
       // hears from Stripe's webhook, whether it was paid.
@@ -144,7 +148,7 @@ export default function Payment() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Steps at={2} />
+      <Steps at={1} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }}>
         <Card testID="pay-summary">
           <H2>Booking summary</H2>

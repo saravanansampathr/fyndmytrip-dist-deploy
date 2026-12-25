@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
 use App\Domains\Cms\Models\ContentItem;
 use App\Domains\Cms\Models\MediaFile;
 use App\Domains\Tenancy\Models\Tenant;
@@ -93,9 +95,9 @@ class ContentController extends Controller
     {
         $user = $request->user();
         $tid = $this->scopeTenantId($user);
-        $request->validate(['file' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,gif']]);
-        $f = $request->file('file');
-        $path = $f->store('media/'.($tid ?? 'platform'), 'local');
+        $request->validate(['file' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,gif', UploadGuard::rule(UploadGuard::IMAGES_GIF)]]);
+        $f = UploadGuard::clean($request->file('file'));
+        $path = $f->storeAs('media/'.($tid ?? 'platform'), \Illuminate\Support\Str::uuid().'.'.UploadGuard::extensionFor($f->getRealPath()), 'local');
         $m = MediaFile::query()->create(['tenant_id' => $tid, 'path' => $path, 'original_name' => $f->getClientOriginalName(), 'mime' => $f->getMimeType(), 'size' => $f->getSize(), 'is_public' => true, 'uploaded_by' => $user->id]);
 
         return response()->json(['data' => ['id' => $m->id, 'url' => $m->url()]], 201);
@@ -107,9 +109,8 @@ class ContentController extends Controller
         $m = MediaFile::query()->where('is_public', true)->findOrFail($id);
         abort_unless(Storage::disk('local')->exists($m->path), 404);
 
-        return response()->file(Storage::disk('local')->path($m->path), [
-            'Content-Type' => $m->mime ?: 'application/octet-stream', 'Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        // Type from the bytes, sandboxed (an old upload can never run as a page).
+        return \App\Support\Security\SafeFile::response(Storage::disk('local')->path($m->path), $m->original_name, true);
     }
 
     protected function validated(Request $request): array
@@ -120,7 +121,7 @@ class ContentController extends Controller
             'title' => ['nullable', 'string', 'max:191'],
             'body' => ['nullable', 'string', 'max:20000'],
             'image_url' => ['nullable', 'string', 'max:500', 'regex:#^https?://#'],
-            'link_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/)#'],
+            'link_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/(?![/\\\\]))#'],
             'data' => ['nullable', 'array'],
             'data.coupon_code' => ['nullable', 'string', 'max:40'],
             'data.path' => ['nullable', 'string', 'max:255'],
@@ -147,11 +148,18 @@ class ContentController extends Controller
         return $d + ['is_active' => true, 'sort_order' => 0];
     }
 
+    /** https/http links and paths on the site only (never //other-site, javascript: or data:). */
+    protected static function safeLink(?string $u): ?string
+    {
+        return $u !== null && preg_match('#^(https?://|/(?![/\\\\]))#i', $u) ? $u : null;
+    }
+
     protected function present(ContentItem $i, bool $admin): array
     {
         return array_filter([
-            'id' => $i->id, 'type' => $i->type, 'module' => $i->module, 'title' => $i->title, 'body' => $i->body,
-            'image_url' => $i->image_url, 'link_url' => $i->link_url, 'data' => $i->data ?: null, 'sort_order' => $i->sort_order,
+            // Cleaned again on the way out: rows saved before the sanitizer existed stay safe too.
+            'id' => $i->id, 'type' => $i->type, 'module' => $i->module, 'title' => $i->title, 'body' => $i->body !== null ? CmsPageController::clean($i->body) : null,
+            'image_url' => self::safeLink($i->image_url), 'link_url' => self::safeLink($i->link_url), 'data' => $i->data ?: null, 'sort_order' => $i->sort_order,
             'starts_at' => $i->starts_at?->toIso8601String(), 'ends_at' => $i->ends_at?->toIso8601String(),
         ], fn ($v) => $v !== null) + ($admin ? ['is_active' => $i->is_active, 'updated_at' => $i->updated_at?->toIso8601String()] : []);
     }

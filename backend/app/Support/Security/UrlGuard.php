@@ -63,8 +63,49 @@ class UrlGuard
         return null;
     }
 
+    /**
+     * Guzzle options for a request to $url that connect only to the address
+     * that was just checked (CURLOPT_RESOLVE), with redirects off. This closes
+     * the gap where DNS answers "public" to the check and "127.0.0.1" to the
+     * request a moment later (DNS rebinding). Throws when the URL is refused.
+     */
+    public static function pinnedOptions(string $url, bool $requireHttps = false): array
+    {
+        if ($problem = self::problem($url, $requireHttps)) {
+            throw new \RuntimeException('Blocked: '.$problem);
+        }
+        $options = ['allow_redirects' => false];
+        if (config('security.ssrf.allow_private')) {
+            return $options;
+        }
+        $parts = parse_url($url);
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return $options;
+        }
+        $port = (int) ($parts['port'] ?? (strtolower((string) $parts['scheme']) === 'https' ? 443 : 80));
+        $ips = array_values(array_filter(self::resolve($host), fn ($ip) => self::ipIsPublic($ip)));
+        if ($ips === []) {
+            throw new \RuntimeException('Blocked: This address could not be found.');
+        }
+        $ip = str_contains($ips[0], ':') ? '['.$ips[0].']' : $ips[0];
+        if (defined('CURLOPT_RESOLVE')) {
+            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]];
+        }
+
+        return $options;
+    }
+
     public static function ipIsPublic(string $ip): bool
     {
+        // IPv6 forms that carry or reach an IPv4 address (NAT64, 6to4, Teredo)
+        // and IPv6 site-local are refused outright.
+        $lower = strtolower($ip);
+        foreach (['64:ff9b:', '2002:', '2001:0:', '2001:0000:', 'fec', 'fed', 'fee', 'fef'] as $prefix) {
+            if (str_contains($ip, ':') && str_starts_with($lower, $prefix)) {
+                return false;
+            }
+        }
         // IPv4-mapped IPv6 (::ffff:127.0.0.1) is checked as the IPv4 it wraps.
         if (str_starts_with(strtolower($ip), '::ffff:') && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
             $ip = substr($ip, 7);

@@ -42,7 +42,7 @@ const tid = (id) => `[data-testid="${id}"]`;
     await shot(`${n + 2}-${svc}-sort`);
     await page.locator(tid('sort-sheet-close')).click();
     await page.waitForTimeout(400);
-    await page.locator(tid('filter-btn')).click();
+    await page.locator(tid('quick-all')).click();
     await page.locator(tid('filter-sheet')).waitFor();
     await shot(`${n + 3}-${svc}-filter`);
     // The rest of a long filter sheet.

@@ -55,6 +55,19 @@ function fmt_cache_dir()
     return $d;
 }
 
+/** Now and then (1 request in 200), delete cached answers older than two days. */
+function fmt_cache_sweep()
+{
+    if (mt_rand(1, 200) !== 1) {
+        return;
+    }
+    foreach ((array) glob(fmt_cache_dir().'/*.json') as $f) {
+        if (is_file($f) && time() - (int) @filemtime($f) > 172800) {
+            @unlink($f);
+        }
+    }
+}
+
 /** GET an API path with this site's host; cached 15 min, stale copy kept for a day if the API is down. */
 function fmt_api($path, $query, $host, $ttl = 900)
 {
@@ -88,7 +101,10 @@ function fmt_api($path, $query, $host, $ttl = 900)
     if (is_array($json) && isset($json['data'])) {
         // Only cache hosts the API knows (a made-up Host header must not fill the disk).
         $known = isset($json['data']['site']['host']) && in_array($host, [$json['data']['site']['host'], 'www.'.$json['data']['site']['host']], true);
-        if ($known || $host === ($FMT_CFG['host'] ?? '')) {
+        // Pages that don't exist are not cached: random addresses must not fill the disk.
+        $worth = ! empty($json['data']['page']) || ($query['path'] ?? '') === '/' || ($query['path'] ?? null) === null;
+        if ($worth && ($known || $host === ($FMT_CFG['host'] ?? ''))) {
+            fmt_cache_sweep();
             @file_put_contents($file.'.tmp', json_encode($json['data']));
             @rename($file.'.tmp', $file);
         }
@@ -117,19 +133,29 @@ function fmt_default_site($host)
     ];
 }
 
-function fmt_brand($s, $site)
+/**
+ * Puts the site's name and address into a text. The name is typed by a
+ * partner (or a public agent sign-up), so in HTML ($html = true) it is
+ * escaped: a name like <img onerror=...> must show as text, never run.
+ * Plain-text fields (title, description) are escaped later by fmt_e().
+ */
+function fmt_brand($s, $site, $html = false)
 {
-    return str_replace(['{brand}', '{origin}'], [$site['name'], $site['origin']], (string) $s);
+    $name = $html ? fmt_e($site['name']) : (string) $site['name'];
+    $origin = $html ? fmt_e($site['origin']) : (string) $site['origin'];
+
+    return str_replace(['{brand}', '{origin}'], [$name, $origin], (string) $s);
 }
 
-function fmt_brand_deep($v, $site)
+/** Only the 'body' and 'footer' fields of seo/pages.json are HTML. */
+function fmt_brand_deep($v, $site, $html = false)
 {
     if (is_string($v)) {
-        return fmt_brand($v, $site);
+        return fmt_brand($v, $site, $html);
     }
     if (is_array($v)) {
         foreach ($v as $k => $x) {
-            $v[$k] = fmt_brand_deep($x, $site);
+            $v[$k] = fmt_brand_deep($x, $site, $html || in_array($k, ['body', 'footer', 'html'], true));
         }
     }
 
@@ -334,7 +360,7 @@ if ($mode === 'store') {
     $m['graph'] = [fmt_org($site, $data ?: []), ['@type' => 'WebPage', 'name' => $m['title'], 'url' => $m['url'], 'description' => $m['description'], 'inLanguage' => 'en', 'isPartOf' => ['@id' => $site['origin'].'/#website']]];
     $tpl = preg_replace('#<title>.*?</title>#s', '', $tpl, 1);
     $tpl = preg_replace('#<meta name="description"[^>]*>#', '', $tpl, 1);
-    $tpl = preg_replace('#(<meta name="viewport"[^>]*>)#', '$1'.fmt_head($m), $tpl, 1);
+    $tpl = preg_replace('#(<meta name="viewport"[^>]*>)#', '$1'.str_replace(['\\', '$'], ['\\\\', '\\$'], fmt_head($m)), $tpl, 1);
     // Text for crawlers inside the page area (the store replaces it when it starts).
     $links = ['flight' => ['/flights', 'Flights'], 'hotel' => ['/hotels', 'Hotels'], 'bus' => ['/buses', 'Bus tickets'], 'holiday' => ['/packages', 'Holiday packages'], 'visa' => ['/visa', 'Visa']];
     $pre = '<h1>'.fmt_e('Book '.$what.' online with '.$site['name']).'</h1><p>'.fmt_e($m['description']).'</p><p>'
@@ -472,7 +498,7 @@ if ($status === 200 && ! $private) {
         $crumbHtml = '<nav aria-label="Breadcrumb">'.implode(' › ', $parts).'</nav>';
     }
     $body = '<div class="fmt-pre" data-fmt-prerender><header><a href="/">'.fmt_e($site['name']).'</a> <nav aria-label="Services">'.$nav.'</nav></header><main>'
-        .$crumbHtml.$body.'</main><footer>'.fmt_brand($FMT_CFG['footer'], $site).'</footer></div>';
+        .$crumbHtml.$body.'</main><footer>'.fmt_brand($FMT_CFG['footer'], $site, true).'</footer></div>';
 } elseif ($status === 404) {
     $body = '<div class="fmt-pre" data-fmt-prerender><h1>Page not found</h1><p><a href="/">Go to the home page</a></p></div>';
 }

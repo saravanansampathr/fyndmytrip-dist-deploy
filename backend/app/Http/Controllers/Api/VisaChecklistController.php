@@ -23,7 +23,7 @@ class VisaChecklistController extends Controller
         $cc = strtoupper($cc);
         abort_unless(preg_match('/^[A-Z]{2}$/', $cc), 404);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()-]{6,20}$/'],
             'marketing_consent' => ['nullable', 'boolean'],

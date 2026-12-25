@@ -117,4 +117,18 @@ return [
     'ssrf' => [
         'allow_private' => (bool) env('SSRF_ALLOW_PRIVATE', false),
     ],
+
+    // Uploaded files (App\Support\Security\UploadGuard). Every upload is
+    // checked by its real content, pictures are redrawn (strips hidden code
+    // and GPS data), PDFs with scripts, launch actions or attached files are
+    // refused. 'virus_scanner' = path of clamdscan/clamscan if the host has
+    // one (cPanel: /usr/local/cpanel/3rdparty/bin/clamscan); empty = off.
+    'uploads' => [
+        'virus_scanner' => (string) env('UPLOADS_VIRUS_SCANNER', ''),
+        // When the virus scanner is set but cannot run: true = refuse the upload.
+        'scan_fail_closed' => (bool) env('UPLOADS_SCAN_FAIL_CLOSED', true),
+        'max_pixels' => (int) env('UPLOADS_MAX_PIXELS', 40_000_000),
+        // Bytes one visitor address may upload without signing in, per day.
+        'guest_bytes_per_day' => (int) env('UPLOADS_GUEST_BYTES_PER_DAY', 60 * 1024 * 1024),
+    ],
 ];

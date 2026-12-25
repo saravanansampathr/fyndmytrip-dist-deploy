@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { DOCS, SERVICES } from '../src/services';
+import { DOCS, SERVICES, serviceFor } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
@@ -20,7 +20,7 @@ const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return
 
 export default function Done() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const { brand, user, hasSession, toast } = useApp();
   const [b, setB] = useState<any>(flow.booking?.booking && String(flow.booking.booking.id) === String(id) ? flow.booking.booking : null);
   const [dl, setDl] = useState('');

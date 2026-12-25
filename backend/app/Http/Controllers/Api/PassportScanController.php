@@ -41,6 +41,10 @@ class PassportScanController extends Controller
         $file = $request->file('file');
         $mime = $this->scans->sniffMime((string) file_get_contents($file->getRealPath(), false, null, 0, 16));
         abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'], true), 422, 'Please upload a JPG, PNG, WEBP or HEIC photo, or a PDF.');
+        // Same checks as every other upload: no scripts in PDFs, no pixel bombs, virus scan when set up.
+        if ($mime !== 'image/heic' && ($problem = \App\Support\Security\UploadGuard::problem($file->getRealPath(), \App\Support\Security\UploadGuard::DOCUMENTS))) {
+            abort(422, $problem);
+        }
 
         $user = $request->user('sanctum');
         $tenant = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();

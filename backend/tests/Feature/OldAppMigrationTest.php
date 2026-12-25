@@ -100,4 +100,16 @@ class OldAppMigrationTest extends TestCase
             ->assertJsonPath('data.mobile_app.android_min_build', 62)
             ->assertJsonPath('data.mobile_app.ios_min_build', 17);
     }
+
+    public function test_super_admin_sets_the_latest_and_lowest_app_builds(): void
+    {
+        \Laravel\Sanctum\Sanctum::actingAs($this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN), ['*']);
+        $this->putJson('/api/platform-settings', ['app_versions' => ['android_latest_build' => 57, 'android_min_build' => 50, 'ios_latest_build' => 9, 'ios_min_build' => 0]])->assertOk();
+
+        config(['services.mobile_app.min_build_android' => 52]);
+        $this->getJson('/api/platform-settings/public')->assertOk()
+            ->assertJsonPath('data.mobile_app.android_latest_build', 57)
+            ->assertJsonPath('data.mobile_app.android_min_build', 52) // the higher of .env and the portal
+            ->assertJsonPath('data.mobile_app.ios_latest_build', 9);
+    }
 }

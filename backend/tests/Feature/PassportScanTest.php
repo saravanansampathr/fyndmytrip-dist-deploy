@@ -26,7 +26,19 @@ class PassportScanTest extends TestCase
 {
     use InteractsWithTenants, RefreshDatabase;
 
-    private const JPEG = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00passport-photo-bytes";
+    /** A real JPEG (uploads must be readable pictures, UploadGuard). */
+    private static function jpeg(): string
+    {
+        static $bytes = null;
+        if ($bytes === null) {
+            $img = imagecreatetruecolor(60, 40);
+            ob_start();
+            imagejpeg($img, null, 70);
+            $bytes = (string) ob_get_clean();
+        }
+
+        return $bytes;
+    }
 
     /** Builds a valid TD3 MRZ (check digits computed) for the given details. */
     private function mrz(string $surname, string $given, string $number, string $nat, string $dob, string $sex, string $exp, ?string $issuer = null): array
@@ -50,7 +62,7 @@ class PassportScanTest extends TestCase
         $ocr ??= "REPUBLIC OF INDIA\nDate of Issue {$issue}\n{$l1}\n{$l2}\n";
 
         return $this->post('/api/passport-scans', array_merge([
-            'file' => UploadedFile::fake()->createWithContent('passport.jpg', self::JPEG),
+            'file' => UploadedFile::fake()->createWithContent('passport.jpg', self::jpeg()),
             'module' => 'flight',
             'ocr_text' => $ocr,
         ], $extra), ['Accept' => 'application/json']);
@@ -140,7 +152,7 @@ class PassportScanTest extends TestCase
         $this->getJson("/api/passport-scans/{$id}", ['X-Passport-Token' => 'wrong'])->assertNotFound();
         $this->getJson("/api/passport-scans/{$id}", ['X-Passport-Token' => $token])->assertOk()->assertJsonPath('data.id', $id);
         $file = $this->get("/api/passport-scans/{$id}/file", ['X-Passport-Token' => $token])->assertOk();
-        $this->assertSame(self::JPEG, $file->getContent());
+        $this->assertSame(self::jpeg(), $file->getContent());
         $this->assertStringContainsString('no-store', $file->headers->get('Cache-Control'));
 
         // Review & correct before the final step: edits are recorded.

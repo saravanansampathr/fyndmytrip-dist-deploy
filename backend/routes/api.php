@@ -89,8 +89,21 @@ Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 
 Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1,get-seo-page');
 Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1,get-seo-sitemap');
 
+// What the website's report-only Content-Security-Policy would block (security log only).
+Route::post('/security/csp-report', [\App\Http\Controllers\Api\CspReportController::class, 'store'])->middleware('throttle:60,1,post-security-csp-report');
+
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
+// Travel assistant on phone calls (docs/assistant/VOICE.md). Signature or
+// shared-secret checked in the controller; off until Admin turns voice on.
+Route::post('/assistant/voice/turn', [\App\Http\Controllers\Api\AssistantVoiceController::class, 'turn'])->middleware(['tenant', 'throttle:120,1,post-assistant-voice-turn']);
+Route::post('/assistant/voice/greeting', [\App\Http\Controllers\Api\AssistantVoiceController::class, 'greeting'])->middleware(['tenant', 'throttle:60,1,post-assistant-voice-greeting']);
+Route::post('/assistant/voice/plivo/answer', [\App\Http\Controllers\Api\AssistantVoiceController::class, 'plivoAnswer'])->middleware(['tenant', 'throttle:120,1,post-assistant-voice-plivo-answer']);
+Route::post('/assistant/voice/plivo/input', [\App\Http\Controllers\Api\AssistantVoiceController::class, 'plivoInput'])->middleware(['tenant', 'throttle:240,1,post-assistant-voice-plivo-input']);
+// Hosted gateways (PayU, Cashfree, CCAvenue): our page that hands the customer to the gateway (signed
+// link for one payment), and where the gateway sends them back (the reply is checked before use).
+Route::get('/payments/hosted/{transaction}/start', [\App\Http\Controllers\Api\HostedPaymentController::class, 'start'])->whereNumber('transaction')->middleware('throttle:30,1,payments-hosted-start')->name('payments.hosted.start');
+Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Controllers\Api\HostedPaymentController::class, 'return'])->whereIn('gateway', ['payu', 'cashfree', 'ccavenue'])->middleware('throttle:60,1,payments-hosted-return')->name('payments.hosted.return');
 // WhatsApp (Meta Cloud API) webhook: Meta's verify check and signed customer messages / delivery ticks.
 Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1,get-whatsapp-webhook');
 Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:1200,1,post-whatsapp-webhook');
@@ -224,6 +237,12 @@ Route::middleware('tenant')->group(function () {
     // and unthrottled so the widget can check it on every page load.
     Route::get('/assistant/status', [AssistantController::class, 'status']);
     Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware(['throttle:20,1,post-assistant-chat', 'captcha']);
+    // Travel assistant v2 (website widget + phone app): conversations with
+    // booking status, search links, visa facts, FAQ and hand-off to staff.
+    // See docs/assistant/README.md.
+    Route::get('/assistant/config', [\App\Http\Controllers\Api\AssistantConversationController::class, 'config']);
+    Route::post('/assistant/messages', [\App\Http\Controllers\Api\AssistantConversationController::class, 'message'])->middleware(['throttle:30,1,post-assistant-messages', 'captcha']);
+    Route::get('/assistant/conversations/{uuid}', [\App\Http\Controllers\Api\AssistantConversationController::class, 'show'])->whereUuid('uuid')->middleware('throttle:60,1,get-assistant-conversation');
 
     // Storefront footer's app badges + certification logos — see
     // PlatformSettingsController::publicSettings()'s docblock for why this
@@ -313,6 +332,13 @@ Route::middleware('tenant')->group(function () {
         Route::get('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'verification']);
         Route::post('/agent/verification', [\App\Http\Controllers\Api\AgentApplicationController::class, 'uploadVerification'])->middleware('throttle:10,1,post-agent-verification');
         // AI & automation: insights, auto-ticketing, workflow rules, Ask your data, own AI key.
+        // Travel assistant: conversations handed to staff, staff replies, settings.
+        Route::get('/admin/assistant/conversations', [\App\Http\Controllers\Api\AssistantAdminController::class, 'index']);
+        Route::get('/admin/assistant/conversations/{id}', [\App\Http\Controllers\Api\AssistantAdminController::class, 'show'])->whereNumber('id');
+        Route::post('/admin/assistant/conversations/{id}/reply', [\App\Http\Controllers\Api\AssistantAdminController::class, 'reply'])->whereNumber('id')->middleware('throttle:60,1,post-admin-assistant-reply');
+        Route::post('/admin/assistant/conversations/{id}/close', [\App\Http\Controllers\Api\AssistantAdminController::class, 'close'])->whereNumber('id');
+        Route::get('/admin/assistant/settings', [\App\Http\Controllers\Api\AssistantAdminController::class, 'settings']);
+        Route::put('/admin/assistant/settings', [\App\Http\Controllers\Api\AssistantAdminController::class, 'updateSettings']);
         Route::get('/admin/ai/overview', [\App\Http\Controllers\Api\AiAutomationController::class, 'overview']);
         Route::put('/admin/ai/settings', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateSettings']);
         Route::put('/admin/ai/provider', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateProvider']);
