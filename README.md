@@ -7,6 +7,7 @@
 | `storefront/` | Customer booking storefront with **54 complete design templates** (source included, no build step): home and search, results, details, traveller details, payment and confirmation for flights, hotels, buses, cabs, holidays, cruises, activities, insurance and visas. |
 | `tools/frontend-margin-patch/` | How the Margin rules page in `frontend/` was produced (the React source is not in this repo, only the build). |
 | `e2e/` | End-to-end checks: backend tests, an API run and a browser run. |
+| `docs/assistant/` | Travel assistant (chatbot on website and app, WhatsApp hook, voicebot): what it does, safety rules, API, deploy steps, voice provider costs. |
 
 The older files at the repo root (`index_1..4.html`, `index-*.js/css`, `fyndmytrip-backend-deploy-full.tar.gz`) are earlier partial uploads, superseded by `backend/` and `frontend/`.
 
