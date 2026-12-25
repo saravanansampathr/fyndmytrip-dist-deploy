@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  * php artisan whatsapp:templates check            problems Meta would reject (no network)
  * php artisan whatsapp:templates export [--site=https://fyndmytrip.com] [--brand=FyndMyTrip]
  *                                                 the JSON Meta receives, to read or paste
- * php artisan whatsapp:templates submit --gateway=ID [--only=a,b] --yes
+ * php artisan whatsapp:templates submit --gateway=ID [--only=a,b] [--site=https://fyndmytrip.com] --yes
  *                                                 send to Meta for approval (owner's yes first)
  * php artisan whatsapp:templates sync [--gateway=ID]   read Meta's decisions (also runs daily)
  */
@@ -63,7 +63,13 @@ class WhatsAppTemplates extends Command
                 return self::FAILURE;
             }
             $only = $this->option('only') ? array_map('trim', explode(',', (string) $this->option('only'))) : null;
-            foreach ($manager->submit($gateways->first(), $only) as $r) {
+            $site = $this->option('site') ? (string) $this->option('site') : null;
+            if ($site !== null && ! preg_match('#^https://[a-z0-9.-]+$#i', rtrim($site, '/'))) {
+                $this->error('--site must look like https://example.com');
+
+                return self::FAILURE;
+            }
+            foreach ($manager->submit($gateways->first(), $only, null, $site) as $r) {
                 $this->line(($r['ok'] ? '✓ ' : '✗ ').$r['name'].': '.$r['message']);
             }
 
