@@ -12,7 +12,9 @@
 # No database migration.
 #   bash deploy-sec6.sh demo|live check|backup|apply|verify
 # Upload this folder (deploy-sec6.sh, SHA256SUMS-sec6, api-sec6.zip, api-*.txt, api-*.sha256,
-# site-base-sec6.sha256 and site/) to ~/deploy-uploads/sec6/.
+# site-base-sec6.sha256, site/ and live/) to ~/deploy-uploads/sec6/.
+# live/routes-api.php: live already runs the travel assistant (PR 84), so live gets
+# this release's routes merged with the assistant's routes.
 # Rollback: cd ~ && tar xzf deploy-backups/sec6-<env>/site.tgz && tar xzf deploy-backups/sec6-<env>/api.tgz -C <api folder>
 #   then delete the new API files listed in api-new-sec6.txt and run: php artisan config:clear && php artisan route:clear
 set -euo pipefail
@@ -24,6 +26,7 @@ case "${1:-}" in
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
 esac
 S=$HOME/$SITE
+ENV=$1
 B=$HOME/deploy-backups/sec6-$1
 case "${2:-}" in
   check)
@@ -32,7 +35,8 @@ case "${2:-}" in
     # API files this release changes must still be the versions it was built on (or already this release).
     while read -r h f; do
       now="$(sha256sum "$API/$f" | cut -d' ' -f1)"
-      if [ "$now" = "$h" ]; then :; elif grep -q "$now" "$U/api-sec6.sha256"; then echo "$f: already this version"; else echo "API $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
+      if [ "$now" = "$h" ]; then :; elif grep -q "$now" "$U/api-sec6.sha256"; then echo "$f: already this version"
+      elif [ "$ENV" = live ] && [ "$f" = routes/api.php ] && { grep -q "$now" "$U/live/routes-base.sha256" || [ "$now" = "$(sha256sum "$U/live/routes-api.php" | cut -d' ' -f1)" ]; }; then echo "$f: live version with the travel assistant (the merged file in live/ is used)"; else echo "API $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
     done < "$U/api-base-sec6.sha256"
     echo "api files: OK"
     while read -r h f; do
@@ -57,6 +61,8 @@ case "${2:-}" in
     T=$(mktemp -d "$HOME/deploy-uploads/sec6-XXXX"); trap 'rm -rf "$T"' EXIT
     (cd "$T" && unzip -q "$U/api-sec6.zip" && sha256sum -c --quiet "$U/api-sec6.sha256")
     while read -r f; do case "$f" in *.php) "$PHP" -l "$T/$f" | grep -q 'No syntax errors' || { echo "PHP ERROR in $f: nothing changed"; exit 1; };; esac; done < "$U/api-files.txt"
+    # Live already runs the travel assistant, so its routes file is the merged one (both sets of routes).
+    if [ "$ENV" = live ]; then "$PHP" -l "$U/live/routes-api.php" | grep -q 'No syntax errors' || { echo "PHP ERROR in live/routes-api.php: nothing changed"; exit 1; }; cp "$U/live/routes-api.php" "$T/routes/api.php"; fi
     while read -r f; do mkdir -p "$API/$(dirname "$f")"; cp "$T/$f" "$API/$f"; done < "$U/api-files.txt"
     (cd "$API" && "$PHP" artisan config:clear >/dev/null && "$PHP" artisan route:clear >/dev/null && "$PHP" artisan route:list --path=security/csp-report | grep -q csp-report) || { echo "ROUTES FAILED: restore with the rollback line"; exit 1; }
     echo API-OK

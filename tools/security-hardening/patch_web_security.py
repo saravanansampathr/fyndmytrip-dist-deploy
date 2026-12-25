@@ -78,7 +78,7 @@ if ht.exists():
     else:
         h = h.replace('Header always set Permissions-Policy', '# Full policy, report-only for now: browsers report what it would block.\n' + line + '\nHeader always set Permissions-Policy', 1)
     h = re.sub(r'^Header always set Permissions-Policy .*$',
-               lambda m: 'Header always set Permissions-Policy "microphone=(), usb=(), geolocation=(self), camera=(self), payment=(self \\"https://checkout.razorpay.com\\" \\"https://js.stripe.com\\")"', h, flags=re.M)
+               lambda m: 'Header always set Permissions-Policy "microphone=(self), usb=(), geolocation=(self), camera=(self), payment=(self \\"https://checkout.razorpay.com\\" \\"https://js.stripe.com\\")"', h, flags=re.M)
     if 'Cross-Origin-Opener-Policy' not in h:
         h = re.sub(r'^Header always set Permissions-Policy .*$', lambda m: m.group(0) + '\n# Pages we open (payment windows) keep a link back; other sites cannot reach this window.\nHeader always set Cross-Origin-Opener-Policy "same-origin-allow-popups"', h, count=1, flags=re.M)
     if h != before:
