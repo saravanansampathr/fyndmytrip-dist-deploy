@@ -47,7 +47,7 @@ class SeoService
 
     public const VISA_SUFFIX = '-visa';
 
-    public const CMS_PAGES = ['about-us', 'privacy-policy', 'terms-and-conditions', 'refund-policy', 'cancellation-policy', 'disclaimer'];
+    public const CMS_PAGES = ['about-us', 'privacy-policy', 'terms-and-conditions', 'refund-policy', 'cancellation-policy', 'disclaimer', 'cookie-policy', 'grievance-redressal'];
 
     protected ?Request $request = null;
 
@@ -668,8 +668,9 @@ class SeoService
             ->orderByDesc('tenant_id')->first();
         $starter = config('cms_pages.'.$slug, []);
         $name = $page?->title ?: ($starter['title'] ?? Str::title(str_replace('-', ' ', $slug)));
-        $body = $page ? trim(strip_tags((string) $page->body)) : '';
-        $desc = $page?->meta_description ?: ($body !== ''
+        $body = $page ? trim(html_entity_decode(strip_tags(\App\Domains\Cms\Services\LegalDetails::fill((string) $page->body, \App\Domains\Cms\Services\LegalDetails::tenantFor($tenant))), ENT_QUOTES)) : '';
+        $meta = $page?->meta_description ? html_entity_decode(\App\Domains\Cms\Services\LegalDetails::fill($page->meta_description, \App\Domains\Cms\Services\LegalDetails::tenantFor($tenant)), ENT_QUOTES) : null;
+        $desc = $meta ?: ($body !== ''
             ? self::clip($body)
             : ($slug === 'about-us'
                 ? "{$site['name']} is an online travel company for flights, hotels, buses, holidays and visas, for travellers and travel agents."
@@ -734,7 +735,8 @@ class SeoService
         foreach (self::CMS_PAGES as $slug) {
             $page = CmsPage::query()->where('slug', $slug)
                 ->where(fn ($q) => $q->where('tenant_id', $tenant?->id ?? 0)->orWhereNull('tenant_id'))->orderByDesc('tenant_id')->first();
-            if ($page && ! $page->is_published) {
+            // Pages without a built-in version (cookie, grievance) exist only once published.
+            if (($page && ! $page->is_published) || (! $page && in_array($slug, ['cookie-policy', 'grievance-redressal'], true))) {
                 continue;
             }
             $out[] = ['path' => '/'.$slug, 'lastmod' => $page?->updated_at?->toAtomString(), 'priority' => $slug === 'about-us' ? '0.5' : '0.3'];
