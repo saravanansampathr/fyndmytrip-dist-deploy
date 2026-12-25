@@ -23,6 +23,49 @@ class VisaInfo
         'hong kong' => 'HK', 'new zealand' => 'NZ', 'czech' => 'CZ',
     ];
 
+    /**
+     * The country named anywhere in a message ("dubai visa fee", "fees for
+     * thailand visa please"), trying the longest phrases first.
+     */
+    public function findIn(string $text): ?string
+    {
+        $words = preg_split('/[^\p{L}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = array_values(array_slice($words, 0, 30));
+        for ($len = min(3, count($words)); $len >= 1; $len--) {
+            for ($i = 0; $i + $len <= count($words); $i++) {
+                $phrase = implode(' ', array_slice($words, $i, $len));
+                if ($len === 1 && (mb_strlen($phrase) < 3 || in_array($phrase, self::NOT_COUNTRIES, true))) {
+                    continue;
+                }
+                if ($code = $this->exact($phrase)) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Words that are never a country, so "visa fee" does not match "Fe…". */
+    private const NOT_COUNTRIES = ['visa', 'fee', 'fees', 'cost', 'price', 'charge', 'charges', 'how', 'much', 'what', 'the',
+        'for', 'and', 'need', 'want', 'apply', 'tourist', 'business', 'documents', 'required', 'process', 'time', 'days',
+        'please', 'details', 'info', 'about', 'evisa', 'india', 'indian', 'from'];
+
+    /** Exact alias or country name only (no prefix guessing). */
+    private function exact(string $n): ?string
+    {
+        if (isset(self::ALIASES[$n])) {
+            return self::ALIASES[$n];
+        }
+        foreach ((array) config('countries') as $code => $country) {
+            if (mb_strtolower($country) === $n) {
+                return $code;
+            }
+        }
+
+        return null;
+    }
+
     public function countryCode(?string $name): ?string
     {
         $n = mb_strtolower(trim((string) $name));
