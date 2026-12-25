@@ -82,7 +82,8 @@ class LegalDetails
     {
         $master = $t && $t->type === Tenant::TYPE_MASTER ? $t : self::master();
         $e = self::editable($t);
-        $brand = trim((string) $t?->name) ?: 'FyndMyTrip';
+        // "FyndMyTrip (Master)" is the admin label of the platform row; visitors see "FyndMyTrip".
+        $brand = \App\Domains\Seo\Services\SeoService::brand($t?->name);
         $legalName = trim($e['legal_name']);
         $masterLegal = trim((string) $master?->legal_name);
         $isMaster = ! $t || $t->type === Tenant::TYPE_MASTER;
