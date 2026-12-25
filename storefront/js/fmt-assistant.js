@@ -30,12 +30,67 @@
   var LANGS = [['', 'Auto'], ['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી']];
   var root = null, els = {}, state = load(), cfg = null, busy = false, pollTimer = null, lastId = 0;
 
+  // ---- free voice (no call charges) -------------------------------------------
+  // Talk: the browser's own speech recognition (Chrome, Edge, Safari, Samsung
+  // Internet; not Firefox). Chrome and Edge send the audio to their maker's
+  // speech service to turn it into text; nothing is sent to us but the text.
+  // Listen: the device's own voices read replies aloud (speechSynthesis).
+  // Both are free for us and the customer. The mic and speaker buttons only
+  // show where the browser supports them.
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  var LOCALE = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', 'hi-Latn': 'hi-IN' };
+  var rec = null, listening = false, replyLang = 'en';
+  function locale() { return LOCALE[state.lang || replyLang] || 'en-IN'; }
+  function listen() {
+    if (!Rec) return;
+    if (listening && rec) { rec.stop(); return; }
+    if (canSpeak) window.speechSynthesis.cancel();
+    rec = new Rec();
+    rec.lang = locale();
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    var finalText = '';
+    rec.onresult = function (e) {
+      var text = '';
+      for (var i = 0; i < e.results.length; i++) { text += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = text; }
+      els.input.value = text;
+    };
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') addMessage('assistant', 'Please allow the microphone for this site to talk to me, or type your message.');
+    };
+    rec.onend = function () {
+      listening = false; els.mic.classList.remove('fmt-ai-on'); els.mic.setAttribute('aria-pressed', 'false');
+      var t = (finalText || els.input.value).trim();
+      if (t) send(t, false, true);
+    };
+    try { rec.start(); listening = true; els.mic.classList.add('fmt-ai-on'); els.mic.setAttribute('aria-pressed', 'true'); } catch (err) { listening = false; }
+  }
+  function speak(text) {
+    if (!canSpeak || !state.voice || !text) return;
+    var u = new SpeechSynthesisUtterance(String(text).replace(/https?:\/\/\S+/g, '').replace(/₹\s?([\d,]+)/g, '$1 rupees'));
+    u.lang = locale();
+    var want = u.lang.toLowerCase(), base = want.split('-')[0];
+    var voices = window.speechSynthesis.getVoices();
+    u.voice = voices.filter(function (v) { return v.lang && v.lang.toLowerCase().replace('_', '-') === want; })[0]
+      || voices.filter(function (v) { return v.lang && v.lang.toLowerCase().indexOf(base) === 0; })[0] || null;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+  function setVoice(on) {
+    state.voice = !!on; save();
+    els.speaker.classList.toggle('fmt-ai-on', state.voice);
+    els.speaker.setAttribute('aria-pressed', String(state.voice));
+    els.speaker.setAttribute('aria-label', state.voice ? 'Stop reading replies aloud' : 'Read replies aloud');
+    if (!state.voice && canSpeak) window.speechSynthesis.cancel();
+  }
+
   // ---- storage -------------------------------------------------------------
   function load() {
     try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
   }
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify({ id: state.id || null, lang: state.lang || '', at: Date.now() })); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ id: state.id || null, lang: state.lang || '', voice: !!state.voice, at: Date.now() })); } catch (e) { /* private mode */ }
   }
 
   // ---- API -----------------------------------------------------------------
@@ -129,16 +184,28 @@
     els.typing.hidden = true;
     els.chips = h('div', { class: 'fmt-ai-chips' });
     els.input = h('input', { class: 'fmt-ai-input', type: 'text', maxlength: '600', autocomplete: 'off', placeholder: 'Ask about flights, hotels, a booking, visas…', 'aria-label': 'Your message' });
+    els.mic = Rec ? h('button', { type: 'button', class: 'fmt-ai-mic', 'aria-label': 'Speak your message', 'aria-pressed': 'false', title: 'Speak', onclick: listen }, [icon(MIC)]) : null;
+    els.speaker = canSpeak ? h('button', { type: 'button', class: 'fmt-ai-speaker', 'aria-pressed': 'false', 'aria-label': 'Read replies aloud', title: 'Read replies aloud', onclick: function () { setVoice(!state.voice); } }, [icon(SPEAKER)]) : null;
     var form = h('form', { class: 'fmt-ai-form', onsubmit: function (e) { e.preventDefault(); send(els.input.value); } }, [
-      els.input, h('button', { type: 'submit', class: 'fmt-ai-send', text: 'Send' })
+      els.mic, els.input, h('button', { type: 'submit', class: 'fmt-ai-send', text: 'Send' })
     ]);
-    var note = h('div', { class: 'fmt-ai-note', text: 'Never share card numbers, CVV, OTPs or passwords in chat.' });
+    var note = h('div', { class: 'fmt-ai-note', text: 'Never share card numbers, CVV, OTPs or passwords in chat.' + (Rec ? ' Tap the mic to talk.' : '') });
     els.panel = h('section', { class: 'fmt-ai-panel', role: 'dialog', 'aria-label': 'Travel assistant' }, [
-      h('header', { class: 'fmt-ai-head' }, [els.title, els.lang, close]), els.list, els.typing, els.chips, form, note
+      h('header', { class: 'fmt-ai-head' }, [els.title, els.speaker, els.lang, close]), els.list, els.typing, els.chips, form, note
     ]);
     els.panel.hidden = true;
     root = h('div', { class: 'fmt-ai' }, [style, els.panel, els.button]);
+    if (els.speaker) setVoice(!!state.voice);
     container.appendChild(root);
+  }
+
+  var MIC = '<path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/>';
+  var SPEAKER = '<path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-7.7v2.1a7 7 0 0 1 0 11.2v2.1a9 9 0 0 0 0-15.4Z"/>';
+  function icon(path) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '20'); s.setAttribute('height', '20'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = path;
+    return s;
   }
 
   function svg() {
@@ -154,6 +221,8 @@
     els.panel.hidden = !open;
     els.button.setAttribute('aria-expanded', String(open));
     root.classList.toggle('fmt-ai-open', open);
+    if (!open && canSpeak) window.speechSynthesis.cancel();
+    if (!open && rec && listening) rec.abort();
     if (open) {
       start();
       setTimeout(function () { els.input.focus(); }, 50);
@@ -198,7 +267,7 @@
   }
   function stopPoll() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
 
-  function send(text, silent) {
+  function send(text, silent, spoken) {
     text = String(text || '').trim();
     if (!text || busy) return;
     busy = true;
@@ -206,13 +275,17 @@
     els.input.value = '';
     setChips([]);
     typing(true);
+    // A message the customer spoke gets its reply read aloud even if the speaker is off.
+    if (spoken && els.speaker && !state.voice) setVoice(true);
     request('POST', '/assistant/messages', { conversation_id: state.id || null, message: text, language: state.lang || null, channel: 'web' })
       .then(function (r) {
         var d = r.data || {};
         if (d.conversation_id && d.conversation_id !== state.id) { state.id = d.conversation_id; save(); }
         // Show what was kept: card numbers, OTPs and ID numbers masked.
         if (mine && d.user_text && d.user_text !== text) mine.querySelector('.fmt-ai-text').textContent = d.user_text;
+        if (d.language) replyLang = d.language;
         addMessage('assistant', d.reply, d.actions);
+        speak(d.reply);
         setChips(d.quick_replies);
         poll();
       })
@@ -250,6 +323,11 @@
     '.fmt-ai-form{display:flex;gap:6px;padding:10px;border-top:1px solid #e2e8f0}',
     '.fmt-ai-input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;font-size:14px}',
     '.fmt-ai-input:focus{outline:none;border-color:#1f1d5e;box-shadow:0 0 0 2px rgba(31,29,94,.15)}',
+    '.fmt-ai-mic,.fmt-ai-speaker{display:flex;align-items:center;justify-content:center;border:1px solid #cbd5e1;background:#fff;color:#1f1d5e;border-radius:10px;width:40px;cursor:pointer;flex:none}',
+    '.fmt-ai-speaker{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;height:28px;width:32px;border-radius:6px}',
+    '.fmt-ai-mic.fmt-ai-on{background:#ff234f;border-color:#ff234f;color:#fff;animation:fmtAiPulse 1.2s infinite}',
+    '.fmt-ai-speaker.fmt-ai-on{background:#ff234f;border-color:#ff234f}',
+    '@keyframes fmtAiPulse{0%{box-shadow:0 0 0 0 rgba(255,35,79,.5)}70%{box-shadow:0 0 0 8px rgba(255,35,79,0)}100%{box-shadow:0 0 0 0 rgba(255,35,79,0)}}',
     '.fmt-ai-send{background:#ff234f;color:#fff;border:0;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer}',
     '.fmt-ai-note{font-size:11px;color:#64748b;padding:0 12px 10px}',
     '@media (max-width:639px){.fmt-ai-open .fmt-ai-panel{z-index:2147483000;left:0;right:0;bottom:0;top:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0}.fmt-ai-open .fmt-ai-fab{display:none}.fmt-ai-fab{bottom:84px;left:14px}}',

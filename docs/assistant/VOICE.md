@@ -1,5 +1,10 @@
 # Voicebot: the travel assistant on phone calls
 
+Free option first: customers can already **talk to the chat** on the website (mic button) and in the app
+(keyboard mic) and hear replies read aloud, at no cost (README, "Free voice in the chat"). This page is about
+real phone calls to a number, which always carry telecom charges (per minute and a monthly number rent), so
+they can't be free. Calls stay off until a provider is chosen.
+
 Calls use the same assistant as the website (booking status, visa facts, FAQ, hand-off). On a call it
 gives no links; search requests are pointed to the website/app or an agent. Money requests and
 "talk to a person" create a lead (with the caller's number) and **transfer the call** to the staff

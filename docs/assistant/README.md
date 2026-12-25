@@ -54,12 +54,36 @@ input into text, calls `AssistantEngine::handle()`, and shows or speaks the repl
    7–730 days). Hand-offs live on as their lead or ticket.
 7. **Rate limits / bot check**: 30 messages a minute per visitor plus the site's bot check (`captcha` middleware).
 
+## Free voice in the chat (no call charges)
+
+- **Website**: a mic button lets the customer talk; the browser turns speech into text (Chrome, Edge, Safari and
+  Samsung Internet; Firefox has no mic button). The speaker button in the header reads replies aloud with the
+  device's own voices; a spoken message switches it on. Language follows the language picker (en-IN, hi-IN,
+  ta-IN, …). Chrome and Edge send the audio to Google's or Microsoft's speech service to turn it into text;
+  only the text reaches our server, and the same card/OTP/password guard applies to it.
+- **App**: customers talk with the mic key on their phone keyboard (Gboard, iPhone keyboard), and the speaker
+  button reads replies aloud (`expo-speech`, on the phone). Needs the next app build.
+- Cost: nothing for us or the customer. Hindi and Tamil voices are on most Android phones and iPhones; some
+  phones or desktop browsers lack a voice for a language and then read in English.
+- What can't be free: real phone-number calls (telecom per-minute charges and a monthly number rent) — see
+  [VOICE.md](VOICE.md).
+
 ## Without an AI key / with one
 
 Everything above works **with no AI connection** (free rule-based understanding). Connecting an AI in
 **Admin → AI & automation** (Gemini with its free tier, any OpenAI-style API including a self-hosted model,
 or Claude) adds: understanding of unusual wording, the extra Indian languages, and short travel-chat answers.
 The AI is called only when the rules are unsure, so most messages cost nothing.
+
+Free choices (prices and limits checked 25 Dec 2026; confirm before relying on them):
+- **Google Gemini 2.5 Flash-Lite, free tier** (AI Studio key, no card): free, rate-limited. Google's pricing page
+  says free-tier content is used to improve Google's products, so customer messages would be seen by Google.
+  The paid tier ($0.10 in / $0.40 out per million tokens, a few rupees a day at this bot's size) doesn't.
+- **Groq free plan** (OpenAI-style API, open models): free, with daily request caps per model (shown in the
+  Groq console). Set provider `openai`, base URL `https://api.groq.com/openai/v1`.
+- **Self-hosted open model** (Ollama, provider `openai` with a base URL): no per-message cost and data stays with
+  you, but it needs its own server (a VPS with enough RAM), which shared cPanel hosting can't run, so it isn't free.
+- **No AI at all**: everything in "What it does" still works in English, Hindi and Tamil.
 
 ## Files
 

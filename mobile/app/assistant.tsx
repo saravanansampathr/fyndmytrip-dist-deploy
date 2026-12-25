@@ -1,5 +1,8 @@
 // Travel assistant: the same assistant as the website chat window (backend
-// AssistantEngine), on Android and iOS. Search answers open the app's own
+// AssistantEngine), on Android and iOS. Free voice: customers talk with the
+// microphone key on their phone keyboard (Gboard and the iPhone keyboard both
+// type what is said, in Indian languages too), and the speaker button reads
+// replies aloud with the phone's own voices (expo-speech). No call charges. Search answers open the app's own
 // results screen; booking answers open My Trips; anything else opens the
 // website page in the in-app browser. The conversation is kept for a day so
 // a reply from our team (polled every 15 s while open) is not lost.
@@ -7,6 +10,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import * as Speech from 'expo-speech';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../src/api';
 import { WEBSITE_URL } from '../src/config';
@@ -20,6 +25,16 @@ type Msg = { key: string; role: 'user' | 'assistant' | 'staff'; text: string; ac
 type Chip = { label: string; text: string };
 
 const KEY = 'fmt:assistant';
+const VOICE_KEY = 'fmt:assistant:voice';
+const LOCALE: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', 'hi-Latn': 'hi-IN' };
+
+/** Reads a reply aloud with the phone's own voice for that language (free, on the phone). */
+function readAloud(text: string, lang: string) {
+  const clean = String(text || '').replace(/https?:\/\/\S+/g, '').replace(/₹\s?([\d,]+)/g, '$1 rupees');
+  if (!clean) return;
+  Speech.stop();
+  Speech.speak(clean, { language: LOCALE[lang] || 'en-IN' });
+}
 const LANGS: [string, string][] = [['', 'Auto'], ['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી']];
 
 /**
@@ -55,6 +70,10 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState('');
   const [title, setTitle] = useState('Travel assistant');
+  const [voice, setVoice] = useState(false);
+  const voiceRef = useRef(false);
+  const toggleVoice = () => { const on = !voiceRef.current; voiceRef.current = on; setVoice(on); prefs.set(VOICE_KEY, on ? '1' : '0'); if (!on) Speech.stop(); };
+  useEffect(() => { prefs.get(VOICE_KEY).then((v) => { voiceRef.current = v === '1'; setVoice(v === '1'); }); return () => { Speech.stop(); }; }, []);
   const conv = useRef<string | null>(null);
   const lastId = useRef(0);
   const scroll = useRef<any>(null);
@@ -75,6 +94,7 @@ export default function Assistant() {
         setMsgs((l) => l.map((m, i) => (i === l.length - 1 && m.role === 'user' ? { ...m, text: d.user_text } : m)));
       }
       push({ role: 'assistant', text: d.reply, actions: d.actions });
+      if (voiceRef.current) readAloud(d.reply, lang || d.language || 'en');
       setChips(d.quick_replies || []);
     } catch (e: any) {
       push({ role: 'assistant', text: e?.status === 429 ? 'You are sending messages quickly. Please wait a moment and try again.' : 'Sorry, something went wrong. Please try again.' });
@@ -121,7 +141,11 @@ export default function Assistant() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title, headerRight: () => (
+        <Pressable onPress={toggleVoice} hitSlop={10} accessibilityRole="switch" accessibilityState={{ checked: voice }} accessibilityLabel="Read replies aloud" testID="asst-voice" style={{ paddingHorizontal: 6 }}>
+          <Ionicons name={voice ? 'volume-high' : 'volume-mute-outline'} size={24} color={voice ? C.primary : C.ink} />
+        </Pressable>
+      ) }} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.langs} contentContainerStyle={{ paddingHorizontal: 12, gap: 6 }}>
         {LANGS.map(([code, label]) => (
           <Pressable key={code || 'auto'} onPress={() => setLang(code)} style={[st.lang, lang === code && st.langOn]} accessibilityRole="button" accessibilityState={{ selected: lang === code }} testID={`asst-lang-${code || 'auto'}`}>
@@ -157,7 +181,7 @@ export default function Assistant() {
           <Text style={st.sendText}>Send</Text>
         </Pressable>
       </View>
-      <Text style={st.note}>Never share card numbers, CVV, OTPs or passwords in chat.</Text>
+      <Text style={st.note}>Never share card numbers, CVV, OTPs or passwords in chat. To talk, tap the mic on your keyboard.</Text>
     </KeyboardAvoidingView>
   );
 }

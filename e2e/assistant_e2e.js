@@ -76,6 +76,32 @@ const check = (n, ok, d = '') => { results.push({ n, ok: !!ok }); console.log((o
     check(`${label}: window shows only where the public chat would (${oldHere ? 'public' : 'not public'} page)`, mineHere === (oldHere ? 1 : 0), `old=${oldHere} mine=${mineHere}`);
     check(`${label}: no script errors`, !errors.length, errors.join(' | '));
     await ctx.close();
+
+    // Free voice: the browser's speech recognition (faked here: it "hears" a sentence)
+    // fills and sends the message, and the reply is read aloud by the device's voice.
+    { const vctx = await browser.newContext(opts); const vp = await vctx.newPage();
+      await vctx.addInitScript(() => {
+        window.__spoken = [];
+        class FakeRec { start() { setTimeout(() => { this.onresult && this.onresult({ results: [Object.assign([{ transcript: 'मुझे किसी एजेंट से बात करनी है' }], { isFinal: true })] }); this.onend && this.onend(); }, 300); } stop() {} abort() {} }
+        window.SpeechRecognition = FakeRec;
+        window.speechSynthesis.speak = u => window.__spoken.push({ text: u.text, lang: u.lang });
+      });
+      await vp.route('https://api-demo.fyndmytrip.com/**', async route => { const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
+        try { const r = await route.fetch({ url: req.url().replace('https://api-demo.fyndmytrip.com', API), headers }); await route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); } catch (e) { await route.abort(); } });
+      await vp.goto(FE + '/'); await vp.waitForLoadState('networkidle').catch(() => {});
+      await vp.evaluate(() => window.scrollTo(0, 1400)); await vp.waitForTimeout(700);
+      await vp.click('.fmt-ai-fab'); await vp.waitForSelector('.fmt-ai-bot'); await vp.waitForTimeout(400);
+      check(`${label}: mic and read-aloud buttons show`, await vp.locator('.fmt-ai-mic').count() === 1 && await vp.locator('.fmt-ai-speaker').count() === 1);
+      const n = await vp.locator('.fmt-ai-bot').count();
+      await vp.selectOption('.fmt-ai-lang', 'hi');
+      await vp.click('.fmt-ai-mic');
+      await vp.waitForFunction(k => document.querySelectorAll('.fmt-ai-bot').length > k, n, { timeout: 8000 }); await vp.waitForTimeout(300);
+      const spokenMsg = await vp.locator('.fmt-ai-me').last().innerText();
+      check(`${label}: spoken words sent as a message`, /एजेंट/.test(spokenMsg), spokenMsg);
+      const said = await vp.evaluate(() => window.__spoken);
+      check(`${label}: reply read aloud in Hindi`, said.length >= 1 && said[said.length - 1].lang === 'hi-IN' && /टीम/.test(said[said.length - 1].text), JSON.stringify(said).slice(0, 200));
+      await vp.screenshot({ path: `${OUT}/assistant-${label}-6-voice.png` });
+      await vctx.close(); }
   }
   await browser.close();
   const failed = results.filter(r => !r.ok).length;
