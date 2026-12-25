@@ -40,6 +40,8 @@ class WhatsAppInboxController extends Controller
         $data = $request->validate([
             'status' => ['nullable', Rule::in([...WhatsAppConversation::STATUSES, 'all', 'mine', 'unread'])],
             'q' => ['nullable', 'string', 'max:60'],
+            'team_id' => ['nullable', 'integer'],
+            'contact_type' => ['nullable', Rule::in([WhatsAppConversation::CONTACT_CUSTOMER, WhatsAppConversation::CONTACT_AGENT])],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -51,6 +53,12 @@ class WhatsAppInboxController extends Controller
             $q->where('assigned_to_user_id', $user->id)->where('status', '!=', WhatsAppConversation::STATUS_CLOSED);
         } elseif ($status === 'unread') {
             $q->where('unread_count', '>', 0);
+        }
+        if (! empty($data['team_id'])) {
+            $q->where('team_id', (int) $data['team_id']);
+        }
+        if (! empty($data['contact_type'])) {
+            $q->where('contact_type', $data['contact_type']);
         }
         if ($term = trim((string) ($data['q'] ?? ''))) {
             $digits = preg_replace('/\D/', '', $term);
@@ -95,6 +103,7 @@ class WhatsAppInboxController extends Controller
             'messages' => $messages->map(fn (WhatsAppMessage $m) => [
                 'id' => $m->id,
                 'direction' => $m->direction,
+                'origin' => $m->origin ?? WhatsAppMessage::ORIGIN_CLOUD,
                 'type' => $m->type,
                 'body' => (string) $m->body,
                 'event' => $m->event,
@@ -104,7 +113,7 @@ class WhatsAppInboxController extends Controller
                 'has_media' => (bool) $m->media_id,
                 'media_mime' => $m->media_mime,
                 'sent_by' => $m->sent_by_user_id ? ($senders[$m->sent_by_user_id] ?? 'Agent') : null,
-                'at' => $m->created_at?->toIso8601String(),
+                'at' => ($m->sent_at ?? $m->created_at)?->toIso8601String(),
             ]),
             'bookings' => $this->bookingsFor($conv),
             'stages' => collect(StageMessages::STAFF_STAGES)->map(fn ($s, $k) => ['key' => $k] + $s)->values(),
@@ -193,7 +202,19 @@ class WhatsAppInboxController extends Controller
             'bot_active' => ['sometimes', 'boolean'],
             'assigned_to_user_id' => ['sometimes', 'nullable', 'integer'],
             'booking_id' => ['sometimes', 'nullable', 'integer'],
+            'team_id' => ['sometimes', 'nullable', 'integer'],
+            'contact_type' => ['sometimes', Rule::in([WhatsAppConversation::CONTACT_CUSTOMER, WhatsAppConversation::CONTACT_AGENT])],
+            // The customer told an agent they want offers on WhatsApp (Meta requires their agreement).
+            'marketing_opt_in' => ['sometimes', 'boolean'],
         ]);
+        if (array_key_exists('team_id', $data) && $data['team_id'] !== null) {
+            abort_unless(\App\Domains\WhatsApp\Models\WhatsAppTeam::query()->where('tenant_id', $conv->tenant_id)->whereKey($data['team_id'])->exists(), 422, 'That team is not in this inbox.');
+        }
+        if (array_key_exists('marketing_opt_in', $data)) {
+            abort_if($data['marketing_opt_in'] && $conv->opted_out_at, 422, 'This customer sent STOP. Only they can turn offers back on by sending START.');
+            $data['marketing_opt_in_at'] = $data['marketing_opt_in'] ? now() : null;
+            unset($data['marketing_opt_in']);
+        }
 
         if (array_key_exists('assigned_to_user_id', $data) && $data['assigned_to_user_id'] !== null) {
             abort_unless($this->agentsFor($user, $conv)->contains('id', $data['assigned_to_user_id']), 422, 'That person cannot use this inbox.');
@@ -208,6 +229,71 @@ class WhatsAppInboxController extends Controller
         $conv->forceFill($data)->save();
 
         return response()->json(['data' => $this->row($conv->fresh(), User::query()->whereKey($conv->assigned_to_user_id)->pluck('name', 'id'))]);
+    }
+
+    /** Who the chat is with and everything that ever happened with them. */
+    public function timeline(Request $request, int $conversation)
+    {
+        $user = $this->agent($request);
+        $conv = $this->find($user, $conversation);
+
+        return response()->json(app(\App\Domains\WhatsApp\Services\ContactTimeline::class)->for($conv));
+    }
+
+    /** Sends one of this customer's tickets, vouchers or policies into the chat as a PDF. */
+    public function ticket(Request $request, int $conversation)
+    {
+        $user = $this->agent($request);
+        $conv = $this->find($user, $conversation);
+        $data = $request->validate(['booking_id' => ['required', 'integer']]);
+        $booking = $this->bookingIn($conv, (int) $data['booking_id']);
+        abort_unless($booking, 404, 'That booking is not one of this customer\'s.');
+        $pdf = app(\App\Domains\Booking\Services\BookingTicketPdf::class)->forBooking($booking);
+        if (! $pdf) {
+            return response()->json(['message' => 'This booking has no ticket, voucher or policy to send yet.'], 422);
+        }
+        try {
+            $this->conversations->sendDocument($conv, $pdf['data'], $pdf['mime'], $pdf['name'], 'Your document for booking '.$booking->booking_code.'.', 'agent_ticket', $booking->id, $user->id);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        $conv->forceFill(['booking_id' => $booking->id])->save();
+
+        return response()->json(['message' => 'Sent '.$pdf['name'].'.'], 201);
+    }
+
+    /**
+     * A reply drafted by the travel assistant for the agent to check, edit and
+     * send. Nothing goes to the customer from here.
+     */
+    public function suggest(Request $request, int $conversation)
+    {
+        $user = $this->agent($request);
+        $conv = $this->find($user, $conversation);
+        $engine = 'App\\Domains\\Assistant\\Services\\AssistantEngine';
+        $finder = 'App\\Domains\\Assistant\\Services\\ConversationFinder';
+        if (! class_exists($engine) || ! class_exists($finder)) {
+            return response()->json(['message' => 'The travel assistant is not installed on this server.'], 422);
+        }
+        $last = $conv->messages()->where('direction', WhatsAppMessage::IN)->whereNotNull('body')->latest('id')->limit(3)->pluck('body')->reverse()->implode("\n");
+        if (trim($last) === '') {
+            return response()->json(['message' => 'The customer has not written anything to answer yet.'], 422);
+        }
+        try {
+            $site = $conv->tenant_id ? Tenant::query()->find($conv->tenant_id) : null;
+            $chat = app($finder)->forExternal('whatsapp', 'suggest:'.$conv->wa_id, $site);
+            $out = app($engine)->handle($chat, mb_substr($last, 0, 2000), ['site' => $site, 'contact' => ['phone' => '+'.$conv->wa_id]]);
+        } catch (Throwable $e) {
+            return response()->json(['message' => 'The assistant could not draft a reply: '.$e->getMessage()], 422);
+        }
+        $reply = trim((string) ($out['reply'] ?? ''));
+        foreach ((array) ($out['actions'] ?? []) as $a) {
+            if (! empty($a['url']) && str_starts_with((string) $a['url'], 'https://')) {
+                $reply .= "\n".mb_substr((string) ($a['label'] ?? 'Open'), 0, 40).': '.$a['url'];
+            }
+        }
+
+        return response()->json(['draft' => mb_substr($reply, 0, 4000)]);
     }
 
     /** Opened by an agent: unread count to 0, blue ticks for the customer. */
@@ -354,6 +440,11 @@ class WhatsAppInboxController extends Controller
             'window_open' => $c->windowOpen(),
             'window_closes_at' => $c->windowClosesAt()?->toIso8601String(),
             'opted_out' => $c->opted_out_at !== null,
+            'offers_ok' => $c->canReceiveMarketing(),
+            'contact_type' => $c->contact_type,
+            'user_id' => $c->user_id,
+            'agent_tenant_id' => $c->agent_tenant_id,
+            'team_id' => $c->team_id,
             'tenant_id' => $c->tenant_id,
         ];
     }

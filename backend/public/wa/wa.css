@@ -80,3 +80,26 @@ input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid va
   .msg { max-width: 90%; }
   .topbar #me { display: none; }
 }
+
+/* ---- CRM: tabs for broadcasts, teams, number; contact history ---- */
+.panel { padding: 16px; max-width: 1000px; margin: 0 auto; overflow-y: auto; }
+.panel h2 { margin: 0 0 6px; font-size: 18px; }
+.card.wide { max-width: none; display: grid; gap: 10px; margin: 12px 0; }
+.card.wide label { display: grid; gap: 4px; }
+.card.wide fieldset { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.checks label, .offers { display: flex !important; align-items: center; gap: 6px; }
+.team-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.team-list .card { max-width: none; padding: 12px; }
+.contact { border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 8px; }
+.timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; max-height: 320px; overflow-y: auto; }
+.timeline li { border-left: 3px solid #cbd5e1; padding-left: 8px; }
+.timeline .tl-booking { border-color: #2563eb; }
+.timeline .tl-enquiry { border-color: #d97706; }
+.timeline .tl-ticket { border-color: #dc2626; }
+.timeline .tl-handover { border-color: #7c3aed; }
+.tag.agent { background: #ede9fe; color: #5b21b6; }
+.filters select { width: 100%; }
+.composer #suggest { white-space: nowrap; }
+.st-draft { color: #475569; } .st-sending, .st-scheduled { color: #b45309; } .st-done { color: #15803d; } .st-cancelled { color: #b91c1c; }
+@media (max-width: 760px) { .composer { flex-wrap: wrap; } .chat-actions { flex-wrap: wrap; } }

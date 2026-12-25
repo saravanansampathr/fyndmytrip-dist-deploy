@@ -185,6 +185,87 @@ class MetaCloudClient
         return ['body' => $file->body(), 'mime' => $mime ?: (string) $file->header('Content-Type')];
     }
 
+    /** A PDF or other file (uploaded first with uploadMedia), inside the 24-hour window. */
+    public function sendDocument(NotificationGatewayConfig $gateway, string $to, string $mediaId, string $filename, string $caption = ''): ?string
+    {
+        return $this->message($gateway, $to, ['type' => 'document', 'document' => array_filter([
+            'id' => $mediaId,
+            'filename' => mb_substr(preg_replace('/[^\w.\- ]/u', '', $filename) ?: 'document.pdf', 0, 120),
+            'caption' => $caption !== '' ? mb_substr($caption, 0, 1024) : null,
+        ])]);
+    }
+
+    /** Uploads a file to Meta for this number and returns its media id (kept by Meta for 30 days). */
+    public function uploadMedia(NotificationGatewayConfig $gateway, string $data, string $mime, string $filename): string
+    {
+        $c = self::creds($gateway);
+        $res = $this->http($c)->attach('file', $data, $filename, ['Content-Type' => $mime])
+            ->post($this->url($c['phone_number_id'].'/media'), ['messaging_product' => 'whatsapp', 'type' => $mime]);
+        $this->ok($res);
+        $id = (string) $res->json('id');
+        if ($id === '') {
+            throw new RuntimeException('Meta did not return a media id.');
+        }
+
+        return $id;
+    }
+
+    /* ---------- Embedded Signup ("Connect WhatsApp") ---------- */
+
+    /**
+     * Swaps the one-time code from Meta's signup window (valid 30 seconds) for the
+     * business's own access token. Uses the platform app's id and secret from .env.
+     */
+    public function exchangeCode(string $code): string
+    {
+        $appId = (string) config('whatsapp.embedded_signup.app_id');
+        $secret = (string) config('whatsapp.app_secret');
+        if ($appId === '' || $secret === '') {
+            throw new RuntimeException('META_APP_ID and WHATSAPP_APP_SECRET must be set in .env to connect numbers.');
+        }
+        $res = Http::acceptJson()->timeout(20)->connectTimeout(8)
+            ->get($this->url('oauth/access_token'), ['client_id' => $appId, 'client_secret' => $secret, 'code' => $code]);
+        $this->ok($res);
+        $token = (string) $res->json('access_token');
+        if ($token === '') {
+            throw new RuntimeException('Meta did not return an access token for this signup.');
+        }
+
+        return $token;
+    }
+
+    /** The numbers in a business account: id, display number, verified name. */
+    public function phoneNumbers(string $wabaId, string $token): array
+    {
+        $res = $this->http(['access_token' => $token])->get($this->url(preg_replace('/\D/', '', $wabaId).'/phone_numbers'), ['fields' => 'id,display_phone_number,verified_name']);
+        $this->ok($res);
+
+        return (array) $res->json('data', []);
+    }
+
+    /** Sends this business account's webhooks (messages, history, echoes) to our app. */
+    public function subscribeApp(string $wabaId, string $token): void
+    {
+        $this->ok($this->http(['access_token' => $token])->post($this->url(preg_replace('/\D/', '', $wabaId).'/subscribed_apps')));
+    }
+
+    /**
+     * Asks Meta to send the WhatsApp Business app's contacts ("smb_app_state_sync")
+     * or its last 6 months of chats ("history") as webhooks. Allowed once each,
+     * within 24 hours of connecting. Returns Meta's request id.
+     */
+    public function requestAppSync(NotificationGatewayConfig $gateway, string $type): string
+    {
+        if (! in_array($type, ['smb_app_state_sync', 'history'], true)) {
+            throw new RuntimeException('Unknown sync type.');
+        }
+        $c = self::creds($gateway);
+        $res = $this->http($c)->post($this->url($c['phone_number_id'].'/smb_app_data'), ['messaging_product' => 'whatsapp', 'sync_type' => $type]);
+        $this->ok($res);
+
+        return (string) $res->json('request_id');
+    }
+
     protected function message(NotificationGatewayConfig $gateway, string $to, array $payload): ?string
     {
         $c = self::creds($gateway);

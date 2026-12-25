@@ -18,11 +18,15 @@ class WhatsAppConversation extends Model
 
     public const STATUSES = [self::STATUS_OPEN, self::STATUS_WAITING_AGENT, self::STATUS_CLOSED];
 
+    /** Who the chat is with (ContactLinker): a traveller account, or one of the platform's agents. */
+    public const CONTACT_CUSTOMER = 'customer';
+    public const CONTACT_AGENT = 'agent';
+
     protected $table = 'whatsapp_conversations';
 
     protected $fillable = [
-        'tenant_id', 'gateway_config_id', 'wa_id', 'profile_name', 'user_id', 'lead_id', 'booking_id',
-        'status', 'bot_active', 'assigned_to_user_id', 'bot_state', 'last_inbound_at', 'last_message_at',
+        'tenant_id', 'gateway_config_id', 'wa_id', 'profile_name', 'user_id', 'contact_type', 'agent_tenant_id', 'lead_id', 'booking_id',
+        'status', 'bot_active', 'assigned_to_user_id', 'team_id', 'bot_state', 'last_inbound_at', 'last_message_at',
         'last_message_preview', 'unread_count', 'opted_out_at', 'marketing_opt_in_at',
     ];
 

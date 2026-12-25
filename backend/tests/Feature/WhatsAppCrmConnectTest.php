@@ -1,0 +1,354 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Booking\Models\Booking;
+use App\Domains\Notifications\Models\NotificationGatewayConfig;
+use App\Domains\Tenancy\Models\Tenant;
+use App\Domains\WhatsApp\Models\WhatsAppBroadcast;
+use App\Domains\WhatsApp\Models\WhatsAppConnection;
+use App\Domains\WhatsApp\Models\WhatsAppContact;
+use App\Domains\WhatsApp\Models\WhatsAppConversation;
+use App\Domains\WhatsApp\Models\WhatsAppMessage;
+use App\Domains\WhatsApp\Models\WhatsAppTeam;
+use App\Domains\WhatsApp\Models\WhatsAppTemplateApproval;
+use App\Domains\WhatsApp\Services\TemplateCatalogue;
+use App\Models\User;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
+
+/**
+ * WhatsApp CRM, second part: connecting a number with Meta's Embedded Signup
+ * (also one that stays on the WhatsApp Business app), the app's history,
+ * contacts and phone replies, who each chat is with, teams, tickets in the
+ * chat, and broadcasts.
+ */
+class WhatsAppCrmConnectTest extends WhatsAppTestCase
+{
+    /** @var array<int, array{0: string, 1: string}> method + path of every Meta call */
+    protected array $calls = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'whatsapp.app_secret' => self::SECRET,
+            'whatsapp.embedded_signup.app_id' => '123456',
+            'whatsapp.embedded_signup.config_id' => '654321',
+        ]);
+        $this->fakeMeta();
+    }
+
+    protected function fakeMeta(): void
+    {
+        Http::swap(new Factory);
+        Http::fake(['graph.facebook.com/*' => function (HttpRequest $r) {
+            $path = (string) parse_url($r->url(), PHP_URL_PATH);
+            $this->calls[] = [$r->method(), $path];
+
+            return match (true) {
+                str_contains($path, '/oauth/access_token') => Http::response(['access_token' => 'EAAB-business-token', 'token_type' => 'bearer']),
+                str_ends_with($path, '/phone_numbers') => Http::response(['data' => [['id' => '7777', 'display_phone_number' => '+91 90000 00000', 'verified_name' => 'FyndMyTrip']]]),
+                str_ends_with($path, '/subscribed_apps') => Http::response(['success' => true]),
+                str_ends_with($path, '/smb_app_data') => Http::response(['messaging_product' => 'whatsapp', 'request_id' => 'req-'.count($this->calls)]),
+                str_ends_with($path, '/media') => Http::response(['id' => 'media-1']),
+                default => Http::response(['messages' => [['id' => 'wamid.OUT'.(++$this->sent)]]]),
+            };
+        }]);
+    }
+
+    protected function signed(array $payload)
+    {
+        $raw = json_encode($payload);
+
+        return $this->call('POST', '/api/whatsapp/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $raw, self::SECRET),
+        ], $raw);
+    }
+
+    protected function change(string $field, array $value, string $phoneNumberId = '1111'): array
+    {
+        return ['object' => 'whatsapp_business_account', 'entry' => [['id' => '2222', 'changes' => [['field' => $field, 'value' => [
+            'messaging_product' => 'whatsapp',
+            'metadata' => ['display_phone_number' => '919000000000', 'phone_number_id' => $phoneNumberId],
+        ] + $value]]]]];
+    }
+
+    /* ---------- connecting a number ---------- */
+
+    public function test_a_manager_connects_a_number_that_stays_on_the_business_app_and_history_is_requested(): void
+    {
+        NotificationGatewayConfig::query()->delete();
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+
+        $this->getJson('/api/whatsapp/connect')->assertOk()->assertJsonPath('app_id', '123456')->assertJsonPath('config_id', '654321')->assertJsonPath('ready', true);
+        $res = $this->postJson('/api/whatsapp/connect', ['code' => 'one-time-code', 'waba_id' => '2222', 'phone_number_id' => '7777', 'coexistence' => true])->assertCreated();
+        $this->assertSame([], $res->json('warnings'));
+
+        $gateway = NotificationGatewayConfig::query()->sole();
+        $this->assertNull($gateway->tenant_id);
+        $this->assertSame('meta_cloud', $gateway->provider);
+        $this->assertSame('7777', $gateway->credentials_encrypted['phone_number_id']);
+        $this->assertSame('EAAB-business-token', $gateway->credentials_encrypted['access_token']);
+        $conn = WhatsAppConnection::query()->sole();
+        $this->assertTrue($conn->coexistence);
+        $this->assertNotNull($conn->history_sync_request_id);
+        $this->assertNotNull($conn->contacts_sync_request_id);
+
+        $paths = collect($this->calls)->map(fn ($c) => $c[0].' '.$c[1]);
+        $this->assertTrue($paths->contains(fn ($p) => str_ends_with($p, '/2222/subscribed_apps') && str_starts_with($p, 'POST')));
+        $this->assertSame(2, $paths->filter(fn ($p) => str_ends_with($p, '/7777/smb_app_data'))->count());
+        // A number on the WhatsApp Business app is already registered: no register call.
+        $this->assertFalse($paths->contains(fn ($p) => str_ends_with($p, '/register')));
+        // The token never comes back to the page.
+        $this->assertStringNotContainsString('EAAB', $res->getContent());
+    }
+
+    public function test_only_managers_connect_and_a_partner_cannot_take_the_platforms_number(): void
+    {
+        $agentUser = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($agentUser, ['*']);
+        $this->postJson('/api/whatsapp/connect', ['code' => 'x', 'waba_id' => '2222', 'coexistence' => false])->assertForbidden();
+
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+        $this->postJson('/api/whatsapp/connect', ['code' => 'x', 'waba_id' => '2222', 'coexistence' => false])->assertCreated();
+
+        $partner = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL, ['name' => 'Acme']);
+        $partnerAdmin = $this->createUserForTenant($partner, User::ROLE_PARTNER_ADMIN);
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        Sanctum::actingAs($partnerAdmin->fresh(), ['*']);
+        $this->postJson('/api/whatsapp/connect', ['code' => 'y', 'waba_id' => '2222', 'coexistence' => false])
+            ->assertStatus(422)->assertJsonPath('message', 'This number is already connected to another business on this platform.');
+    }
+
+    /* ---------- WhatsApp Business app: history, contacts, phone replies ---------- */
+
+    public function test_six_months_of_app_history_lands_in_the_chats_with_original_times_and_no_bot_reply(): void
+    {
+        WhatsAppConnection::query()->create(['gateway_config_id' => $this->gateway->id, 'tenant_id' => null, 'waba_id' => '2222', 'phone_number_id' => '1111', 'coexistence' => true, 'history_sync_request_id' => 'r1']);
+        $old = now()->subMonths(2)->timestamp;
+        $this->signed($this->change('history', ['history' => [[
+            'metadata' => ['phase' => 0, 'chunk_order' => 1, 'progress' => 100],
+            'threads' => [[
+                'id' => self::CUSTOMER,
+                'messages' => [
+                    ['from' => self::CUSTOMER, 'id' => 'wamid.H1', 'timestamp' => (string) $old, 'type' => 'text', 'text' => ['body' => 'Need Dubai visa']],
+                    ['from' => '919000000000', 'to' => self::CUSTOMER, 'id' => 'wamid.H2', 'timestamp' => (string) ($old + 60), 'type' => 'text', 'text' => ['body' => 'Sure, send passport copy'], 'history_context' => ['status' => 'READ']],
+                    ['from' => self::CUSTOMER, 'id' => 'wamid.H3', 'timestamp' => (string) ($old + 120), 'type' => 'media_placeholder'],
+                ],
+            ]],
+        ]]]))->assertOk();
+        // Meta resends the chunk: nothing doubles.
+        $this->signed($this->change('history', ['history' => [['metadata' => ['progress' => 100], 'threads' => [['id' => self::CUSTOMER, 'messages' => [
+            ['from' => self::CUSTOMER, 'id' => 'wamid.H1', 'timestamp' => (string) $old, 'type' => 'text', 'text' => ['body' => 'Need Dubai visa']],
+        ]]]]]]))->assertOk();
+
+        $conv = WhatsAppConversation::query()->sole();
+        $this->assertSame(3, $conv->messages()->count());
+        $msgs = $conv->messages()->orderBy('id')->get();
+        $this->assertSame([WhatsAppMessage::IN, WhatsAppMessage::OUT, WhatsAppMessage::IN], $msgs->pluck('direction')->all());
+        $this->assertSame('history', $msgs[0]->origin);
+        $this->assertSame($old, $msgs[0]->sent_at->timestamp);
+        $this->assertSame('read', $msgs[1]->status);
+        $this->assertSame(WhatsAppConversation::STATUS_CLOSED, $conv->status);
+        $this->assertSame([], $this->sentMessages());
+        $conn = WhatsAppConnection::query()->sole();
+        $this->assertSame(100, $conn->history_progress);
+        $this->assertSame(3, $conn->messages_imported);
+        // A number nobody knows becomes a traveller (pax) record, without taking the phone number.
+        $this->assertSame(WhatsAppConversation::CONTACT_CUSTOMER, $conv->contact_type);
+        $pax = User::query()->find($conv->user_id);
+        $this->assertNull($pax->phone);
+        $this->assertTrue($pax->is_guest);
+        $this->assertSame($this->master->id, $pax->tenant_id);
+
+        // When they sign up with this number, the chat moves to their real account.
+        $real = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER, ['phone' => '+91 98765 43210']);
+        $this->webhook([$this->text('Hi again', 'wamid.NEW1')]);
+        $this->assertSame($real->id, $conv->fresh()->user_id);
+    }
+
+    public function test_app_contacts_give_names_and_a_reply_typed_on_the_phone_shows_and_quiets_the_bot(): void
+    {
+        $this->signed($this->change('smb_app_state_sync', ['state_sync' => [
+            ['type' => 'contact', 'contact' => ['full_name' => 'Priya Raman', 'phone_number' => self::CUSTOMER], 'action' => 'add', 'metadata' => ['timestamp' => (string) time()]],
+        ]]))->assertOk();
+        $this->assertSame('Priya Raman', WhatsAppContact::query()->sole()->name);
+
+        $this->webhook([$this->text('Hi', 'wamid.IN1')]);
+        $conv = WhatsAppConversation::query()->sole();
+        $this->assertTrue($conv->bot_active);
+
+        $this->signed($this->change('smb_message_echoes', ['message_echoes' => [
+            ['from' => '919000000000', 'to' => self::CUSTOMER, 'id' => 'wamid.E1', 'timestamp' => (string) time(), 'type' => 'text', 'text' => ['body' => 'Hi Priya, Saravanan here']],
+        ]]))->assertOk();
+        $conv->refresh();
+        $echo = $conv->messages()->where('wa_message_id', 'wamid.E1')->sole();
+        $this->assertSame(WhatsAppMessage::OUT, $echo->direction);
+        $this->assertSame('phone', $echo->origin);
+        $this->assertFalse($conv->bot_active);
+
+        $before = count($this->sentMessages());
+        $this->webhook([$this->text('When can I travel?', 'wamid.IN2')]);
+        $this->assertCount($before, $this->sentMessages()); // a person is answering on the phone
+    }
+
+    public function test_meta_disconnecting_the_number_turns_it_off(): void
+    {
+        WhatsAppConnection::query()->create(['gateway_config_id' => $this->gateway->id, 'waba_id' => '2222', 'phone_number_id' => '1111', 'coexistence' => true]);
+        $payload = ['object' => 'whatsapp_business_account', 'entry' => [['id' => '2222', 'changes' => [['field' => 'account_update', 'value' => [
+            'event' => 'ACCOUNT_OFFBOARDED', 'waba_info' => ['waba_id' => '2222', 'owner_business_id' => '99'],
+        ]]]]]];
+        $raw = json_encode($payload);
+        $this->call('POST', '/api/whatsapp/webhook', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $raw, 'wrong')], $raw)->assertForbidden();
+        $this->assertTrue($this->gateway->fresh()->is_active);
+
+        $this->signed($payload)->assertOk();
+        $this->assertFalse($this->gateway->fresh()->is_active);
+        $this->assertSame('offboarded', WhatsAppConnection::query()->sole()->status);
+    }
+
+    /* ---------- who the chat is with ---------- */
+
+    public function test_an_agents_number_links_the_chat_to_the_agent_company_and_its_bookings(): void
+    {
+        $agency = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['name' => 'Kumar Travels']);
+        $agent = $this->createUserForTenant($agency, User::ROLE_AGENT, ['phone' => '+91 98765-43210']);
+        $this->booking($agency, ['contact_phone' => '+91 90000 11111', 'booking_code' => 'FMTFL26122501']);
+
+        $this->webhook([$this->text('Hi', 'wamid.IN1')]);
+        $conv = WhatsAppConversation::query()->sole();
+        $this->assertSame(WhatsAppConversation::CONTACT_AGENT, $conv->contact_type);
+        $this->assertSame($agent->id, $conv->user_id);
+        $this->assertSame($agency->id, $conv->agent_tenant_id);
+        $this->assertSame(0, User::query()->where('is_guest', true)->count()); // no pax made for an agent
+
+        $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
+        Sanctum::actingAs($staff, ['*']);
+        $t = $this->getJson("/api/whatsapp/conversations/{$conv->id}/timeline")->assertOk();
+        $t->assertJsonPath('contact.type', 'agent')->assertJsonPath('contact.agent_company', 'Kumar Travels')->assertJsonPath('summary.bookings', 1);
+        $this->assertTrue(collect($t->json('items'))->contains(fn ($i) => $i['kind'] === 'booking' && str_contains($i['title'], 'FMTFL26122501')));
+    }
+
+    public function test_an_existing_traveller_is_linked_not_duplicated(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER, ['phone' => '098765 43210']);
+        $this->webhook([$this->text('Hi', 'wamid.IN1')]);
+        $conv = WhatsAppConversation::query()->sole();
+        $this->assertSame($customer->id, $conv->user_id);
+        $this->assertSame(WhatsAppConversation::CONTACT_CUSTOMER, $conv->contact_type);
+        $this->assertSame(0, User::query()->where('is_guest', true)->count());
+    }
+
+    /* ---------- teams ---------- */
+
+    public function test_chats_needing_a_person_go_to_team_members_in_turn(): void
+    {
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        $a = $this->createUserForTenant($this->master, User::ROLE_STAFF, ['name' => 'Anu']);
+        $b = $this->createUserForTenant($this->master, User::ROLE_STAFF, ['name' => 'Bala']);
+        Sanctum::actingAs($admin, ['*']);
+        $teamId = $this->postJson('/api/whatsapp/teams', ['name' => 'Sales', 'member_ids' => [$a->id, $b->id]])->assertCreated()->json('data.id');
+        $outsider = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $this->patchJson("/api/whatsapp/teams/{$teamId}", ['member_ids' => [$outsider->id]])->assertStatus(422);
+
+        foreach (['919876543210', '919876500001', '919876500002'] as $i => $number) {
+            $this->postSignedText($number, 'talk to an agent', 'wamid.T'.$i);
+        }
+        $assigned = WhatsAppConversation::query()->orderBy('id')->pluck('assigned_to_user_id')->all();
+        $this->assertSame([$a->id, $b->id, $a->id], $assigned);
+        $this->assertSame(3, WhatsAppConversation::query()->where('team_id', $teamId)->count());
+    }
+
+    /* ---------- tickets in the chat ---------- */
+
+    public function test_get_my_ticket_sends_the_pdf_only_for_a_booking_made_with_this_number(): void
+    {
+        $this->instance(\App\Domains\Booking\Services\BookingTicketPdf::class, new class extends \App\Domains\Booking\Services\BookingTicketPdf
+        {
+            public function forBooking(Booking $booking): ?array
+            {
+                return ['name' => $booking->booking_code.'-eticket.pdf', 'mime' => 'application/pdf', 'data' => '%PDF-1.4 test'];
+            }
+        });
+        $mine = $this->booking($this->master, ['booking_code' => 'FMTFL26122501']);
+        $theirs = $this->booking($this->master, ['booking_code' => 'FMTFL26122502', 'contact_phone' => '+91 90000 22222']);
+
+        $tap = fn ($code, $id) => ['from' => self::CUSTOMER, 'id' => $id, 'timestamp' => (string) time(), 'type' => 'button', 'button' => ['text' => 'Get my ticket here', 'payload' => 'TICKET:'.$code]];
+        $this->webhook([$tap('FMTFL26122501', 'wamid.B1')]);
+        $docs = collect($this->sentMessages())->where('type', 'document');
+        $this->assertCount(1, $docs);
+        $this->assertSame('media-1', $docs->first()['document']['id']);
+        $this->assertSame('FMTFL26122501-eticket.pdf', $docs->first()['document']['filename']);
+
+        $this->webhook([$tap('FMTFL26122502', 'wamid.B2')]);
+        $this->assertCount(1, collect($this->sentMessages())->where('type', 'document')); // not theirs: no file
+        $this->assertStringContainsString('could not find that booking', (string) collect($this->sentMessages())->last()['text']['body']);
+
+        // The template's button carries the booking code.
+        $parts = app(TemplateCatalogue::class)->sendParts('booking_confirmed', ['booking_code' => 'FMTFL26122501', 'manage_url' => 'https://fyndmytrip.com/my-trips']);
+        $this->assertSame('TICKET:FMTFL26122501', $parts['buttons'][1]['value']);
+    }
+
+    /* ---------- broadcasts ---------- */
+
+    public function test_broadcasts_reach_only_people_who_agreed_and_wait_for_metas_approval_and_a_confirmed_start(): void
+    {
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        foreach (['919876500001', '919876500002', '919876500003'] as $i => $n) {
+            $this->postSignedText($n, 'Hi', 'wamid.BC'.$i);
+        }
+        $convs = WhatsAppConversation::query()->orderBy('id')->get();
+        $convs[0]->forceFill(['marketing_opt_in_at' => now()])->save();
+        $convs[1]->forceFill(['marketing_opt_in_at' => now(), 'opted_out_at' => now()])->save(); // sent STOP
+        // the third never agreed
+
+        Sanctum::actingAs($admin, ['*']);
+        $this->postJson('/api/whatsapp/broadcasts/count', ['audience' => ['contact_type' => 'any']])->assertOk()->assertJsonPath('count', 1);
+        $this->postJson('/api/whatsapp/broadcasts', ['name' => 'Bookings', 'template_key' => 'booking_confirmed'])->assertStatus(422); // not an offer template
+        $id = $this->postJson('/api/whatsapp/broadcasts', ['name' => 'New year', 'template_key' => 'promotion', 'values' => ['offer_title' => 'flat 10% off Dubai holidays', 'offer_code' => 'NY10']])
+            ->assertCreated()->assertJsonPath('data.total', 1)->json('data.id');
+
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true])->assertStatus(422); // Meta has not approved it
+        WhatsAppTemplateApproval::query()->create(['gateway_config_id' => $this->gateway->id, 'name' => 'promotion_v1', 'language' => 'en', 'category' => 'MARKETING', 'status' => 'approved']);
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", [])->assertStatus(422); // needs the confirmation
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true])->assertOk()->assertJsonPath('data.status', 'scheduled');
+
+        config(['whatsapp.broadcasts.pause_microseconds' => 0]);
+        $before = count($this->sentMessages());
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $sent = array_slice($this->sentMessages(), $before);
+        $this->assertCount(1, $sent);
+        $this->assertSame($convs[0]->wa_id, $sent[0]['to']);
+        $this->assertSame('promotion_v1', $sent[0]['template']['name']);
+        $this->assertSame(['flat 10% off Dubai holidays', 'NY10', \App\Support\TenantMailBranding::resolve($this->master)['brand_name']], array_slice(array_column($sent[0]['template']['components'][0]['parameters'], 'text'), 1));
+        $b = WhatsAppBroadcast::query()->find($id);
+        $this->assertSame('done', $b->status);
+        $this->assertSame(1, $b->sent);
+
+        // A customer who sent STOP cannot be switched back on by an agent.
+        $this->patchJson("/api/whatsapp/conversations/{$convs[1]->id}", ['marketing_opt_in' => true])->assertStatus(422);
+        $this->patchJson("/api/whatsapp/conversations/{$convs[2]->id}", ['marketing_opt_in' => true])->assertOk()->assertJsonPath('data.offers_ok', true);
+    }
+
+    /* ---------- helpers ---------- */
+
+    protected function postSignedText(string $from, string $body, string $id)
+    {
+        return $this->signed($this->change('messages', [
+            'contacts' => [['profile' => ['name' => 'Guest'], 'wa_id' => $from]],
+            'messages' => [['from' => $from, 'id' => $id, 'timestamp' => (string) time(), 'type' => 'text', 'text' => ['body' => $body]]],
+        ]));
+    }
+
+    /** What was posted to Meta's /messages. */
+    protected function sentMessages(): array
+    {
+        return $this->sentToMeta();
+    }
+}

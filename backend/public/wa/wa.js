@@ -9,7 +9,8 @@
   var API = '/api';
   var TOKEN_KEY = 'wa_inbox_token';
   var POLL_MS = 10000;
-  var state = { token: sessionStorage.getItem(TOKEN_KEY), me: null, open: null, list: [], agents: [], pollTimer: null, captcha: null, captchaToken: null, tplGateway: null };
+  var state = { token: sessionStorage.getItem(TOKEN_KEY), me: null, open: null, list: [], agents: [], teams: [], canManage: false, pollTimer: null, captcha: null, captchaToken: null, tplGateway: null };
+  var views = {}; // tab name -> loader, filled by wa-crm.js
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -36,6 +37,9 @@
         });
       });
   }
+
+  // Shared with wa-crm.js (Broadcasts, Teams, Number tabs).
+  window.WA = { api: api, el: el, $: $, when: when, state: state, views: views, refreshTeams: function () { return loadTeams(); } };
 
   // ---------- sign in ----------
   function showLogin() {
@@ -93,6 +97,8 @@
       return api('GET', '/whatsapp/agents');
     }).then(function (a) {
       state.agents = a.data || [];
+      return loadTeams();
+    }).then(function () {
       loadList();
       clearInterval(state.pollTimer);
       state.pollTimer = setInterval(function () { if (!document.hidden) { loadList(); if (state.open) loadChat(state.open, true); } }, POLL_MS);
@@ -109,23 +115,40 @@
     });
   }
 
+  function loadTeams() {
+    return api('GET', '/whatsapp/teams').then(function (t) {
+      state.teams = t.data || [];
+      state.canManage = !!t.can_manage;
+      document.querySelectorAll('.manager-only').forEach(function (x) { x.hidden = !state.canManage; });
+      var f = $('filter-team'), keep = f.value; f.textContent = '';
+      var all = el('option', '', 'All teams'); all.value = ''; f.appendChild(all);
+      state.teams.forEach(function (tm) { var o = el('option', '', tm.name); o.value = tm.id; f.appendChild(o); });
+      f.value = keep; f.hidden = !state.teams.length;
+    }).catch(function () {});
+  }
+
   // ---------- tabs ----------
+  var VIEWS = ['chats', 'broadcasts', 'teams', 'connect', 'templates'];
+  views.templates = function () { loadTemplates(); };
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('active', x === b); });
-      $('chats').hidden = b.dataset.view !== 'chats';
-      $('templates').hidden = b.dataset.view !== 'templates';
-      if (b.dataset.view === 'templates') loadTemplates();
+      VIEWS.forEach(function (v) { $(v).hidden = b.dataset.view !== v; });
+      if (views[b.dataset.view]) views[b.dataset.view]();
     });
   });
 
   // ---------- chat list ----------
   var searchTimer;
   $('filter').addEventListener('change', loadList);
+  $('filter-team').addEventListener('change', loadList);
+  $('filter-type').addEventListener('change', loadList);
   $('search').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 350); });
 
   function loadList() {
-    var qs = '?status=' + encodeURIComponent($('filter').value) + '&q=' + encodeURIComponent($('search').value.trim());
+    var qs = '?status=' + encodeURIComponent($('filter').value) + '&q=' + encodeURIComponent($('search').value.trim())
+      + ($('filter-team').value ? '&team_id=' + encodeURIComponent($('filter-team').value) : '')
+      + ($('filter-type').value ? '&contact_type=' + encodeURIComponent($('filter-type').value) : '');
     return api('GET', '/whatsapp/conversations' + qs).then(function (res) {
       state.list = res.data || [];
       var c = res.counts || {};
@@ -138,6 +161,7 @@
         if (cv.status === 'waiting_agent') who.appendChild(el('span', 'tag wait', 'waiting'));
         if (cv.status === 'closed') who.appendChild(el('span', 'tag', 'closed'));
         if (cv.bot_active && cv.status !== 'closed') who.appendChild(el('span', 'tag', 'bot'));
+        if (cv.contact_type === 'agent') who.appendChild(el('span', 'tag agent', 'agent'));
         var right = el('span', 'when', when(cv.last_message_at));
         if (cv.unread) { right.appendChild(document.createTextNode(' ')); right.appendChild(el('span', 'badge', String(cv.unread))); }
         li.appendChild(who); li.appendChild(right);
@@ -165,10 +189,13 @@
       $('chat-name').textContent = cv.name || cv.number;
       $('chat-number').textContent = cv.number + (cv.opted_out ? ' · offers stopped (STOP)' : '');
       renderAssign(cv);
+      renderTeam(cv);
+      $('offers').checked = !!cv.offers_ok; $('offers').disabled = !!cv.opted_out;
       $('bot-toggle').textContent = cv.bot_active ? 'Take over from bot' : 'Hand back to bot';
       $('close-toggle').textContent = cv.status === 'closed' ? 'Reopen' : 'Close chat';
       renderMessages(res.messages || [], quiet);
       renderBookings(res.bookings || [], res.stages || []);
+      if (!quiet) loadTimeline(id);
       var open = cv.window_open;
       $('reply').disabled = !open; $('composer').querySelector('button').disabled = !open;
       var note = $('window-note'); note.textContent = '';
@@ -191,6 +218,35 @@
     s.value = cv.assigned_to ? String(cv.assigned_to.id) : '';
   }
 
+  function renderTeam(cv) {
+    var s = $('team'); s.textContent = '';
+    var none = el('option', '', 'No team'); none.value = ''; s.appendChild(none);
+    state.teams.forEach(function (t) { var o = el('option', '', t.name); o.value = t.id; s.appendChild(o); });
+    s.value = cv.team_id ? String(cv.team_id) : '';
+    s.hidden = !state.teams.length;
+  }
+
+  // Who the chat is with, and everything that happened with them.
+  function loadTimeline(id) {
+    api('GET', '/whatsapp/conversations/' + id + '/timeline').then(function (t) {
+      if (state.open !== id) return;
+      var c = t.contact || {}, s = t.summary || {}, box = $('contact'); box.textContent = '';
+      var kind = c.type === 'agent' ? 'Agent' + (c.agent_company ? ' · ' + c.agent_company : '') : (c.is_guest ? 'Traveller (no login yet)' : 'Traveller');
+      box.appendChild(el('strong', '', c.name || 'Unknown'));
+      box.appendChild(el('div', 'muted small', kind + (c.customer_since ? ' · since ' + c.customer_since : '')));
+      box.appendChild(el('div', 'small', (s.bookings || 0) + ' bookings · ' + (s.enquiries || 0) + ' enquiries · ' + (s.messages || 0) + ' messages'));
+      var ol = $('timeline'); ol.textContent = '';
+      (t.items || []).forEach(function (i) {
+        var li = el('li', 'tl-' + i.kind);
+        li.appendChild(el('span', 'muted small', when(i.at) + ' · '));
+        li.appendChild(el('span', '', i.title));
+        if (i.detail) li.appendChild(el('div', 'muted small', i.detail));
+        ol.appendChild(li);
+      });
+      if (!(t.items || []).length) ol.appendChild(el('li', 'muted', 'Nothing yet.'));
+    }).catch(function () {});
+  }
+
   function renderMessages(list, quiet) {
     var box = $('messages');
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -204,7 +260,9 @@
         li.appendChild(document.createElement('br')); li.appendChild(a);
       }
       var meta = el('span', 'meta');
-      var who = m.type === 'note' ? 'Note for agents' : (m.direction === 'in' ? 'Customer' : (m.sent_by || (m.event && m.event.indexOf('bot_') === 0 ? 'Bot' : 'Automatic')));
+      var who = m.type === 'note' ? 'Note for agents' : (m.direction === 'in' ? 'Customer'
+        : (m.origin === 'phone' ? 'Phone app' : (m.sent_by || (m.event && m.event.indexOf('bot_') === 0 ? 'Bot' : (m.event === 'broadcast' ? 'Broadcast' : 'Automatic')))));
+      if (m.origin === 'history') who += ' (copied from the phone app)';
       meta.appendChild(document.createTextNode(who + ' · ' + when(m.at) + (m.direction === 'out' && m.type !== 'note' ? ' · ' + m.status : '')));
       if (m.error) meta.appendChild(el('span', 'failed', ' · ' + m.error));
       li.appendChild(meta);
@@ -222,6 +280,11 @@
       li.appendChild(el('strong', '', b.code));
       li.appendChild(document.createTextNode(' · ' + b.module + ' · ' + b.status));
       li.appendChild(el('div', 'muted', b.trip + (b.travel_date ? ' · ' + b.travel_date : '') + ' · ' + b.amount));
+      if (TICKET_MODULES.indexOf(b.module) >= 0 && (b.status === 'ticketed' || b.status === 'confirmed')) {
+        var t = el('button', 'link small', 'Send ticket in chat');
+        t.addEventListener('click', function () { sendTicket(b); });
+        li.appendChild(t);
+      }
       ul.appendChild(li);
       var o = el('option', '', b.code + ' (' + b.module + ')'); o.value = b.id; o.dataset.module = b.module; sel.appendChild(o);
     });
@@ -248,6 +311,23 @@
     api('POST', '/whatsapp/conversations/' + state.open + '/stage', body)
       .then(function (r) { $('chat-error').textContent = r.message; loadChat(state.open, true); })
       .catch(function (e) { $('chat-error').textContent = e.message; });
+  });
+
+  var TICKET_MODULES = ['flight', 'hotel', 'bus', 'cab', 'cruise', 'activity', 'insurance'];
+
+  function sendTicket(b) {
+    if (!window.confirm('Send the ticket, voucher or policy for ' + b.code + ' to this chat as a PDF?')) return;
+    api('POST', '/whatsapp/conversations/' + state.open + '/ticket', { booking_id: b.id })
+      .then(function (r) { $('chat-error').textContent = r.message; loadChat(state.open, false); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  }
+
+  $('suggest').addEventListener('click', function () {
+    var btn = this; btn.disabled = true; $('chat-error').textContent = 'Drafting…';
+    api('POST', '/whatsapp/conversations/' + state.open + '/suggest', {})
+      .then(function (r) { $('reply').value = r.draft || ''; $('chat-error').textContent = r.draft ? 'Check and edit the draft, then press Send.' : 'No draft this time.'; $('reply').focus(); })
+      .catch(function (e) { $('chat-error').textContent = e.message; })
+      .then(function () { btn.disabled = false; });
   });
 
   function openMedia(messageId) {
@@ -284,6 +364,12 @@
       .catch(function (e) { $('chat-error').textContent = e.message; });
   }
   $('assign').addEventListener('change', function () { patch({ assigned_to_user_id: this.value ? Number(this.value) : null }); });
+  $('team').addEventListener('change', function () { patch({ team_id: this.value ? Number(this.value) : null }); });
+  $('offers').addEventListener('change', function () {
+    var on = this.checked;
+    if (on && !window.confirm('Only tick this if the customer told you they want offers on WhatsApp. Continue?')) { this.checked = false; return; }
+    patch({ marketing_opt_in: on });
+  });
   $('bot-toggle').addEventListener('click', function () { patch({ bot_active: !state.conv.bot_active, status: state.conv.bot_active ? 'open' : state.conv.status }); });
   $('close-toggle').addEventListener('click', function () { patch({ status: state.conv.status === 'closed' ? 'open' : 'closed' }); });
 

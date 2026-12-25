@@ -59,3 +59,5 @@ Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dai
 
 // WhatsApp: read Meta's approval decisions for the message templates.
 Schedule::command(\App\Console\Commands\WhatsAppTemplates::class, ['sync'])->dailyAt('06:20')->withoutOverlapping();
+// WhatsApp: send started broadcasts a little at a time.
+Schedule::command(\App\Console\Commands\WhatsAppBroadcastsSend::class)->everyMinute()->withoutOverlapping(5);

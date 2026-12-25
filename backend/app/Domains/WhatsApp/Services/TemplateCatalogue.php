@@ -67,7 +67,12 @@ class TemplateCatalogue
             if ($b['type'] === 'URL' && ! empty($b['url_placeholder'])) {
                 $buttons[$i] = ['type' => 'url', 'value' => $this->urlSuffix((string) ($vars[$b['url_placeholder']] ?? ''), $vars)];
             } elseif ($b['type'] === 'QUICK_REPLY') {
-                $buttons[$i] = ['type' => 'payload', 'value' => self::payloadFor($b['text'])];
+                $payload = self::payloadFor($b['text']);
+                // The ticket button names its booking; the bot still checks it was booked with this number.
+                if ($payload === 'TICKET' && ! empty($vars['booking_code'])) {
+                    $payload .= ':'.preg_replace('/[^A-Za-z0-9\-]/', '', (string) $vars['booking_code']);
+                }
+                $buttons[$i] = ['type' => 'payload', 'value' => $payload];
             }
         }
 
@@ -91,6 +96,7 @@ class TemplateCatalogue
         return match (strtolower($buttonText)) {
             'stop offers' => 'STOP',
             'continue chat' => 'CONTINUE',
+            'get my ticket here' => 'TICKET',
             default => 'HANDOVER',
         };
     }

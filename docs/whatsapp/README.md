@@ -18,8 +18,15 @@ markup beyond Meta's own charges.
 | Templates (the 25 messages Meta approves) | `config/whatsapp_templates.php`, `TemplateCatalogue.php`, `TemplateManager.php` |
 | Stage messages (payment, change, refund started, visa steps, enquiries) | `app/Domains/WhatsApp/Services/StageMessages.php`, `BookingLifecycle.php` |
 | Agents' inbox API | `WhatsAppInboxController.php`, `WhatsAppTemplateController.php` (routes under `/api/whatsapp`) |
-| Agents' inbox page (no build step) | `backend/public/wa/` (`index.html`, `wa.js`, `wa.css`) |
-| Tests | `backend/tests/Feature/WhatsAppCrmTest.php` |
+| Agents' inbox page (no build step) | `backend/public/wa/` (`index.html`, `wa.js` chats and templates, `wa-crm.js` broadcasts, teams and number, `wa.css`) |
+| Connect a number with Meta's Embedded Signup (also one that stays on the WhatsApp Business app) | `NumberConnector.php`, `WhatsAppConnectController.php`, table `whatsapp_connections` |
+| WhatsApp Business app history, contacts and phone replies (coexistence webhooks) | `AppSyncHandler.php`, table `whatsapp_contacts`, `whatsapp_messages.origin` |
+| Who a chat is with: traveller (pax) or agent, and their whole history | `ContactLinker.php`, `ContactTimeline.php` |
+| Teams and turn-by-turn assignment | `TeamRouter.php`, `WhatsAppTeamController.php`, tables `whatsapp_teams`, `whatsapp_team_members` |
+| Broadcasts of approved offer templates | `Broadcasts.php`, `WhatsAppBroadcastController.php`, `php artisan whatsapp:broadcasts` (every minute) |
+| Ticket PDF in the chat ("Get my ticket here", inbox button) | `WhatsAppBot::sendTicket`, `Conversations::sendDocument`, `BookingTicketPdf` |
+| Second-part tables | migration `2024_02_01_000179` |
+| Tests | `backend/tests/Feature/WhatsAppCrmTest.php`, `WhatsAppCrmConnectTest.php` (shared set-up in `WhatsAppTestCase.php`) |
 
 ### Every stage and its message
 
@@ -73,6 +80,57 @@ Customers reply **STOP** to stop offers (booking messages still come) and
   token in session storage only (gone when the tab closes). Two-factor
   sign-in and the "I am not a robot" check work as on the back office.
 
+## Connecting a number (Embedded Signup, Tech Provider)
+
+FyndMyTrip's Meta app is a **Tech Provider**, so a business connects its
+number from the inbox (Number tab → *Connect WhatsApp*) without copying keys:
+
+1. Meta's window opens (Facebook JS SDK, `FB.login` with the app's Facebook
+   Login for Business configuration `META_ES_CONFIG_ID`, Embedded Signup `v5`).
+   The business picks its WhatsApp account and number. A number that is on the
+   **WhatsApp Business app** can stay on it ("coexistence").
+2. The page gets a one-time code (30 seconds) and the account/number ids and
+   posts them to `POST /api/whatsapp/connect`.
+3. The server swaps the code for the business's token (`oauth/access_token`
+   with `META_APP_ID` + `WHATSAPP_APP_SECRET`), checks the number is in that
+   account, subscribes our app to the account's webhooks, and saves the number
+   as the business's Notification gateway (provider `meta_cloud`).
+4. For a number on the WhatsApp Business app it asks Meta once for the app's
+   contacts and last 6 months of 1:1 chats (`/smb_app_data`, allowed once,
+   within 24 hours). They arrive as `smb_app_state_sync` and `history`
+   webhooks and are stored with `origin = history` and their original time.
+   Messages typed later on the phone arrive as `smb_message_echoes`
+   (`origin = phone`) and make the bot step back in that chat.
+
+Meta's own limits for such a number: group chats are not copied; broadcast
+lists, disappearing and view-once messages are switched off in the phone app;
+WhatsApp for Windows is unlinked; 20 messages a second. Messages sent from the
+phone app stay free; messages sent from the CRM are charged by Meta.
+
+Server settings (`.env`, never in code): `META_APP_ID`, `META_ES_CONFIG_ID`,
+`WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`. Meta app: allowed domain and
+OAuth redirect `https://wa.fyndmytrip.com`, webhook fields `messages`,
+`history`, `smb_app_state_sync`, `smb_message_echoes`, `account_update`.
+
+## Who a chat is with
+
+Each chat is linked once (`ContactLinker`): an agent's login or agent
+company's support number under this business → *agent* (bookings shown are
+the agent company's); an existing traveller account with this number →
+that account; otherwise a new traveller (pax) record like guest checkout
+makes (no email, phone or password, so it never blocks their own sign-up;
+when they sign up with the number the chat moves to the real account). The
+inbox shows the contact's bookings, booking steps, enquiries, tickets and
+hand-overs newest first.
+
+## Broadcasts
+
+Only approved MARKETING templates, only to chats that agreed to offers
+(`marketing_opt_in_at`, set when the customer sends START or an agent ticks
+"Agreed to get offers" after the customer asked) and never to anyone who sent
+STOP. A manager saves a draft (shows how many people), then starts it with a
+confirmation; `whatsapp:broadcasts` sends about 10 a second, each person once.
+
 ## One-time setup (owner)
 
 1. **Meta**: in Meta Business Suite → WhatsApp Manager, note the number's
@@ -112,7 +170,7 @@ reCAPTCHA / hCaptcha dashboard).
 
 ```bash
 cd backend
-php artisan migrate --force                                  # 3 new tables
+php artisan migrate --force                                  # whatsapp tables (000178, 000179)
 php artisan db:seed --class=RolePermissionSeeder --force     # "WhatsApp inbox" right
 php artisan optimize:clear
 php artisan whatsapp:templates check                         # all ✓
@@ -123,8 +181,9 @@ add only the 3-line `wa.` rule from this repo's copy, don't replace the file.
 The packaged script `deploy/whatsapp-1/deploy-wa1.sh` does all of this with a
 backup first (`demo|live check|backup|apply|verify`).
 
-The scheduler (`schedule:run` every minute) must run for reminders and the
-daily template status check; booking messages and the chat work without it.
+The scheduler (`schedule:run` every minute) must run for reminders, the
+daily template status check and broadcasts; booking messages and the chat
+work without it.
 
 ## Checking by hand
 

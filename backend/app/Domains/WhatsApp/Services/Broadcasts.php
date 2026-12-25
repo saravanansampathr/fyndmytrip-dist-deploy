@@ -1,0 +1,227 @@
+<?php
+
+namespace App\Domains\WhatsApp\Services;
+
+use App\Domains\Booking\Models\Booking;
+use App\Domains\Notifications\Models\NotificationGatewayConfig;
+use App\Domains\WhatsApp\Models\WhatsAppBroadcast;
+use App\Domains\WhatsApp\Models\WhatsAppBroadcastRecipient;
+use App\Domains\WhatsApp\Models\WhatsAppConversation;
+use App\Domains\WhatsApp\Models\WhatsAppTemplateApproval;
+use App\Models\User;
+use App\Support\TenantMailBranding;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Offers and announcements to many chats at once (Broadcasts in the inbox).
+ *
+ * Rules that keep the number in good standing with Meta:
+ *  - only MARKETING templates that Meta has approved for this number;
+ *  - only people who agreed to get offers on WhatsApp and have not sent STOP;
+ *  - each person once per broadcast, sent steadily (php artisan
+ *    whatsapp:broadcasts runs every minute) rather than all at once;
+ *  - a broadcast is a draft until a manager starts it, and can be cancelled.
+ */
+class Broadcasts
+{
+    public const AUDIENCE_KEYS = ['contact_type', 'active_days', 'booked'];
+
+    public function __construct(protected TemplateCatalogue $catalogue, protected MetaCloudClient $meta, protected Conversations $conversations)
+    {
+    }
+
+    /** Broadcast templates: approved MARKETING ones. */
+    public function templates(): array
+    {
+        return collect($this->catalogue->all())->filter(fn ($d) => $d['category'] === 'MARKETING')
+            ->map(fn ($d, $k) => ['key' => $k, 'name' => $this->catalogue->name($k), 'body' => $d['body'], 'fields' => $this->fields($k)])->values()->all();
+    }
+
+    /** Placeholders the manager fills once for everyone (the name and brand are filled per person). */
+    public function fields(string $key): array
+    {
+        $def = $this->catalogue->all()[$key] ?? null;
+
+        return $def ? array_values(array_diff($this->catalogue->placeholders($def['body']), ['customer_name', 'brand_name'])) : [];
+    }
+
+    public function audienceQuery(int|null $tenantId, array $audience)
+    {
+        $q = WhatsAppConversation::query()
+            ->where('tenant_id', $tenantId)
+            ->whereNull('opted_out_at')
+            ->whereNotNull('marketing_opt_in_at');
+
+        $type = $audience['contact_type'] ?? 'any';
+        if (in_array($type, [WhatsAppConversation::CONTACT_CUSTOMER, WhatsAppConversation::CONTACT_AGENT], true)) {
+            $q->where('contact_type', $type);
+        }
+        $days = (int) ($audience['active_days'] ?? 0);
+        if ($days > 0) {
+            $q->where('last_message_at', '>=', now()->subDays(min($days, 3650)));
+        }
+        $booked = $audience['booked'] ?? 'any';
+        if (in_array($booked, ['yes', 'no'], true)) {
+            $has = fn ($b) => $b->select(DB::raw(1))->from('bookings')->whereColumn('bookings.created_by_user_id', 'whatsapp_conversations.user_id');
+            $booked === 'yes' ? $q->whereExists($has) : $q->whereNotExists($has);
+        }
+
+        return $q;
+    }
+
+    public function create(User $by, ?int $tenantId, NotificationGatewayConfig $gateway, array $data): WhatsAppBroadcast
+    {
+        $key = (string) $data['template_key'];
+        if (! collect($this->templates())->firstWhere('key', $key)) {
+            throw new RuntimeException('Broadcasts can only use an offer (marketing) template.');
+        }
+        $values = [];
+        foreach ($this->fields($key) as $f) {
+            $v = trim((string) ($data['values'][$f] ?? ''));
+            if ($v === '') {
+                throw new RuntimeException("Fill in \"{$f}\" for this message.");
+            }
+            $values[$f] = Str::limit(preg_replace('/\s+/u', ' ', strip_tags($v)), 200, '');
+        }
+        $audience = array_intersect_key((array) ($data['audience'] ?? []), array_flip(self::AUDIENCE_KEYS));
+
+        return WhatsAppBroadcast::query()->create([
+            'tenant_id' => $tenantId,
+            'gateway_config_id' => $gateway->id,
+            'name' => Str::limit(strip_tags((string) $data['name']), 120, ''),
+            'template_key' => $key,
+            'audience' => $audience,
+            'values' => $values,
+            'status' => WhatsAppBroadcast::STATUS_DRAFT,
+            'total' => $this->audienceQuery($tenantId, $audience)->count(),
+            'created_by_user_id' => $by->id,
+        ]);
+    }
+
+    /** Fixes the list of people and lets the every-minute run send it. */
+    public function start(WhatsAppBroadcast $b, User $by, ?\Carbon\CarbonInterface $at = null): WhatsAppBroadcast
+    {
+        if ($b->status !== WhatsAppBroadcast::STATUS_DRAFT) {
+            throw new RuntimeException('Only a draft can be started.');
+        }
+        $name = $this->catalogue->name($b->template_key);
+        $approved = WhatsAppTemplateApproval::query()->where('gateway_config_id', $b->gateway_config_id)->where('name', $name)->where('status', 'approved')->exists();
+        if (! $approved) {
+            throw new RuntimeException("Meta has not approved \"{$name}\" for this number yet. Check the Templates tab.");
+        }
+
+        DB::transaction(function () use ($b, $by, $at) {
+            $rows = [];
+            $this->audienceQuery($b->tenant_id, (array) $b->audience)->select(['id', 'wa_id'])->orderBy('id')
+                ->chunk(500, function ($chunk) use ($b, &$rows) {
+                    foreach ($chunk as $c) {
+                        $rows[] = ['broadcast_id' => $b->id, 'conversation_id' => $c->id, 'wa_id' => $c->wa_id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()];
+                    }
+                    WhatsAppBroadcastRecipient::query()->insertOrIgnore($rows);
+                    $rows = [];
+                });
+            $b->forceFill([
+                'status' => WhatsAppBroadcast::STATUS_SCHEDULED,
+                'scheduled_at' => $at && $at->isFuture() ? $at : now(),
+                'total' => WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->count(),
+                'started_by_user_id' => $by->id,
+            ])->save();
+        });
+
+        return $b->fresh();
+    }
+
+    public function cancel(WhatsAppBroadcast $b): WhatsAppBroadcast
+    {
+        if (in_array($b->status, [WhatsAppBroadcast::STATUS_DONE, WhatsAppBroadcast::STATUS_CANCELLED], true)) {
+            return $b;
+        }
+        DB::transaction(function () use ($b) {
+            WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->update(['status' => 'skipped', 'error' => 'Broadcast cancelled']);
+            $b->forceFill(['status' => WhatsAppBroadcast::STATUS_CANCELLED, 'finished_at' => now()])->save();
+        });
+
+        return $b->fresh();
+    }
+
+    /** One pass of the every-minute run. Returns how many messages went out. */
+    public function sendDue(int $limit = 600): int
+    {
+        $sent = 0;
+        $due = WhatsAppBroadcast::query()->whereIn('status', [WhatsAppBroadcast::STATUS_SCHEDULED, WhatsAppBroadcast::STATUS_SENDING])
+            ->where('scheduled_at', '<=', now())->orderBy('id')->get();
+        foreach ($due as $b) {
+            if ($sent >= $limit) {
+                break;
+            }
+            $sent += $this->sendSome($b, $limit - $sent);
+        }
+
+        return $sent;
+    }
+
+    protected function sendSome(WhatsAppBroadcast $b, int $limit): int
+    {
+        $gateway = NotificationGatewayConfig::query()->find($b->gateway_config_id);
+        if (! $gateway || ! $gateway->is_active || $gateway->provider !== MetaCloudClient::PROVIDER) {
+            $this->cancel($b);
+
+            return 0;
+        }
+        if ($b->status === WhatsAppBroadcast::STATUS_SCHEDULED) {
+            $b->forceFill(['status' => WhatsAppBroadcast::STATUS_SENDING, 'started_at' => now()])->save();
+        }
+
+        $brand = TenantMailBranding::resolve($b->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($b->tenant_id) : null)['brand_name'];
+        $def = $this->catalogue->all()[$b->template_key] ?? null;
+        $name = $this->catalogue->name($b->template_key);
+        $count = 0;
+
+        $batch = WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->orderBy('id')->limit($limit)->get();
+        foreach ($batch as $r) {
+            $conv = WhatsAppConversation::query()->find($r->conversation_id);
+            if (! $conv || ! $conv->canReceiveMarketing() || ! $def) {
+                $r->forceFill(['status' => 'skipped', 'error' => 'No longer agreed to offers'])->save();
+
+                continue;
+            }
+            $vars = (array) $b->values + [
+                'customer_name' => Str::limit($conv->profile_name ?: (User::query()->whereKey($conv->user_id)->value('name') ?: 'there'), 40, ''),
+                'brand_name' => $brand,
+            ];
+            $body = array_map(fn ($k) => (string) ($vars[$k] ?? ''), $this->catalogue->placeholders($def['body']));
+            $buttons = [];
+            foreach (($def['buttons'] ?? []) as $i => $btn) {
+                if ($btn['type'] === 'QUICK_REPLY') {
+                    $buttons[$i] = ['type' => 'payload', 'value' => TemplateCatalogue::payloadFor($btn['text'])];
+                }
+            }
+            try {
+                $id = $this->meta->sendTemplate($gateway, $conv->wa_id, $name, $this->catalogue->language(), $body, $buttons);
+                $text = $def['body'];
+                foreach ($vars as $k => $v) {
+                    $text = str_replace('{{'.$k.'}}', (string) $v, $text);
+                }
+                $this->conversations->recordOutbound($conv, ['wa_message_id' => $id, 'type' => 'template', 'body' => $text, 'template_name' => $name, 'event' => 'broadcast']);
+                $r->forceFill(['status' => 'sent', 'wa_message_id' => $id, 'sent_at' => now()])->save();
+                $b->increment('sent');
+                $count++;
+            } catch (Throwable $e) {
+                $r->forceFill(['status' => 'failed', 'error' => Str::limit($e->getMessage(), 290)])->save();
+                $b->increment('failed');
+                Log::info("WhatsApp broadcast {$b->id} to one chat failed: ".Str::limit($e->getMessage(), 200));
+            }
+            usleep((int) config('whatsapp.broadcasts.pause_microseconds', 100000)); // about 10 a second
+        }
+
+        if (! WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->exists()) {
+            $b->forceFill(['status' => WhatsAppBroadcast::STATUS_DONE, 'finished_at' => now()])->save();
+        }
+
+        return $count;
+    }
+}

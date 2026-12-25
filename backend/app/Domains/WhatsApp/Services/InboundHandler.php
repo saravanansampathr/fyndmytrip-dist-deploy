@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 class InboundHandler
 {
-    public function __construct(protected Conversations $conversations, protected WhatsAppBot $bot)
+    public function __construct(protected Conversations $conversations, protected WhatsAppBot $bot, protected ContactLinker $linker)
     {
     }
 
@@ -74,6 +74,7 @@ class InboundHandler
             'media_mime' => $parsed['media_mime'],
             'status' => 'received',
             'status_at' => now(),
+            'sent_at' => isset($m['timestamp']) && ctype_digit((string) $m['timestamp']) ? \Carbon\Carbon::createFromTimestamp((int) $m['timestamp'], config('app.timezone')) : now(),
         ]);
 
         $updates = [
@@ -96,6 +97,7 @@ class InboundHandler
             }
         }
         $conv->forceFill($updates)->save();
+        $this->linker->link($conv); // traveller or agent record, once per chat
 
         $input = ['text' => $parsed['text'], 'id' => $parsed['reply_id'], 'payload' => $parsed['payload']];
         $bot = $this->bot;

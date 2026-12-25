@@ -9,12 +9,23 @@
 
 return [
     'graph_url' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com'),
-    'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v21.0'),
+    'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v25.0'),
 
     // Used only when a business number's own row has none (one Meta app
     // for every tenant). Never commit real values: set them in .env.
     'app_secret' => env('WHATSAPP_APP_SECRET'),
     'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+
+    // "Connect WhatsApp" in the inbox (Meta Embedded Signup, Tech Provider).
+    // app_id: the FyndMyTrip Meta app. config_id: its Facebook Login for
+    // Business configuration (WhatsApp Embedded Signup). Both are public ids;
+    // the app secret above stays in .env only.
+    'embedded_signup' => [
+        'app_id' => env('META_APP_ID', ''),
+        'config_id' => env('META_ES_CONFIG_ID', ''),
+        // v5: a number already on the WhatsApp Business app can stay on it.
+        'version' => env('META_ES_VERSION', 'v5'),
+    ],
 
     // The inbox website (wa.fyndmytrip.com). Requests to this host's / get
     // the inbox page from public/wa/.
@@ -23,6 +34,17 @@ return [
     // Website used in template buttons when submitting to Meta (approved
     // templates keep it). Set to the live site on demo. Empty: FRONTEND_URL.
     'template_site' => env('WHATSAPP_TEMPLATE_SITE', ''),
+
+    // Who a chat is with (ContactLinker): a number that matches no agent or
+    // traveller gets a new traveller (pax) account with no password.
+    'contacts' => [
+        'create_travellers' => env('WHATSAPP_CREATE_TRAVELLERS', true),
+    ],
+
+    'broadcasts' => [
+        'per_minute' => (int) env('WHATSAPP_BROADCAST_PER_MINUTE', 300),
+        'pause_microseconds' => 100000, // between two messages: about 10 a second
+    ],
 
     'bot' => [
         'enabled' => env('WHATSAPP_BOT_ENABLED', true),

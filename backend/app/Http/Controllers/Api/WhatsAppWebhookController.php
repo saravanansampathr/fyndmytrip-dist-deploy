@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\WhatsApp\Services\AppSyncHandler;
 use App\Domains\WhatsApp\Services\Conversations;
 use App\Domains\WhatsApp\Services\InboundHandler;
 use App\Domains\WhatsApp\Services\MetaCloudClient;
@@ -22,7 +23,11 @@ use Throwable;
  */
 class WhatsAppWebhookController extends Controller
 {
-    public const MAX_BYTES = 1_000_000;
+    // History chunks from the WhatsApp Business app can be large.
+    public const MAX_BYTES = 5_000_000;
+
+    /** messages: live chats; the rest come from a number that also stays on the WhatsApp Business app. */
+    public const FIELDS = ['messages', 'history', 'smb_app_state_sync', 'smb_message_echoes', 'account_update'];
 
     public function verify(Request $request, Conversations $conversations)
     {
@@ -42,7 +47,7 @@ class WhatsAppWebhookController extends Controller
         return response($challenge, 200)->header('Content-Type', 'text/plain');
     }
 
-    public function receive(Request $request, Conversations $conversations, InboundHandler $handler)
+    public function receive(Request $request, Conversations $conversations, InboundHandler $handler, AppSyncHandler $sync)
     {
         $raw = $request->getContent();
         if (strlen($raw) > self::MAX_BYTES) {
@@ -59,9 +64,24 @@ class WhatsAppWebhookController extends Controller
 
         foreach ((array) ($payload['entry'] ?? []) as $entry) {
             foreach ((array) ($entry['changes'] ?? []) as $change) {
-                if (($change['field'] ?? '') !== 'messages' || ! is_array($change['value'] ?? null)) {
+                $field = (string) ($change['field'] ?? '');
+                if (! in_array($field, self::FIELDS, true) || ! is_array($change['value'] ?? null)) {
                     continue;
                 }
+
+                // account_update names the business account, not a number: the platform app's secret checks it.
+                if ($field === 'account_update') {
+                    if (! MetaCloudClient::verifySignature($raw, $signature, (string) config('whatsapp.app_secret'))) {
+                        SecurityEvents::record('whatsapp_webhook_bad_signature', ['ip' => $request->ip(), 'field' => $field]);
+
+                        return response()->json(['ok' => false], 403);
+                    }
+                    $verified = true;
+                    $sync->accountUpdate($change['value']);
+
+                    continue;
+                }
+
                 $phoneNumberId = (string) ($change['value']['metadata']['phone_number_id'] ?? '');
                 $gateway = $conversations->gatewayForPhoneNumberId($phoneNumberId);
                 if (! $gateway) {
@@ -77,9 +97,13 @@ class WhatsAppWebhookController extends Controller
                 }
                 $verified = true;
                 try {
-                    $after = array_merge($after, $handler->handle($gateway, $change['value']));
+                    if ($field === 'messages') {
+                        $after = array_merge($after, $handler->handle($gateway, $change['value']));
+                    } else {
+                        $sync->handle($gateway, $field, $change['value']);
+                    }
                 } catch (Throwable $e) {
-                    Log::error('WhatsApp webhook change failed: '.$e->getMessage());
+                    Log::error("WhatsApp webhook {$field} change failed: ".$e->getMessage());
                 }
             }
         }

@@ -22,8 +22,9 @@
 |    length. Each placeholder needs an example.
 |  - category: UTILITY (about something the customer did or bought),
 |    MARKETING (offers; only to people who agreed), AUTHENTICATION (codes).
-|  - buttons: up to 3 quick replies, or up to 2 links. A link may end with
-|    one placeholder ({{url_suffix}}) filled per message.
+|  - buttons: up to 3 quick replies and up to 2 links. A link may end with
+|    one placeholder ({{url_suffix}}) filled per message. "Get my ticket here"
+|    makes the bot send the ticket PDF into the chat (WhatsAppBot::sendTicket).
 |
 | {{placeholders}} are the same names as config/notification_templates.php.
 | Each tenant's own business account gets the same names; brand_name and
@@ -150,6 +151,7 @@ return [
             'body' => "Hi {{customer_name}}, great news! Your {{service}} booking {{booking_code}} is confirmed.\n\nTrip: {{trip}}\nDate: {{travel_date}}\nReference: {{ticket_numbers}}\nAmount paid: {{amount}}\n\nThank you for choosing {{brand_name}}. Your ticket, voucher and invoice are ready in My Trips, and you can reply to this message any time if you need help.",
             'buttons' => [
                 ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
+                ['type' => 'QUICK_REPLY', 'text' => 'Get my ticket here'],
             ],
         ],
         'booking_failed' => [
@@ -170,6 +172,7 @@ return [
             'body' => "Hi {{customer_name}}, your travel insurance for {{trip}} is issued. Policy number: {{policy_number}}. Cover: {{cover_dates}}.\n\nThe policy document is in My Trips. Keep it handy while you travel.",
             'buttons' => [
                 ['type' => 'URL', 'text' => 'View policy', 'url_placeholder' => 'manage_url'],
+                ['type' => 'QUICK_REPLY', 'text' => 'Get my ticket here'],
             ],
         ],
 
@@ -208,6 +211,7 @@ return [
             'body' => "Hi {{customer_name}}, your booking {{booking_code}} has been changed. New travel date: {{new_travel_date}}. Reference: {{ticket_numbers}}. Change fee: {{fee_amount}}.\n\nThe updated ticket is in My Trips.",
             'buttons' => [
                 ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
+                ['type' => 'QUICK_REPLY', 'text' => 'Get my ticket here'],
             ],
         ],
 

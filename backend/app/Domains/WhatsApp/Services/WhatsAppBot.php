@@ -43,11 +43,12 @@ class WhatsAppBot
 
     public const SERVICES = [
         'TRIP_FLIGHT' => ['Flights'], 'TRIP_HOTEL' => ['Hotels'], 'TRIP_HOLIDAY' => ['Holiday package'],
-        'TRIP_VISA' => ['Visa'], 'TRIP_INSURANCE' => ['Travel insurance'], 'TRIP_BUS' => ['Bus or cab'],
+        'TRIP_VISA' => ['Visa'], 'TRIP_INSURANCE' => ['Travel insurance'], 'TRIP_BUS' => ['Bus'],
+        'TRIP_CAB' => ['Cab'], 'TRIP_CRUISE' => ['Cruise'], 'TRIP_ACTIVITY' => ['Activities and tours'],
         'TRIP_OTHER' => ['Something else'],
     ];
 
-    public function __construct(protected Conversations $conversations)
+    public function __construct(protected Conversations $conversations, protected TeamRouter $teams)
     {
     }
 
@@ -86,6 +87,15 @@ class WhatsAppBot
             return;
         }
 
+        // "Get my ticket here" on a booking message works even while an agent has the chat.
+        if ($payload !== null && str_starts_with($payload, 'TICKET')) {
+            $code = $this->bookingCodeIn(substr($payload, 7)) ?? '';
+            $booking = $code !== '' ? $this->bookingsQuery($conv)->where('booking_code', $code)->first() : null;
+            $this->sendTicket($conv, $booking && $this->belongsToNumber($booking, $conv) ? $booking : null);
+
+            return;
+        }
+
         if (! $conv->bot_active) {
             return; // an agent is handling this chat
         }
@@ -114,6 +124,11 @@ class WhatsAppBot
                 return;
             case 'MENU_REFUND':
                 $this->refundStatus($conv);
+
+                return;
+            case 'MENU_TICKET':
+                $booking = $conv->booking_id ? $this->bookingsQuery($conv)->whereKey($conv->booking_id)->first() : null;
+                $this->sendTicket($conv, $booking && $this->belongsToNumber($booking, $conv) ? $booking : null);
 
                 return;
             case 'MENU_WEBSITE':
@@ -234,6 +249,7 @@ class WhatsAppBot
             'status' => WhatsAppConversation::STATUS_WAITING_AGENT,
         ])->save();
         $this->say($conv, $reply ?? (string) config('whatsapp.bot.handover_text'), 'bot_handover');
+        $this->teams->assign($conv);
         // A note for the agents, shown in the chat but never sent to the customer.
         $conv->messages()->create([
             'tenant_id' => $conv->tenant_id, 'direction' => WhatsAppMessage::OUT, 'type' => 'note',
@@ -270,7 +286,31 @@ class WhatsAppBot
         $text = $this->summary($booking)
             .($vars['ticket_numbers'] && $vars['ticket_numbers'] !== $booking->booking_code ? "\nReference: {$vars['ticket_numbers']}" : '')
             ."\nAmount: {$vars['amount']}\n\nTickets, vouchers and invoices are in My Trips: {$vars['manage_url']}";
-        $this->conversations->sendButtons($conv, $text, ['MENU_CHANGE' => 'Change or cancel', 'MENU_AGENT' => 'Talk to an agent'], 'bot_booking');
+        $buttons = isset(\App\Domains\Booking\Services\BookingTicketPdf::DOCUMENTS[$booking->module]) && ! $booking->isAwaitingPayment()
+            ? ['MENU_TICKET' => 'Get my ticket', 'MENU_CHANGE' => 'Change or cancel', 'MENU_AGENT' => 'Talk to an agent']
+            : ['MENU_CHANGE' => 'Change or cancel', 'MENU_AGENT' => 'Talk to an agent'];
+        $this->conversations->sendButtons($conv, $text, $buttons, 'bot_booking');
+    }
+
+    /**
+     * The booking's ticket, voucher or policy as a PDF in the chat (the same
+     * file as in My Trips). Only for a booking made with this number.
+     */
+    public function sendTicket(WhatsAppConversation $conv, ?Booking $booking): void
+    {
+        if (! $booking) {
+            $this->say($conv, 'We could not find that booking for this WhatsApp number. For your privacy we only send tickets for bookings made with this number. Reply AGENT and a travel expert will help.', 'bot_ticket_not_found');
+
+            return;
+        }
+        $pdf = app(\App\Domains\Booking\Services\BookingTicketPdf::class)->forBooking($booking);
+        if (! $pdf) {
+            $vars = app(NotificationService::class)->bookingVars($booking);
+            $this->say($conv, "The document for {$booking->booking_code} is not ready to send here yet. You can find it in My Trips: {$vars['manage_url']}\n\nReply AGENT if you need help.", 'bot_ticket_not_ready');
+
+            return;
+        }
+        $this->conversations->sendDocument($conv, $pdf['data'], $pdf['mime'], $pdf['name'], 'Your document for booking '.$booking->booking_code.'.', 'bot_ticket', $booking->id);
     }
 
     protected function refundStatus(WhatsAppConversation $conv): void
