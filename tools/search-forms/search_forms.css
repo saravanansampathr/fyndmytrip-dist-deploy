@@ -55,3 +55,7 @@ html .fsf-done:disabled{opacity:.45;cursor:default}
 /* Phone: the picker opens as a bottom sheet, but it sits inside the search tile, so the bottom tab bar
    (.ap-tabbar) would cover its Done button. Hide the tab bar while a sheet is open. */
 @media (max-width:640px){body:has(.fsf-pop:not([hidden])) .ap-tabbar{display:none!important}}
+/* Phone: the cab trip fields stay inside the card (grid children default to min-width:auto). */
+.fsf-cab{grid-template-columns:minmax(0,1fr);min-width:0}
+.fsf-cab-f>*{min-width:0;max-width:100%;box-sizing:border-box}
+@media (max-width:640px){.fsf-cab .fsx-trip{display:grid;grid-template-columns:1fr 1fr;border-radius:14px}.fsf-cab .fsx-trip-b{justify-content:flex-start;padding:8px 12px;border-radius:10px}.fsf-cab-f{min-width:0;flex:1 1 calc(50% - 5px)}}
