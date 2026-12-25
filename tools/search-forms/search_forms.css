@@ -44,3 +44,11 @@ html .fsf-done:disabled{opacity:.45;cursor:default}
 /* phones: the panel is a sheet across the card, with room to tap */
 @media (max-width:1023px){.fsf-pop,.fsf-pop-rooms{left:-12px;right:-12px;width:auto}.fsf-cab-f{max-width:none}}
 @media (max-width:640px){.fsf-pop{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:82vh;overflow:auto;border-radius:18px 18px 0 0;max-width:none;width:auto;box-shadow:0 -12px 40px rgba(15,23,42,.25)}.fsf-rooms{max-height:none}}
+/* The home search tiles hide their own labels (fmt-premium: .fpu-search .fpu-tile1 label, !important),
+   restyle selects (.fpu-tile select) and keep text on one line (fmt-approved: html.ap .fpu-tile *).
+   The pickers sit inside those tiles, so take their labels and selects back (repeated class = higher rank; premium input rule ranks 0,4,1). */
+.fsf-pop.fsf-pop.fsf-pop label,.fsf-cab.fsf-cab.fsf-cab label,.fsf-hol-pax.fsf-hol-pax.fsf-hol-pax label{position:static!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important}
+.fsf-pop.fsf-pop.fsf-pop *,.fsf-cab.fsf-cab.fsf-cab *{white-space:normal!important}
+.fsf-ages.fsf-ages.fsf-ages.fsf-ages.fsf-ages select{border:1px solid #cbd5e1!important;border-radius:8px!important;padding:6px 8px!important;background:#fff!important;min-height:36px;width:100%}
+.fsf-ages.fsf-ages.fsf-ages.fsf-ages.fsf-ages select.is-due{border-color:#ff234f!important;border-style:dashed!important}
+.fsf-pop.fsf-pop.fsf-pop .fsf-done.fsf-done.fsf-done{padding:0 18px!important}
