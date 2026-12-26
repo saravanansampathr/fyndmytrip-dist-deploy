@@ -79,6 +79,7 @@ export default function Home() {
           <BrandLogo surface="brand" height={28} />
         </View>
         <Pressable onPress={() => router.navigate('/account')} style={st.cur} accessibilityRole="button" accessibilityLabel={`Prices in ${currency}. Change currency`} testID="home-currency"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{currency}</Text></Pressable>
+        <IconButton icon="chatbubbles-outline" light label="Chat with our travel assistant" onPress={() => router.push('/assistant')} testID="home-assistant" />
         <IconButton icon="notifications-outline" light label="Notifications" badge={unread} onPress={() => router.push('/notifications')} testID="home-bell" />
       </View>
       <ServiceStrip services={order} top={barH} show={sticky} onPress={pick} testID="home-sticky-services" />

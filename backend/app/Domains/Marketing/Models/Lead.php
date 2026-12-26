@@ -13,7 +13,10 @@ class Lead extends Model
 
     public const SOURCE_VISA_APPLY = 'visa_apply';
 
-    public const SOURCES = [self::SOURCE_HOLIDAY_ITINERARY, self::SOURCE_VISA_CHECKLIST, self::SOURCE_VISA_APPLY];
+    /** A chat, WhatsApp or call the travel assistant passed to the team. */
+    public const SOURCE_ASSISTANT = 'assistant';
+
+    public const SOURCES = [self::SOURCE_HOLIDAY_ITINERARY, self::SOURCE_VISA_CHECKLIST, self::SOURCE_VISA_APPLY, self::SOURCE_ASSISTANT];
 
     protected $table = 'marketing_leads';
 
