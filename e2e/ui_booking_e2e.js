@@ -332,11 +332,11 @@ async function run(browser, email, svc, opts = {}) {
     await click(page, /^Close$/);
 
     await page.goto(FE + '/my-bookings'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
-    const row = page.locator('tbody tr').filter({ hasText: 'Hotels' }).filter({ hasText: 'ticketed' }).filter({ has: page.getByRole('button', { name: 'Cancel', exact: true }) }).first();
+    const row = page.locator('tbody tr').filter({ hasText: 'Hotels' }).filter({ hasText: 'ticketed' }).filter({ has: page.locator('[data-testid=booking-cancel]') }).first();
     // Follow the cancelled booking by its code: the list shows the latest 25
     // bookings, so counting rows breaks once other rows move past the cut.
     const cancelCode = ((await row.innerText()).match(/FMT\w+/) || [])[0];
-    await row.getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(500);
+    await row.locator('[data-testid=booking-cancel]').click(); await page.waitForTimeout(500);
     await click(page, /^Cancel booking$/);
     t = await bodyText(page);
     const refund = money((t.match(/Refund to your wallet\s*\n?\s*(₹[\d,.]+)/) || [])[1]);

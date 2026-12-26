@@ -144,7 +144,8 @@ async function reportTransfer(page, amount, ref) {
   await shot(ag.page, '07-agent-my-bookings');
 
   // ---- 4. cancel in My bookings: quote first, refund to the wallet ----
-  const cancelBtn = mine.getByRole('button', { name: /^Cancel( booking)?$/ });
+  // Row actions are icons since Dec 26 (aria-label "Cancel booking <code>").
+  const cancelBtn = mine.locator('[data-testid=booking-cancel]');
   check('booking row has a Cancel button', await cancelBtn.count() > 0);
   await cancelBtn.first().click(); await ag.page.waitForTimeout(1000);
   const inDetail = ag.page.getByRole('button', { name: /^Cancel booking$/ });

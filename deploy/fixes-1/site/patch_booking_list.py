@@ -47,19 +47,28 @@ if upgrade:
 EDITS = [
     ('table class',
      '(0,U.jsxs)(`table`,{className:`w-full text-sm`,children:[(0,U.jsx)(`thead`,{children:(0,U.jsxs)(`tr`,{className:`border-b border-slate-200 text-left text-slate-500`,children:[(0,U.jsx)(`th`,{className:`py-2 pr-2`,children:`#`}),(0,U.jsx)(`th`,{children:`Booking`}),(0,U.jsx)(`th`,{children:`Product`}),(0,U.jsx)(`th`,{children:`Source`})',
-     '(0,U.jsxs)(`table`,{className:`w-full text-sm fmt-bk-table`,children:[(0,U.jsx)(`thead`,{children:(0,U.jsxs)(`tr`,{className:`border-b border-slate-200 text-left text-slate-500`,children:[(0,U.jsx)(`th`,{className:`py-2 pr-2`,children:`#`}),(0,U.jsx)(`th`,{children:`Booking`}),(0,U.jsx)(`th`,{children:`Product`}),(0,U.jsx)(`th`,{children:`Source`})'),
+     '(0,U.jsxs)(`table`,{className:`w-full text-sm fmt-bk-table`,children:[(0,U.jsx)(`thead`,{children:(0,U.jsxs)(`tr`,{className:`border-b border-slate-200 text-left text-slate-500`,children:[(0,U.jsx)(`th`,{className:`py-2 pr-2`,children:`#`}),(0,U.jsx)(`th`,{children:`Booking`}),(0,U.jsx)(`th`,{children:`Type`}),(0,U.jsx)(`th`,{children:`Source`})'),
     ('travel heading',
      '(0,U.jsx)(`th`,{children:`Travel date / duration`}),(0,U.jsx)(`th`,{children:`Status`}),(0,U.jsx)(`th`,{children:`Amount`}),(0,U.jsx)(`th`,{})',
      '(0,U.jsx)(`th`,{children:`Travel date`}),(0,U.jsx)(`th`,{children:`Status`}),(0,U.jsx)(`th`,{children:`Amount`}),(0,U.jsx)(`th`,{className:`fmt-bk-acts-th`,children:(0,U.jsx)(`span`,{className:`sr-only`,children:`Actions`})})'),
+    ('product and source cells',
+     '(0,U.jsx)(`td`,{children:(0,U.jsx)(Z,{tone:`neutral`,children:ef[e.module]??e.module})}),(0,U.jsx)(`td`,{className:`text-xs text-slate-500`,children:e.source??`—`})',
+     '(0,U.jsx)(`td`,{children:(0,U.jsx)(FmtBkProd,{e,label:ef[e.module]})}),(0,U.jsx)(`td`,{className:`text-xs text-slate-500 fmt-bk-src`,children:e.source??`—`})'),
+    ('booked-on cell',
+     '(0,U.jsxs)(`td`,{className:`text-slate-500`,children:[(0,U.jsx)(`div`,{children:J9(e.booking_date)}),(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,children:e.booking_time})]})',
+     '(0,U.jsxs)(`td`,{className:`text-slate-500 fmt-bk-on`,title:e.booking_time?`${J9(e.booking_date)} at ${e.booking_time}`:void 0,children:[(0,U.jsx)(`div`,{children:J9(e.booking_date)}),(0,U.jsx)(`div`,{className:`text-xs text-slate-400`,children:e.booking_time})]})'),
     ('travel cell',
      '(0,U.jsx)(`td`,{className:`text-slate-500`,children:(0,U.jsx)(Y9,{summary:e.travel_summary})}),(0,U.jsx)(`td`,{children:(0,U.jsx)(Z,{tone:cf[e.status],children:e.status})})',
-     '(0,U.jsx)(`td`,{className:`text-slate-500`,children:(0,U.jsx)(FmtBkTrv,{s:e.travel_summary})}),(0,U.jsx)(`td`,{children:(0,U.jsx)(Z,{tone:cf[e.status],children:e.status})})'),
+     '(0,U.jsx)(`td`,{className:`text-slate-500 fmt-bk-trv`,children:(0,U.jsx)(FmtBkTrv,{s:e.travel_summary})}),(0,U.jsx)(`td`,{children:(0,U.jsx)(Z,{tone:cf[e.status],children:e.status})})'),
     ('details cell',
-     '(0,U.jsx)(`td`,{className:`max-w-[200px] truncate`,children:e.summary}),(0,U.jsxs)(`td`,{className:`text-slate-500`,children:[(0,U.jsx)(`div`,{children:J9(e.booking_date)})',
-     '(0,U.jsx)(`td`,{className:`fmt-bk-det`,title:e.summary,children:e.summary}),(0,U.jsxs)(`td`,{className:`text-slate-500`,children:[(0,U.jsx)(`div`,{children:J9(e.booking_date)})'),
+     '(0,U.jsx)(`td`,{className:`max-w-[200px] truncate`,children:e.summary})',
+     '(0,U.jsx)(`td`,{className:`fmt-bk-det`,title:e.summary,children:e.summary})'),
 ]
 # Forms an earlier copy of this layer wrote (Dec 26 first upload), moved to the current form.
 EARLIER = {
+    'table class': ['(0,U.jsxs)(`table`,{className:`w-full text-sm fmt-bk-table`,children:[(0,U.jsx)(`thead`,{children:(0,U.jsxs)(`tr`,{className:`border-b border-slate-200 text-left text-slate-500`,children:[(0,U.jsx)(`th`,{className:`py-2 pr-2`,children:`#`}),(0,U.jsx)(`th`,{children:`Booking`}),(0,U.jsx)(`th`,{children:`Product`}),(0,U.jsx)(`th`,{children:`Source`})'],
+    'product and source cells': ['(0,U.jsx)(`td`,{title:e.source?`Supplier: ${e.source}`:void 0,children:(0,U.jsx)(Z,{tone:`neutral`,children:FMT_BK_SHORT[e.module]??ef[e.module]??e.module})}),(0,U.jsx)(`td`,{className:`text-xs text-slate-500 fmt-bk-src`,children:e.source??`—`})'],
+    'travel cell': ['(0,U.jsx)(`td`,{className:`text-slate-500`,children:(0,U.jsx)(FmtBkTrv,{s:e.travel_summary})}),(0,U.jsx)(`td`,{children:(0,U.jsx)(Z,{tone:cf[e.status],children:e.status})})'],
     'travel heading': ['(0,U.jsx)(`th`,{children:`Travel date`}),(0,U.jsx)(`th`,{children:`Status`}),(0,U.jsx)(`th`,{children:`Amount`}),(0,U.jsx)(`th`,{className:`sr-only`,children:`Actions`})'],
 }
 for name, old, new in EDITS:
