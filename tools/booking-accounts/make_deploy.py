@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds deploy/booking-accounts-1/ (the demo / live upload) from the repo.
 
-    python3 tools/booking-accounts/make_deploy.py <base commit>
+    python3 tools/booking-accounts/make_deploy.py <base commit (the release already on the server)>
 
 The server's API already carries other releases (WhatsApp, legal pages,
 assistant...), so changed shared files are not replaced: each change is an

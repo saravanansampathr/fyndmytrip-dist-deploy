@@ -1,0 +1,56 @@
+[
+ {
+  "file": "app/Domains/Notifications/Services/NotificationService.php",
+  "anchor": "            'support_email' => $brand['support_email'],\n            'support_phone' => $brand['support_phone'] ?? '',\n            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',\n        ], $extra);\n    }\n",
+  "text": "            'support_email' => $brand['support_email'],\n            'support_phone' => $brand['support_phone'] ?? '',\n            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/')\n                .($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),\n        ], $extra);\n    }\n",
+  "marker": ".($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": " *   Any cashback already credited for the booking is kept back from that\n *   refund, and commission paid to the selling account is reversed.\n *\n * Staff keep the fuller Reports flow (gateway / bank refunds, overrides).\n",
+  "text": " *   Any cashback already credited for the booking is kept back from that\n *   refund, and commission paid to the selling account is reversed.\n *\n * - A guest (booked without an account, reached through Find my booking)\n *   has no wallet: their refund goes back to the card, UPI or bank account\n *   they paid with. If the gateway can't refund at once it stays\n *   \"processing\" for staff to finish.\n *\n * Staff keep the fuller Reports flow (gateway / bank refunds, overrides).\n",
+  "marker": "*   has no wallet: their refund goes back to the card, UPI or bank account"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "\n            if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {\n                $this->refundService->initiate($model->fresh(), $user, RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [\n                    'notes' => \"Self-service cancellation refund ({$quote['band_label']}).\",\n                ]);\n",
+  "text": "\n            if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {\n                $method = $user->is_guest ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET;\n                $this->refundService->initiate($model->fresh(), $user, $method, $quote['refund_amount'], [\n                    'notes' => \"Self-service cancellation refund ({$quote['band_label']}).\",\n                ]);\n",
+  "marker": "$method = $user->is_guest ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET;"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "\n        $refund = $quote['refund_amount'];\n        $message = BigDecimal::of($refund)->isGreaterThan(0)\n            ? \"Booking cancelled. \u20b9{$refund} has been refunded to your wallet.\"\n            : 'Booking cancelled. No refund is due under the cancellation policy.';\n\n        return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);\n",
+  "text": "\n        $refund = $quote['refund_amount'];\n        $message = match (true) {\n            ! BigDecimal::of($refund)->isGreaterThan(0) => 'Booking cancelled. No refund is due under the cancellation policy.',\n            (bool) $user->is_guest => \"Booking cancelled. We have started a refund of \u20b9{$refund} to the card, UPI or bank account you paid with. Bank and card refunds can take 5 to 7 working days to show.\",\n            default => \"Booking cancelled. \u20b9{$refund} has been refunded to your wallet.\",\n        };\n\n        return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);\n",
+  "marker": "(bool) $user->is_guest => \"Booking cancelled. We have started a refund of \u20b9{$refund} to the card, UPI or bank account you paid with. Bank and card refunds can take 5 to 7 working days to show.\","
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "        $booking->loadMissing('segments');\n        $quote = $this->policies->quote($booking);\n        $cashback = BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));\n        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);\n        if ($refund->isNegative()) {\n",
+  "text": "        $booking->loadMissing('segments');\n        $quote = $this->policies->quote($booking);\n        // A guest can't spend cashback (no account), so none is kept back from their refund.\n        $cashback = $booking->createdBy?->is_guest\n            ? BigDecimal::zero()\n            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));\n        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);\n        if ($refund->isNegative()) {\n",
+  "marker": ": BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictGuestCheckoutSessions.php",
+  "anchor": "        [['GET'], '#^payments/quote$#'],\n        [['GET'], '#^bookings/\\d+/invoice\\.pdf$#'],\n    ];\n\n",
+  "text": "        [['GET'], '#^payments/quote$#'],\n        [['GET'], '#^bookings/\\d+/invoice\\.pdf$#'],\n        // Find my booking: the guest views and cancels their own booking.\n        [['GET'], '#^my-bookings/\\d+/cancellation-quote$#'],\n        [['POST'], '#^my-bookings/\\d+/cancel$#'],\n        [['GET'], '#^manage-booking/\\d+$#'],\n    ];\n\n",
+  "marker": "// Find my booking: the guest views and cancels their own booking."
+ },
+ {
+  "file": "config/notification_templates.php",
+  "anchor": "            ],\n            'sms' => ['body' => '{{otp}} is your {{brand_name}} sign-in code. Valid {{minutes}} min. Do not share it with anyone.'],\n        ],\n        'booking_confirmed' => [\n",
+  "text": "            ],\n            'sms' => ['body' => '{{otp}} is your {{brand_name}} sign-in code. Valid {{minutes}} min. Do not share it with anyone.'],\n        ],\n        'manage_booking_link' => [\n            'label' => 'Find my booking: link for a guest booking',\n            'audience' => 'customer',\n            'email' => [\n                'subject' => 'Manage your booking {{booking_code}}',\n                'body' => \"Hello {{customer_name}},\\n\\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\\n\\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\\n{{manage_url}}\\n\\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\\n\\nNeed help? Email {{support_email}} or call {{support_phone}}.\\n\\n{{brand_name}}\",\n            ],\n        ],\n        'manage_booking_sign_in' => [\n            'label' => 'Find my booking: booking made from an account',\n            'audience' => 'customer',\n            'email' => [\n                'subject' => 'Manage your booking {{booking_code}} in My Trips',\n                'body' => \"Hello {{customer_name}},\\n\\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}). It was booked from a {{brand_name}} account, so you can see, download or cancel it in My Trips after you sign in:\\n{{manage_url}}\\n\\nForgot your password? Use Email OTP on the sign-in page.\\n\\nIf you did not ask for this, you can ignore this email.\\n\\n{{brand_name}}\",\n            ],\n        ],\n        'booking_confirmed' => [\n",
+  "marker": "'body' => \"Hello {{customer_name}},\\n\\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\\n\\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\\n{{manage_url}}\\n\\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\\n\\nNeed help? Email {{support_email}} or call {{support_phone}}.\\n\\n{{brand_name}}\","
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "    // /packages/{slug}/guest-bookings above.\n    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);\n\n    // Public storefront's hotel search \u2014 same \"guest-accessible browsing,\n",
+  "text": "    // /packages/{slug}/guest-bookings above.\n    Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);\n    // Find my booking (guests): email a one-time link, then swap it for a guest session \u2014 see ManageBookingController.\n    Route::post('/manage-booking/request', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'requestLink'])->middleware(['throttle:5,1,manage-booking-request', 'captcha']);\n    Route::post('/manage-booking/open', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'open'])->middleware(['throttle:20,1,manage-booking-open', 'captcha']);\n\n    // Public storefront's hotel search \u2014 same \"guest-accessible browsing,\n",
+  "marker": "Route::post('/manage-booking/request', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'requestLink'])->middleware(['throttle:5,1,manage-booking-request', 'captcha']);"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::get('/my-bookings', [MyBookingsController::class, 'index']);\n        Route::get('/my-bookings/{booking}/cancellation-quote', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'quote']);\n        Route::post('/my-bookings/{booking}/cancel', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');\n        // Manage trip: web check-in / flight status links, refund tracker, change requests.\n",
+  "text": "        Route::get('/my-bookings', [MyBookingsController::class, 'index']);\n        Route::get('/my-bookings/{booking}/cancellation-quote', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'quote']);\n        Route::get('/manage-booking/{booking}', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'show'])->whereNumber('booking');\n        Route::post('/my-bookings/{booking}/cancel', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');\n        // Manage trip: web check-in / flight status links, refund tracker, change requests.\n",
+  "marker": "Route::get('/manage-booking/{booking}', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'show'])->whereNumber('booking');"
+ }
+]

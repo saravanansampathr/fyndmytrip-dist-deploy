@@ -32,6 +32,11 @@ use Throwable;
  *   Any cashback already credited for the booking is kept back from that
  *   refund, and commission paid to the selling account is reversed.
  *
+ * - A guest (booked without an account, reached through Find my booking)
+ *   has no wallet: their refund goes back to the card, UPI or bank account
+ *   they paid with. If the gateway can't refund at once it stays
+ *   "processing" for staff to finish.
+ *
  * Staff keep the fuller Reports flow (gateway / bank refunds, overrides).
  */
 class MyBookingCancellationController extends Controller
@@ -93,8 +98,9 @@ class MyBookingCancellationController extends Controller
         }
 
         $quote = $this->quoteFor($model);
-        $toSource = ($data['refund_to'] ?? 'wallet') === 'source';
-        if ($toSource && ! in_array('source', $quote['refund_options'] ?? [], true)) {
+        // A guest (Find my booking) has no wallet: the refund always goes back to what they paid with.
+        $toSource = (bool) $user->is_guest || ($data['refund_to'] ?? 'wallet') === 'source';
+        if (! $user->is_guest && $toSource && ! in_array('source', $quote['refund_options'] ?? [], true)) {
             return response()->json(['message' => 'This refund can only go to your wallet, because part of the booking was paid from the wallet or the card payment is not available to refund.'], 422);
         }
 
@@ -120,7 +126,7 @@ class MyBookingCancellationController extends Controller
             : (! $toSource ? "Booking cancelled. ₹{$refund} has been refunded to your wallet."
                 : ($refundRow?->status === RefundTransaction::STATUS_COMPLETED
                     ? "Booking cancelled. ₹{$refund} is on its way back to the card / UPI you paid with. Banks take 5 to 7 working days to show it."
-                    : "Booking cancelled. We have started a refund of ₹{$refund} to the card / UPI you paid with. We will email you when it is done."));
+                    : "Booking cancelled. We have started a refund of ₹{$refund} to the card, UPI or bank account you paid with. We will email you when it is done; bank and card refunds can take 5 to 7 working days to show."));
 
         return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);
     }
@@ -146,7 +152,10 @@ class MyBookingCancellationController extends Controller
 
         $booking->loadMissing('segments');
         $quote = $this->policies->quote($booking);
-        $cashback = BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));
+        // A guest can't spend cashback (no account), so none is kept back from their refund.
+        $cashback = $booking->createdBy?->is_guest
+            ? BigDecimal::zero()
+            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));
         $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);
         if ($refund->isNegative()) {
             $refund = BigDecimal::zero();
@@ -162,7 +171,7 @@ class MyBookingCancellationController extends Controller
             'reason' => self::canCancel($booking, request()->user()) ? null : $this->whyNot($booking),
             // Where the refund can go: always the wallet; back to the card / UPI
             // too when that payment alone covers the refund.
-            'refund_options' => $this->sourceCovers($booking, $refund) ? ['wallet', 'source'] : ['wallet'],
+            'refund_options' => $booking->createdBy?->is_guest ? ['source'] : ($this->sourceCovers($booking, $refund) ? ['wallet', 'source'] : ['wallet']),
         ]);
     }
 

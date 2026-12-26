@@ -107,7 +107,7 @@ async function bookFlight(tok, days) {
   await cu.page.locator('[data-testid=cancel-quote]').getByRole('button', { name: /Yes, cancel booking/ }).click().catch(() => {});
   await cu.page.waitForTimeout(1500);
   const doneTxt = await cu.page.locator('[data-testid=trip-action-done]').innerText().catch(() => '');
-  check('B cancelled with a refund to the card / UPI', /card \/ UPI/i.test(doneTxt), doneTxt);
+  check('B cancelled with a refund to the card / UPI', /card(,| \/) UPI/i.test(doneTxt), doneTxt);
   await shot(cu.page, '02-phone-cancelled-to-card');
 
   // ---- 4. staff: B's activity, refund to source ----

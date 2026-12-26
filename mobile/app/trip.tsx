@@ -182,7 +182,7 @@ export default function Trip() {
               <Row label="Cancellation charge" value={money(quote.fee_amount, quote.currency)} />
               {Number(quote.cashback_deducted) ? <Row label="Cashback taken back" value={money(quote.cashback_deducted, quote.currency)} /> : null}
               <Row label={refundTo === 'source' ? 'Refund to the card / UPI you paid with' : 'Refund to your wallet'} value={money(quote.refund_amount, quote.currency)} bold testID="refund-amt" />
-              {(quote.refund_options || []).includes('source') && Number(quote.refund_amount) > 0 ? (
+              {(quote.refund_options || []).length > 1 && Number(quote.refund_amount) > 0 ? (
                 <Choice label="Where should the refund go?" value={refundTo} onChange={(v) => setRefundTo(v as 'wallet' | 'source')} testID="refund-to"
                   options={[['wallet', 'My wallet (instant)'], ['source', 'Card / UPI I paid with (5–7 working days)']]} />
               ) : null}
