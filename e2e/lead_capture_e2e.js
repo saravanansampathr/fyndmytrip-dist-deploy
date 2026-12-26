@@ -79,7 +79,8 @@ const leads = async () => { const t = (await (await fetch(API + '/api/auth/login
       const code = lastCode(su);
       check(`${label}: sign-up code sent by email`, !!code, 'no code in the mail log');
       if (code) { await qs.locator('[data-testid=flc-code]').fill(code); await qs.locator('[data-testid=flc-submit]').click(); await settle(page); }
-      check(`${label}: after the code the visa application form opens`, await page.locator('[data-testid=visa-apply]').first().isVisible().catch(() => false));
+      // Signing in and opening the form can take a few seconds on a busy runner: wait for it.
+      check(`${label}: after the code the visa application form opens`, await page.locator('[data-testid=visa-apply]').first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false));
       await page.screenshot({ path: `${OUT}/shots/lc-${label}-visa-apply.png` });
       check(`${label}: visa page has no script errors`, !errors.length, errors.join(' | '));
       await ctx.close(); }
