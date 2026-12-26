@@ -125,7 +125,8 @@ class NotificationService
             'brand_name' => $brand['brand_name'],
             'support_email' => $brand['support_email'],
             'support_phone' => $brand['support_phone'] ?? '',
-            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',
+            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/')
+                .($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),
             'policy_number' => is_array($tickets) && $tickets ? implode(', ', $tickets) : ($booking->supplier_booking_ref ?? $booking->booking_code ?? ''),
             'cover_dates' => trim(($booking->travel_date_start?->format('d M Y') ?? '').($booking->travel_date_end ? ' to '.$booking->travel_date_end->format('d M Y') : '')),
             'visa_country' => $meta['country_name'] ?? $meta['destination_country'] ?? $meta['country'] ?? $trip,

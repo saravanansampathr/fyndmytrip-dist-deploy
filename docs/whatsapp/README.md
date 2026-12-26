@@ -90,13 +90,6 @@ buttons, PDFs to download, wallet updates):
 Templates with a PDF header need a sample for approval:
 `public/wa/sample-ticket.pdf` (`WHATSAPP_DOCUMENT_EXAMPLE`).
 
-### Analytics and ads on the portal
-
-`tools/marketing-tags/fmt-tags.src.js` loads the GA4, Tag Manager, Google Ads
-and Meta Pixel IDs saved in Admin settings → Analytics & ads on the main
-portal too (page views on every route change, begin_checkout on checkout
-pages). Partner storefronts already did this in `storefront/js/extras.js`.
-
 ## Security
 
 - Every webhook POST must carry `X-Hub-Signature-256` matching the number's

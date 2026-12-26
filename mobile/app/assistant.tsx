@@ -20,7 +20,7 @@ import { SERVICES, defaults } from '../src/services';
 import { startSearch } from '../src/nav';
 import { C } from '../src/theme';
 
-type Action = { label: string; url: string };
+type Action = { label: string; url: string; search?: Record<string, any> };
 type Msg = { key: string; role: 'user' | 'assistant' | 'staff'; text: string; actions?: Action[] };
 type Chip = { label: string; text: string };
 
@@ -42,13 +42,26 @@ const LANGS: [string, string][] = [['', 'Auto'], ['en', 'English'], ['hi', 'เคนเ
  * page on this app's own website (WEBSITE_URL). Only the link's path and query
  * are used, never its host, so a link can't send anyone to another site.
  */
-export function openAssistantLink(url: string) {
+/** Travellers, class and return date the assistant understood (checked again here). */
+function flightExtras(search?: Record<string, any>) {
+  if (!search) return {};
+  const n = (v: any, lo: number, hi: number) => Math.max(lo, Math.min(hi, parseInt(v, 10) || lo));
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const round = search.trip_type === 'round_trip' && day.test(search.return_date || '');
+  return {
+    adults: n(search.adults, 1, 9), children: n(search.children, 0, 8), infants: n(search.infants, 0, 4),
+    ...(['economy', 'premium_economy', 'business', 'first'].includes(search.cabin_class) ? { cabin_class: search.cabin_class } : {}),
+    ...(round ? { trip_type: 'round_trip', return_date: search.return_date } : {}),
+  };
+}
+
+export function openAssistantLink(url: string, search?: Record<string, any>) {
   let u: URL;
   try { u = new URL(url, WEBSITE_URL); } catch { return; }
   const q = Object.fromEntries(u.searchParams.entries());
   if (u.pathname === '/my-bookings') { router.navigate('/trips'); return; }
   if (u.pathname === '/flights' && q.from && q.to) {
-    startSearch('flight', { ...defaults(SERVICES.flight), origin: q.from, destination: q.to, ...(q.date ? { departure_date: q.date } : {}) });
+    startSearch('flight', { ...defaults(SERVICES.flight), origin: q.from, destination: q.to, ...(q.date ? { departure_date: q.date } : {}), ...flightExtras(search) });
     return;
   }
   if (u.pathname === '/buses' && q.from && q.to) {
@@ -159,7 +172,7 @@ export default function Assistant() {
             {m.role === 'staff' ? <Text style={st.who}>Our team</Text> : null}
             <Text style={[st.text, m.role === 'user' && { color: '#fff' }]} selectable>{m.text}</Text>
             {(m.actions || []).map((a) => (
-              <Pressable key={a.url} onPress={() => openAssistantLink(a.url)} style={st.action} accessibilityRole="link" testID="asst-action">
+              <Pressable key={a.url} onPress={() => openAssistantLink(a.url, a.search)} style={st.action} accessibilityRole="link" testID="asst-action">
                 <Text style={st.actionText}>{a.label}</Text>
               </Pressable>
             ))}

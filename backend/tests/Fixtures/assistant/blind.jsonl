@@ -1,0 +1,50 @@
+{"q":"show me flights between delhi and kolkata on 18 jan","intent":"search_flight","url":["from=DEL","to=CCU","date=2027-01-18"]}
+{"q":"Fly me from Chennai to Hyderabad this monday","intent":"search_flight","url":["from=MAA","to=HYD","date=2026-12-28"]}
+{"q":"looking for flights to London from Delhi in February","intent":"search_flight","url":["from=DEL","to=LHR"]}
+{"q":"bengaluru to kochi flights 3 adults","intent":"search_flight","url":["from=BLR","to=COK"],"search":{"adults":3}}
+{"q":"flights for 2 adults and 2 kids from mumbai to jaipur","intent":"search_flight","url":["from=BOM","to=JAI"],"search":{"adults":2,"children":2}}
+{"q":"udaipur to delhi plane ticket","intent":"search_flight","url":["from=UDR","to=DEL"]}
+{"q":"goa to bangalore flight 29 dec","intent":"search_flight","url":["from=GOI","to=BLR","date=2026-12-29"]}
+{"q":"Chennai Port Blair flight","intent":"search_flight","url":["from=MAA","to=IXZ"]}
+{"q":"dubai to chennai one way 9 jan","intent":"search_flight","url":["from=DXB","to=MAA","date=2027-01-09"]}
+{"q":"flight from patna to delhi on 2nd","intent":"search_flight","url":["from=PAT","to=DEL","date=2027-01-02"]}
+{"q":"bhubaneswar to bangalore flight","intent":"search_flight","url":["from=BBI","to=BLR"]}
+{"q":"amritsar delhi flight tomorrow morning","intent":"search_flight","url":["from=ATQ","to=DEL","date=2026-12-27"]}
+{"q":"मुझे पटना से दिल्ली जाना है फ्लाइट से","intent":"search_flight","url":["from=PAT","to=DEL"]}
+{"q":"bus tickets bengaluru to mysore saturday","intent":"search_bus","url":["from=Bengaluru","to=Mysuru","date=2027-01-02"]}
+{"q":"overnight bus pune to goa","intent":"search_bus","url":["from=Pune","to=Goa"]}
+{"q":"chennai to coimbatore volvo","intent":"search_bus","url":["from=Chennai","to=Coimbatore"]}
+{"q":"bus chennai velankanni","intent":"search_bus","url":["from=Chennai","to=Velankanni"]}
+{"q":"hotel in jaipur 4 jan to 6 jan for 2 adults","intent":"search_hotel","url":["city=Jaipur","check_in=2027-01-04","check_out=2027-01-06"]}
+{"q":"beach resort goa","intent":"search_hotel","url":["city=Goa"]}
+{"q":"where can i stay in rishikesh","intent":"search_hotel","url":["city=Rishikesh"]}
+{"q":"hotel booking in kodai","intent":"search_hotel","url":["city=Kodaikanal"]}
+{"q":"hotels in bangkok for 5 nights from 15 jan","intent":"search_hotel","url":["city=Bangkok","check_in=2027-01-15","check_out=2027-01-20"]}
+{"q":"cab for outstation trip chennai to pondicherry","intent":"search_cab","url":["/cabs"]}
+{"q":"vietnam holiday package","intent":"search_holiday","url":["/packages","q=Vietnam"]}
+{"q":"ladakh trip package","intent":"search_holiday","url":["/packages","q=Ladakh"]}
+{"q":"singapore cruise","intent":"search_cruise","url":["/cruises"]}
+{"q":"universal studios singapore tickets","intent":"search_activity","url":["/activities"]}
+{"q":"what is the visa fee for vietnam","intent":"visa_info","reply_has":"Vietnam"}
+{"q":"indonesia visa","intent":"visa_info","reply_has":"Indonesia"}
+{"q":"schengen visa for france","intent":"visa_info","reply_has":"France"}
+{"q":"visa requirement for usa","intent":"visa_info","reply_has":"United States"}
+{"q":"travel insurance price","intent":"insurance_info","url":["/insurance"]}
+{"q":"i want to cancel FMTHO2612260004","intent":"money"}
+{"q":"amount debited twice","intent":"money"}
+{"q":"please reschedule my booking","intent":"money"}
+{"q":"booking cancel karo please","intent":"money"}
+{"q":"எனக்கு பணம் திரும்ப வேண்டும்","intent":"money"}
+{"q":"refund ho gaya kya","intent":"money"}
+{"q":"what is the refund policy for hotels","intent":"faq"}
+{"q":"how many kg luggage allowed","intent":"faq"}
+{"q":"can i pay using gpay","intent":"faq"}
+{"q":"what documents for international travel","intent":"faq"}
+{"q":"your email id","intent":"faq"}
+{"q":"I want to speak to someone","intent":"human"}
+{"q":"customer support please","intent":"human"}
+{"q":"is my flight confirmed","intent":"booking_status","reply_has":"booking"}
+{"q":"vanakam","intent":"greeting"}
+{"q":"thank you so much","intent":"thanks"}
+{"turns":[{"q":"chennai to bangalore bus","intent":"search_bus","url":["from=Chennai","to=Bengaluru"]},{"q":"tomorrow night","intent":"search_bus","url":["from=Chennai","to=Bengaluru","date=2026-12-27"]}]}
+{"turns":[{"q":"hotels in ooty","intent":"search_hotel","url":["city=Ooty"]},{"q":"from 2 jan to 4 jan","intent":"search_hotel","url":["city=Ooty","check_in=2027-01-02","check_out=2027-01-04"]}]}
