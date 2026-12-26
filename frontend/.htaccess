@@ -6,8 +6,8 @@ DirectoryIndex seo.php index.html
 RewriteEngine On
 RewriteBase /
 # BEGIN fmt-anticopy (patch_anticopy.py)
-# AI crawlers, AI page fetchers and scraping tools may not copy this site; robots.txt says the same.
-RewriteCond %{HTTP_USER_AGENT} (GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Web|anthropic-ai|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|meta-externalagent|meta-externalfetcher|FacebookBot|Diffbot|cohere-ai|cohere-training-data-crawler|YouBot|AI2Bot|Ai2Bot-Dolma|ImagesiftBot|Timpibot|omgili|MistralAI-User|DuckAssistBot|PanguBot|Kangaroo\sBot|Webzio-Extended|img2dataset|iaskspider|Novellum|GoogleOther|python-requests|python-urllib|aiohttp|Scrapy|HeadlessChrome|PhantomJS|Go-http-client|node-fetch|HTTrack|SiteSucker|WebCopier|Offline\sExplorer|WebZIP|Teleport\sPro) [NC]
+# AI training crawlers and scraping tools may not copy this site; robots.txt says the same. AI search may read it.
+RewriteCond %{HTTP_USER_AGENT} (GPTBot|ClaudeBot|Claude-Web|anthropic-ai|CCBot|Bytespider|Amazonbot|meta-externalagent|FacebookBot|Diffbot|cohere-ai|cohere-training-data-crawler|AI2Bot|Ai2Bot-Dolma|ImagesiftBot|Timpibot|omgili|PanguBot|Kangaroo\sBot|Webzio-Extended|img2dataset|Novellum|GoogleOther|python-requests|python-urllib|aiohttp|Scrapy|HeadlessChrome|PhantomJS|Go-http-client|node-fetch|HTTrack|SiteSucker|WebCopier|Offline\sExplorer|WebZIP|Teleport\sPro) [NC]
 RewriteRule ^(?!robots\.txt$) - [F]
 # Source maps are never served.
 RewriteRule \.map$ - [F,NC]

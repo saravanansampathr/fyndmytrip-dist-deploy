@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
 import { DOCS, SERVICES, serviceFor } from '../src/services';
 import { flow, useApp } from '../src/store';
+import { startSearch } from '../src/nav';
 import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
 import { statusText } from '../src/status';
@@ -87,6 +88,10 @@ export default function Done() {
               user ? 'You can see, download or cancel this booking any time in My Trips.' : 'Save your Booking ID. Sign in with the same email to see future bookings in My Trips.',
             ].map((t) => <View key={t} style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}><Ionicons name="checkmark-circle" size={16} color={C.ok} /><Text style={{ flex: 1, color: C.text }}>{t}</Text></View>)}
           </Card>
+        ) : null}
+        {svc.key === 'bus' && flow.busReturn ? (
+          <Button title={`Book your return bus · ${flow.busReturn.origin} → ${flow.busReturn.destination}, ${fmtDate(flow.busReturn.departure_date)}`} icon="swap-horizontal" testID="done-bus-return"
+            onPress={() => { const rq = flow.busReturn!; flow.busReturn = null; flow.pick = null; router.dismissTo('/'); startSearch('bus', rq); }} style={{ marginBottom: 8 }} />
         ) : null}
         <Button kind="ghost" title={user ? 'Go to My Trips' : 'Book another trip'} onPress={home} testID="done-home" />
         </View>

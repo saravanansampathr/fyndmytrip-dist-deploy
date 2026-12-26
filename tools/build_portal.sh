@@ -106,6 +106,8 @@ python3 "$ROOT/tools/place-photos/patch_place_photos.py" "$TMP/out"
 python3 "$ROOT/tools/portal-shell/patch_portal_shell.py" "$TMP/out"
 # Visa fees by country: CRM page for the embassy fee shown with our charge and GST.
 python3 "$ROOT/tools/visa-fees/patch_visa_fees.py" "$TMP/out"
+# Search forms (Dec 25): hotel rooms with child ages, cab trip types and times, cruise / holiday adults, children, infants.
+python3 "$ROOT/tools/search-forms/patch_search_forms.py" "$TMP/out"
 python3 "$ROOT/tools/template-gallery/patch_template_gallery.py" "$TMP/out"
 python3 "$ROOT/tools/tenant-list/patch_tenant_list.py" "$TMP/out"
 # Travel assistant: chat window on public pages (search, bookings, visas, hand-off to staff).

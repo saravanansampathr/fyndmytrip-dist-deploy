@@ -103,7 +103,10 @@ const flows = {
   },
   async hotel(page, st) {
     await page.goto(FE + '/hotels'); await page.waitForLoadState('networkidle');
-    await page.fill('#hotel-rooms', '2'); await page.fill('#hotel-guests', '2');
+    // Rooms & guests picker (Dec 25): 2 rooms with 1 adult each.
+    await page.click('[data-testid=hotel-rooms-open]'); await page.click('[data-testid=hotel-room-add]');
+    await page.click('[data-testid=hotel-room-0-adults-minus]'); await page.click('[data-testid=hotel-room-1-adults-minus]');
+    await page.click('[data-testid=hotel-rooms-done]');
     await click(page, /^Search hotels$/); await click(page, /^View rooms$/, { scope: 'a' }); await click(page, /^Book now$/);
     await contact(page);
     await page.fill('#guest-name-0', 'Asha Rao'); await page.fill('#guest-age-0', '34');

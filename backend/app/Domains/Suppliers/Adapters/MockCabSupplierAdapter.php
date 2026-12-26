@@ -78,7 +78,9 @@ class MockCabSupplierAdapter implements SupplierAdapterInterface
             $carsAvailable = $this->seededInt($providerSeed.'|cars', 1, 8);
             $isRefundable = $this->seededInt($providerSeed.'|refund', 0, 1) === 1;
 
-            $departureAt = $request->departureDate.'T'.sprintf('%02d:%02d:00', $pickupHour, $pickupMinute);
+            // The pickup time asked for on the search card, when there is one.
+            $askedTime = $request->extra['trip']['pickup_time'] ?? null;
+            $departureAt = $request->departureDate.'T'.($askedTime ? $askedTime.':00' : sprintf('%02d:%02d:00', $pickupHour, $pickupMinute));
             $arrivalAt = date('Y-m-d\TH:i:s', strtotime($departureAt) + $durationMinutes * 60);
 
             $externalId = strtoupper(Str::random(10));

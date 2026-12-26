@@ -1,7 +1,7 @@
 // Account: profile header, grouped settings (currency, help, legal), sign
 // out and delete account (Apple and Google require in-app deletion).
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import { api } from '../../src/api';
 import { useApp } from '../../src/store';
 import { money } from '../../src/money';
-import { WEBSITE_URL } from '../../src/config';
+import { TEST_AVAILABLE, WEBSITE_URL } from '../../src/config';
 import { ROLE_LABEL } from '../../src/roles';
 import { Button, Card, H2, Input, ListItem, Muted } from '../../src/components/ui';
 import { Sheet } from '../../src/components/Sheet';
@@ -28,7 +28,21 @@ function Group({ title, children }: { title?: string; children: React.ReactNode 
 }
 
 export default function Account() {
-  const { user, partner, signOut, currency, currencies, setCurrency, toast, brand } = useApp();
+  const { user, partner, signOut, currency, currencies, setCurrency, toast, brand, testMode, setTestMode } = useApp();
+  // Test mode: tap the version line 7 times (for the team checking test fares).
+  const [taps, setTaps] = useState(0);
+  const askTestMode = () => {
+    const on = !testMode;
+    const go = () => { setTestMode(on).then(() => toast(on ? 'Test mode on: demo fares from the demo site.' : 'Test mode off: live fares again.')); };
+    const text = on ? 'The app will show the demo site\'s test flights, hotels and other fares. Nothing booked there is real. You will be signed out.' : 'The app goes back to live fares. You will be signed out of the demo site.';
+    if (Platform.OS === 'web') { if (window.confirm(text)) go(); return; }
+    Alert.alert(on ? 'Turn on test mode?' : 'Turn off test mode?', text, [{ text: 'Not now', style: 'cancel' }, { text: on ? 'Turn on' : 'Turn off', onPress: go }]);
+  };
+  const tapVersion = () => {
+    if (!TEST_AVAILABLE) return;
+    const n = taps + 1;
+    if (n >= 7) { setTaps(0); askTestMode(); } else setTaps(n);
+  };
   const [wallet, setWallet] = useState<any>(null);
   const [del, setDel] = useState(false);
   const [curOpen, setCurOpen] = useState(false);
@@ -103,7 +117,14 @@ export default function Account() {
             <ListItem icon="trash-outline" danger title="Delete my account" onPress={() => setDel(true)} testID="acct-delete" last />
           </Group>
         ) : null}
-        <Muted style={{ textAlign: 'center', marginTop: 4 }}>{brand.name} · Version {Constants.expoConfig?.version}</Muted>
+        {testMode ? (
+          <Group title="Testing">
+            <ListItem icon="flask-outline" title="Test mode is on" detail="Demo fares from the demo site. Nothing booked is real." value="Turn off" onPress={askTestMode} testID="acct-test-off" last />
+          </Group>
+        ) : null}
+        <Pressable onPress={tapVersion} accessibilityRole="text" testID="acct-version">
+          <Muted style={{ textAlign: 'center', marginTop: 4 }}>{brand.name} · Version {Constants.expoConfig?.version}{testMode ? ' · Test mode' : ''}</Muted>
+        </Pressable>
       </ScrollView>
 
       <Sheet open={curOpen} onClose={() => setCurOpen(false)} title="Show prices in" testID="cur-sheet">

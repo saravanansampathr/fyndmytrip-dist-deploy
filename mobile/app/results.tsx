@@ -9,7 +9,7 @@ import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, serviceFor, defaults, isMulti, isRound } from '../src/services';
+import { SERVICES, serviceFor, busReturnQuery, defaults, isBusRound, isMulti, isRound } from '../src/services';
 import { flow } from '../src/store';
 import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
@@ -71,6 +71,8 @@ export default function Results() {
   // Multi-city flights: one flight per leg, in order (2 to 6 legs).
   const multi = svc.key === 'flight' && isMulti(q);
   const chained = round || multi;
+  // Bus round trip (Dec 25): book the onward bus, then the return bus is offered (as on the website).
+  const busRound = svc.key === 'bus' && isBusRound(q);
   const [legs, setLegs] = useState<any[][]>([]);
   const [leg, setLeg] = useState(0);
   const [picks, setPicks] = useState<any[]>([]);
@@ -104,6 +106,7 @@ export default function Results() {
     if (chained && leg < legs.length - 1) { toLeg(leg + 1, o); return; }
     const pick = round ? { ...onward, ret: o } : multi ? { ...picks[0], more: [...picks.slice(1), o] } : o;
     if (chained) flow.offers[svc.key] = [pick];
+    flow.busReturn = busRound ? busReturnQuery(q) : svc.key === 'bus' ? null : flow.busReturn;
     router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(pick) } });
   };
 
@@ -207,6 +210,13 @@ export default function Results() {
               </Pressable>
             );
           })}
+        </View>
+      ) : null}
+      {busRound && offers ? (
+        <View style={[st.legBar, { flexDirection: 'column', alignItems: 'stretch', gap: 2 }]} testID="bus-round-bar">
+          <Text style={st.legK}>Round trip · step 1 of 2</Text>
+          <Text style={st.legV} numberOfLines={2}>Choose your onward bus, {q.origin} → {q.destination} on {dateParts(q.departure_date).short}.</Text>
+          <Text style={{ fontSize: 12, color: C.muted }}>Your return bus, {q.destination} → {q.origin} on {dateParts(q.return_date).short}, comes right after you book this one.</Text>
         </View>
       ) : null}
       {multi && offers ? (

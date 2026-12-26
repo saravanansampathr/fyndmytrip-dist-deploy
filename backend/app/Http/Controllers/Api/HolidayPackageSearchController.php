@@ -45,6 +45,9 @@ class HolidayPackageSearchController extends Controller
             ->when($request->filled('q'), fn ($q) => $this->searchText($q, (string) $request->string('q')))
             ->when($request->filled('destination'), fn ($q) => ($d = HolidayDestinations::forText((string) $request->string('destination'))) ? HolidayDestinations::constrain($q, $d) : $q->whereRaw('1 = 0'))
             ->when($request->filled('fixed_departure'), fn ($q) => $q->where('is_fixed_departure', $request->boolean('fixed_departure')))
+            // Search card (Dec 25): trip length ("4-6" nights, "10+") and hotel stars.
+            ->when($this->nightsRange($request), fn ($q, array $r) => $q->whereBetween('duration_nights', $r))
+            ->when($request->filled('hotel_category'), fn ($q) => $q->where('hotel_category', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim((string) $request->string('hotel_category'))).'%'))
             // Packages whose booking window has closed are no longer listed.
             ->where(fn ($q) => $q->whereNull('book_until')->orWhereDate('book_until', '>=', now()->toDateString()))
             ->when($this->travelWindow($request), function ($q, array $w) {
@@ -572,5 +575,19 @@ class HolidayPackageSearchController extends Controller
         if ($package->relationLoaded('priceTiers')) {
             $package->priceTiers->each->makeHidden(['net_price', 'markup_percent']);
         }
+    }
+
+    /** "1-3", "4-6", "7-9", "10-13", "10+" or "14+" nights as [min, max]; null when not sent or not understood. */
+    protected function nightsRange(Request $request): ?array
+    {
+        $v = trim((string) $request->string('nights'));
+        if (preg_match('/^(\d{1,2})-(\d{1,2})$/', $v, $m) && (int) $m[1] <= (int) $m[2]) {
+            return [(int) $m[1], (int) $m[2]];
+        }
+        if (preg_match('/^(\d{1,2})\+$/', $v, $m)) {
+            return [(int) $m[1], 365];
+        }
+
+        return null;
     }
 }
