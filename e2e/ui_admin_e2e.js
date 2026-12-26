@@ -72,6 +72,7 @@ async function login(page, email, password = 'password') {
   // publish the privacy page and see it on the website
   await page.click('button:has-text("Website pages")');
   await page.locator('button:has-text("Privacy")').first().click();
+  await page.click('button:has-text("Edit HTML")');
   await page.locator('textarea').first().fill('<h2>E2E privacy</h2><p>Edited in admin.</p><script>alert(1)</script>');
   await page.click('button:text-is("Publish")');
   check('page publishes', await page.waitForSelector('text=Visitors now see this page', { timeout: 8000 }).then(() => true, () => false));

@@ -68,6 +68,28 @@ class NotificationService
         return $default ? ['subject' => $default['subject'] ?? null, 'body' => $default['body'], 'provider_template_id' => null, 'source' => 'default'] : null;
     }
 
+    /**
+     * Values people type (names, remarks, company names) can reach other
+     * people's inboxes and phones through our templates. Those values (names,
+     * phones, a traveller's message) lose line breaks and web links, so nobody
+     * can put a phishing link or a fake second line into an email or SMS that
+     * carries our brand. Links we build (manage_url, pay_url...) are untouched.
+     */
+    public static function defang(array $vars): array
+    {
+        foreach ($vars as $k => $v) {
+            // Values typed by travellers, agents or visitors: names, phones, their messages.
+            if (! is_string($v) || ! preg_match('/^(customer_.*|.*_name|name|company.*|.*_message|message|.*_phone|phone|item|trip)$/', (string) $k) || $k === 'brand_name') {
+                continue;
+            }
+            $v = preg_replace('/[\r\n\t]+/', ' ', $v);
+            $v = preg_replace('~\b(?:https?|ftp)://\S+|\bwww\.\S+~i', '[link removed]', (string) $v);
+            $vars[$k] = $v;
+        }
+
+        return $vars;
+    }
+
     public static function render(?string $text, array $vars): string
     {
         return (string) preg_replace_callback('/\{\{\s*([a-z_]+)\s*\}\}/', fn ($m) => (string) ($vars[$m[1]] ?? ''), (string) $text);
@@ -98,7 +120,8 @@ class NotificationService
             'brand_name' => $brand['brand_name'],
             'support_email' => $brand['support_email'],
             'support_phone' => $brand['support_phone'] ?? '',
-            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',
+            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/')
+                .($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),
         ], $extra);
     }
 
@@ -108,11 +131,13 @@ class NotificationService
         try {
             $vars = $this->bookingVars($booking, $extra);
             $email = $booking->contact_email ?: $booking->createdBy?->email;
+            // The confirmation email carries the ticket, voucher or policy as a PDF.
+            $pdf = ($event === 'booking_confirmed' && $email) ? app(\App\Domains\Booking\Services\BookingTicketPdf::class)->forBooking($booking) : null;
             $phone = $booking->contact_phone ?: $booking->createdBy?->phone;
 
             foreach (['email' => $email, 'sms' => $phone, 'whatsapp' => $phone] as $channel => $to) {
                 if ($to) {
-                    $this->send($event, $channel, $to, $vars, $booking->tenant, $booking->id);
+                    $this->send($event, $channel, $to, $channel === 'email' && $pdf ? [...$vars, '__attachments' => [$pdf]] : $vars, $booking->tenant, $booking->id);
                 }
             }
         } catch (Throwable $e) {
@@ -162,6 +187,8 @@ class NotificationService
             'template_key' => $event,
             'status' => 'queued',
         ]);
+
+        $vars = self::defang($vars);
 
         // Provider templates (WhatsApp/DLT) take values by position: the
         // order the placeholders appear in the text.

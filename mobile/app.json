@@ -23,12 +23,16 @@
     "android": {
       "package": "in.fyndmytrip.app",
       "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1e1c66"
       },
       "permissions": [
         "INTERNET"
+      ],
+      "blockedPermissions": [
+        "com.google.android.gms.permission.AD_ID"
       ]
     },
     "web": {
@@ -47,7 +51,7 @@
       "websiteUrl": "https://demo.fyndmytrip.com",
       "primaryColor": "#ff234f",
       "whiteLabel": false,
-      "secondaryColor": "#14213d"
+      "secondaryColor": "#1e1c66"
     }
   }
 }

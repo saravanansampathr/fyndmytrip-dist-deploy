@@ -1,0 +1,3 @@
+caf911ebd7a24fa7a7fdaa6087ab6aabcb6897cc813b8735d354adb2a9340dd7  app/Domains/Approvals/Services/MoneyApprovalService.php
+def6560785f2a3469e14d09b19257b183280508dca160235a19913bd44214787  app/Http/Controllers/Api/MoneyApprovalController.php
+9cbf3671386073d5ac862cccb6e85fd1a4920c96fb9fd6f3a5b2b0e3eff493cb  app/Models/User.php

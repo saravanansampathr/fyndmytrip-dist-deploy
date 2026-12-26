@@ -455,6 +455,19 @@ class ReportsController extends Controller
                 403, 'This booking was paid through the FyndMyTrip gateway, so the FyndMyTrip team makes the refund.');
         }
 
+        // Refuse an impossible refund now, not after it waited for approval.
+        try {
+            $this->refundService->assertRefundable($bookingModel, $user, $data['method'], (string) $data['amount']);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $label = 'Refund '.$data['amount'].' by '.str_replace('_', ' ', $data['method']).' on booking '.($bookingModel->booking_code ?? '#'.$bookingModel->id);
+        if ($pending = app(\App\Domains\Approvals\Services\MoneyApprovalService::class)->intercept($user, 'refund', 'booking', $bookingModel->id,
+            $bookingModel->tenant_id, (string) $data['amount'], $label, ['method' => $data['method'], 'amount' => (string) $data['amount'], 'details' => $data], $data['notes'] ?? null)) {
+            return $pending;
+        }
+
         try {
             $this->refundService->initiate($bookingModel, $user, $data['method'], (string) $data['amount'], $data);
         } catch (RuntimeException|\InvalidArgumentException $e) {
@@ -866,10 +879,10 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($rows, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             foreach ($rows as $r) {
-                fputcsv($handle, [
+                \App\Support\Security\CsvSafe::put($handle, [
                     $r['created_at'],
                     $r['wallet_owner_type'],
                     $r['wallet_owner_name'],
@@ -1105,10 +1118,10 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($rows, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             foreach ($rows as $r) {
-                fputcsv($handle, [
+                \App\Support\Security\CsvSafe::put($handle, [
                     $r['created_at'], $r['booking_code'], $r['module'], $r['channel'], $r['tenant_name'],
                     $r['gross_amount'], $r['rule_name'], $r['rule_type'], $r['amount'], $r['reversed_amount'] ?? '',
                 ]);
@@ -1160,11 +1173,11 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($query, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {
                 foreach ($chunk as $booking) {
-                    fputcsv($handle, [
+                    \App\Support\Security\CsvSafe::put($handle, [
                         $booking->booking_code,
                         $booking->booking_reference,
                         $booking->tenant?->name,
@@ -1199,11 +1212,11 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($query, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {
                 foreach ($chunk as $txn) {
-                    fputcsv($handle, [
+                    \App\Support\Security\CsvSafe::put($handle, [
                         $txn->booking?->booking_code,
                         $txn->tenant?->name,
                         $txn->gateway,

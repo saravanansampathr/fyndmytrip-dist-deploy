@@ -99,19 +99,24 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
+    # Signing secrets are given only to the steps that sign or upload, never to
+    # the whole job: `npm ci` runs other people's install scripts, which must
+    # not be able to read the upload key or the Play service account.
     env:
       APP_PLATFORM: android
-      KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-      PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
     steps:
       - name: Check the Android secrets are set
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           for v in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::Missing Android upload key secret ($v). See mobile/STORE.md."; exit 1; }
           done
+          [ -n "$PLAY_JSON" ] && echo "HAS_PLAY_JSON=1" >> "$GITHUB_ENV" || true
         working-directory: .
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -138,6 +143,11 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - name: Build the signed app bundle
         working-directory: mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           ./gradlew bundleRelease --no-daemon \
@@ -151,7 +161,7 @@ jobs:
           name: android-store-bundle
           path: mobile/android/app/build/outputs/bundle/release/*.aab
       - name: Upload to Google Play (Internal testing, draft)
-        if: env.PLAY_JSON != ''
+        if: env.HAS_PLAY_JSON == '1'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -166,14 +176,16 @@ jobs:
     runs-on: macos-latest
     environment: ${{ inputs.partner != '' && format('partner-{0}', inputs.partner) || 'fyndmytrip-store' }}
     defaults: { run: { working-directory: mobile } }
+    # As for Android: the App Store key only reaches the steps that use it.
     env:
       APP_PLATFORM: ios
-      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
       - name: Check the Apple secrets are set
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
             [ -n "${!v}" ] || { echo "::error::Missing Apple secret ($v). See mobile/STORE.md."; exit 1; }
@@ -199,6 +211,11 @@ jobs:
       - run: npx expo prebuild --platform ios
       - name: Archive, sign and upload to App Store Connect
         working-directory: mobile/ios
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"

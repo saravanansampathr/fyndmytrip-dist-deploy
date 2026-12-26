@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // White-label custom domains pass CORS (must run before HandleCors),
         // and every response carries the browser-security headers.
         $middleware->prepend(\App\Http\Middleware\AllowTenantOrigins::class);
+        // Each request starts with no tenant (see ResetTenantContext).
+        $middleware->prepend(\App\Http\Middleware\ResetTenantContext::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->api(prepend: [
@@ -32,14 +34,26 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             // per_page 1..500 and page >= 1 on every list.
             \App\Http\Middleware\NormalizeListPaging::class,
+            // AI crawlers and AI page fetchers may not read the API (config security.ai_crawlers).
+            \App\Http\Middleware\BlockAiCrawlers::class,
+            // Guests, travellers and agents see stand-in supplier codes (which suppliers we use stays private).
+            \App\Http\Middleware\HideSupplierCodes::class,
             // Every 403 for a signed-in user goes to the security audit trail.
             \App\Http\Middleware\AuditForbiddenResponses::class,
             // Guest checkout tokens only work on their own booking's pages.
             \App\Http\Middleware\RestrictGuestCheckoutSessions::class,
+            // Partner API tokens only work on /api/partner/v1 (their key's limits apply there).
+            \App\Http\Middleware\RestrictPartnerApiTokens::class,
             // Customers only ever see and pay for their own bookings.
             \App\Http\Middleware\ProtectCustomerBookings::class,
             // Traveller logins only reach traveller pages (deny by default).
             \App\Http\Middleware\RestrictCustomerSessions::class,
+            // Optional office / VPN allow-list for super admin and staff (STAFF_IP_ALLOWLIST).
+            \App\Http\Middleware\RestrictStaffNetwork::class,
+            // Super admin only switches: money actions, or the whole back office.
+            \App\Http\Middleware\ApplySuperAdminOnlySwitches::class,
+            // Roles that must use two-factor only reach the setup pages until it is on.
+            \App\Http\Middleware\EnforceTwoFactorSetup::class,
             // Customer journeys: last time each person used the site or app.
             \App\Http\Middleware\TouchLastActive::class,
         ]);
@@ -47,7 +61,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // back-office page answers 403 whether the record exists or not.
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\AuditForbiddenResponses::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictGuestCheckoutSessions::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictPartnerApiTokens::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictCustomerSessions::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\EnforceTwoFactorSetup::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictStaffNetwork::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\ApplySuperAdminOnlySwitches::class);
+        // The tenant must be known before {booking}, {tenant}... ids are loaded
+        // from the URL, so the tenant filter applies to those lookups too.
+        // Without this, route-model binding ran first with no tenant set and
+        // any back-office login could open another account's booking by id.
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolveTenant::class);
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,
@@ -57,6 +80,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'booking.lock' => \App\Http\Middleware\SerializeBookingPayments::class,
             'hold.limit' => \App\Http\Middleware\LimitSupplierHolds::class,
         ]);
+
+        // This is an API with no sign-in page: a signed-out request gets 401,
+        // never a redirect to a "login" route that does not exist (that
+        // answered 500 to every browser that opened an API address).
+        $middleware->redirectGuestsTo(fn () => null);
 
         $middleware->statefulApi();
     })

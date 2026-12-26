@@ -918,6 +918,8 @@ class FlightBookingController extends Controller
         }
 
         $discount = $this->couponService->calculateDiscount($coupon, (string) $baseAmount);
+        // Never below cost: the coupon gives at most our margin on the booking.
+        $discount = (string) \Brick\Math\BigDecimal::min(\Brick\Math\BigDecimal::of($discount), $booking->promotionAllowance());
 
         $booking->coupon_code = $coupon->code;
         $booking->discount_amount = $discount;

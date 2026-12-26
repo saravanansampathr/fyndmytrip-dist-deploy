@@ -1,0 +1,5 @@
+/* Visa list (tools/visa-list): region chips above the full country list. */
+.fvl-regions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.fvl .fsp-rl-items.is-grid>.fsp-vt{height:100%}
+.fvl .fsp-rl-items.is-list>.fsp-vt{display:grid;grid-template-columns:160px 1fr}
+@media (max-width:640px){.fvl .fsp-rl-items.is-list>.fsp-vt{grid-template-columns:110px 1fr}}

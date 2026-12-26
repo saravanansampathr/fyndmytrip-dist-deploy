@@ -38,7 +38,6 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.locator(tid('search-btn')).first().click();
   await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
   await page.locator(tid('result-card')).first().click();
-  await page.locator(tid('continue-btn')).first().click();
   await page.locator(tid('p0-passport')).waitFor({ timeout: 15000 });
   check('app: international flight offers the passport upload', true);
   await page.locator(`${tid('p0-passport')} [data-fpp-file]`).setInputFiles(path.join(SPEC, 'india-clean.png'));

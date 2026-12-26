@@ -6,7 +6,9 @@ use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
+use App\Support\WhiteLabelTemplates;
 use Illuminate\Http\Request;
+use App\Support\Security\PartnerDomain;
 use Illuminate\Validation\Rule;
 
 /**
@@ -22,10 +24,16 @@ use Illuminate\Validation\Rule;
  */
 class WhiteLabelController extends Controller
 {
-    public function templates()
+    public function templates(Request $request)
     {
+        // FyndMyTrip's own templates (audience "admin") are offered only to platform staff.
+        $user = $request->user();
+        $platform = $user && in_array($user->role, ['super_admin', 'staff'], true);
+        $list = $platform ? WhiteLabelTemplates::all()
+            : array_values(array_filter(WhiteLabelTemplates::all(), fn ($t) => ($t['audience'] ?? 'tenant') !== 'admin'));
+
         return response()->json([
-            'data' => config('whitelabel_templates'),
+            'data' => $list,
             // So the frontend can preview "yourslug{suffix}" while the
             // tenant is still typing — ResolveTenant is what actually
             // matches this suffix against the request Host header.
@@ -86,17 +94,9 @@ class WhiteLabelController extends Controller
             ?: ($tenant?->subdomain ? $tenant->subdomain.config('tenancy.default_hosting_suffix') : null)
             ?: config('tenancy.default_hosting_suffix', 'fyndmytrip.com');
 
-        $templates = config('whitelabel_templates');
-        $template = null;
-        if ($tenant?->template_id) {
-            foreach ($templates as $tpl) {
-                if ($tpl['id'] === $tenant->template_id) {
-                    $template = $tpl;
-                    break;
-                }
-            }
-        }
-        $template ??= $templates[0];
+        // The tenant's own choice, else its white-label partner's, else FyndMyTrip's own
+        // (the approved D01 design unless the master picked another).
+        $template = WhiteLabelTemplates::resolve($tenant);
 
         return response()->json([
             'data' => [
@@ -128,6 +128,9 @@ class WhiteLabelController extends Controller
                 // renders for this template across the whole booking flow.
                 'template_name' => $template['name'],
                 'storefront_layout' => $template['storefront_layout'] ?? null,
+                // The approved-design family (tools/approved-ui): its layout and palette.
+                'template_family' => $template['family'] ?? 'classic',
+                'approved_layout' => $template['approved_layout'] ?? null,
                 // The partner's own app, once live, for "Get the app" links.
                 'mobile_app' => $this->liveApp($tenant),
                 // Footer links on the storefront: the partner's social pages and
@@ -153,11 +156,17 @@ class WhiteLabelController extends Controller
     {
         $this->authorizeAccess($request->user(), $tenant);
 
-        $templateIds = array_column(config('whitelabel_templates'), 'id');
+        // Partners choose from every template except FyndMyTrip's own (audience "admin").
+        $templateIds = $tenant->type === Tenant::TYPE_MASTER ? WhiteLabelTemplates::masterIds() : WhiteLabelTemplates::partnerIds();
+
+        // Compare and store the address the same way it is looked up (lower-case host only).
+        if (is_string($request->input('custom_domain'))) {
+            $request->merge(['custom_domain' => PartnerDomain::normalise($request->input('custom_domain'))]);
+        }
 
         $data = $request->validate([
             'domain_type' => ['nullable', 'in:custom,subdomain'],
-            'custom_domain' => ['nullable', 'string', 'max:191', 'unique:tenants,custom_domain,'.$tenant->id],
+            'custom_domain' => ['nullable', 'string', 'max:191', PartnerDomain::rule(), 'unique:tenants,custom_domain,'.$tenant->id],
             'subdomain' => [
                 'nullable', 'string', 'max:63', 'min:3',
                 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/',
@@ -200,6 +209,9 @@ class WhiteLabelController extends Controller
             'theme.accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'theme.font_family' => ['nullable', 'string', Rule::in(array_keys(config('whitelabel_fonts')))],
             'theme.button_style' => ['nullable', 'in:rounded,pill,square'],
+            // The search button's words on the partner's site (Template gallery > Customise),
+            // e.g. "Find trips". Plain text: drawn by CSS, never as HTML.
+            'theme.cta_label' => ['nullable', 'string', 'max:24', 'regex:/^[^<>"\\\\\x00-\x1f]*$/u'],
             // Which icon set (lib/moduleIcons.ts on the frontend) renders
             // the 9 travel-module icons on this tenant's storefront header
             // and B2B top bar — "need different icons to choose to
@@ -225,6 +237,13 @@ class WhiteLabelController extends Controller
             'contact_content.intro' => ['nullable', 'string', 'max:1000'],
             'contact_content.note' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        // Which services an account may sell is set by the account above it
+        // (Accounts & inventory). A partner editing its own website profile
+        // cannot switch back on a service the platform turned off.
+        if (! $request->user()->isPlatformStaff()) {
+            unset($data['enabled_modules']);
+        }
 
         $configPatch = [];
         if (array_key_exists('social_links', $data)) {

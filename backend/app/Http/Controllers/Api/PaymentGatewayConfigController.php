@@ -146,23 +146,44 @@ class PaymentGatewayConfigController extends Controller
     protected function authorizeAccess($user, PaymentGatewayConfig $config): void
     {
         if ($config->tenant_id === null) {
-            abort_unless($user->isPlatformStaff(), 403, 'Only platform staff can manage the platform default gateway.');
+            $this->requireSuperAdminForOwnMoney($user);
 
             return;
         }
 
         abort_if($config->tenant_id !== $user->tenant_id, 403, 'You cannot manage another tenant\'s gateway config.');
+        if ($this->isMasterTenant($config->tenant_id)) {
+            $this->requireSuperAdminForOwnMoney($user);
+        }
     }
 
     protected function resolveTenantId($user, string $target): ?int
     {
         if ($target === 'platform') {
-            abort_unless($user->isPlatformStaff(), 403, 'Only platform staff can manage the platform default gateway.');
+            $this->requireSuperAdminForOwnMoney($user);
 
             return null;
         }
+        if ($this->isMasterTenant($user->tenant_id)) {
+            $this->requireSuperAdminForOwnMoney($user);
+        }
 
         return $user->tenant_id;
+    }
+
+    /**
+     * FyndMyTrip's own gateway keys decide whose bank account customers pay
+     * into. A staff login that could swap them would divert every payment, so
+     * only a super admin changes them (staff still see them masked).
+     */
+    protected function requireSuperAdminForOwnMoney($user): void
+    {
+        abort_unless($user->isSuperAdmin(), 403, 'Only a super admin can change FyndMyTrip\'s own payment gateway keys.');
+    }
+
+    protected function isMasterTenant(?int $tenantId): bool
+    {
+        return $tenantId !== null && \App\Domains\Tenancy\Models\Tenant::query()->whereKey($tenantId)->where('type', \App\Domains\Tenancy\Models\Tenant::TYPE_MASTER)->exists();
     }
 
     protected function masked(PaymentGatewayConfig $config): array

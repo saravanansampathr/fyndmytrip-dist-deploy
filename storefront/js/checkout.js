@@ -28,7 +28,10 @@ export async function gatewayCheckout(bookingId, method, currency) {
     });
     return { razorpay_payment_id: res.razorpay_payment_id, razorpay_order_id: res.razorpay_order_id, razorpay_signature: res.razorpay_signature, fmt_checked: true };
   }
-  if (c.mode === 'stripe') {
+  // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page in a window, then ask until it is paid.
+  if (c.mode === 'stripe' || c.mode === 'hosted') {
+    // Only our own API's payment page or Stripe Checkout, never another address.
+    if (!/^https:\/\/(checkout\.stripe\.com|([a-z0-9-]+\.)*fyndmytrip\.com)\//.test(String(c.checkout_url))) throw new Error('This payment page address is not allowed. Please try again.');
     const w = window.open(c.checkout_url, 'fmt_pay', 'width=520,height=760');
     if (!w) { location.href = c.checkout_url; throw new Error('Opening the payment page…'); }
     await new Promise((ok, bad) => {

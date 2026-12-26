@@ -160,12 +160,27 @@ class PartnerGatewayController extends Controller
         $this->staffOnly($request);
         $data = $request->validate(['note' => ['nullable', 'string', 'max:200']]);
         abort_unless($settlement->status === GatewaySettlement::STATUS_DUE, 422, 'Only a due amount can be marked as paid.');
-        $settlement->update([
-            'status' => GatewaySettlement::STATUS_SETTLED,
-            'notes' => mb_substr(trim(($settlement->notes ? $settlement->notes.' ' : '').'Marked paid by '.$request->user()->email.' on '.now()->toDateString().'. '.($data['note'] ?? '')), 0, 500),
-        ]);
+
+        $label = 'Mark settlement #'.$settlement->id.' as paid (booking #'.$settlement->booking_id.', partner owes '.$settlement->partner_owes.')';
+        if ($pending = app(\App\Domains\Approvals\Services\MoneyApprovalService::class)->intercept($request->user(), 'settlement_paid', 'gateway_settlement', $settlement->id,
+            $settlement->tenant_id, (string) $settlement->partner_owes, $label, ['note' => $data['note'] ?? null], $data['note'] ?? null)) {
+            return $pending;
+        }
+
+        $this->markSettled($settlement, $request->user(), $data['note'] ?? null);
 
         return response()->json(['data' => $this->settlementRow($settlement->fresh(), [])]);
+    }
+
+    /** Records a due settlement as paid. Also called by MoneyApprovalService after the two-step check. */
+    public function markSettled(GatewaySettlement $settlement, User $by, ?string $note): void
+    {
+        $locked = GatewaySettlement::query()->whereKey($settlement->id)->lockForUpdate()->firstOrFail();
+        abort_unless($locked->status === GatewaySettlement::STATUS_DUE, 422, 'Only a due amount can be marked as paid.');
+        $locked->update([
+            'status' => GatewaySettlement::STATUS_SETTLED,
+            'notes' => mb_substr(trim(($locked->notes ? $locked->notes.' ' : '').'Marked paid by '.$by->email.' on '.now()->toDateString().'. '.($note ?? '')), 0, 500),
+        ]);
     }
 
     /* ------------------------------------------------------------- shared */
@@ -370,9 +385,9 @@ class PartnerGatewayController extends Controller
 
         if (($data['format'] ?? 'json') === 'csv') {
             $fh = fopen('php://temp', 'r+');
-            fputcsv($fh, ['Date', 'Account', 'Booking', 'Collected by', 'Gateway', 'Currency', 'Amount', 'Fee %', 'Fee', 'Partner owes', 'Refunded', 'Settlement', 'Status', 'Notes']);
+            \App\Support\Security\CsvSafe::put($fh, ['Date', 'Account', 'Booking', 'Collected by', 'Gateway', 'Currency', 'Amount', 'Fee %', 'Fee', 'Partner owes', 'Refunded', 'Settlement', 'Status', 'Notes']);
             foreach ($out as $r) {
-                fputcsv($fh, [$r['date'], $r['account'], $r['booking_code'], $r['collected_by'], $r['gateway'], $r['currency'], $r['gross_amount'], $r['fee_percent'], $r['fee_amount'], $r['partner_owes'], $r['refunded_amount'], $r['settlement_method'], $r['status'], $r['notes']]);
+                \App\Support\Security\CsvSafe::put($fh, [$r['date'], $r['account'], $r['booking_code'], $r['collected_by'], $r['gateway'], $r['currency'], $r['gross_amount'], $r['fee_percent'], $r['fee_amount'], $r['partner_owes'], $r['refunded_amount'], $r['settlement_method'], $r['status'], $r['notes']]);
             }
             rewind($fh);
 

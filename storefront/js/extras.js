@@ -9,7 +9,8 @@
   var HDR = { Accept: 'application/json', 'X-Storefront-Host': cfg.storefrontHost || location.host };
   function get(path) { return fetch(API + path, { headers: HDR }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function safeUrl(u) { u = String(u || ''); return /^(https?:\/\/|\/|#)/.test(u) ? u : ''; }
+  // A full https/http link, a path on this site (not "//other-site") or an anchor.
+  function safeUrl(u) { u = String(u || ''); return /^(https?:\/\/|\/(?![\/\\])|#)/.test(u) ? u : ''; }
   function addScript(src, text) { var s = document.createElement('script'); if (src) { s.async = true; s.src = src; } else { s.text = text; } document.head.appendChild(s); }
   var tags = {};
   var css = document.createElement('style');
@@ -22,6 +23,10 @@
   // ---- analytics and ads tags (IDs validated by the API)
   function loadTags(t) {
     tags = t || {};
+    // Same consent as the main website (frontend/fmt-tracking.js): with "Ask visitors first"
+    // on, tags load only once the visitor has pressed Accept in the cookie banner there.
+    var ok = false; try { ok = window.localStorage.getItem('fmt_cookie_consent') === 'all'; } catch (e) { ok = false; }
+    if (tags.ask_consent !== false && !ok) { tags = {}; return; }
     var gid = tags.ga4_id || tags.google_ads_id;
     if (gid && /^(G|AW)-[A-Z0-9-]+$/.test(gid)) {
       addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gid));

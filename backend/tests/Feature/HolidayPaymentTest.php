@@ -66,6 +66,6 @@ class HolidayPaymentTest extends TestCase
 
         $this->postJson('/api/visa-bookings/'.$hold->json('data.id').'/confirm', ['wallet_amount' => $hold->json('data.total_amount')])
             ->assertOk()->assertJsonPath('data.status', Booking::STATUS_CONFIRMED);
-        $this->getJson('/api/my-bookings')->assertOk()->assertJsonPath('data.0.summary', 'Tourist e-Visa · Thailand');
+        $this->getJson('/api/my-bookings')->assertOk()->assertJsonPath('data.0.summary', fn ($v) => str_starts_with($v, 'Thailand · Tourist e-Visa'));
     }
 }

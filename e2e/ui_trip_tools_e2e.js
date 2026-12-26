@@ -94,7 +94,10 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   await page.goto(FE + '/manage-trip/' + soon.id); await page.waitForLoadState('networkidle');
   check('manage page loads', await seen(page, 'Check-in and flight status'));
   check('web check-in open for tomorrow', await seen(page, 'Web check-in is open'));
-  check('flight status link', (await page.locator('a', { hasText: 'Flight status' }).count()) === 1);
+  const fsLinks = await page.locator('a', { hasText: 'Flight status' }).allTextContents();
+  // One link per flight: a connecting itinerary (DEL → HYD → BOM) shows one card per leg.
+  const legs = await page.locator('[data-testid=mt-flight]').count();
+  check('flight status link on every flight', legs >= 1 && fsLinks.length === legs, `${fsLinks.length} links, ${legs} flights`);
   await page.selectOption('[data-testid=mt-change-form] select >> nth=0', 'date_change');
   await page.fill('[data-testid=mt-new-date]', day(4)); await page.fill('[data-testid=mt-details]', 'Please move me to a later flight, same route.');
   await page.click('[data-testid=mt-send]');

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds frontend/ (the compiled portal) from the original import build
 # plus every patch script, in order. Run from the repo root:
-#   bash tools/build_portal.sh
+#   bash tools/build_portal.sh            (OUT_DIR=/some/dir builds there instead of frontend/)
 # The React source is not in this repo; see tools/frontend-margin-patch.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -72,6 +72,8 @@ python3 "$ROOT/tools/data-transfer/patch_data_transfer.py" "$TMP/out"
 python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 # Launch readiness (/launch-readiness): what still blocks real bookings, for FyndMyTrip admins.
 python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
+# Money approvals (/money-approvals): staff money actions wait for a check and a super admin approval.
+python3 "$ROOT/tools/money-approvals/patch_money_approvals.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.
@@ -86,12 +88,59 @@ python3 "$ROOT/tools/page-fixes/patch_page_fixes.py" "$TMP/out"
 python3 "$ROOT/tools/list-kit/patch_list_kit.py" "$TMP/out"
 # Results UX: slim sticky search bar after a search, dense OTA-style flight cards, logo pink only.
 python3 "$ROOT/tools/results-ux/patch_results_ux.py" "$TMP/out"
+# Approved UI: the 12 approved designs as 24 templates (home, phone bottom bar, B2B dashboard, palettes).
+python3 "$ROOT/tools/approved-ui/patch_approved_ui.py" "$TMP/out"
+# Holiday desk: itinerary and inclusions, customise a package into CRM enquiries, visa fee split, insurance dates of birth.
+python3 "$ROOT/tools/holiday-desk/patch_holiday_desk.py" "$TMP/out"
+# Lead capture: holiday itinerary and visa checklist by email, quick sign-up at visa Apply, CRM → Leads.
+python3 "$ROOT/tools/lead-capture/patch_lead_capture.py" "$TMP/out"
+# Results sorting: lowest price first on every results page, airline / operator / arrival sorts.
+python3 "$ROOT/tools/results-sort/patch_results_sort.py" "$TMP/out"
+# Cruise search card: destination by city, sail month, nights, cruise line.
+python3 "$ROOT/tools/cruise-search/patch_cruise_search.py" "$TMP/out"
+# Visa list: every country we help with (priced first, then fees on request).
+python3 "$ROOT/tools/visa-list/patch_visa_list.py" "$TMP/out"
+# Place photos: every route / destination card shows its own destination.
+python3 "$ROOT/tools/place-photos/patch_place_photos.py" "$TMP/out"
+# Portal shell: the collapsed sidebar opens again, every service tab shows at every width.
+python3 "$ROOT/tools/portal-shell/patch_portal_shell.py" "$TMP/out"
+# Visa fees by country: CRM page for the embassy fee shown with our charge and GST.
+python3 "$ROOT/tools/visa-fees/patch_visa_fees.py" "$TMP/out"
+# Search forms (Dec 25): hotel rooms with child ages, cab trip types and times, cruise / holiday adults, children, infants.
+python3 "$ROOT/tools/search-forms/patch_search_forms.py" "$TMP/out"
+python3 "$ROOT/tools/template-gallery/patch_template_gallery.py" "$TMP/out"
+python3 "$ROOT/tools/tenant-list/patch_tenant_list.py" "$TMP/out"
+# Travel assistant: chat window on public pages (search, bookings, visas, hand-off to staff).
+python3 "$ROOT/tools/assistant/patch_assistant.py" "$TMP/out"
+# One button colour from the logo (#ff234f): last stylesheet, wins over every layer.
+python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
+# Logo addresses carry a version, so browsers drop a cached older logo at once.
+python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
+# Security layer: safe ?redirect= after sign-in, payment windows only to our API or Stripe.
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
+# My bookings on one row: Manage, Invoice, Download as icon buttons with tooltips (Dec 26).
+python3 "$ROOT/tools/booking-list/patch_booking_list.py" "$TMP/out"
+# Find my booking: guests open, download and cancel their booking from an emailed one-time link.
+python3 "$ROOT/tools/manage-booking/patch_manage_booking.py" "$TMP/out"
+# Analytics and ads tags (Google Analytics, Tag Manager, Google Ads, Meta Pixel) with a cookie banner (Dec 26).
+python3 "$ROOT/tools/tracking/patch_tracking.py" "$TMP/out"
+# Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
+python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
+# The bundle is named after its final content, so no browser keeps an older copy.
+python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
+# Legal pages (Dec 25, needs seo/shell.html from build_seo): Pages screen with company details and visual editor, each published page at its own address, footer links.
+php "$ROOT/tools/legal-pages/patch_legal_pages.php" "$TMP/out" "$ROOT/tools/legal-pages/legal_pages.src.js" apply
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
+# Security headers in .htaccess (needs the API address the steps above wrote).
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
+# Copy and clone deterrents: AI crawlers and scrapers refused, no-AI headers, picture guard (docs/security/ANTI_COPY.md).
+cp "$ROOT/tools/security-hardening/fmt-guard.js" "$TMP/out/fmt-guard.js"
+python3 "$ROOT/tools/security-hardening/patch_anticopy.py" "$TMP/out"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
-rm -rf "$ROOT/frontend"
-cp -a "$TMP/out" "$ROOT/frontend"
-echo "frontend/ rebuilt: $(ls "$ROOT/frontend/assets" | grep '^index-.*\.js$')"
+rm -rf "${OUT_DIR:-$ROOT/frontend}"
+cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"
+echo "frontend/ rebuilt: $(ls "${OUT_DIR:-$ROOT/frontend}/assets" | grep '^index-.*\.js$')"

@@ -39,10 +39,15 @@ class HolidayPackageSearchController extends Controller
             ->when($request->filled('destination_city'), fn ($q) => $q->where('destination_city', $request->string('destination_city')))
             ->when($request->filled('package_type'), fn ($q) => $q->where('package_type', $request->string('package_type')))
             ->when($request->filled('booking_scope'), fn ($q) => $q->where('booking_scope', $request->string('booking_scope')))
-            ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')))
+            // A package's category reads "Type · themes" ("Honeymoon · Beach,
+            // Family with Kids"), so a type or a theme matches anywhere in it.
+            ->when($request->filled('category'), fn ($q) => $q->where('category', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim((string) $request->string('category'))).'%'))
             ->when($request->filled('q'), fn ($q) => $this->searchText($q, (string) $request->string('q')))
             ->when($request->filled('destination'), fn ($q) => ($d = HolidayDestinations::forText((string) $request->string('destination'))) ? HolidayDestinations::constrain($q, $d) : $q->whereRaw('1 = 0'))
             ->when($request->filled('fixed_departure'), fn ($q) => $q->where('is_fixed_departure', $request->boolean('fixed_departure')))
+            // Search card (Dec 25): trip length ("4-6" nights, "10+") and hotel stars.
+            ->when($this->nightsRange($request), fn ($q, array $r) => $q->whereBetween('duration_nights', $r))
+            ->when($request->filled('hotel_category'), fn ($q) => $q->where('hotel_category', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim((string) $request->string('hotel_category'))).'%'))
             // Packages whose booking window has closed are no longer listed.
             ->where(fn ($q) => $q->whereNull('book_until')->orWhereDate('book_until', '>=', now()->toDateString()))
             ->when($this->travelWindow($request), function ($q, array $w) {
@@ -65,16 +70,45 @@ class HolidayPackageSearchController extends Controller
             ->when($request->string('sort') === 'price_low', fn ($q) => $q->orderBy('sell_price'))
             ->when($request->string('sort') === 'price_high', fn ($q) => $q->orderByDesc('sell_price'))
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
-            ->when(! $request->filled('sort'), fn ($q) => $q->orderByDesc('created_at'))
+            // Default order: packages with a photo we can show first (a cover that needs a credit is
+            // not shown, the card draws artwork), then newest.
+            ->when(! $request->filled('sort'), fn ($q) => $q
+                ->orderByRaw("exists (select 1 from holiday_package_media m where m.holiday_package_id = holiday_packages.id and m.url = holiday_packages.cover_image_url and m.caption like 'Photo: %')")
+                ->orderByDesc('created_at'))
             ->with(['rates', 'priceTiers'])
-            ->paginate($request->integer('per_page', 12));
+            ->paginate(max(1, min(96, $request->integer('per_page', 12))));
 
         $packages->getCollection()->each(function (HolidayPackage $p) use ($request) {
             $this->presentPrices($request, $p, withTiers: false, listing: true);
             $this->hideCost($request, $p);
         });
+        $this->addCardPhotos($packages->getCollection());
 
         return response()->json($packages);
+    }
+
+    /**
+     * card_photo: the photo a package card shows. FyndMyTrip shows no photo that needs a credit
+     * (gallery caption "Photo: ..., via Wikimedia Commons"), the same rule as the package page,
+     * so the card takes the cover, or else the first gallery photo, that needs none. Null when every
+     * photo needs a credit: the card then shows a drawing until the package gets its own photos.
+     */
+    private function addCardPhotos($packages): void
+    {
+        $ids = $packages->pluck('id')->all();
+        if (! $ids) {
+            return;
+        }
+        $media = \Illuminate\Support\Facades\DB::table('holiday_package_media')->whereIn('holiday_package_id', $ids)
+            ->where('media_type', 'image')->orderBy('sort_order')->orderBy('id')
+            ->get(['holiday_package_id', 'url', 'caption'])->groupBy('holiday_package_id');
+        foreach ($packages as $p) {
+            $rows = $media[$p->id] ?? collect();
+            $credited = $rows->filter(fn ($m) => str_starts_with((string) $m->caption, 'Photo: '))->pluck('url')->all();
+            $photo = collect([$p->cover_image_url])->merge($rows->pluck('url'))
+                ->first(fn ($u) => $u && ! in_array($u, $credited, true));
+            $p->setAttribute('card_photo', $photo);
+        }
     }
 
     public function show(Request $request, string $slug)
@@ -126,17 +160,40 @@ class HolidayPackageSearchController extends Controller
             ->orderBy('destination_country')
             ->pluck('destination_country');
 
-        $categories = (clone $base)
+        $categories = self::packageTypes((clone $base)
             ->whereNotNull('category')
             ->distinct()
-            ->orderBy('category')
-            ->pluck('category');
+            ->pluck('category'));
 
         return response()->json([
             'domestic_cities' => $domesticCities,
             'international_countries' => $internationalCountries,
             'categories' => $categories,
         ]);
+    }
+
+    /**
+     * The "Package types" dropdown: one clean entry per type. Stored
+     * categories carry the type first and themes or places after a dot
+     * ("Honeymoon · Beach, Family with Kids", "Tour · Argentina",
+     * "City Breaks ·"), which listed as ~130 near-duplicate choices.
+     */
+    public static function packageTypes(iterable $raw): array
+    {
+        $types = [];
+        foreach ($raw as $c) {
+            $t = trim(preg_split('/\s*[·|]\s*/u', (string) $c)[0] ?? '');
+            $t = trim($t, " \t,;-");
+            if ($t === '') {
+                continue;
+            }
+            // "City Break" and "City Breaks" are one type.
+            $types[rtrim(mb_strtolower($t), 's')] ??= $t;
+        }
+        $out = array_values($types);
+        natcasesort($out);
+
+        return array_values($out);
     }
 
     /**
@@ -166,11 +223,24 @@ class HolidayPackageSearchController extends Controller
         $this->presentPrices($request, $package, withTiers: true, detail: true);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:20'],
             'message' => ['nullable', 'string', 'max:1000'],
+            // "Download itinerary" from the package page: the PDF goes by email too.
+            'itinerary_pdf' => ['nullable', 'boolean'],
+            // The separate, unticked "Send me deals and offers" box (DPDP Act).
+            'marketing_consent' => ['nullable', 'boolean'],
         ]);
+        app(\App\Domains\Marketing\Services\LeadRecorder::class)->record($request, \App\Domains\Marketing\Models\Lead::SOURCE_HOLIDAY_ITINERARY, $data, $package->name, $package->slug);
+        $pdf = null;
+        if ($request->boolean('itinerary_pdf')) {
+            try {
+                $pdf = app(HolidayPackagePdfController::class)->download($request, $slug)->getContent();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
@@ -235,18 +305,33 @@ class HolidayPackageSearchController extends Controller
         $lines[] = '';
         $lines[] = "— {$brandName}";
 
+        // Kept in the CRM's holiday enquiries so the desk can follow up.
+        \App\Domains\Holiday\Models\HolidayEnquiry::query()->create([
+            'tenant_id' => $package->tenant_id ?? $tenant?->id,
+            'holiday_package_id' => $package->id,
+            'user_id' => $user?->id,
+            'kind' => \App\Domains\Holiday\Models\HolidayEnquiry::KIND_DETAILS,
+            'package_name' => $package->name,
+            'name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null,
+            'original_nights' => $package->duration_nights,
+            'message' => $data['message'] ?? null,
+        ]);
+
         try {
-            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName) {
+            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName, $pdf) {
                 $message->to($data['email'])
                     ->replyTo($supportEmail)
                     ->subject("Your requested details: {$package->name}")
                     ->from(config('mail.from.address'), $brandName);
+                if ($pdf) {
+                    $message->attachData($pdf, $package->slug.'-itinerary.pdf', ['mime' => 'application/pdf']);
+                }
             });
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return response()->json(['message' => 'Package details sent to '.$data['email'].'.']);
+        return response()->json(['message' => ($pdf ? 'Itinerary sent to ' : 'Package details sent to ').$data['email'].'.']);
     }
 
     /**
@@ -287,6 +372,12 @@ class HolidayPackageSearchController extends Controller
     /**
      * @param  \Illuminate\Database\Eloquent\Builder<HolidayPackage>  $query
      */
+    /** Whether this visitor may see the package (same rules as the list). */
+    public function isVisibleTo(HolidayPackage $package, $user): bool
+    {
+        return HolidayPackage::query()->whereKey($package->id)->where(fn ($q) => $this->scopeVisibleTo($q, $user))->exists();
+    }
+
     protected function scopeVisibleTo($query, $user)
     {
         // Guest (no logged-in user, no tenant context) browsing the public
@@ -484,5 +575,19 @@ class HolidayPackageSearchController extends Controller
         if ($package->relationLoaded('priceTiers')) {
             $package->priceTiers->each->makeHidden(['net_price', 'markup_percent']);
         }
+    }
+
+    /** "1-3", "4-6", "7-9", "10-13", "10+" or "14+" nights as [min, max]; null when not sent or not understood. */
+    protected function nightsRange(Request $request): ?array
+    {
+        $v = trim((string) $request->string('nights'));
+        if (preg_match('/^(\d{1,2})-(\d{1,2})$/', $v, $m) && (int) $m[1] <= (int) $m[2]) {
+            return [(int) $m[1], (int) $m[2]];
+        }
+        if (preg_match('/^(\d{1,2})\+$/', $v, $m)) {
+            return [(int) $m[1], 365];
+        }
+
+        return null;
     }
 }

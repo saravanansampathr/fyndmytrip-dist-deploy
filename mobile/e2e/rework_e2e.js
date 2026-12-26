@@ -135,12 +135,11 @@ async function calPick(page, field, d) {
     await page.locator(tid('card-round-total')).first().waitFor({ timeout: 10000 });
     await shot(page, 'rw-07-return');
     await page.locator(tid('result-card')).first().click();
-    await page.locator(tid('continue-btn')).waitFor({ timeout: 15000 });
+    await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
     await page.locator(tid('leg-onward')).waitFor(); await page.locator(tid('leg-return')).waitFor();
     const review = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
     if (!/1 adult, 1 child, 1 infant/i.test(review)) throw new Error('fare line missing pax mix');
     await shot(page, 'rw-08-review');
-    await click(page, 'continue-btn');
     await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
     const heads = [];
     for (let i = 0; i < 3; i++) heads.push((await text(page, `p${i}-heading`)).split('\n')[0]);
@@ -180,7 +179,7 @@ async function calPick(page, field, d) {
     if (dup.length) throw new Error('same hotel twice: ' + dup.join(', '));
     await shot(page, 'rw-10-hotels');
     await page.locator(tid('result-card')).first().click();
-    await page.locator(tid('continue-btn')).waitFor({ timeout: 15000 });
+    await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
     const rooms = await page.locator(tid('room-opt')).count();
     if (rooms > 1) { await page.locator(tid('room-opt')).nth(1).click(); await page.waitForTimeout(300); }
     await shot(page, 'rw-11-room-choice');
@@ -195,7 +194,6 @@ async function calPick(page, field, d) {
     await click(page, 'search-btn');
     await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
     await page.locator(tid('result-card')).first().click();
-    await click(page, 'continue-btn');
     await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
     await page.locator(tid('p0-last_name')).fill('Customer');
     await click(page, 'to-payment');

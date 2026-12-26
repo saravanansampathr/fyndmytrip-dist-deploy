@@ -21,6 +21,8 @@ async function login(page, email) {
   await Promise.all([page.waitForLoadState('networkidle'), page.click('button[type=submit]')]); await page.waitForTimeout(800);
 }
 const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 8000 }).then(() => true, () => false);
+// visible only: the account filter list (a hidden <option>) also carries every partner name
+const seenOnPage = (page, text) => page.waitForSelector(`text=${text} >> visible=true`, { timeout: 8000 }).then(() => true, () => false);
 const shot = (page, name) => page.screenshot({ path: `${OUT}/shots/${name}.png` });
 (async () => {
   require('fs').mkdirSync(OUT + '/shots', { recursive: true });
@@ -29,7 +31,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/shots/${name}.png` 
   await login(page, 'admin@fyndmytrip.com');
   await page.goto(FE + '/partner-gateways'); await page.waitForLoadState('networkidle');
   check('menu has Payment & SMS gateways', await page.locator('a:has-text("Payment & SMS gateways")').count() > 0);
-  check('partner list', await seen(page, 'Partner accounts') && await seen(page, 'Acme'));
+  check('partner list', await seen(page, 'Partner accounts') && await seenOnPage(page, 'Acme'));
   await page.waitForTimeout(400); await shot(page, 'pg-01-staff-partner-list');
   await page.fill('input[placeholder="Search accounts"]', 'acme');
   await page.locator('tr:has-text("White label") button:has-text("Open")').first().click();

@@ -12,7 +12,7 @@ const results = [];
 const check = (n, ok, d = '') => { results.push({ n, ok: !!ok, d: String(d).slice(0, 400) }); console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' -> ' + d)); };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const DESK = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
-const SERVICES = [['/flights', /^Search flights$/], ['/hotels', /^Search hotels$/], ['/buses', /^Search buses$/], ['/cabs', /^Search cabs$/], ['/cruises', /^Search sailings$/], ['/activities', /^Search activities$/], ['/insurance', /^Search plans$/]];
+const SERVICES = [['/flights', /^Search flights$/], ['/hotels', /^Search hotels$/], ['/buses', /^Search buses$/], ['/cabs', /^Search cabs$/], ['/cruises', /^Search cruises$/], ['/activities', /^Search activities$/], ['/insurance', /^Search plans$/]];
 const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 async function session(browser, email, opts = DESK) {
@@ -87,10 +87,11 @@ async function busSeatsAndPay(p, name) {
     await page.click('#bus-departure-date'); await cal(page).locator('.fsx-chip', { hasText: 'Tomorrow' }).click(); await page.waitForTimeout(300);
     check('calendar: Tomorrow chip', await page.inputValue('#bus-departure-date') === iso(1));
 
-    // round trip without a return date: asks for it
+    // round trip with From and To filled: one calendar takes both dates, travel date first
     await page.locator('[data-testid=trip-round]').click(); await page.waitForTimeout(500);
-    check('bus: Round trip shows the return field and opens its calendar', await page.locator('#bus-return-date').count() === 1 && await cal(page).count() === 1);
-    check('calendar: return calendar starts from the travel date', await cal(page).locator(`.fsx-d[data-d="${iso(0)}"][disabled]`).count() === 1 && await cal(page).locator('.fsx-chip', { hasText: 'Same day' }).count() === 1);
+    check('bus: Round trip shows the return field and opens one calendar on the travel date', await page.locator('#bus-return-date').count() === 1 && await cal(page).count() === 1 && await cal(page).locator('.fsx-chip', { hasText: 'Today' }).count() === 1);
+    await cal(page).locator('.fsx-chip', { hasText: 'Tomorrow' }).click(); await page.waitForTimeout(300);
+    check('calendar: the same calendar then asks for the return date, from the travel date', await cal(page).count() === 1 && await cal(page).locator(`.fsx-d[data-d="${iso(0)}"][disabled]`).count() === 1 && await cal(page).locator('.fsx-chip', { hasText: 'Same day' }).count() === 1);
     await page.keyboard.press('Escape');
     await btn(page, /^Search buses$/);
     check('bus: round trip needs a return date', /Choose your return date/.test(await page.locator('body').innerText()) && await cal(page).count() === 1);
@@ -104,7 +105,17 @@ async function busSeatsAndPay(p, name) {
     await page.locator('[data-testid=trip-one]').click(); await page.waitForTimeout(300);
     check('bus: back to One way hides the return field', await page.locator('#bus-return-date').count() === 0);
     await page.locator('[data-testid=add-return]').click(); await page.waitForTimeout(500);
-    check('bus: "+ Add return" switches to Round trip and opens the return calendar', await page.locator('[data-testid=trip-round][aria-checked=true]').count() === 1 && await cal(page).count() === 1);
+    check('bus: "+ Add return" switches to Round trip and opens the calendar for both dates', await page.locator('[data-testid=trip-round][aria-checked=true]').count() === 1 && await cal(page).count() === 1);
+    await cal(page).locator('.fsx-chip', { hasText: 'Tomorrow' }).click(); await page.waitForTimeout(300);
+    await cal(page).locator('.fsx-chip', { hasText: '+2 days' }).click(); await page.waitForTimeout(300);
+    // From empty: Round trip asks for the route first, and the calendar opens once From and To are filled
+    const fromVal = await page.inputValue('#bus-origin');
+    await page.locator('[data-testid=trip-one]').click(); await page.waitForTimeout(300);
+    await page.fill('#bus-origin', ''); await page.locator('[data-testid=trip-round]').click(); await page.waitForTimeout(500);
+    check('bus: Round trip with From empty asks for From first, no calendar yet', await cal(page).count() === 0 && await page.evaluate(() => document.activeElement && document.activeElement.id === 'bus-origin'));
+    await page.fill('#bus-origin', fromVal); await page.locator('#bus-origin').press('Tab'); await page.mouse.click(5, 5); await page.waitForTimeout(700);
+    check('bus: with From and To filled, the calendar opens for the travel date', await cal(page).count() === 1);
+    await cal(page).locator('.fsx-chip', { hasText: 'Tomorrow' }).click(); await page.waitForTimeout(300);
     await cal(page).locator('.fsx-chip', { hasText: '+2 days' }).click(); await page.waitForTimeout(300);
     await btn(page, /^Search buses$/); await page.waitForTimeout(500);
     check('bus round trip: onward / return tabs over the results', await page.locator('[data-testid=bus-legs]').count() === 1 && await page.locator('[data-testid=bus-leg-onward][aria-selected=true]').count() === 1);
@@ -133,8 +144,9 @@ async function busSeatsAndPay(p, name) {
     check('flights: "+ Add return" in one way', await page.locator('[data-testid=add-return]').count() === 1);
     check('flights: departure date not cut off', await page.evaluate(() => { const o = document.querySelector('#departure_date').parentElement.querySelector('.fpu-date b'); return o && o.scrollWidth <= o.clientWidth + 1 && !/…/.test(o.textContent); }));
     await page.locator('[data-testid=add-return]').click(); await page.waitForTimeout(500);
-    check('flights: "+ Add return" switches to Round Trip and opens the return calendar', await page.locator('#return_date').count() === 1 && await cal(page).count() === 1);
+    check('flights: "+ Add return" switches to Round Trip and opens the calendar for both dates', await page.locator('#return_date').count() === 1 && await cal(page).count() === 1);
     await cal(page).locator('.fsx-chip').nth(2).click(); await page.waitForTimeout(300);
+    await cal(page).locator('.fsx-chip').nth(1).click(); await page.waitForTimeout(300);
     await shot(page, 'desk-flight-roundtrip');
     await btn(page, /^Search flights$/); await page.waitForTimeout(500);
     check('flights round trip: onward leg first, then the return leg', /Leg 1 of 2/.test(await page.locator('body').innerText()));
@@ -163,6 +175,9 @@ async function busSeatsAndPay(p, name) {
     await page.locator('[data-testid=add-return]').click(); await page.waitForTimeout(500);
     check('home: "+ Add return" switches to Round Trip', await page.locator('#home-return-date').count() === 1 && await cal(page).count() === 1);
     await page.keyboard.press('Escape');
+    await page.locator('form.fpu-search button', { hasText: /^Multi City$/i }).first().click(); await page.waitForTimeout(400);
+    const inCard = await page.evaluate(() => { const b = [...document.querySelectorAll('form.fpu-search button')].find(x => /Search flights/i.test(x.textContent)), f = b && b.closest('form'); if (!b) return 'no button'; const r = b.getBoundingClientRect(), q = f.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1 && r.bottom <= q.bottom + 1 ? true : JSON.stringify([r.left, r.right, q.left, q.right]); });
+    check('home multi-city: Search flights sits inside the search card', inCard === true, inCard);
     for (const [path] of SERVICES) { await go(page, path); const c = await ctaCentred(page); check(`${path}: Search button text centred`, c === true, c); }
     check('flights/hotels/home: no JS errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
@@ -171,7 +186,7 @@ async function busSeatsAndPay(p, name) {
   // ---- birth and passport dates keep the normal field -------------------------------------
   {
     const { ctx, page, errors } = await session(browser, 'customer@fyndmytrip.com');
-    await go(page, '/insurance'); await page.fill('#insurance-destination', 'Thailand').catch(() => {});
+    await go(page, '/insurance'); await page.fill('#insurance-destination', 'Thailand').catch(() => {}); await page.click('[data-testid=fhd-ins-open]').catch(() => {}); await page.fill('[data-testid=fhd-ins-dob]', '1990-04-12').catch(() => {});
     await btn(page, /^Search plans$/); await btn(page, /^Select$/);
     const dob = page.locator('input[type=date]').filter({ visible: true });
     const n = await dob.count(); let taken = 0; for (let i = 0; i < n; i++) if (await dob.nth(i).getAttribute('data-fsx-cal')) taken++;
@@ -208,6 +223,7 @@ async function busSeatsAndPay(p, name) {
       check('phone: tapping outside closes the sheet', await cal(page).count() === 0);
       await page.locator('[data-testid=add-return]').click(); await page.waitForTimeout(500);
       await cal(page).locator('.fsx-chip').nth(1).click(); await page.waitForTimeout(300);
+      await cal(page).locator('.fsx-chip').nth(1).click(); await page.waitForTimeout(300);
       await shot(page, 'phone-bus-3-roundtrip');
       check('phone: round trip fits without sideways scroll', await noSideScroll(page) && await page.inputValue('#bus-return-date') !== '');
       for (const [path] of SERVICES) { await go(page, path); check(`phone ${path}: no sideways scroll`, await noSideScroll(page)); }
@@ -222,7 +238,7 @@ async function busSeatsAndPay(p, name) {
       check('phone hotel results: Filters button steps aside over the search form', fab === true, fab);
       // results lines read "11 Dec 2026", never 2026-12-11
       for (const path of ['/cabs', '/hotels', '/cruises', '/activities', '/insurance']) {
-        await go(page, path); await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
+        await go(page, path); if (path === '/insurance') { await page.click('[data-testid=fhd-ins-open]'); await page.fill('[data-testid=fhd-ins-dob]', '1990-04-12'); } await page.locator('form.fpu-search button[type=submit]').first().click(); await page.waitForTimeout(2000);
         const line = path === '/hotels' ? await page.locator('.fhx-head p').first().innerText().catch(() => '') : await page.locator('p.text-sm.text-slate-500', { hasText: / of \d+ / }).first().innerText().catch(() => '');
         check(`${path} results line shows readable dates`, line !== '' && !/\d{4}-\d{2}-\d{2}/.test(line), line);
       }

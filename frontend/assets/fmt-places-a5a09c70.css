@@ -1,0 +1,2 @@
+/* Place photos (tools/place-photos): a real photo fills its card like the drawing did. */
+.fsp-tile.is-photo img,.fsp-tile img.fpp-photo,.ap-dest-card img.fpp-photo,.fhp-route img.fpp-photo,.fhp-hotel-img img.fpp-photo{object-fit:cover;width:100%;height:100%}

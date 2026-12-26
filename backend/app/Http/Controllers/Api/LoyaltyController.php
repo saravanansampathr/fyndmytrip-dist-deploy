@@ -322,6 +322,11 @@ class LoyaltyController extends Controller
         abort_unless($by->isPlatformStaff(), 403);
         $d = $request->validate(['user_id' => ['required', 'integer'], 'points' => ['required', 'integer', 'between:-1000000,1000000'], 'note' => ['required', 'string', 'max:150']]);
         $u = User::query()->findOrFail($d['user_id']);
+        $label = ((int) $d['points'] > 0 ? 'Add ' : 'Remove ').abs((int) $d['points']).' loyalty points for '.$u->email;
+        if ($pending = app(\App\Domains\Approvals\Services\MoneyApprovalService::class)->intercept($by, 'loyalty_points', 'user', $u->id, $u->tenant_id,
+            (string) (int) $d['points'], $label, ['points' => (int) $d['points'], 'note' => $d['note']], $d['note'])) {
+            return $pending;
+        }
         $row = $this->loyalty->adjust($u, (int) $d['points'], $d['note'], $by->id);
 
         return response()->json(['data' => ['id' => $row->id, 'points' => $this->loyalty->balance($u)], 'message' => 'Points updated.'], 201);

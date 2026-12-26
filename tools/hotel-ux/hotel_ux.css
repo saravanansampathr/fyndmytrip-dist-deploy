@@ -1,6 +1,6 @@
 /* fyndmytrip hotel OTA layer: results (list / 3 / 4 columns), filters, property page,
    checkout summary. Brand variables carry white-label themes through. */
-:root{--fhx-ink:var(--brand-navy,#1e1b6b);--fhx-acc:var(--brand-teal,#e11d48);--fhx-line:#e5e7eb;--fhx-muted:#64748b;--fhx-good:#047857;--fhx-bad:#b91c1c;--fhx-gold:#a16207;--fhx-bg:#f8fafc;--fhx-r:14px}
+:root{--fhx-ink:var(--brand-navy,#1e1c66);--fhx-acc:var(--brand-teal,#e11d48);--fhx-line:#e5e7eb;--fhx-muted:#64748b;--fhx-good:#047857;--fhx-bad:#b91c1c;--fhx-gold:#a16207;--fhx-bg:#f8fafc;--fhx-r:14px}
 .fhx-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:var(--brand-button-radius,10px);background:var(--fhx-acc);color:#fff!important;font-weight:700;font-size:14px;border:0;cursor:pointer;white-space:nowrap;text-decoration:none!important;transition:filter .15s,transform .15s}
 .fhx-btn:hover{filter:brightness(.93)}.fhx-btn:active{transform:translateY(1px)}
 .fhx-btn.is-ghost{background:#fff;color:var(--fhx-ink)!important;border:1px solid #cbd5e1}
@@ -24,7 +24,7 @@
 
 /* ---- results layout ---- */
 .fhx-res{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;align-items:start}
-.fhx-side{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:1px solid var(--fhx-line);border-radius:var(--fhx-r);overscroll-behavior:contain}
+.fhx-side{position:sticky;top:84px;background:#fff;border:1px solid var(--fhx-line);border-radius:var(--fhx-r);overscroll-behavior:contain}
 .fhx-sheet-head,.fhx-sheet-foot{display:none}
 .fhx-filters{padding:16px}
 .fhx-fhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -272,3 +272,6 @@ html.fhx-on .fsp-hero,html.fhx-on [data-testid=fsp-landing],html.fhx-on .fsp-h5>
  .fhx-sum-dates{grid-template-columns:1fr auto 1fr}.fhx-sum-dates>div:last-child{grid-column:1/-1}
  .fhx-lb{padding:40px 8px 8px}.fhx-lb-nav{top:40%}
 }
+/* Hotel name search: its own labelled filter at the top of the panel. */
+.fhx-fg-name .fhx-q{width:100%;box-sizing:border-box}
+.fhx-q-n{display:block;margin-top:4px;font-size:12px;color:#475569}

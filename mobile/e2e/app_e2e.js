@@ -73,7 +73,7 @@ async function searchAndPick(page, svc) {
   await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
   const count = await text(page, 'result-count');
   await page.locator(tid('result-card')).first().click();
-  await page.locator(tid('continue-btn')).waitFor();
+  await page.locator(tid('to-payment')).waitFor();
   return count;
 }
 async function fillTravellers(page, values) {
@@ -146,7 +146,7 @@ async function payAndConfirm(page, method) {
     await shot(page, '06-sort-sheet');
     await click(page, 'sort-early');
     // filter sheet: non-stop
-    await click(page, 'filter-btn');
+    await click(page, 'quick-all');
     await page.locator(tid('flt-nonstop')).waitFor();
     await click(page, 'flt-nonstop');
     await shot(page, '07-filter-sheet');
@@ -156,9 +156,8 @@ async function payAndConfirm(page, method) {
     await click(page, `date-${(() => { const t = new Date(target); t.setDate(13); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-13`; })()}`);
     await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
     await page.locator(tid('result-card')).first().click();
-    await page.locator(tid('continue-btn')).waitFor();
+    await page.locator(tid('to-payment')).waitFor();
     await shot(page, '08-review');
-    await click(page, 'continue-btn');
     await fillTravellers(page, { 'p0-first_name': 'Asha', 'p0-last_name': 'Raman', 'p1-first_name': 'Vikram', 'p1-last_name': 'Raman', 'c-email': 'asha.guest@example.com', 'c-phone': '+919800000001' });
     await shot(page, '09-travellers');
     await click(page, 'to-payment');
@@ -190,7 +189,6 @@ async function payAndConfirm(page, method) {
     await page.locator(tid('seat-free')).first().click();
     const seats = await text(page, 'seat-note');
     await shot(page, '12-bus-seats');
-    await click(page, 'continue-btn');
     await fillTravellers(page, { 'p0-name': 'Ravi Kumar', 'p0-age': '34', 'c-email': 'ravi.guest@example.com' });
     await click(page, 'to-payment');
     return { seats, ...(await payAndConfirm(page, 'credit_card')) };
@@ -199,7 +197,6 @@ async function payAndConfirm(page, method) {
   await run('cab needs an account for guests', async (page) => {
     await open(page);
     await searchAndPick(page, 'cab');
-    await click(page, 'continue-btn');
     await page.getByText('Sign in to continue').waitFor({ timeout: 10000 });
     await fillTravellers(page, { 'p0-name': 'Guest Person', 'p0-age': '40', 'c-email': 'g@example.com' });
     await click(page, 'to-payment');
@@ -211,7 +208,6 @@ async function payAndConfirm(page, method) {
     await signIn(page);
     await shot(page, '13-home-signed-in');
     await searchAndPick(page, 'hotel');
-    await click(page, 'continue-btn');
     await page.locator(tid('booking-as')).waitFor();
     await fillTravellers(page, { 'p0-age': '35', 'p1-name': 'Second Guest', 'p1-age': '33' });
     await click(page, 'to-payment');
@@ -245,7 +241,6 @@ async function payAndConfirm(page, method) {
   await run('customer holiday package, pay later from My Trips', async (page) => {
     await signIn(page);
     await searchAndPick(page, 'holiday');
-    await click(page, 'continue-btn');
     await fillTravellers(page, { 'p1-name': 'Partner Traveller' });
     await click(page, 'to-payment');
     await page.locator(tid('pay-total')).waitFor({ timeout: 20000 });
@@ -331,7 +326,6 @@ async function payAndConfirm(page, method) {
     await click(page, 'search-btn');
     await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
     await page.locator(tid('result-card')).first().click();
-    await click(page, 'continue-btn');
     await page.locator(tid('booking-as')).waitFor();
     const email = await page.locator(tid('c-email')).inputValue();
     if (email) throw new Error('customer email should start empty for a partner, got ' + email);

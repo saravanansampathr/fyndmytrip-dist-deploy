@@ -60,7 +60,7 @@ async function noSideScroll(p, name) {
     try {
       await p.goto(FE + '/'); await settle(p);
       check(`${kind} home: service tabs`, await p.getByTestId('ota-service-tabs').isVisible());
-      check(`${kind} home: trust strip`, await p.getByTestId('ota-why').isVisible());
+      check(`${kind} home: trust strip`, await p.getByTestId('ota-why').isVisible() || await p.getByTestId('ap-trust').isVisible());
       await axe(p, `${kind}:home`); if (kind === 'phone') await noSideScroll(p, 'home');
       await p.getByTestId('ota-service-tabs').getByText('Flights', { exact: true }).click(); await settle(p);
       await click(p, /^Search flights$/);

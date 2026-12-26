@@ -2,6 +2,7 @@
 
 namespace App\Domains\Suppliers\Adapters;
 
+use App\Domains\Suppliers\Contracts\ListsCruiseCatalogue;
 use App\Domains\Suppliers\Contracts\SupplierAdapterInterface;
 use App\Domains\Suppliers\DTOs\BookingConfirmResult;
 use App\Domains\Suppliers\DTOs\BookingHoldResult;
@@ -35,7 +36,7 @@ use Illuminate\Support\Str;
  * (origin = departure port, destination = arrival port, departureDate =
  * sail date, passengerCount = travellers), same as Bus/Cab.
  */
-class MockCruiseSupplierAdapter implements SupplierAdapterInterface
+class MockCruiseSupplierAdapter implements ListsCruiseCatalogue, SupplierAdapterInterface
 {
     /**
      * Fictional cruise lines. Each entry: [cruise line, 2-letter code, ship
@@ -68,8 +69,24 @@ class MockCruiseSupplierAdapter implements SupplierAdapterInterface
         return 'MOCKCRUISE';
     }
 
+    public function cruiseLines(array $credentials): array
+    {
+        return array_column(self::CRUISE_LINES, 0);
+    }
+
+    public function cruisePorts(array $credentials): array
+    {
+        return config('cruise.ports', []);
+    }
+
     public function searchAvailability(SearchRequest $request, array $credentials): array
     {
+        // Search card (Dec 22): destination city + sail month instead of a
+        // port pair and one date. See searchMonth().
+        if (! empty($request->extra['sail_month'])) {
+            return $this->searchMonth($request, (string) $request->extra['sail_month']);
+        }
+
         $results = [];
         $departurePort = $request->origin;
         $arrivalPort = $request->destination ?? $request->origin;
@@ -207,6 +224,127 @@ class MockCruiseSupplierAdapter implements SupplierAdapterInterface
     public function getSupplierAccountBalance(array $credentials): SupplierBalance
     {
         return new SupplierBalance(amount: '800000.00', currency: 'INR');
+    }
+
+    /**
+     * Every sailing in a month that calls at the city searched
+     * ($request->origin): each cruise line sails it one to three times in
+     * the month, from the city itself or a nearby home port in the same region,
+     * for 2-16 nights. Deterministic for the same city and month, like
+     * searchAvailability(). Sailings already past (or today) are skipped.
+     *
+     * @return array<int, SearchResultItem>
+     */
+    private function searchMonth(SearchRequest $request, string $month): array
+    {
+        $city = $request->origin;
+        $first = strtotime($month.'-01');
+        if ($first === false) {
+            return [];
+        }
+        $daysInMonth = (int) date('t', $first);
+        $tomorrow = strtotime('tomorrow');
+        $ports = config('cruise.ports', []);
+        $region = null;
+        foreach ($ports as [$name, , $portRegion]) {
+            if (strcasecmp($name, $city) === 0) {
+                $region = $portRegion;
+            }
+        }
+        $neighbours = array_values(array_filter(
+            array_map(fn ($p) => $p[0], array_filter($ports, fn ($p) => $region !== null && $p[2] === $region && strcasecmp($p[0], $city) !== 0)),
+        ));
+
+        $results = [];
+        foreach (self::CRUISE_LINES as [$lineName, $code, $shipName, $baseMultiplier]) {
+            $lineSeed = strtolower($city).'|'.$month.'|'.$code;
+            $sailings = $this->seededInt($lineSeed.'|count', 1, 3);
+
+            for ($n = 0; $n < $sailings; $n++) {
+                $seed = $lineSeed.'|'.$n;
+                $day = $this->seededInt($seed.'|day', 1, $daysInMonth);
+                $sailTs = strtotime(sprintf('%s-%02d', $month, $day));
+                if ($sailTs < $tomorrow) {
+                    continue;
+                }
+                $sailDate = date('Y-m-d', $sailTs);
+                $nights = $this->seededInt($seed.'|nights', 2, 16);
+
+                // From the city itself, or from a nearby port calling at the city.
+                $fromNeighbour = $neighbours !== [] && $this->seededInt($seed.'|home', 0, 1) === 1;
+                $home = $fromNeighbour ? $neighbours[$this->seededInt($seed.'|hp', 0, count($neighbours) - 1)] : $city;
+                $calls = [$home];
+                if ($home !== $city) {
+                    $calls[] = $city;
+                } elseif ($neighbours !== []) {
+                    $calls[] = $neighbours[$this->seededInt($seed.'|call', 0, count($neighbours) - 1)];
+                }
+                $roundTrip = $this->seededInt($seed.'|rt', 0, 1) === 1;
+                $arrival = $roundTrip ? $home : end($calls);
+                if ($roundTrip && end($calls) !== $home) {
+                    $calls[] = $home;
+                }
+
+                $baseNightlyRate = 3500 + $this->seededInt($seed.'|rate', 0, 8500);
+                foreach (self::CABIN_TYPES as [$cabinType, $cabinMultiplier]) {
+                    if ($this->seededInt($seed.'|'.$cabinType.'|offer', 0, 99) < 15) {
+                        continue;
+                    }
+                    $results[] = $this->sailing(
+                        $lineName, $shipName, $cabinType,
+                        number_format($baseNightlyRate * $baseMultiplier * $cabinMultiplier * $nights, 2, '.', ''),
+                        $home, $arrival, $sailDate, $nights, $calls,
+                        $this->seededInt($seed.'|'.$cabinType.'|refund', 0, 1) === 1,
+                        $this->seededInt($seed.'|'.$cabinType.'|cabins', 1, 20),
+                    );
+                }
+            }
+        }
+
+        // A month with no sailing left gets none; a month with sailing days
+        // left always gets at least one, so the card never feels empty.
+        $lastDay = strtotime(sprintf('%s-%02d', $month, $daysInMonth));
+        if ($results === [] && $lastDay >= $tomorrow) {
+            $sailTs = max($tomorrow, strtotime($month.'-15'));
+            $sailTs = min($sailTs, $lastDay);
+            [$lineName, , $shipName] = self::CRUISE_LINES[0];
+            $results[] = $this->sailing($lineName, $shipName, 'Interior', '24500.00', $city, $city, date('Y-m-d', $sailTs), 5, [$city], true, 12);
+        }
+
+        return $results;
+    }
+
+    /** @param list<string> $calls ports in order, home port first */
+    private function sailing(string $lineName, string $shipName, string $cabinType, string $netAmount, string $from, string $to, string $sailDate, int $nights, array $calls, bool $refundable, int $cabins): SearchResultItem
+    {
+        $departureAt = $sailDate.'T16:00:00';
+        $externalId = strtoupper(Str::random(10));
+
+        return new SearchResultItem(
+            supplierCode: $this->code(),
+            externalId: $externalId,
+            netAmount: $netAmount,
+            currency: 'INR',
+            carrierOrProvider: $lineName,
+            fareBasis: $cabinType,
+            segments: [[
+                'sequence' => 1,
+                'origin' => $from,
+                'destination' => $to,
+                'departure_at' => $departureAt,
+                'arrival_at' => date('Y-m-d\TH:i:s', strtotime($departureAt) + $nights * 86400),
+                'carrier_or_provider' => $lineName,
+                'fare_basis' => $cabinType,
+                'ship_name' => $shipName,
+                'nights' => $nights,
+                'ports' => array_values($calls),
+            ]],
+            raw: ['mock' => true, 'external_id' => $externalId],
+            isRefundable: $refundable,
+            seatsAvailable: $cabins,
+            nights: $nights,
+            shipName: $shipName,
+        );
     }
 
     /**

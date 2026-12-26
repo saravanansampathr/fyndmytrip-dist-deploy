@@ -140,6 +140,43 @@ return fmtAsH(`div`,{className:`space-y-5`},fmtP2Card(fmtP2Row(...fmtP2Types.map
 lq.isLoading?fmtAsH(`p`,{className:`text-sm`},`Loading…`):fmtP2Table(lq.data?.data,type===`seo`?[[`data.path`,`Page`],[`data.meta_title`,`Title`],[`is_active`,`Visible`]]:[[`title`,`Title`],[`module`,`Service`],[r=>(r.starts_at||``).slice(0,10),`From`],[r=>(r.ends_at||``).slice(0,10),`Until`],[`is_active`,`Visible`]],r=>fmtAsH(`div`,{className:`flex gap-1`},fmtAsH(J,{variant:`secondary`,onClick:()=>setEd({...blank,...r,data:r.data||{}})},`Edit`),fmtAsH(J,{variant:`secondary`,onClick:()=>del(r)},`Remove`))),
 fmtP2Note([`testimonial`,`award`,`blog`].includes(type)?`Your website shows these straight away. Reviews, awards and blog posts only ever show on your own website, never on a partner's. Add only real reviews from your customers.`:`Your website shows these straight away. A partner's own items replace the main site's on the partner's website.`)),form)}
 
+/* ---------- Coupons & offer banners (CouponAdminController) ---------- */
+// Create coupon codes, make a banner for each, check the preview, then put it on the website.
+function FmtAsCoupons(){
+let lq=zi({queryKey:[`fmt-coupons`],queryFn:async()=>(await K.get(`/admin/coupons`)).data});
+let[ed,setEd]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null),[bn,setBn]=(0,x.useState)(null),[busy,setBusy]=(0,x.useState)(!1);
+let set=fmtP2Set(setEd),today=new Date().toISOString().slice(0,10);
+let blank={code:``,discount_type:`flat`,value:``,min_booking_amount:0,applicable_modules:[],max_uses_total:``,max_uses_per_user:1,valid_from:today,valid_to:``,is_stackable_with_wallet:!0,status:`active`};
+let save=fmtP2Save(async()=>{let b={...ed};[`max_uses_total`,`max_uses_per_user`,`code`].forEach(k=>b[k]===``&&(b[k]=null));let{data:r}=b.id?await K.put(`/admin/coupons/${b.id}`,b):await K.post(`/admin/coupons`,b);setEd(null);await lq.refetch();setBn({c:r.data,style:`pink`,headline:``,photo:null,url:r.data.offer?.image_url||null})},setM,`Saved. Make its banner below.`);
+async function del(c){if(!confirm(`Remove coupon ${c.code}?`))return;try{let{data:r}=await K.delete(`/admin/coupons/${c.id}`);setM({ok:!0,text:r.message});setBn(null);lq.refetch()}catch(e){setM({ok:!1,text:q(e)})}}
+async function make(){setM(null);setBusy(!0);try{let fd=new FormData;fd.append(`style`,bn.style);bn.headline&&fd.append(`headline`,bn.headline);bn.style===`photo`&&bn.photo&&fd.append(`photo`,bn.photo);let{data:r}=await K.post(`/admin/coupons/${bn.c.id}/banner`,fd);setBn({...bn,url:r.data.image_url})}catch(e){setM({ok:!1,text:q(e)})}setBusy(!1)}
+async function publish(){setM(null);try{await K.post(`/admin/coupons/${bn.c.id}/publish`,{image_url:bn.url});setM({ok:!0,text:`${bn.c.code} is now on your website.`});setBn(null);lq.refetch()}catch(e){setM({ok:!1,text:q(e)})}}
+async function unpublish(c){setM(null);try{await K.post(`/admin/coupons/${c.id}/unpublish`);setM({ok:!0,text:`${c.code} is off your website.`});lq.refetch()}catch(e){setM({ok:!1,text:q(e)})}}
+let mods=lq.data?.modules||Object.keys(fmtAsSvc);
+let toggleMod=k=>set(`applicable_modules`,ed.applicable_modules.includes(k)?ed.applicable_modules.filter(v=>v!==k):[...ed.applicable_modules,k]);
+let form=ed&&fmtP2Card(fmtP2Title(ed.id?`Edit ${ed.code}`:`New coupon`),fmtP2Grid(
+fmtP2Txt(ed,set,`code`,`Code`,ed.id?`Customers type this at checkout`:`Leave empty to make one, like FLY500`,{style:{textTransform:`uppercase`}}),
+fmtAsField(`Discount`,fmtP2Sel(ed.discount_type,v=>set(`discount_type`,v),[[`flat`,`Flat amount (₹)`],[`percentage`,`Percent (%)`]])),
+fmtP2Num(ed,set,`value`,ed.discount_type===`percentage`?`Percent off`:`Amount off (₹)`)),
+fmtP2Grid(fmtP2Num(ed,set,`min_booking_amount`,`Minimum booking (₹)`,`0 means any amount`),fmtP2Num(ed,set,`max_uses_total`,`Total uses (optional)`,`Empty means no limit`,1),fmtP2Num(ed,set,`max_uses_per_user`,`Uses per customer`,``,1)),
+fmtAsField(`Works on`,fmtAsH(`div`,{className:`flex flex-wrap gap-3`},...mods.map(k=>fmtAsH(`label`,{key:k,className:`flex items-center gap-1 text-sm`},fmtAsH(`input`,{type:`checkbox`,checked:ed.applicable_modules.includes(k),onChange:()=>toggleMod(k)}),fmtAsSvc[k]||k))),`Nothing ticked means every service. Tick one service to show the offer on that service's page.`),
+fmtP2Grid(fmtAsField(`Valid from`,fmtAsH(`input`,{type:`date`,className:fmtAsIn,value:(ed.valid_from||``).slice(0,10),onChange:e=>set(`valid_from`,e.target.value)})),fmtAsField(`Valid until`,fmtAsH(`input`,{type:`date`,className:fmtAsIn,value:(ed.valid_to||``).slice(0,10),onChange:e=>set(`valid_to`,e.target.value)})),fmtAsField(`Status`,fmtP2Sel(ed.status,v=>set(`status`,v),[[`active`,`Active`],[`draft`,`Draft`],[`paused`,`Paused`]]))),
+fmtP2Chk(ed,set,`is_stackable_with_wallet`,`Can be used together with wallet money`),
+fmtP2Row(fmtAsH(J,{onClick:save},`Save coupon`),fmtAsH(J,{variant:`secondary`,onClick:()=>setEd(null)},`Cancel`)));
+let maker=bn&&fmtP2Card(fmtP2Title(`Banner for ${bn.c.code}`),fmtAsH(`p`,{className:`text-sm text-slate-600`},`${bn.c.headline}, ${bn.c.subline}. Valid ${bn.c.valid_from} to ${bn.c.valid_to}.`),
+fmtP2Grid(fmtAsField(`Look`,fmtP2Sel(bn.style,v=>setBn({...bn,style:v,url:null}),[[`pink`,`Pink (brand)`],[`navy`,`Navy`],[`photo`,`My photo`]])),
+fmtAsField(`Headline (optional)`,fmtAsH(`input`,{className:fmtAsIn,maxLength:28,placeholder:bn.c.headline,value:bn.headline,onChange:e=>setBn({...bn,headline:e.target.value,url:null})}),`Up to 28 letters`),
+bn.style===`photo`&&fmtAsField(`Photo`,fmtAsH(`input`,{type:`file`,accept:`image/jpeg,image/png,image/webp`,onChange:e=>setBn({...bn,photo:e.target.files[0]||null,url:null})}),`Landscape JPG, at least 1200×500, up to 5 MB`)),
+fmtP2Row(fmtAsH(J,{onClick:make,disabled:busy||(bn.style===`photo`&&!bn.photo)},busy?`Making…`:bn.url?`Make again`:`Make banner`),fmtAsH(J,{variant:`secondary`,onClick:()=>setBn(null)},`Close`)),
+bn.url&&fmtAsH(`div`,{className:`space-y-3`},fmtAsH(`p`,{className:`text-xs font-semibold uppercase tracking-wide text-slate-500`},`Preview`),fmtAsH(`img`,{src:bn.url,alt:`Offer banner preview`,className:`w-full max-w-2xl rounded-lg border`}),
+fmtP2Note(bn.c.status===`active`?`Nothing changes on your website until you publish. Size 1200×500.`:`Set the coupon to Active before publishing.`),
+fmtP2Row(fmtAsH(J,{onClick:publish,disabled:bn.c.status!==`active`},bn.c.offer?.is_live?`Update on website`:`Publish to website`),fmtAsH(`a`,{href:bn.url,download:``,className:`text-sm text-brand-teal-dark underline`},`Download`))));
+let state=c=>c.offer?.is_live?`On website`:c.status===`active`?`Not published`:c.status[0].toUpperCase()+c.status.slice(1);
+return fmtAsH(`div`,{className:`space-y-5`},fmtP2Card(fmtP2Row(fmtP2Title(`Coupons & offer banners`),fmtAsH(J,{onClick:()=>{setBn(null);setEd(blank)}},`New coupon`)),fmtAsMsg(m),
+lq.isLoading?fmtAsH(`p`,{className:`text-sm`},`Loading…`):fmtP2Table(lq.data?.data,[[`code`,`Code`],[`headline`,`Offer`],[r=>r.applicable_modules.length?r.applicable_modules.map(k=>fmtAsSvc[k]||k).join(`, `):`All`,`Services`],[r=>`${r.valid_from||``} to ${r.valid_to||``}`,`Valid`],[`used`,`Used`],[state,`Status`]],
+r=>fmtAsH(`div`,{className:`flex flex-wrap gap-1`},fmtAsH(J,{variant:`secondary`,onClick:()=>{setEd(null);setBn({c:r,style:`pink`,headline:``,photo:null,url:r.offer?.image_url||null})}},`Banner`),fmtAsH(J,{variant:`secondary`,onClick:()=>{setBn(null);setEd({...blank,...r,max_uses_total:r.max_uses_total??``})}},`Edit`),r.offer?.is_live&&fmtAsH(J,{variant:`secondary`,onClick:()=>unpublish(r)},`Unpublish`),fmtAsH(J,{variant:`secondary`,onClick:()=>del(r)},`Remove`))),
+fmtP2Note(`A published coupon shows as an offer on its service page and the home page from its first day to its last, with a button to copy the code. It comes off the website by itself after the last day.`)),form,maker)}
+
 /* ---------- Agent sign-ups ---------- */
 function FmtAsAgentApps(){
 let[st,setSt]=(0,x.useState)(`pending`),[open,setOpen]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null),[exp,setExp]=(0,x.useState)({});
@@ -156,16 +193,28 @@ fmtAsH(`div`,{className:`space-y-2`},...(a.document_list||[]).map(doc=>fmtP2Row(
 a.status===`pending`?fmtP2Row(fmtAsH(J,{onClick:approve},`Approve and create the account`),fmtAsH(J,{variant:`secondary`,onClick:reject},`Reject`)):fmtAsH(`p`,{className:`text-sm`},`Status: ${a.status}`+(a.rejection_reason?` (${a.rejection_reason})`:``)))))}
 
 /* ---------- Analytics and ads tags ---------- */
+/* Per website (tenant): super admin and staff pick the site, a partner admin edits its own.
+   The website loads these through frontend/fmt-tracking.js (tools/tracking). */
 function FmtAsTags(){
-let lq=zi({queryKey:[`fmt-tags`],queryFn:async()=>(await K.get(`/marketing-tags`)).data}),[t,setT]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null);
+let me=(()=>{try{return window.FMTStore.getState().auth.user||{}}catch(e){return{}}})(),staff=[`super_admin`,`staff`].includes(me.role);
+let[site,setSite]=(0,x.useState)(``);
+let sq=zi({queryKey:[`fmt-tag-sites`],enabled:staff,queryFn:async()=>(await K.get(`/tenants`,{params:{per_page:100}})).data});
+let lq=zi({queryKey:[`fmt-tags`,site],queryFn:async()=>(await K.get(`/marketing-tags`,{params:site?{tenant_id:site}:{}})).data}),[t,setT]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null);
 (0,x.useEffect)(()=>{lq.data&&setT({...lq.data.data})},[lq.data]);
 let set=fmtP2Set(setT);
-let save=fmtP2Save(async()=>{let b={};Object.entries(t).forEach(([k,v])=>b[k]=v||null);await K.put(`/marketing-tags`,b);lq.refetch()},setM,`Saved. Your website loads these tags from the next page visit.`);
+let save=fmtP2Save(async()=>{let b={};Object.entries(t).forEach(([k,v])=>b[k]=k===`ask_consent`?!!v:(v||null));site&&(b.tenant_id=Number(site));await K.put(`/marketing-tags`,b);lq.refetch()},setM,`Saved. The website loads these tags from the next page visit.`);
 if(!t)return fmtAsH(`p`,{className:`text-sm`},`Loading…`);
-return fmtP2Card(fmtP2Title(`Analytics and ads tracking for ${lq.data.tenant.name}`),fmtP2Grid(
+let live=lq.data.live||{},names={ga4_id:`Google Analytics`,gtm_id:`Tag Manager`,google_ads_id:`Google Ads`,meta_pixel_id:`Meta Pixel`},on=Object.keys(names).filter(k=>live[k]).map(k=>names[k]);
+let sites=(sq.data?.data||[]).map(s=>[String(s.id),s.name]);
+return fmtP2Card(fmtP2Title(`Analytics and ads tracking for ${lq.data.tenant.name}`),
+staff&&fmtP2Row(fmtAsH(`span`,{className:`text-sm`},`Website`),fmtP2Sel(site,v=>{setT(null);setSite(v)},[[``,`${me.tenant?.name||`Main site`} (your own)`],...sites],fmtAsIn+` max-w-xs`)),
+fmtAsH(`p`,{className:`text-sm`,"data-testid":`tags-live`},on.length?`Live on this website now: ${on.join(`, `)}.`:`No tags are live on this website yet.`),
+fmtP2Grid(
 fmtP2Txt(t,set,`ga4_id`,`Google Analytics 4 ID`,`Looks like G-XXXXXXX`),fmtP2Txt(t,set,`gtm_id`,`Google Tag Manager ID`,`Looks like GTM-XXXXXX`),fmtP2Txt(t,set,`meta_pixel_id`,`Meta (Facebook) Pixel ID`,`15-16 digits`),
-fmtP2Txt(t,set,`google_ads_id`,`Google Ads ID`,`Looks like AW-123456789`),fmtP2Txt(t,set,`google_ads_purchase_label`,`Google Ads purchase conversion label`)),
-fmtP2Note(`Only the IDs are saved. The website adds the standard tag for each, and reports a purchase when a booking is paid.`),fmtP2Row(fmtAsH(J,{onClick:save},`Save tags`),fmtAsMsg(m)))}
+fmtP2Txt(t,set,`google_ads_id`,`Google Ads ID`,`Looks like AW-123456789`),fmtP2Txt(t,set,`google_ads_purchase_label`,`Google Ads purchase conversion label`),fmtP2Txt(t,set,`google_ads_lead_label`,`Google Ads enquiry conversion label`)),
+fmtP2Chk(t,set,`ask_consent`,`Ask visitors first: tags load only after they press Accept in the cookie banner (recommended, and what the Cookie Policy says)`),
+fmtP2Note(`Only the IDs are saved. The website adds the standard tag for each and reports page views, searches, holiday views, checkout, enquiries and paid bookings (with the booking ID and amount, never names, emails or phone numbers). Staff and partner admins are not tracked.`),
+fmtP2Row(fmtAsH(J,{onClick:save},`Save tags`),fmtAsMsg(m)))}
 
 /* ---------- Webhooks (partners and API customers) ---------- */
 function FmtWebhooksPage(){

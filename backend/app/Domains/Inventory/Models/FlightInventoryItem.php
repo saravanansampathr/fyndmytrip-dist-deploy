@@ -125,6 +125,7 @@ class FlightInventoryItem extends Model
             'aircraft_type' => $this->aircraft_type,
             'meal_included' => $this->meal_included,
             'cabin_class' => $this->cabin_class ?? 'economy',
+            'fare_rules' => \App\Domains\Suppliers\Support\FlightFareRules::basic($this->is_refundable, $this->baggage_allowance_kg),
         ];
     }
 }

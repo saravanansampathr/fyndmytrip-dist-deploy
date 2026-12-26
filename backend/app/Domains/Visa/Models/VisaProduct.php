@@ -43,6 +43,8 @@ class VisaProduct extends Model
         'validity_days',
         'stay_days',
         'net_price',
+        'government_fee',
+        'service_fee',
         'markup_percent',
         'sell_price',
         'currency',
@@ -56,6 +58,8 @@ class VisaProduct extends Model
 
     protected $casts = [
         'net_price' => 'decimal:2',
+        'government_fee' => 'decimal:2',
+        'service_fee' => 'decimal:2',
         'markup_percent' => 'decimal:2',
         'sell_price' => 'decimal:2',
         'documents_required' => 'array',

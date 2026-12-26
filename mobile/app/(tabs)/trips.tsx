@@ -14,9 +14,17 @@ import { statusText, statusTone } from '../../src/status';
 import { C, SVC_COLOR, elevate } from '../../src/theme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SVC_GLYPH } from '../../src/components/ServiceIcon';
+import { openDocument } from '../../src/docs';
 
 export default function Trips() {
-  const { user, partner, ready } = useApp();
+  const { user, partner, ready, toast } = useApp();
+  const [busyDoc, setBusyDoc] = useState('');
+  // Icon actions on each trip card (Dec 26): Manage, invoice, ticket. Long-press says what each one does.
+  const doc = async (key: string, path: string, name: string) => {
+    setBusyDoc(key);
+    try { await openDocument(path, name); } catch (e: any) { toast('Download failed: ' + e.message); }
+    setBusyDoc('');
+  };
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
@@ -91,6 +99,11 @@ export default function Trips() {
                       <Text style={st.meta}>  ·  {r.booking_code || r.booking_reference}</Text>
                       <Text style={{ marginLeft: 'auto', fontWeight: '800', color: C.ink }}>{money(r.total_amount, r.currency)}</Text>
                     </View>
+                    <View style={st.acts} testID="trip-actions">
+                      <TripIcon icon="create-outline" label="Manage trip" onPress={() => { flow.trips[r.id] = r; router.push({ pathname: '/trip', params: { id: String(r.id) } }); }} toast={toast} testID="trip-manage" />
+                      {r.invoice_url ? <TripIcon icon="receipt-outline" label="GST invoice" busy={busyDoc === `inv${r.id}`} onPress={() => doc(`inv${r.id}`, r.invoice_url, `invoice-${r.booking_code || r.id}.pdf`)} toast={toast} testID="trip-invoice" /> : null}
+                      {r.pdf_url ? <TripIcon icon="download-outline" label={r.module === 'holiday' ? 'Download itinerary' : 'Download ticket / voucher'} busy={busyDoc === `pdf${r.id}`} onPress={() => doc(`pdf${r.id}`, r.pdf_url, `${r.booking_code || r.id}.pdf`)} toast={toast} testID="trip-download" /> : null}
+                    </View>
                     {r.pay_path ? <View style={st.pay}><Ionicons name="time-outline" size={15} color={C.warn} /><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13, flex: 1 }}>Payment pending</Text><Text style={{ color: C.primary, fontWeight: '800', fontSize: 13 }}>Pay now ›</Text></View> : null}
                   </View>
                 </Pressable>
@@ -102,10 +115,21 @@ export default function Trips() {
   );
 }
 
+function TripIcon({ icon, label, onPress, busy, toast, testID }: { icon: any; label: string; onPress: () => void; busy?: boolean; toast: (m: string) => void; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} onLongPress={() => toast(label)} disabled={busy} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} testID={testID}
+      style={({ pressed }) => [st.ic, (pressed || busy) && { opacity: 0.6 }]}>
+      <Ionicons name={busy ? 'hourglass-outline' : icon} size={18} color={C.ink} />
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 18, marginBottom: 12, overflow: 'hidden' },
   band: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8 },
   meta: { fontSize: 13, color: C.muted },
+  acts: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
+  ic: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   pay: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: C.warnBg },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 12, minHeight: 44, borderRadius: 12, backgroundColor: C.bg },
   searchIn: { flex: 1, fontSize: 15, color: C.ink, minHeight: 40 },

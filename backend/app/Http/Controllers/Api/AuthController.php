@@ -42,7 +42,7 @@ class AuthController extends Controller
         }
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => [
                 'required', 'email', 'max:191',
                 Rule::unique('users')->where('tenant_id', $tenant->id),
@@ -181,6 +181,25 @@ class AuthController extends Controller
         if ($user->status !== User::STATUS_ACTIVE) {
             throw ValidationException::withMessages([
                 'email' => ["This account is currently {$user->status} and cannot sign in."],
+            ]);
+        }
+
+        // Super admin and staff sign in with their password (and two-factor),
+        // never with a one-time code alone: someone who gets into an admin's
+        // mailbox or phone must not get into the back office.
+        if ($method === 'otp' && $user->isPlatformStaff()) {
+            \App\Support\Security\SecurityEvents::record('otp_admin_refused', ['email' => $user->email], $user->id, $user->tenant_id);
+            throw ValidationException::withMessages([
+                'code' => ['Admin accounts sign in with their password. Use "Sign in with password".'],
+            ]);
+        }
+
+        if (! \App\Support\Security\StaffNetwork::allows($user, request()->ip())) {
+            \App\Support\Security\SecurityEvents::record('staff_ip_blocked', ['email' => $user->email, 'path' => 'sign-in'], $user->id, $user->tenant_id);
+            // Same answer as a wrong password: from outside, nobody learns that
+            // the password was right.
+            throw ValidationException::withMessages([
+                'email' => ['These credentials do not match our records.'],
             ]);
         }
 
@@ -391,7 +410,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'phone' => [
                 'nullable', 'string', 'max:20',
                 Rule::unique('users')->where('tenant_id', $user->tenant_id)->ignore($user->id),
@@ -401,6 +420,21 @@ class AuthController extends Controller
                 Rule::unique('users')->where('tenant_id', $user->tenant_id)->ignore($user->id),
             ],
         ]);
+
+        // A new email or mobile number decides where reset links and sign-in
+        // codes go. For business logins it needs the current password, so a
+        // stolen session cannot quietly take the account over for good.
+        $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)
+            || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);
+        if ($changesContact && $user->role !== User::ROLE_CUSTOMER) {
+            $pw = (string) $request->input('current_password', '');
+            if (! $user->password_hash || ! Hash::check($pw, $user->password_hash)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Enter your current password to change your email or mobile number, or ask your admin to change it.'],
+                ]);
+            }
+            \App\Support\Security\SecurityEvents::record('contact_changed', ['email' => $user->email, 'new_email' => $data['email'] ?? $user->email], $user->id, $user->tenant_id);
+        }
 
         $user->forceFill($data)->save();
 

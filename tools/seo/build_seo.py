@@ -41,19 +41,21 @@ NAV = [['/flights', 'Flights', 'flight'], ['/hotels', 'Hotels', 'hotel'], ['/bus
        ['/packages', 'Holiday packages', 'holiday'], ['/cruises', 'Cruises', 'cruise'], ['/activities', 'Activities', 'activity'],
        ['/insurance', 'Travel insurance', 'insurance'], ['/visa', 'Visa', 'visa'], ['/partners', 'For travel agents (B2B)', None]]
 FOOTER = ('<a href="/about-us">About us</a> · <a href="/contact-us">Contact us</a> · <a href="/partners">Partner with us</a> · '
-          '<a href="/privacy-policy">Privacy policy</a> · <a href="/terms-and-conditions">Terms &amp; conditions</a> · '
-          '<a href="/cancellation-policy">Cancellation policy</a> · <a href="/refund-policy">Refund policy</a>')
+          '<a href="/privacy-policy">Privacy policy</a> · <a href="/terms-and-conditions">Terms of use</a> · '
+          '<a href="/cancellation-policy">Cancellation policy</a> · <a href="/refund-policy">Refund policy</a> · '
+          '<a href="/cookie-policy">Cookie policy</a> · <a href="/grievance-redressal">Grievance redressal</a>')
 # Public routes of the app; every other route is an account / back-office page.
 PUBLIC_ROUTES = {'/', '/flights', '/hotels', '/buses', '/cabs', '/insurance', '/cruises', '/activities', '/visa', '/packages',
                  '/about-us', '/contact-us', '/privacy-policy', '/terms-and-conditions', '/refund-policy', '/cancellation-policy',
-                 '/disclaimer', '/agent-signup', '/register', '/login', '/forgot-password', '/partners',
+                 '/disclaimer', '/cookie-policy', '/grievance-redressal', '/agent-signup', '/register', '/login', '/forgot-password', '/partners',
                  '/flights/:fmtSlug', '/buses/:fmtSlug', '/hotels/:fmtSlug', '/packages/:slug', '/holidays/:fmtSlug', '/visa/:fmtSlug'}
 # Shown to people but not worth a search result: crawled, links followed, not indexed.
 NOINDEX_FOLLOW = ['/login', '/register', '/forgot-password']
 # Pages the database fills (seo.php asks the API); listed so the fallback has a title.
 DB_PAGES = {'/about-us': 'About Us', '/contact-us': 'Contact Us', '/privacy-policy': 'Privacy Policy',
             '/terms-and-conditions': 'Terms & Conditions', '/refund-policy': 'Refund Policy',
-            '/cancellation-policy': 'Cancellation Policy', '/disclaimer': 'Disclaimer'}
+            '/cancellation-policy': 'Cancellation Policy', '/disclaimer': 'Disclaimer',
+            '/cookie-policy': 'Cookie Policy', '/grievance-redressal': 'Grievance Redressal Policy'}
 
 
 def brandify(v):
@@ -168,6 +170,10 @@ DirectoryIndex seo.php index.html
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteBase /
+# Never serve hidden files (.env, .git), archives, database dumps, logs or
+# scripts, even if a deploy leaves one in this folder by mistake.
+RewriteRule (^|/)\.(?!well-known/) - [F]
+RewriteRule \.(zip|tgz|tar|gz|7z|rar|sql|bak|old|orig|log|sh|env|ini|sha256)$ - [F,NC]
 # Per-site robots.txt and sitemap.xml, and the storefront's home page.
 RewriteRule ^robots\.txt$ seo.php?fmt_seo=robots [L,QSA]
 RewriteRule ^sitemap\.xml$ seo.php?fmt_seo=sitemap [L,QSA]
@@ -190,6 +196,12 @@ Header set Cache-Control "no-cache"
 </FilesMatch>
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
+# Only our own sites may show these pages in a frame (stops click-jacking on
+# the portal's admin, wallet and payment pages).
+Header always set Content-Security-Policy "frame-ancestors 'self' https://fyndmytrip.com https://*.fyndmytrip.com"
+Header always set Permissions-Policy "microphone=(), usb=()"
+# Browsers ignore this header on plain http, so it is safe to send always.
+Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 """
 

@@ -43,11 +43,12 @@ class RefundService
     ) {}
 
     /**
-     * @param  array{bank_account_name?: string, bank_account_number?: string, bank_ifsc?: string, notes?: string}  $details
+     * The amount checks a refund must pass, on their own so that a refund
+     * waiting for money approval is refused up front rather than at approval.
      *
-     * @throws RuntimeException if the booking isn't in a state that can start a refund (TICKETED/CANCELLED)
+     * @throws InvalidArgumentException
      */
-    public function initiate(Booking $booking, User $actingUser, string $method, string $amount, array $details = []): RefundTransaction
+    public function assertRefundable(Booking $booking, User $actingUser, string $method, string $amount): void
     {
         if (! in_array($method, RefundTransaction::METHODS, true)) {
             throw new InvalidArgumentException("Unknown refund method: {$method}");
@@ -71,6 +72,16 @@ class RefundService
                     : "Refund amount cannot exceed what was paid for this booking and not yet refunded ({$booking->currency} {$refundable}).");
             }
         }
+    }
+
+    /**
+     * @param  array{bank_account_name?: string, bank_account_number?: string, bank_ifsc?: string, notes?: string}  $details
+     *
+     * @throws RuntimeException if the booking isn't in a state that can start a refund (TICKETED/CANCELLED)
+     */
+    public function initiate(Booking $booking, User $actingUser, string $method, string $amount, array $details = []): RefundTransaction
+    {
+        $this->assertRefundable($booking, $actingUser, $method, $amount);
 
         // Holidays and visas finish at 'confirmed' (there is no ticket), so a
         // paid one is cancelled first, exactly as the traveller's own

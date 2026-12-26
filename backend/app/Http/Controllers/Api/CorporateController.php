@@ -201,11 +201,11 @@ class CorporateController extends Controller
 
         if ($request->query('format') === 'csv') {
             $out = fopen('php://temp', 'r+');
-            fputcsv($out, ['Date', 'Document', 'Type', 'Booking', 'Service', 'Travel date', 'Traveller', 'Cost centre', 'Amount', 'GST']);
+            \App\Support\Security\CsvSafe::put($out, ['Date', 'Document', 'Type', 'Booking', 'Service', 'Travel date', 'Traveller', 'Cost centre', 'Amount', 'GST']);
             foreach ($rows as $r) {
-                fputcsv($out, array_values($r));
+                \App\Support\Security\CsvSafe::put($out, array_values($r));
             }
-            fputcsv($out, ['', '', '', '', '', '', '', 'Total', $total, round($rows->sum('gst'), 2)]);
+            \App\Support\Security\CsvSafe::put($out, ['', '', '', '', '', '', '', 'Total', $total, round($rows->sum('gst'), 2)]);
             rewind($out);
 
             return response(stream_get_contents($out), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="statement-'.$tenant->id.'-'.$month.'.csv"']);

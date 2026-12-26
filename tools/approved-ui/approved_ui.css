@@ -1,0 +1,632 @@
+/* fyndmytrip approved UI layer: the 12 approved designs (D01-D12) as 24 templates.
+ * Every rule is under html.ap, so a site on an older template looks exactly as before.
+ * Palette rules per template (html[data-ap="101"] ...) are appended by patch_approved_ui.py. */
+html.ap{--ap-cta:var(--color-brand-teal);--ap-cta-d:var(--color-brand-teal-dark);--ap-ink:var(--color-brand-navy);--ap-r:14px;--ap-text:#0f172a;--ap-muted:#5b6478;--ap-line:#e5e8f0;--ap-soft:#f6f7fb;--ap-sh:0 10px 30px rgba(17,24,64,.10);--ap-sh-s:0 2px 10px rgba(17,24,64,.06)}
+html.ap body{background:var(--ap-bg,#f6f7fb);font-family:var(--ap-font,inherit)}
+/* the approved designs use the full desktop width (up to 1400px) */
+html.ap header.sticky>.max-w-7xl,html.ap .flex.min-h-screen>main>.max-w-7xl,html.ap footer>.max-w-7xl{max-width:1400px}
+html.ap .ap-ic{flex:none}
+html.ap .ap-btn{display:inline-flex;align-items:center;gap:6px;border-radius:calc(var(--ap-r) - 4px);font-weight:600;font-size:14px;padding:9px 16px;line-height:1.2;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+html.ap .ap-btn-cta{background:var(--ap-cta);color:#fff}
+html.ap .ap-btn-cta:hover{background:var(--ap-cta-d)}
+html.ap .ap-btn-ghost{border:1.5px solid var(--ap-cta);color:var(--ap-cta);background:#fff;padding:6px 12px;font-size:13px}
+html.ap .ap-btn-ghost:hover{background:var(--ap-cta);color:#fff}
+html.ap .ap-more{display:inline-flex;align-items:center;gap:6px;color:var(--ap-cta);font-weight:600;font-size:14px;background:none;border:0;cursor:pointer;white-space:nowrap}
+html.ap .ap-more:hover{text-decoration:underline}
+html.ap .ap-empty{color:var(--ap-muted);font-size:14px;padding:12px 0}
+
+/* ---- header: services in the top bar (D01/D04/D11) ---------------------------------------- */
+html.ap header.sticky{box-shadow:0 1px 0 var(--ap-line)}
+/* the approved designs show the services in the top bar too, also above the search tabs */
+html.ap header.sticky .fsp-hnav a{color:var(--ap-ink);font-weight:500;border-radius:0;padding-left:10px;padding-right:10px;position:relative}
+html.ap header.sticky .fsp-hnav a svg{display:none}
+html.ap header.sticky .fsp-hnav a{padding:8px 9px!important;font-size:14.5px}
+html.ap header.sticky .fpu-ico{display:none}
+@media (max-width:1380px){html.ap header.sticky .fmt-nav-b2b{display:none}}
+html.ap header.sticky .fsp-hnav a:hover{background:transparent;color:var(--ap-cta)}
+html.ap header.sticky .fsp-hnav a[aria-current=page],html.ap header.sticky .fsp-hnav a.active{color:var(--ap-cta)}
+html.ap header.sticky .fsp-hnav a[aria-current=page]::after,html.ap header.sticky .fsp-hnav a.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-14px;height:3px;border-radius:3px;background:var(--ap-cta)}
+html.ap header.sticky a[href="/register"]{background:var(--ap-cta)!important;border-radius:999px}
+html.ap header.sticky a[href="/login"]{border:1.5px solid var(--ap-cta);color:var(--ap-cta);border-radius:999px;padding:6px 14px}
+html.ap[data-ap-header=brand] header.sticky{background:var(--ap-ink)}
+html.ap[data-ap-header=brand] header.sticky .fsp-hnav a,html.ap[data-ap-header=brand] header.sticky .fpu-unav-a,html.ap[data-ap-header=brand] header.sticky .fmt-nav-b2b{color:#fff}
+html.ap[data-ap-header=brand] header.sticky .fsp-hnav a:hover{color:#fff;opacity:.8}
+html.ap[data-ap-header=brand] header.sticky a[href="/login"]{border-color:#fff;color:#fff;background:transparent}
+html.ap[data-ap-header=brand] header.sticky .fmt-logo-head{filter:brightness(0) invert(1)}
+html.ap[data-ap-header=brand] header.sticky button[aria-label=Menu]{color:#fff}
+
+/* ---- hero ----------------------------------------------------------------------------------- */
+html.ap .ap-hero{position:relative;margin-bottom:8px}
+html.ap .ap-hero-band{position:relative;overflow:hidden;border-radius:calc(var(--ap-r) + 6px);color:#fff;isolation:isolate}
+html.ap .ap-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+html.ap .ap-hero-copy h1{font-size:clamp(26px,3.2vw,40px);font-weight:800;line-height:1.12;letter-spacing:-.01em;margin:0}
+html.ap .ap-hero-copy .ap-sub{margin-top:8px;font-size:clamp(14px,1.3vw,17px);opacity:.92}
+html.ap .ap-eyebrow{text-transform:uppercase;letter-spacing:.18em;font-size:12px;font-weight:700;margin-bottom:8px;opacity:.95}
+html.ap .ap-brandword{color:var(--ap-accent,var(--ap-cta))}
+html.ap .ap-hero--d11 .ap-credit,html.ap .ap-hero--d02 .ap-credit{top:10px;bottom:auto}
+html.ap .ap-credit{position:absolute;right:12px;bottom:8px;font-size:10px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(0,0,0,.5);max-width:50%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ap .ap-search{position:relative;z-index:2;background:#fff;border-radius:calc(var(--ap-r) + 2px);box-shadow:var(--ap-sh);padding:16px 18px}
+/* D01: navy banner, copy and search on the left, holiday panel on the right */
+html.ap .ap-hero--d01 .ap-hero-band{background:linear-gradient(120deg,var(--ap-ink) 0%,color-mix(in srgb,var(--ap-ink) 78%,#3b39b5) 55%,color-mix(in srgb,var(--ap-ink) 60%,#5a4fd6) 100%);display:grid;grid-template-columns:minmax(0,1fr) 28%;min-height:340px}
+html.ap .ap-hero--d01 .ap-hero-copy{padding:26px 22px 22px}
+html.ap .ap-hero--d01 .ap-hero-copy h1,html.ap .ap-hero--d01 .ap-hero-copy>p{padding-left:14px}
+html.ap .ap-hero-copy .ap-search{margin-top:18px}
+html.ap .ap-hero--d01 .ap-hero-promo{position:relative;grid-column:2;overflow:hidden;isolation:isolate;display:flex;align-items:flex-start;padding:44px 36px}
+html.ap .ap-hero--d01 .ap-hero-promo::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.55) 34%,rgba(255,255,255,0) 60%)}
+html.ap .ap-hero-promo-t{display:flex;flex-direction:column;gap:8px;color:var(--ap-ink)}
+html.ap .ap-hero-promo-t b{font-size:clamp(24px,2.4vw,34px);line-height:1.1;font-weight:800}
+html.ap .ap-hero-promo-t span{font-weight:600;font-size:16px}
+html.ap .ap-hero-promo-t .ap-btn{align-self:flex-start;margin-top:8px;border-radius:999px}
+/* D04: wide scenic photo, dark headline over a light sky */
+html.ap .ap-hero--d04 .ap-hero-band{min-height:430px;color:var(--ap-ink);padding:30px 36px 34px}
+html.ap .ap-hero--d04 .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,255,255,.9) 0%,rgba(255,255,255,.55) 30%,rgba(255,255,255,0) 62%),linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,0) 60%)}
+html.ap .ap-hero--d04 .ap-sub{opacity:1;color:#334155}
+html.ap .ap-hero--d04 .ap-search{width:min(100%,1240px);margin-top:22px}
+html.ap .ap-hero--d04 .ap-hero-copy{position:relative}
+/* D11: photo hero with a dark wash, search card floating across the bottom edge */
+html.ap .ap-hero--d11 .ap-hero-band{min-height:440px;padding:46px 48px 150px}
+html.ap .ap-hero--d11 .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(10,18,48,.72) 0%,rgba(10,18,48,.35) 45%,rgba(10,18,48,0) 75%)}
+html.ap .ap-hero--d11 .ap-search{margin:-128px auto 0;width:calc(100% - 64px)}
+/* D02: centred title on a photo, slim search card under it */
+html.ap .ap-hero--d02 .ap-hero-band{min-height:300px;padding:50px 30px 120px;text-align:center;display:flex;justify-content:center}
+html.ap .ap-hero--d02 .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,14,40,.45),rgba(8,14,40,.25))}
+html.ap .ap-hero--d02 .ap-search{margin:-96px auto 0;width:calc(100% - 80px);max-width:1100px}
+
+/* ---- search card ----------------------------------------------------------------------------- */
+html.ap .ap-search .ota-svc{display:flex;gap:4px;border:0;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--ap-line);overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;grid-template-columns:none}
+html.ap .ota-search-card .ota-svc{display:flex;gap:4px;border:0;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--ap-line);overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;grid-template-columns:none}
+html.ap .ap-search .ota-svc::-webkit-scrollbar{display:none}
+html.ap .ota-search-card .ota-svc::-webkit-scrollbar{display:none}
+html.ap .ap-search .ota-svc-tab{flex:1 0 auto;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 12px;border-radius:calc(var(--ap-r) - 4px);color:var(--ap-ink);font-weight:500;font-size:14px;background:transparent;box-shadow:none;border:0}
+html.ap .ota-search-card .ota-svc-tab{flex:1 0 auto;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 12px;border-radius:calc(var(--ap-r) - 4px);color:var(--ap-ink);font-weight:500;font-size:14px;background:transparent;box-shadow:none;border:0}
+html.ap .ap-search .ota-svc-ic{background:transparent!important;color:inherit;width:auto;height:auto;box-shadow:none}
+html.ap .ota-search-card .ota-svc-ic{background:transparent!important;color:inherit;width:auto;height:auto;box-shadow:none}
+html.ap .ap-search .ota-svc-tab:hover{background:var(--ap-soft)}
+html.ap .ota-search-card .ota-svc-tab:hover{background:var(--ap-soft)}
+html.ap .ap-search .ota-svc-tab.is-on{background:var(--ap-cta);color:#fff}
+html.ap .ota-search-card .ota-svc-tab.is-on{background:var(--ap-cta);color:#fff}
+html.ap .ap-search .ota-svc-tab.is-on .ota-svc-l{color:#fff}
+html.ap .ota-search-card .ota-svc-tab.is-on .ota-svc-l{color:#fff}
+/* underline tabs (D04) */
+html.ap[data-ap-search=underline] .ap-search .ota-svc-tab{flex-direction:row;border-radius:0;padding:10px 14px 12px;font-size:16px}
+html.ap[data-ap-search=underline] .ota-search-card .ota-svc-tab{flex-direction:row;border-radius:0;padding:10px 14px 12px;font-size:16px}
+html.ap[data-ap-search=underline] .ap-search .ota-svc-tab.is-on{background:transparent;color:var(--ap-cta);box-shadow:inset 0 -3px 0 var(--ap-cta)}
+html.ap[data-ap-search=underline] .ota-search-card .ota-svc-tab.is-on{background:transparent;color:var(--ap-cta);box-shadow:inset 0 -3px 0 var(--ap-cta)}
+html.ap[data-ap-search=underline] .ap-search .ota-svc-tab.is-on .ota-svc-l{color:var(--ap-cta)}
+html.ap[data-ap-search=underline] .ota-search-card .ota-svc-tab.is-on .ota-svc-l{color:var(--ap-cta)}
+html.ap[data-ap-search=underline] .ap-search .ota-svc{padding-bottom:0}
+html.ap[data-ap-search=underline] .ota-search-card .ota-svc{padding-bottom:0}
+/* pill tab bar sitting on the card's top edge (D11) */
+html.ap[data-ap-search=pills] .ap-search{padding-top:46px}
+html.ap[data-ap-search=pills] .ap-search .ota-svc{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);background:#fff;border-radius:999px;box-shadow:var(--ap-sh);padding:6px;border:0;max-width:calc(100% - 24px);margin:0}
+html.ap[data-ap-search=pills] .ota-search-card .ota-svc{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);background:#fff;border-radius:999px;box-shadow:var(--ap-sh);padding:6px;border:0;max-width:calc(100% - 24px);margin:0}
+html.ap[data-ap-search=pills] .ap-search .ota-svc-tab{flex-direction:row;border-radius:999px;min-width:0;padding:9px 16px}
+html.ap[data-ap-search=pills] .ota-search-card .ota-svc-tab{flex-direction:row;border-radius:999px;min-width:0;padding:9px 16px}
+html.ap[data-ap-search=pills] .ap-search .ota-svc-tab.is-on{background:var(--ap-ink)}
+html.ap[data-ap-search=pills] .ota-search-card .ota-svc-tab.is-on{background:var(--ap-ink)}
+/* compact (D02): small tabs, tighter card */
+html.ap[data-ap-search=compact] .ap-search{padding:12px 16px}
+html.ap[data-ap-search=compact] .ap-search .ota-svc-tab{flex-direction:row;font-size:13px;padding:7px 10px;min-width:0}
+html.ap[data-ap-search=compact] .ota-search-card .ota-svc-tab{flex-direction:row;font-size:13px;padding:7px 10px;min-width:0}
+/* split (D07 on desktop): search card on the left half of the picture */
+html.ap[data-ap-search=split] .ap-hero .ap-search{width:440px;min-width:0;margin-left:26px}
+html.ap[data-ap-search=split] .ap-search .ota-svc{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}
+html.ap[data-ap-search=split] .ota-search-card .ota-svc{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}
+html.ap[data-ap-search=split] .ap-search .ota-svc-tab{min-width:0;font-size:12px;padding:8px 4px}
+html.ap[data-ap-search=split] .ota-search-card .ota-svc-tab{min-width:0;font-size:12px;padding:8px 4px}
+html.ap[data-ap-search=split] .ap-search form .flex.flex-col.gap-3{flex-direction:column!important}
+html.ap[data-ap-search=split] .ap-search form .fpu-tile{width:100%!important;flex:none!important}
+html.ap[data-ap-search=split] .ap-hero--d04 .ap-hero-band{min-height:560px}
+html.ap[data-ap-search=split] .ap-search form{display:block}
+html.ap[data-ap-search=split] .ap-search .fpu-cta-row{margin-top:12px}
+html.ap[data-ap-search=split] .ap-search .fpu-cta{width:100%;justify-content:center}
+html.ap[data-ap-search=split] .ap-hero--d11 .ap-search,html.ap[data-ap-search=split] .ap-hero--d02 .ap-search{margin-left:auto;margin-right:26px}
+/* the form: trip types, then one row of fields with the button at the row's end */
+@media (min-width:1181px){
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;column-gap:10px;row-gap:12px;align-items:stretch}
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search>*{margin:0!important}
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search>:not(.fpu-cta-row):not(.flex-col){grid-column:1 / -1}
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search>.flex-col{display:contents}
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search>.fpu-cta-row{display:flex}
+ html.ap:not([data-ap-search=split]) .ap-search form .fpu-tile{width:auto!important;min-width:0}
+ html.ap:not([data-ap-search=split]) .ap-search form .fsx-dates{width:228px!important}
+ html.ap:not([data-ap-search=split]) .ap-search form .fpu-tile:not(.fpu-tileN):not(.fsx-dates){width:162px!important}
+ html.ap:not([data-ap-search=split]) .ap-search .fpu-cta{padding:0 14px;width:158px;justify-content:center}
+ html.ap:not([data-ap-search=split]) .ap-search form.fpu-search>.fpu-cta-row{width:158px}
+}
+html.ap .ap-search form .rounded-full{border-radius:999px}
+html.ap .ap-search form>div:first-child button{font-size:14px}
+html.ap .ap-search form>div:first-child button[class*=from-brand-navy]{background:transparent;color:var(--ap-ink);box-shadow:inset 0 0 0 2px var(--ap-cta);font-weight:600}
+html.ap .ap-search .fpu-tile{background:#fff!important;border:1px solid var(--ap-line)!important;border-radius:calc(var(--ap-r) - 4px)!important;padding:10px 14px!important;box-shadow:none!important}
+html.ap .ap-search .fpu-tile:focus-within{border-color:var(--ap-cta)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ap-cta) 15%,transparent)!important}
+html.ap .ap-search .fpu-tile>.mb-2.text-xs{display:none}
+html.ap .ap-search .fpu-tile label,html.ap .ap-search .fsx-cap,html.ap .ap-search .fpu-tile .text-slate-400{font-size:12px!important;font-weight:500!important;color:var(--ap-muted)!important;text-transform:none!important;letter-spacing:0!important}
+html.ap .ap-search .fpu-tile input:not([type=checkbox]):not([type=radio]),html.ap .ap-search .fpu-tile button[type=button].flex{border:0!important;box-shadow:none!important;padding-left:0!important;padding-right:0!important;font-weight:700;font-size:16px;color:var(--ap-text);background:transparent;text-overflow:ellipsis}
+html.ap .ap-search .fpu-tileN{overflow:hidden}
+html.ap .ap-search .fsx-addret b{font-size:14px}
+html.ap .ap-search .fsx-addret small{font-size:11px;white-space:nowrap}
+html.ap .ap-search .fpu-cta{white-space:nowrap;font-size:16px}
+html.ap .ap-search .fpu-cta{height:100%;min-height:56px;padding:0 26px;font-size:16px;border-radius:calc(var(--ap-r) - 4px)!important;background:var(--ap-cta)!important}
+html.ap .ap-search .fpu-cta:hover{background:var(--ap-cta-d)!important}
+html.ap .ap-search .fpu-tile button[type=button].flex{border:0!important;box-shadow:none!important;padding-left:0!important;font-weight:700;font-size:17px;color:var(--ap-text);background:transparent}
+html.ap .ap-search .fpu-cta{height:100%;min-height:56px;padding:0 26px;font-size:16px;border-radius:calc(var(--ap-r) - 4px)!important;background:var(--ap-cta)!important}
+html.ap .ap-search .fpu-cta:hover{background:var(--ap-cta-d)!important}
+/* fields: from/to takes the room, date, travellers and the button keep their size */
+@media (min-width:1181px){
+ html.ap .ap-search form .fpu-tile{flex:0 0 auto!important;width:auto!important}
+ html.ap .ap-search form .fpu-tileN{flex:1 1 300px!important;min-width:280px}
+ html.ap .ap-search form .fsx-dates{width:228px!important}
+ html.ap .ap-search form .fpu-tile:not(.fpu-tileN):not(.fsx-dates){width:190px!important}
+ html.ap .ap-search .fpu-cta{padding:0 18px}
+}
+html.ap .ap-search .fpu-tile button[type=button].flex{font-size:15px!important;white-space:nowrap}
+html.ap .ap-search .ota-recent{margin-top:12px;padding-top:10px;border-top:1px dashed var(--ap-line)}
+html.ap .ap-trending{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:13px}
+html.ap .ap-trending span{font-weight:600;color:var(--ap-ink)}
+html.ap .ap-trending a{background:var(--ap-soft);border-radius:6px;padding:4px 10px;color:#334155}
+html.ap .ap-trending a:hover{color:var(--ap-cta)}
+
+/* ---- home sections --------------------------------------------------------------------------- */
+html.ap .ap-home{display:flex;flex-direction:column;gap:28px;margin-top:6px}
+html.ap .ap-sec{background:#fff;border:1px solid var(--ap-line);border-radius:calc(var(--ap-r) + 2px);padding:18px 20px;box-shadow:var(--ap-sh-s)}
+html.ap .ap-sec-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+html.ap .ap-sec-head h2{font-size:clamp(19px,1.7vw,24px);font-weight:800;color:var(--ap-ink);margin:0}
+html.ap .ap-offers .ap-sec-head h2 span{color:var(--ap-ink)}
+html.ap .ap-offer-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+html.ap .ap-offer{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--ap-line);border-radius:var(--ap-r);padding:14px;background:#fff;cursor:pointer;transition:box-shadow .15s,transform .15s;position:relative;overflow:hidden;isolation:isolate}
+html.ap .ap-offer:hover{box-shadow:var(--ap-sh);transform:translateY(-1px)}
+html.ap .ap-offer-ic{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ap-cta) 12%,#fff);color:var(--ap-cta)}
+html.ap .ap-offer-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+html.ap .ap-offer-t b{font-size:18px;color:var(--ap-text);font-weight:800}
+html.ap .ap-offer-t small{color:var(--ap-muted);font-size:13px}
+html.ap .ap-offer-min{font-size:12px!important}
+html.ap .ap-code{margin-top:6px;font-size:13px;color:var(--ap-text)}
+html.ap .ap-code code{font-family:inherit;font-weight:700;color:var(--ap-cta);background:color-mix(in srgb,var(--ap-cta) 10%,#fff);border:1px dashed color-mix(in srgb,var(--ap-cta) 50%,#fff);border-radius:6px;padding:2px 8px;margin-left:4px}
+/* D11 deal banners: photo cards with white text */
+html.ap .ap-offers.is-banner{background:transparent;border:0;box-shadow:none;padding:0}
+html.ap .ap-offers.is-banner .ap-offer{min-height:150px;border:0;color:#fff;align-items:flex-end}
+html.ap .ap-offer-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+html.ap .ap-offers.is-banner .ap-offer::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,14,40,.82),rgba(8,14,40,.25))}
+html.ap .ap-offers.is-banner .ap-offer-t b{color:#fff;font-size:26px}
+html.ap .ap-offers.is-banner .ap-offer-t small,html.ap .ap-offers.is-banner .ap-code{color:rgba(255,255,255,.9)}
+html.ap .ap-offers.is-banner .ap-code code{background:#fff;color:var(--ap-ink);border-color:#fff}
+html.ap .ap-row{display:grid;gap:22px;align-items:start}
+html.ap .ap-row>*{min-width:0}
+html.ap .ap-row--dr{grid-template-columns:minmax(0,2.4fr) minmax(300px,1fr)}
+html.ap .ap-row--rd{grid-template-columns:minmax(280px,1fr) minmax(0,2.6fr)}
+html.ap .ap-tabs{display:flex;gap:4px;flex-wrap:wrap}
+html.ap .ap-tabs button{border:0;background:transparent;padding:7px 14px;border-radius:8px;font-size:14px;font-weight:500;color:#334155;cursor:pointer}
+html.ap .ap-tabs button.is-on{background:color-mix(in srgb,var(--ap-cta) 12%,#fff);color:var(--ap-cta);box-shadow:inset 0 -2px 0 var(--ap-cta);font-weight:600}
+html.ap .ap-dest-row{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:12px}
+html.ap .ap-dest-card{position:relative;display:block;aspect-ratio:4/3.4;border-radius:var(--ap-r);overflow:hidden;isolation:isolate;color:#fff;background:var(--ap-ink)}
+html.ap .ap-dest-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .4s}
+html.ap .ap-dest-card:hover img{transform:scale(1.05)}
+html.ap .ap-dest-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.72))}
+html.ap .ap-dest-t{position:absolute;left:12px;right:42px;bottom:12px;display:flex;flex-direction:column;gap:1px}
+html.ap .ap-dest-t b{font-size:17px;font-weight:800;line-height:1.15}
+html.ap .ap-dest-t small{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ap .ap-dest-t em{font-style:normal;font-size:13px;font-weight:600}
+html.ap .ap-go{position:absolute;right:10px;bottom:12px;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ap-ink);display:grid;place-items:center}
+html.ap .ap-recent-list{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+html.ap .ap-recent-list li{display:flex;align-items:center;gap:12px;border:1px solid var(--ap-line);border-radius:var(--ap-r);padding:12px}
+html.ap .ap-recent-ic{flex:none;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--ap-cta) 10%,#fff);color:var(--ap-cta);display:grid;place-items:center}
+html.ap .ap-recent-t{flex:1;min-width:0;display:flex;flex-direction:column}
+html.ap .ap-recent-t b{color:var(--ap-text);font-size:15px}
+html.ap .ap-recent-t small{color:var(--ap-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ap .ap-trust{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border:1px solid var(--ap-line);border-radius:calc(var(--ap-r) + 2px);padding:14px 8px}
+html.ap .ap-trust>div{display:flex;align-items:center;gap:12px;justify-content:center;padding:4px 12px;border-left:1px solid var(--ap-line)}
+html.ap .ap-trust>div:first-child{border-left:0}
+html.ap .ap-trust-ic{color:var(--ap-ink);display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--ap-soft)}
+html.ap .ap-trust b{display:block;color:var(--ap-text);font-size:14px;font-weight:700}
+html.ap .ap-trust small{display:block;color:var(--ap-muted);font-size:12px}
+html.ap .ap-appband{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border-radius:calc(var(--ap-r) + 2px);padding:26px 30px;background:linear-gradient(110deg,color-mix(in srgb,var(--ap-ink) 8%,#fff),color-mix(in srgb,var(--ap-cta) 10%,#fff));border:1px solid var(--ap-line)}
+html.ap .ap-appband h2{font-size:24px;font-weight:800;color:var(--ap-ink);margin:0 0 4px}
+html.ap .ap-appband p{color:#334155;margin:0}
+html.ap .ap-stores{display:flex;gap:10px;flex-wrap:wrap}
+html.ap .ap-store{background:#0b0b0f;color:#fff;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px}
+/* the older home sections this design replaces */
+html.ap main .fhp-routes,html.ap .ap-home~.ota-why,html.ap .ap-home~#offers{display:none}
+html.ap main section.rounded-2xl,html.ap main .space-y-16>section>.rounded-2xl{border-radius:calc(var(--ap-r) + 2px)}
+html.ap main .space-y-16{display:flex;flex-direction:column;gap:28px}
+html.ap main .space-y-16>*{margin-top:0!important;margin-bottom:0!important}
+
+/* ---- footer ------------------------------------------------------------------------------------ */
+html.ap footer{margin-top:40px}
+html.ap footer .bg-gradient-to-br{background:linear-gradient(110deg,var(--ap-ink),color-mix(in srgb,var(--ap-ink) 70%,var(--ap-cta)))}
+html.ap footer button[type=submit]{background:var(--ap-cta);color:#fff}
+html.ap[data-ap-footer=navy] footer,html.ap[data-ap-footer=dark] footer{background:var(--ap-ink);border-top:0;color:rgba(255,255,255,.85)}
+html.ap[data-ap-footer=dark] footer{background:color-mix(in srgb,var(--ap-ink) 55%,#05070f)}
+html.ap[data-ap-footer=navy] footer :is(h2,h3,h4,summary,strong,b,.font-semibold,.font-bold),html.ap[data-ap-footer=dark] footer :is(h2,h3,h4,summary,strong,b,.font-semibold,.font-bold){color:#fff!important}
+html.ap[data-ap-footer=navy] footer a,html.ap[data-ap-footer=dark] footer a,html.ap[data-ap-footer=navy] footer p,html.ap[data-ap-footer=dark] footer p,html.ap[data-ap-footer=navy] footer li,html.ap[data-ap-footer=dark] footer li,html.ap[data-ap-footer=navy] footer span,html.ap[data-ap-footer=dark] footer span{color:rgba(255,255,255,.78)!important}
+html.ap[data-ap-footer=navy] footer a:hover,html.ap[data-ap-footer=dark] footer a:hover{color:#fff!important}
+html.ap[data-ap-footer=navy] footer :is(.border-t,.border-b,.border-slate-100,.border-slate-200),html.ap[data-ap-footer=dark] footer :is(.border-t,.border-b,.border-slate-100,.border-slate-200){border-color:rgba(255,255,255,.14)!important}
+html.ap[data-ap-footer=navy] footer .fmt-logo,html.ap[data-ap-footer=dark] footer .fmt-logo{filter:brightness(0) invert(1)}
+html.ap[data-ap-footer=navy] footer .bg-gradient-to-br,html.ap[data-ap-footer=dark] footer .bg-gradient-to-br{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+html.ap[data-ap-footer=navy] footer img[alt*=VISA i],html.ap[data-ap-footer=dark] footer img[alt*=VISA i]{background:#fff;border-radius:4px}
+
+/* ---- results: density per template (filters and sorts untouched) ------------------------------- */
+html.ap .frx-fc{border-radius:var(--ap-r)}
+html.ap[data-ap-results=compact] .frx-fc-main{padding-top:8px!important;padding-bottom:8px!important}
+html.ap[data-ap-results=roomy] .frx-fc{box-shadow:var(--ap-sh-s)}
+html.ap[data-ap-results=roomy] .frx-fc-main{padding-top:18px!important;padding-bottom:18px!important}
+
+/* ---- phones: bottom bar (D07) -------------------------------------------------------------------- */
+html.ap .ap-tabbar{display:none}
+@media (max-width:1023px){
+ html.ap .ap-tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--ap-line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(17,24,64,.06)}
+ html.ap .ap-tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:#475569;padding:4px 0}
+ html.ap .ap-tab.is-on{color:var(--ap-cta)}
+ html.ap.ap-tabbar-on body{padding-bottom:68px}
+ html.ap.ap-tabbar-on [data-testid=fmt-chat],html.ap.ap-tabbar-on .fmt-chat-btn{bottom:84px!important}
+}
+
+/* ---- tablet and phone layouts --------------------------------------------------------------------- */
+@media (max-width:1180px){
+ html.ap .ap-hero--d01 .ap-hero-band{grid-template-columns:1fr;min-height:0}
+ html.ap .ap-hero--d01 .ap-hero-promo{grid-row:auto;grid-column:1;min-height:250px;padding:24px 28px 140px;display:none}
+ html.ap .ap-hero--d01 .ap-hero-copy{padding:22px}
+ html.ap .ap-hero--d04 .ap-search,html.ap .ap-hero--d11 .ap-search,html.ap .ap-hero--d02 .ap-search{width:calc(100% - 40px);margin-left:20px;margin-right:20px}
+ html.ap form.fpu-search{grid-template-columns:1fr}
+ html.ap .ap-search form.fpu-search>.fpu-cta-row{grid-column:1}
+ html.ap .ap-search .fpu-cta{width:100%;justify-content:center}
+ html.ap .ap-row--dr,html.ap .ap-row--rd{grid-template-columns:1fr}
+ html.ap .ap-trust{grid-template-columns:repeat(3,1fr);row-gap:12px}
+ html.ap .ap-trust>div:nth-child(4){border-left:0}
+}
+@media (max-width:640px){
+ html.ap .ap-hero-band{border-radius:0 0 22px 22px;margin:-32px -16px 0}
+ html.ap .ap-hero .ap-hero-band{min-height:0!important;padding:26px 20px 120px!important;text-align:left}
+ html.ap .ap-hero--d01 .ap-hero-copy{padding:0}
+ html.ap .ap-hero .ap-search,html.ap[data-ap-search=split] .ap-hero .ap-search{width:auto!important;margin:-96px 0 0!important;padding:14px 14px 16px}
+ html.ap .ap-hero--d01 .ap-hero-band,html.ap .ap-hero--d04 .ap-hero-band{padding:24px 16px 18px!important}
+ html.ap .ap-hero-copy .ap-search{margin:16px 0 0!important}
+ html.ap .ap-hero--d01 .ap-hero-copy h1,html.ap .ap-hero--d01 .ap-hero-copy>p{padding-left:0}
+ html.ap[data-ap-search=pills] .ap-search{padding-top:14px}
+ html.ap[data-ap-search=pills] .ap-search .ota-svc{position:static;transform:none;box-shadow:none;margin:0 0 12px;border-radius:12px;background:var(--ap-soft)}
+ html.ap[data-ap-search=pills] .ota-search-card .ota-svc{position:static;transform:none;box-shadow:none;margin:0 0 12px;border-radius:12px;background:var(--ap-soft)}
+ html.ap .ap-search .ota-svc{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;overflow:visible}
+ html.ap .ota-search-card .ota-svc{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;overflow:visible}
+ html.ap .ap-search .ota-svc-tab{min-width:0;padding:8px 2px;font-size:11.5px;flex-direction:column!important;border-radius:12px!important;box-shadow:none!important}
+ html.ap .ota-search-card .ota-svc-tab{min-width:0;padding:8px 2px;font-size:11.5px;flex-direction:column!important;border-radius:12px!important;box-shadow:none!important}
+ html.ap .ap-search .ota-svc-tab.is-on{background:var(--ap-cta);color:#fff}
+ html.ap .ota-search-card .ota-svc-tab.is-on{background:var(--ap-cta);color:#fff}
+ html.ap .ap-search form>div:first-child{display:flex;gap:8px}
+ html.ap .ap-search form>div:first-child button{border:1px solid var(--ap-line);border-radius:999px;padding:7px 14px}
+ html.ap .ap-search form>div:first-child button[class*=from-brand-navy]{background:var(--ap-cta);color:#fff;box-shadow:none;border-color:var(--ap-cta)}
+ html.ap .ap-credit{display:none}
+ html.ap .ap-hero-copy h1{font-size:28px}
+ html.ap .ap-sec{padding:14px}
+ html.ap .ap-offer-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+ html.ap .ap-offer{scroll-snap-align:start}
+ html.ap .ap-dest-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:44%;overflow-x:auto;scroll-snap-type:x mandatory}
+ html.ap .ap-dest-card{scroll-snap-align:start}
+ html.ap .ap-trust{grid-template-columns:repeat(2,1fr)}
+ html.ap .ap-trust>div{justify-content:flex-start;border-left:0}
+ html.ap .ap-trust>div:last-child{grid-column:1 / -1}
+ html.ap .ap-sec-head .ap-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}
+}
+
+/* ---- B2B: agent and partner dashboard (D10) -------------------------------------------------------- */
+html.ap .ap-b2b{display:flex;flex-direction:column;gap:18px;margin-bottom:22px}
+html.ap .ap-b2b-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:calc(var(--ap-r) + 4px);padding:26px 28px 22px;color:#fff}
+html.ap .ap-b2b-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,color-mix(in srgb,var(--ap-ink) 92%,transparent) 0%,color-mix(in srgb,var(--ap-ink) 70%,transparent) 55%,color-mix(in srgb,var(--ap-ink) 30%,transparent))}
+html.ap .fmt-cc .ap-b2b~.fmt-cc-head .fmt-cc-date,html.ap .fmt-cc .ap-b2b~.fmt-cc-head h1{display:none}
+html.ap .ap-b2b-hero .ap-b2b-h{font-size:clamp(22px,2.4vw,32px);font-weight:800;margin:0}
+html.ap .ap-b2b-hero p{margin:4px 0 0;opacity:.9}
+html.ap .ap-b2b-svc{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px;background:rgba(255,255,255,.96);border-radius:var(--ap-r);padding:6px;width:fit-content;max-width:100%}
+html.ap .ap-b2b-svc-a{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:calc(var(--ap-r) - 4px);color:var(--ap-ink);font-weight:600;font-size:14px}
+html.ap .ap-b2b-svc-a:first-child{background:var(--ap-cta);color:#fff}
+html.ap .ap-b2b-svc-a:hover{background:var(--ap-soft)}
+html.ap .ap-b2b-svc-a:first-child:hover{background:var(--ap-cta-d)}
+html.ap .ap-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+html.ap .ap-kpi{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--ap-line);border-radius:var(--ap-r);padding:16px;box-shadow:var(--ap-sh-s)}
+html.ap .ap-kpi>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+html.ap .ap-kpi small{color:var(--ap-muted);font-size:13px}
+html.ap .ap-kpi b{font-size:22px;font-weight:800;color:var(--ap-text);font-variant-numeric:tabular-nums}
+html.ap .ap-kpi-ic{flex:none;width:50px;height:50px;border-radius:14px;display:grid;place-items:center}
+html.ap .ap-kpi-ic.is-blue{background:#e8f0ff;color:#2563eb}
+html.ap .ap-kpi-ic.is-violet{background:#efeaff;color:#6d28d9}
+html.ap .ap-kpi-ic.is-pink{background:color-mix(in srgb,var(--ap-cta) 12%,#fff);color:var(--ap-cta)}
+html.ap .ap-kpi-ic.is-gold{background:#fff5df;color:#b7791f}
+html.ap .ap-pill-ok{align-self:flex-start;margin-top:4px;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 10px;font-weight:600;font-size:13px}
+html.ap .ap-link{color:var(--ap-cta);font-weight:600;font-size:13px;margin-top:2px}
+html.ap .ap-ring{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ap-text);background:radial-gradient(closest-side,#fff 78%,transparent 80% 100%),conic-gradient(#16a34a calc(var(--p)*1%),#e5e8f0 0)}
+html.ap .ap-b2b-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:start}
+html.ap .ap-card{background:#fff;border:1px solid var(--ap-line);border-radius:var(--ap-r);padding:16px 18px;box-shadow:var(--ap-sh-s)}
+html.ap .ap-card h2{font-size:18px;font-weight:800;color:var(--ap-ink);margin:0}
+html.ap .ap-qa h2{margin-bottom:12px}
+html.ap .ap-table-w{overflow-x:auto}
+html.ap .ap-table{width:100%;border-collapse:collapse;font-size:14px}
+html.ap .ap-table th{text-align:left;font-weight:600;color:var(--ap-muted);font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--ap-line)}
+html.ap .ap-table td{padding:10px;border-bottom:1px solid var(--ap-soft);color:var(--ap-text)}
+html.ap .ap-table td a{color:var(--ap-cta);font-weight:600}
+html.ap .ap-status{border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600;text-transform:capitalize;background:#eef2ff;color:#3730a3}
+html.ap .ap-status:is(.is-confirmed,.is-ticketed,.is-completed){background:#dcfce7;color:#166534}
+html.ap .ap-status:is(.is-pending,.is-on_hold,.is-in_progress,.is-held){background:#fef3c7;color:#92400e}
+html.ap .ap-status:is(.is-cancelled,.is-failed,.is-refunded){background:#fee2e2;color:#991b1b}
+html.ap .ap-qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+html.ap .ap-qa-a{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12.5px;font-weight:600;color:var(--ap-text);border:1px solid var(--ap-line);border-radius:12px;padding:12px 6px}
+html.ap .ap-qa-a>span{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--ap-soft);color:var(--ap-ink)}
+html.ap .ap-qa-a:hover{border-color:var(--ap-cta)}
+html.ap .ap-qa-a:hover>span{background:var(--ap-cta);color:#fff}
+/* the portal shell: sidebar in the template's ink (dark) or white (light), logo pink active item */
+html.ap[data-ap-b2b=dark] aside.bg-brand-navy,html.ap[data-ap-b2b=dark] .fmt-side{background:var(--ap-ink)!important}
+html.ap[data-ap-b2b=light] aside.bg-brand-navy{background:#fff!important;color:var(--ap-text)!important;border-right:1px solid var(--ap-line)}
+html.ap[data-ap-b2b=light] aside.bg-brand-navy a,html.ap[data-ap-b2b=light] aside.bg-brand-navy button,html.ap[data-ap-b2b=light] aside.bg-brand-navy p,html.ap[data-ap-b2b=light] aside.bg-brand-navy span{color:var(--ap-text)!important}
+html.ap[data-ap-b2b=light] aside.bg-brand-navy .fmt-logo{filter:none}
+html.ap .fmt-cc{margin-top:0}
+@media (max-width:1100px){html.ap .ap-kpis{grid-template-columns:repeat(2,1fr)}html.ap .ap-b2b-row{grid-template-columns:1fr}}
+@media (max-width:640px){html.ap .ap-kpis{grid-template-columns:1fr}html.ap .ap-b2b-hero{padding:20px 16px}html.ap .ap-b2b-svc{flex-wrap:nowrap;overflow-x:auto;width:100%}html.ap .ap-qa-grid{grid-template-columns:repeat(3,1fr)}}
+/* Dec 19: the phone Filters button sits above the bottom tab bar, never on top of it */
+@media (max-width:1023px){html.ap.ap-tabbar-on .fmt-filter-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
+
+/* ---- Compact search card on desktop (Dec 19 review: "cards and labels are big"). Sizes follow
+   the approved D11 board and the big OTAs: one 60px row of fields, 16px values, 48px button. ---- */
+@media (min-width:1024px){
+ html.ap .fpu-search .fpu-tile{padding:8px 14px;border-radius:12px}
+ html.ap .fpu-search .fpu-tile>.uppercase,html.ap .fpu-search .fpu-tile label{font-size:11px}
+ html.ap .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){min-height:30px;font-size:16px;font-weight:700}
+ html.ap .fpu-search .fpu-tile input::placeholder{font-size:14px}
+ html.ap .fpu-search .fpu-tile button[type=button]:not([aria-label*=Swap]):not([title*=Swap]){min-height:30px;font-size:15px;font-weight:700;white-space:nowrap}
+ html.ap .fpu-search .fpu-tile :is(button[aria-label*=Swap],button[title*=Swap]){width:34px;height:34px}
+ html.ap .fpu-search .fpu-date--big b{font-size:16px;font-weight:700}
+ html.ap .fpu-search .fpu-date--big small{font-size:11px;line-height:1.2}
+ html.ap .fpu-search .fsx-addret{min-height:30px}
+ html.ap .fpu-search .fsx-addret b{font-size:14px;white-space:nowrap}
+ html.ap .fpu-search .fsx-addret small{font-size:11px;white-space:nowrap}
+ html.ap .fpu-search .fpu-cta,html.ap .fpu-search button[type=submit]{min-height:48px;align-self:center;font-size:16px!important;font-weight:700!important;padding:0 26px!important;white-space:nowrap}
+ html.ap .fpu-search .fpu-tile.fpu-tile1:not(.fsx-dates){min-width:215px!important;flex-shrink:0}
+ html.ap .fpu-search .fpu-tile.fsx-dates{flex-shrink:0}
+ html.ap .fpu-search .fpu-cta-row{align-self:center}
+ html.ap .fpu-search .fpu-cta-row .fpu-cta{height:52px;min-height:52px}
+ html.ap .fpu-search .fpu-tile *{white-space:nowrap}
+ html.ap .ota-svc-tab{font-size:13.5px}
+ html.ap .ap-hero h1,html.ap [class*=ap-hero] h1{font-size:34px;line-height:1.15}
+}
+/* Dec 19: filter headings stay on one line; assistant button never sits over the filter panel */
+.fx-live .fx-lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;letter-spacing:.04em}
+/* FyndMyTrip Assistant: button and chat panel on the right on every page */
+button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{left:auto!important;right:20px!important}
+@media (max-width:639px){button.fixed.bottom-5.left-5,div.fixed.bottom-24.left-5{right:14px!important}}
+/* footer wordmark: transparent logo in its own colours (logo-light.png on dark footers).
+   The TM is drawn into the logo files (brand/add_trademark.py), so it scales with the logo. */
+html.ap footer img.ap-foot-logo{height:30px!important;width:auto;filter:none!important;background:none}
+html.ap footer .ap-foot-mark{display:inline-flex;align-items:flex-start;gap:0}
+html.ap footer .ap-copy{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+html.ap footer .ap-madeby{display:inline-flex;flex-wrap:wrap;gap:2px 14px}
+html.ap footer .ap-madeby a{font-weight:600;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+html.ap[data-ap-footer=navy] footer .ap-madeby a,html.ap[data-ap-footer=dark] footer .ap-madeby a{color:#fff!important}
+/* payment logos: each on a small white tile so the card marks stay clear on a dark footer */
+html.ap[data-ap-footer=navy] footer img[src^="/payments/"],html.ap[data-ap-footer=dark] footer img[src^="/payments/"]{background:#fff;border-radius:5px;padding:3px 6px;box-sizing:content-box;opacity:1!important}
+@media (max-width:639px){html.ap footer .ap-copy{justify-content:center;text-align:center}}
+@media (max-width:1023px){html.ota-has-results button.fixed.bottom-5.left-5{display:none}}
+/* D04 on phones: service tabs in an even 5-column grid, labels never touch */
+@media (max-width:640px){
+ html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 2px}
+ html.ap .ap-hero--d04 .ap-search nav[aria-label="What would you like to book?"] a{font-size:12px!important;min-width:0;padding:6px 0!important;white-space:nowrap;justify-content:center;text-align:center}
+}
+/* phones: compact search boxes like other travel apps; From and To side by side with the swap button */
+@media (max-width:640px){
+ html.ap .fpu-search .fpu-tile{padding:8px 12px!important;border-radius:12px}
+ html.ap .fpu-search .fpu-tile>.uppercase:empty{display:none}
+ html.ap .fpu-search .fpu-tile label,html.ap .fpu-search .fpu-tile>.uppercase{font-size:11px!important;margin-bottom:2px!important;line-height:1.3}
+ html.ap .fpu-search .fpu-tile :is(input:not([type=checkbox]):not([type=radio]),select){min-height:30px!important;height:auto!important;font-size:15px!important;font-weight:700!important;padding-top:2px!important;padding-bottom:2px!important;white-space:nowrap;text-overflow:clip}
+ html.ap .fpu-search .fpu-tile button[aria-haspopup]{min-height:30px!important;font-size:15px!important}
+ /* only the From / swap / To row (3 parts); two-field tiles such as hotel dates and rooms keep their own layout */
+ html.ap .fpu-search .fpu-tileN>.grid:has(>:nth-child(3)){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;gap:4px!important;align-items:end!important}
+ html.ap .fpu-search .fpu-tileN>.grid:has(>:nth-child(3))>div:nth-child(2){display:flex!important;align-items:center;justify-content:center;padding-bottom:3px}
+ html.ap .fpu-search .fpu-tileN>.grid:has(>:nth-child(3))>div:nth-child(2) button{width:30px!important;height:30px!important;min-height:30px!important}
+ html.ap .fpu-search .fpu-date--big b{font-size:15px!important}
+ html.ap .fpu-search .fpu-date--big small,html.ap .fpu-search .fsx-addret small{font-size:11px!important}
+ html.ap .fpu-search .fsx-addret b{font-size:14px!important}
+ html.ap .fpu-search .fpu-cta,html.ap .fpu-search button[type=submit]{min-height:46px!important;font-size:16px!important}
+}
+@media (max-width:640px){html.ap .ap-hero h1{font-size:26px!important;line-height:1.2}}
+/* ---- home density (19 Dec): less empty space, less scrolling, nothing wraps or overlaps ---- */
+html.ap .space-y-16:has(>.ap-home)>*+*{margin-top:26px!important}
+html.ap .space-y-16:has(>.ap-home) a.rounded-full{white-space:nowrap}
+html.ap .space-y-16:has(>.ap-home)>section.divide-y{display:none!important} /* second trust row; the strip under the search says the same */
+html.ap .space-y-16:has(>.ap-home)>section.rounded-2xl{padding:18px 20px!important}
+html.ap .space-y-16:has(>.ap-home)>section h2{font-size:clamp(19px,1.7vw,24px)!important;line-height:1.25}
+html.ap .space-y-16:has(>.ap-home)>section .grid.lg\:grid-cols-4>div{padding:16px!important}
+@media (max-width:640px){
+ html.ap .space-y-16:has(>.ap-home)>*+*{margin-top:18px!important}
+ html.ap .space-y-16:has(>.ap-home)>section.rounded-2xl{padding:14px!important}
+ html.ap .space-y-16:has(>.ap-home)>section h2{font-size:19px!important}
+ /* trust strip: one swipeable row */
+ html.ap .ap-trust{display:flex!important;overflow-x:auto;gap:14px;padding:10px 12px!important;scrollbar-width:none;scroll-snap-type:x proximity}
+ html.ap .ap-trust::-webkit-scrollbar{display:none}
+ html.ap .ap-trust>div{flex:0 0 auto;scroll-snap-align:start;border:0!important;padding:0 4px!important}
+ html.ap .ap-trust small{white-space:nowrap}
+ /* holiday themes and featured packages: swipeable rows instead of long stacks */
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6,html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4{display:flex!important;overflow-x:auto;gap:12px!important;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6::-webkit-scrollbar,html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4::-webkit-scrollbar{display:none}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-6>a{flex:0 0 132px;height:120px!important;min-height:0!important;scroll-snap-align:start}
+ html.ap .space-y-16:has(>.ap-home) .grid.lg\:grid-cols-4>div{flex:0 0 78%;scroll-snap-align:start;padding:12px!important}
+ /* long "why book" text: two lines per point on phones */
+ html.ap .space-y-16:has(>.ap-home) .leading-relaxed p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media (max-width:640px){html.ap .ap-dest-t b{font-size:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}html.ap .ap-dest-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}}
+html.ap .space-y-16:has(>.ap-home)>section.divide-y.lg\:grid-cols-4{display:none!important}
+/* D11 + D04 blend (template 103): a shorter photo band so the search and the first offers sit higher */
+@media (min-width:1024px){html.ap .ap-hero--blend-d04 .ap-hero-band{min-height:330px;padding:34px 48px 124px}html.ap .ap-hero--blend-d04+.ap-search,html.ap .ap-hero--blend-d04 .ap-search{margin-top:-112px}}
+/* phones: trust points as a compact 3-column grid (title only), no sideways scrolling region */
+@media (max-width:640px){
+ html.ap .ap-trust{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:10px 6px;padding:10px 8px!important}
+ html.ap .ap-trust>div{flex-direction:column;align-items:center;text-align:center;gap:4px}
+ html.ap .ap-trust small{display:none}
+ html.ap .ap-trust b{font-size:12px;line-height:1.25;white-space:normal}
+}
+
+/* ---- desktop footer: tighter, balanced columns, no dead space ---------------------------------- */
+@media (min-width:1024px){
+ html.ap footer{margin-top:28px}
+ html.ap footer>.max-w-7xl{padding-top:28px;padding-bottom:22px}
+ html.ap footer>.max-w-7xl>.pb-10{padding-bottom:22px}
+ html.ap footer>.max-w-7xl>.pb-10>.rounded-2xl{padding-top:20px;padding-bottom:20px}
+ html.ap footer .fhp-flive{padding-bottom:20px;margin-bottom:20px}
+ html.ap footer .fhp-flive>h2{margin-bottom:10px}
+ html.ap footer .fhp-fgrid{gap:14px 22px}
+ html.ap footer .fhp-fcol summary{margin-bottom:6px}
+ html.ap footer .fhp-fcol ul{gap:4px}
+ html.ap footer .fhp-fcol a{font-size:12.5px;line-height:1.45}
+ /* popular routes: flights take two short columns so all three groups end level */
+ html.ap footer nav.border-b.pb-8{padding-bottom:20px}
+ html.ap footer nav.border-b.pb-8>.grid{grid-template-columns:2fr 1fr 1fr;gap:16px 24px}
+ html.ap footer nav.border-b.pb-8>.grid>div:first-child>.flex-col{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+ /* brand + link columns */
+ html.ap footer .lg\:grid-cols-5{grid-template-columns:1.25fr repeat(4,1fr);gap:20px 24px;padding-top:22px;padding-bottom:20px}
+ html.ap footer .lg\:grid-cols-5 ul.mt-3{margin-top:10px}
+ html.ap footer .lg\:grid-cols-5 ul.space-y-2>:not([hidden])~:not([hidden]){margin-top:4px}
+ html.ap footer .lg\:grid-cols-5 a.text-sm{font-size:13px}
+ html.ap footer .lg\:grid-cols-5 li{line-height:21px}
+ /* payment logos on one line, copyright and promises on one line */
+ html.ap footer .flex-col.gap-5.border-t.py-6{padding-top:14px;padding-bottom:14px}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div>h2{margin:0}
+ html.ap footer .flex-col.gap-5.border-t.py-6>div>.mt-2{margin-top:0}
+ html.ap footer .border-t.pt-6.text-xs{padding-top:14px}
+ html.ap footer .border-t.pt-6.text-xs>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;width:100%}
+ html.ap footer .border-t.pt-6.text-xs>div>.mt-0\.5{margin-top:0}
+}
+@media (min-width:1280px){
+ /* explore links size to their text, so every route fits on one line */
+ html.ap footer .fhp-fgrid{grid-template-columns:repeat(7,minmax(0,max-content));justify-content:space-between;column-gap:14px}
+ html.ap footer .fhp-fcol a{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+}
+/* small grey text on the dark footer (copyright, notes) stays readable */
+html.ap[data-ap-footer=navy] footer :is(.text-slate-400,.text-slate-500),html.ap[data-ap-footer=dark] footer :is(.text-slate-400,.text-slate-500){color:rgba(255,255,255,.72)!important}
+
+/* ---- home: destinations fill their panel, no broken city names ---------------------------------- */
+html.ap .ap-dest-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;overflow-wrap:normal}
+@media (min-width:1024px){
+ html.ap .ap-row--rd>.ap-dest{display:flex;flex-direction:column}
+ html.ap .ap-row--rd .ap-dest-row{flex:1;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(118px,1fr)}
+ html.ap .ap-row--rd .ap-dest-card{aspect-ratio:auto;min-height:118px}
+}
+/* holiday themes: the cards share the full row, however many themes there are */
+html.ap .ap-themes>.grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
+html.ap .ap-themes>.grid>a{aspect-ratio:4/3!important;grid-column:auto!important;grid-row:auto!important}
+@media (max-width:639px){html.ap .ap-themes>.grid{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;scroll-snap-type:x mandatory}
+ html.ap .ap-themes>.grid>a{scroll-snap-align:start}}
+/* quick links: three columns of route tiles */
+html.ap .ap-ql{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:28px}
+html.ap .ap-ql>h2,html.ap .ap-ql>p{grid-column:1/-1}
+html.ap .ap-ql>.grid{display:contents}
+html.ap .ap-ql>.mt-4{margin-top:0}
+html.ap .ap-ql .flex-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.ap .ap-ql .flex-wrap>a{border-radius:10px!important;padding:9px 12px!important;font-size:13px!important;background:#fff!important;border:1px solid var(--ap-line)!important;color:var(--ap-text)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s,box-shadow .15s}
+html.ap .ap-ql .flex-wrap>a:hover{border-color:var(--ap-cta)!important;box-shadow:0 2px 8px rgba(15,23,42,.08);color:var(--ap-cta-d)!important}
+html.ap .ap-ql .uppercase{color:var(--ap-ink)!important;font-size:12.5px}
+@media (max-width:1023px){html.ap .ap-ql{grid-template-columns:1fr;row-gap:16px}}
+/* join: travellers and travel agents side by side */
+html.ap .ap-join{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+html.ap .ap-join-card{background:#fff;border:1px solid var(--ap-line);border-radius:calc(var(--ap-r) + 2px);padding:24px 26px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--ap-sh-s)}
+html.ap .ap-join-card.is-partner{background:linear-gradient(120deg,var(--ap-ink),color-mix(in srgb,var(--ap-ink) 78%,#3b39b5));border-color:transparent;color:#fff}
+html.ap .ap-join-tag{align-self:flex-start;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ap-cta) 10%,#fff);color:var(--ap-cta-d)}
+html.ap .ap-join-card.is-partner .ap-join-tag{background:rgba(255,255,255,.14);color:#fff}
+html.ap .ap-join-card h2{margin:0;font-size:clamp(18px,1.6vw,22px);font-weight:800;color:var(--ap-ink)}
+html.ap .ap-join-card.is-partner h2{color:#fff}
+html.ap .ap-join-card ul{list-style:none;margin:2px 0 6px;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:var(--ap-muted)}
+html.ap .ap-join-card.is-partner ul{color:rgba(255,255,255,.85)}
+html.ap .ap-join-card li{display:flex;gap:8px;align-items:flex-start}
+html.ap .ap-join-card li svg{flex:none;margin-top:2px;color:var(--ap-cta)}
+html.ap .ap-join-card.is-partner li svg{color:#fff}
+html.ap .ap-join-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+html.ap .ap-join-card.is-partner .ap-btn-ghost{color:#fff;border-color:rgba(255,255,255,.5);background:transparent}
+@media (max-width:767px){html.ap .ap-join{grid-template-columns:1fr}html.ap .ap-join-card{padding:18px}}
+/* photo credits, folded in the footer */
+html.ap footer .ap-credits{flex-basis:100%;font-size:11px}
+html.ap footer .ap-credits summary{cursor:pointer;display:inline}
+html.ap footer .ap-credits ul{list-style:none;margin:6px 0 0;padding:0;columns:2;column-gap:24px}
+@media (max-width:1023px){html:has(.ap-tabbar) button.fixed.bottom-5.left-5{bottom:84px!important}html:has(.ap-tabbar) div.fixed.bottom-24.left-5{bottom:146px!important}}
+@media (max-width:640px){html.ap .ap-dest-t b{font-size:14.5px!important}html.ap .ap-dest-t{left:10px;right:38px}}
+/* type-ahead suggestions */
+.ap-ta{position:relative;width:100%}
+.ap-ta-in{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px 14px;font-size:15px;box-shadow:0 1px 2px rgba(15,23,42,.05);outline:none}
+.ap-ta-in:focus{border-color:var(--color-brand-teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-brand-teal) 15%,transparent)}
+.ap-ta-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:#fff;border:1px solid #e5e8f0;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.14);max-height:320px;overflow:auto}
+.ap-ta-list li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px;color:#0f172a}
+.ap-ta-list li.is-hi{background:color-mix(in srgb,var(--color-brand-teal) 8%,#fff)}
+.ap-ta-l{flex:1;font-weight:600}
+.ap-ta-list small{color:#64748b;font-size:12px}
+.ap-visa-more{margin:4px 0 8px}
+.ap-visa-more h2{font-size:18px;font-weight:800;color:var(--color-brand-navy);margin:0 0 10px}
+.ap-ta-list[hidden]{display:none}
+
+/* service pages use the home page's tab buttons too (same pills, same place on the card) */
+html.ap[data-ap-search=pills] .ota-search-card{position:relative;padding-top:46px!important;overflow:visible}
+@media (max-width:1023px){html.ap[data-ap-search=pills] .ota-search-card{padding-top:16px!important}}
+@media (max-width:1023px){html.ap .ota-search-card .ota-svc,html.ap .ap-search .ota-svc{width:100%;max-width:none!important}
+ html.ap .ota-search-card .ota-svc-tab,html.ap .ap-search .ota-svc-tab{padding:8px 0!important}
+ html.ap .ota-search-card .ota-svc-tab .ota-svc-l,html.ap .ap-search .ota-svc-tab .ota-svc-l{font-size:11px;letter-spacing:0;white-space:nowrap}}
+/* footer: follow us */
+.ap-social{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.ap-social-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+html.ap[data-ap-footer=navy] footer .ap-social-h,html.ap[data-ap-footer=dark] footer .ap-social-h{color:#fff!important}
+.ap-social-row{display:flex;gap:10px;flex-wrap:wrap}
+.ap-social-a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#f1f5f9;color:#1e1c66;transition:transform .15s,background .15s,color .15s}
+html.ap[data-ap-footer=navy] footer .ap-social-a,html.ap[data-ap-footer=dark] footer .ap-social-a{background:#fff;color:#1e1c66!important}
+.ap-social-a:hover{transform:translateY(-2px);color:#fff!important}
+.ap-social-a.is-facebook:hover{background:#1877f2}.ap-social-a.is-instagram:hover{background:#e1306c}.ap-social-a.is-twitter:hover{background:#000}.ap-social-a.is-linkedin:hover{background:#0a66c2}.ap-social-a.is-youtube:hover{background:#ff0000}
+@media (max-width:639px){.ap-social{align-items:flex-start}}
+/* WhatsApp chat button sits bottom right too: the assistant goes above it */
+html:has(a.fixed.right-5[href^="https://wa.me"]) button.fixed.bottom-5.left-5{bottom:92px!important}
+html:has(a.fixed.right-5[href^="https://wa.me"]) div.fixed.bottom-24.left-5{bottom:156px!important}
+@media (max-width:1023px){html:has(.ap-tabbar) a.fixed.right-5[href^="https://wa.me"]{bottom:84px!important}html:has(.ap-tabbar):has(a.fixed.right-5[href^="https://wa.me"]) button.fixed.bottom-5.left-5{bottom:150px!important}}
+/* WhatsApp button: the WhatsApp mark instead of a speech-bubble emoji */
+a.fixed.right-5[href^="https://wa.me"]>span[aria-hidden]{font-size:0;width:28px;height:28px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3Z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ---- multi-city flights: one tidy row per flight -------------------------------------------- */
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 200px 48px!important;gap:0!important;padding:0!important;
+ border:1px solid #e5e8f0!important;border-radius:12px!important;background:#fff!important;overflow:visible!important;width:100%!important;min-width:0!important;flex:none!important;align-items:stretch!important;justify-items:stretch!important;box-shadow:none!important}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>div:not(.uppercase){padding:10px 16px!important;border-right:1px solid #e5e8f0;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:center;margin:0!important}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>div:not(.uppercase):hover{background:#f8fafc}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>.uppercase{display:none!important}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"]) label{font-size:11px!important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin:0 0 2px!important}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button{align-self:stretch;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;font-size:0!important;color:#94a3b8;border-radius:0 12px 12px 0!important;display:grid;place-items:center}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button::before{content:"✕";font-size:16px;font-weight:600}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button:not(:disabled):hover{color:#e11d48;background:#fff1f2!important}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button:disabled{opacity:.35}
+html .fpu-search .space-y-3:has(input[id*="leg-origin"])>.flex.items-center.justify-between{flex-wrap:wrap;gap:12px;align-items:flex-end}
+html .fpu-search .space-y-3:has(input[id*="leg-origin"])>.flex.items-center.justify-between>button{border:1.5px dashed color-mix(in srgb,var(--color-brand-teal) 55%,#fff);border-radius:10px;padding:10px 16px;font-weight:600;text-decoration:none!important;background:color-mix(in srgb,var(--color-brand-teal) 5%,#fff)}
+html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta-row{justify-content:flex-end}
+html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta{min-width:200px;justify-content:center}
+/* home search card: the Search button gets its own full row under the flights, inside the card
+   (the one-row layout put it in a zero-width column, so it hung outside on the left) */
+html.ap .ap-search form.fpu-search:has(input[id*="leg-origin"])>.fpu-cta-row{grid-column:1 / -1!important;width:100%;justify-self:stretch}
+@media (max-width:767px){
+ html .fpu-search .fpu-tileN:has(input[id*="leg-origin"]){grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>div:nth-child(3){border-right:0}
+ html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>div:nth-child(4){border-top:1px solid #e5e8f0;border-right:1px solid #e5e8f0}
+ html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button{border-top:1px solid #e5e8f0!important;border-radius:0 0 12px 0!important;font-size:13px!important;color:#64748b}
+ html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button::before{content:"✕  ";font-size:13px}
+ html .fpu-search .space-y-3:has(input[id*="leg-origin"])>.flex.items-center.justify-between>.w-64{width:100%}
+ html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta{width:100%}
+}
+html .fpu-search .fpu-tileN:has(input[id*="leg-origin"])>button{display:flex!important;align-items:center;justify-content:center}
+html .fpu-search:has(input[id*="leg-origin"]) .fpu-cta-row{display:flex!important;width:100%;justify-content:flex-end!important;align-self:stretch!important}
+
+/* Photo credits stay off the pictures; the footer's "Photo credits" lists them. */
+html.ap .fsp-tile-credit{display:none!important}
+
+/* Portal tables: every column keeps a gap from the next (My bookings read "ProductSource"). */
+html.ap main table th:not(:last-child),html.ap main table td:not(:last-child){padding-right:12px}
+html.ap main table thead th{vertical-align:bottom}
+/* Portal menu line icons */
+.ap-nav-ico{flex:none;width:18px;height:18px;opacity:.9}
+/* A grid with a single card (e.g. "Needs attention" when there is nothing beside it) uses the full row. */
+html.ap main .grid>:only-child{grid-column:1/-1}
+/* Service pages: clear space between the highlight pills and the service tabs that sit on the card's edge. */
+@media (min-width:1024px){html.ap[data-ap-search=pills] .fsp-hero-usps{margin-bottom:26px}}
+@media (max-width:1023px){html.ap .fsp-hero-usps{margin-bottom:12px}}
+
+/* Our own header photos (home and services): right-hand slot faded into the brand colour on desktop,
+   4:3 crop behind the text with a dark wash on phones. */
+html.ap .ap-hero-pic{display:contents}
+@media (min-width:641px){
+ html.ap .ap-hero--slot .ap-hero-band{background:linear-gradient(120deg,var(--ap-ink) 0%,color-mix(in srgb,var(--ap-ink) 78%,#3b39b5) 55%,color-mix(in srgb,var(--ap-ink) 60%,#5a4fd6) 100%)}
+ html.ap .ap-hero--slot .ap-hero-band::before{display:none}
+ html.ap .ap-hero--slot .ap-hero-img{left:auto;right:0;width:48%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%);mask-image:linear-gradient(90deg,transparent 0,#000 34%)}
+}
+@media (max-width:640px){html.ap .ap-hero--slot .ap-hero-img{object-position:center!important}html.ap .ap-hero--slot .ap-hero-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,18,48,.55) 0%,rgba(10,18,48,.85) 100%)}}

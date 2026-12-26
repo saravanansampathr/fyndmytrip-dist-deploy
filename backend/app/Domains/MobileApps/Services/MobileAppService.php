@@ -53,8 +53,11 @@ class MobileAppService
     {
         $host = $this->storefrontHost($tenant);
         $theme = (array) ($tenant->config['theme'] ?? []);
-        $primary = $this->pickColor($theme, ['primary', 'primary_color', 'brand', 'accent']) ?? '#0b5fff';
-        $secondary = $this->pickColor($theme, ['secondary', 'secondary_color', 'navy', 'dark']) ?? '#14213d';
+        // Without the partner's own colours, the app takes its website template's palette
+        // (an approved-design template: button colour and ink colour).
+        $tpl = (\App\Support\WhiteLabelTemplates::resolve($tenant)['approved_layout'] ?? null) ?: [];
+        $primary = $this->pickColor($theme, ['primary', 'primary_color', 'brand', 'accent']) ?? ($tpl['cta'] ?? '#0b5fff');
+        $secondary = $this->pickColor($theme, ['secondary', 'secondary_color', 'navy', 'dark']) ?? ($tpl['ink'] ?? '#14213d');
         $id = null;
         if ($host && ! str_ends_with($host, ltrim((string) config('tenancy.default_hosting_suffix'), '.'))) {
             // acmetravel.com -> com.acmetravel.app
@@ -184,7 +187,7 @@ class MobileAppService
 
     public function storeMedia(UploadedFile $file, Tenant $tenant, User $by): MediaFile
     {
-        $path = $file->store('media/mobile-apps/'.$tenant->id, 'local');
+        $path = $file->storeAs('media/mobile-apps/'.$tenant->id, \Illuminate\Support\Str::uuid().'.'.\App\Support\Security\UploadGuard::extensionFor($file->getRealPath()), 'local');
 
         return MediaFile::query()->create([
             'tenant_id' => $tenant->id, 'path' => $path, 'original_name' => $file->getClientOriginalName() ?: basename($path),
