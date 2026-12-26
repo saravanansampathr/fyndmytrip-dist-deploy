@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Turns one commit's changes to existing API files into edits.json for apply_edits.php.
 Each changed block becomes {file, anchor, text, marker}: the anchor is the old block with
-two lines of context on each side, so the edit lands only where the old code still stands
-and changes made by other releases to the same file stay.
+as little context as keeps it unique in the old file (one line for a pure insertion), so the
+edit lands only where the old code still stands and nearby changes made by other releases
+to the same file stay.
     python3 deploy/fixes-1/make_api_edits.py <commit> <file under backend/> ... > edits.json
 """
 import difflib
@@ -18,8 +19,14 @@ for f in files:
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         if tag == 'equal':
             continue
-        a, b = max(i1 - 2, 0), min(i2 + 2, len(old))
-        anchor = ''.join(old[a:b])
+        whole = ''.join(old)
+        ctx = 0 if i2 > i1 else 1
+        while True:
+            a, b = max(i1 - ctx, 0), min(i2 + ctx, len(old))
+            anchor = ''.join(old[a:b])
+            if anchor.strip() and whole.count(anchor) == 1:
+                break
+            ctx += 1
         text = ''.join(old[a:i1] + new[j1:j2] + old[i2:b])
         added = sorted((l.strip() for l in new[j1:j2] if l.strip()), key=len, reverse=True)
         if not added:
