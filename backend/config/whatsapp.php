@@ -45,6 +45,12 @@ return [
     // domains, other CRM sites allowed to show it (comma list, e.g. the demo site).
     'embed_parents' => env('WHATSAPP_EMBED_PARENTS', ''),
 
+    // The "Call us" button on offer flyers (E.164, e.g. +919840594820). Without it the flyer has no call button.
+    'call_number' => env('WHATSAPP_CALL_NUMBER', ''),
+
+    // Sample picture sent to Meta when the flyer template is submitted for approval.
+    'flyer_example' => env('WHATSAPP_FLYER_EXAMPLE', 'wa/flyer-example.png'),
+
     // Website used in template buttons when submitting to Meta (approved
     // templates keep it). Set to the live site on demo. Empty: FRONTEND_URL.
     'template_site' => env('WHATSAPP_TEMPLATE_SITE', ''),

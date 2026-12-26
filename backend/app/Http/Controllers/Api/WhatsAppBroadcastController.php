@@ -52,7 +52,7 @@ class WhatsAppBroadcastController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'template_key' => ['required', 'string', 'max:60'],
             'values' => ['nullable', 'array', 'max:10'],
-            'values.*' => ['nullable', 'string', 'max:200'],
+            'values.*' => ['nullable', 'string', 'max:300'],
             'repeat' => ['nullable', Rule::in(WhatsAppBroadcast::REPEATS)],
             'send_at' => ['nullable', 'date', 'after:now'],
         ]);
@@ -65,6 +65,34 @@ class WhatsAppBroadcastController extends Controller
         }
 
         return response()->json(['data' => $this->row($b)], 201);
+    }
+
+    /** Uploads a flyer picture for an offer broadcast; the answer is the address to send. */
+    public function flyer(Request $request)
+    {
+        $user = $this->waManager($request);
+        $request->validate(['file' => ['required', 'file', 'max:5120', \App\Support\Security\UploadGuard::rule(['image/jpeg', 'image/png'])]]);
+        try {
+            return response()->json(['url' => $this->broadcasts->storeFlyer($request->file('file'), $this->waConversationTenantId($user))], 201);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** Vouchers (coupons) in the CRM that are valid now, to put in an offer. */
+    public function vouchers(Request $request)
+    {
+        $user = $this->waManager($request);
+        $rows = \App\Domains\Coupons\Models\Coupon::query()->withoutGlobalScopes()
+            ->where('tenant_id', $this->waConversationTenantId($user))
+            ->where('status', \App\Domains\Coupons\Models\Coupon::STATUS_ACTIVE)
+            ->where('valid_from', '<=', now())->where('valid_to', '>=', now())
+            ->orderBy('valid_to')->limit(100)->get();
+
+        return response()->json(['data' => $rows->map(fn ($c) => [
+            'code' => $c->code,
+            'label' => $c->code.' · '.($c->discount_type === 'percentage' ? rtrim(rtrim((string) $c->value, '0'), '.').'% off' : 'INR '.number_format((float) $c->value).' off').' · until '.$c->valid_to?->format('d M Y'),
+        ])->values()]);
     }
 
     public function start(Request $request, int $broadcast)

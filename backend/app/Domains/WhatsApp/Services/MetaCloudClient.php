@@ -50,9 +50,12 @@ class MetaCloudClient
      * @param  array<int, string>  $bodyParams  values in the order the placeholders appear
      * @param  array<int, array{type: string, value: string}>  $buttonParams  button index => url suffix or quick-reply payload
      */
-    public function sendTemplate(NotificationGatewayConfig $gateway, string $to, string $name, string $language, array $bodyParams, array $buttonParams = [], bool $authentication = false): ?string
+    public function sendTemplate(NotificationGatewayConfig $gateway, string $to, string $name, string $language, array $bodyParams, array $buttonParams = [], bool $authentication = false, ?string $headerImageUrl = null): ?string
     {
         $components = [];
+        if ($headerImageUrl !== null && str_starts_with($headerImageUrl, 'https://')) {
+            $components[] = ['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['link' => $headerImageUrl]]]];
+        }
         if ($bodyParams) {
             $components[] = ['type' => 'body', 'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => self::param($v)], array_values($bodyParams))];
         }
@@ -256,6 +259,27 @@ class MetaCloudClient
             $this->url(preg_replace('/\D/', '', $phoneNumberId).'/register'),
             ['messaging_product' => 'whatsapp', 'pin' => $pin],
         ));
+    }
+
+    /**
+     * Uploads a sample file with Meta's Resumable Upload API and returns its
+     * handle, which a template with a picture header needs for approval.
+     */
+    public function uploadExample(NotificationGatewayConfig $gateway, string $bytes, string $mime, string $filename): string
+    {
+        $appId = (string) config('whatsapp.embedded_signup.app_id');
+        $c = self::creds($gateway);
+        if ($appId === '' || empty($c['access_token'])) {
+            throw new RuntimeException('META_APP_ID and the number\'s permanent key are needed to send a picture sample to Meta.');
+        }
+        $start = $this->http($c)->post($this->url($appId.'/uploads').'?'.http_build_query(['file_name' => $filename, 'file_length' => strlen($bytes), 'file_type' => $mime]));
+        $this->ok($start);
+        $session = (string) $start->json('id');
+        $done = Http::withHeaders(['Authorization' => 'OAuth '.$c['access_token'], 'file_offset' => '0'])->timeout(30)
+            ->withBody($bytes, 'application/octet-stream')->post($this->url($session));
+        $this->ok($done);
+
+        return (string) $done->json('h');
     }
 
     /** Sends this business account's webhooks (messages, history, echoes) to our app. */

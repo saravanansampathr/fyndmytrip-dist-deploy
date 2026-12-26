@@ -428,7 +428,10 @@ class SecurityHardeningTest extends TestCase
             // holding no data; it signs in with the CRM's token (throttled, framable by CRM sites only).
             'api/whatsapp/embed',
             // Sends the old WhatsApp address to the CRM's WhatsApp page (a redirect only).
-            'api/whatsapp/open'];
+            'api/whatsapp/open',
+            // Paying a held booking from a WhatsApp chat: the link is signed for one booking for 24 hours
+            // and only opens the gateway's page; the page after paying shows no booking data (both throttled).
+            'api/whatsapp/pay/{booking}', 'api/whatsapp/paid'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

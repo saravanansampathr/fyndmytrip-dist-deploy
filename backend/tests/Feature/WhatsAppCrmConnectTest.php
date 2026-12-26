@@ -329,6 +329,43 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $this->assertSame('TICKET:FMTFL26122501', $parts['buttons'][1]['value']);
     }
 
+    public function test_a_held_booking_is_paid_from_the_chat_through_a_signed_link_never_with_card_details(): void
+    {
+        $held = $this->booking($this->master, ['booking_code' => 'FMTFL26122601', 'status' => Booking::STATUS_HELD]);
+        $this->webhook([$this->text('I want to pay', 'wamid.P1')]);
+        $body = (string) collect($this->sentMessages())->last()['text']['body'];
+        $this->assertStringContainsString('FMTFL26122601', $body);
+        $this->assertStringContainsString('/api/whatsapp/pay/'.$held->id.'?expires=', $body);
+        $this->assertStringContainsString('never ask for card numbers, CVV', $body);
+        $this->assertStringNotContainsStringIgnoringCase('enter your card', $body);
+
+        // The link only works signed; it opens the payment page (My Trips while no gateway is set up here).
+        preg_match('#https?://\S+/api/whatsapp/pay/\S+#', $body, $m);
+        $this->get(parse_url($m[0], PHP_URL_PATH).'?'.parse_url($m[0], PHP_URL_QUERY))->assertRedirect();
+        $this->get('/api/whatsapp/pay/'.$held->id)->assertForbidden();
+        $this->get('/api/whatsapp/paid?status=success')->assertOk()->assertSee('Payment received')->assertDontSee('FMTFL26122601');
+
+        // An agent sends it from the chat too, only for this customer's held booking.
+        $conv = WhatsAppConversation::query()->sole();
+        Sanctum::actingAs($this->createUserForTenant($this->master, User::ROLE_STAFF), ['*']);
+        $this->postJson("/api/whatsapp/conversations/{$conv->id}/pay-link", ['booking_id' => $held->id])->assertCreated()->assertJsonPath('message', 'Payment link sent in the chat.');
+        $paid = $this->booking($this->master, ['booking_code' => 'FMTFL26122602']);
+        $this->postJson("/api/whatsapp/conversations/{$conv->id}/pay-link", ['booking_id' => $paid->id])->assertStatus(422);
+    }
+
+    public function test_only_a_platform_super_admin_switches_the_ai_assistant_on_whatsapp(): void
+    {
+        $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
+        Sanctum::actingAs($staff, ['*']);
+        $this->getJson('/api/whatsapp/automations')->assertOk()->assertJsonPath('can_change_ai', false);
+
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+        $this->putJson('/api/whatsapp/automations', ['ai' => true])->assertOk()->assertJsonPath('ai_on', true);
+        $this->assertTrue((bool) app(\App\Domains\Settings\Services\SettingsService::class)->value('assistant', 'channels.whatsapp'));
+        $this->putJson('/api/whatsapp/automations', ['ai' => false])->assertOk()->assertJsonPath('ai_on', false);
+    }
+
     /* ---------- broadcasts ---------- */
 
     public function test_broadcasts_reach_only_people_who_agreed_and_wait_for_metas_approval_and_a_confirmed_start(): void
@@ -368,6 +405,44 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         // A customer who sent STOP cannot be switched back on by an agent.
         $this->patchJson("/api/whatsapp/conversations/{$convs[1]->id}", ['marketing_opt_in' => true])->assertStatus(422);
         $this->patchJson("/api/whatsapp/conversations/{$convs[2]->id}", ['marketing_opt_in' => true])->assertOk()->assertJsonPath('data.offers_ok', true);
+    }
+
+    public function test_an_offer_flyer_goes_with_its_picture_voucher_and_buttons(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        config(['app.url' => 'https://api-demo.example.com', 'app.frontend_url' => 'https://demo.example.com', 'whatsapp.call_number' => '+91 98405 94820']);
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        $this->postSignedText('919876500009', 'Hi', 'wamid.FL1');
+        WhatsAppConversation::query()->sole()->forceFill(['marketing_opt_in_at' => now()])->save();
+        \App\Domains\Coupons\Models\Coupon::query()->withoutGlobalScopes()->create(['tenant_id' => $this->master->id, 'code' => 'DUBAI10', 'discount_type' => 'percentage', 'value' => 10,
+            'valid_from' => now()->subDay(), 'valid_to' => now()->addMonth(), 'status' => 'active', 'applicable_modules' => ['holiday']]);
+
+        Sanctum::actingAs($admin, ['*']);
+        $this->getJson('/api/whatsapp/broadcasts/vouchers')->assertOk()->assertJsonPath('data.0.code', 'DUBAI10');
+        $flyer = $this->post('/api/whatsapp/broadcasts/flyer', ['file' => \Illuminate\Http\UploadedFile::fake()->image('summer.png', 800, 600)], ['Accept' => 'application/json'])->assertCreated()->json('url');
+        $this->assertStringStartsWith(\App\Domains\WhatsApp\Services\Broadcasts::flyerBase(), $flyer);
+
+        $values = ['offer_title' => 'Summer sale on Dubai', 'offer_details' => 'Valid till June.', 'offer_code' => 'DUBAI10', 'offer_url' => 'https://demo.example.com/holidays/dubai'];
+        $this->postJson('/api/whatsapp/broadcasts', ['name' => 'No picture', 'template_key' => 'offer_flyer', 'values' => $values + ['flyer_url' => 'https://elsewhere.example.org/x.png']])->assertStatus(422);
+        $id = $this->postJson('/api/whatsapp/broadcasts', ['name' => 'Summer', 'template_key' => 'offer_flyer', 'values' => $values + ['flyer_url' => $flyer]])->assertCreated()->json('data.id');
+        WhatsAppTemplateApproval::query()->create(['gateway_config_id' => $this->gateway->id, 'name' => 'offer_flyer_v1', 'language' => 'en', 'category' => 'MARKETING', 'status' => 'approved']);
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true])->assertOk();
+
+        config(['whatsapp.broadcasts.pause_microseconds' => 0]);
+        $before = count($this->sentMessages());
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $c = collect(array_slice($this->sentMessages(), $before)[0]['template']['components']);
+        $this->assertSame($flyer, $c->firstWhere('type', 'header')['parameters'][0]['image']['link']);
+        $url = $c->first(fn ($x) => ($x['sub_type'] ?? '') === 'url');
+        $this->assertSame('0', $url['index']);
+        $this->assertSame('holidays/dubai', $url['parameters'][0]['text']);
+        $this->assertSame('2', $c->first(fn ($x) => ($x['sub_type'] ?? '') === 'quick_reply')['index']); // after the call button
+
+        // What Meta approves: picture on top, call button with the business number.
+        $payload = app(TemplateCatalogue::class)->metaPayload('offer_flyer', 'https://demo.example.com', 'FyndMyTrip', 'handle-1');
+        $this->assertSame(['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => ['handle-1']]], $payload['components'][0]);
+        $buttons = collect($payload['components'])->firstWhere('type', 'BUTTONS')['buttons'];
+        $this->assertSame(['type' => 'PHONE_NUMBER', 'text' => 'Call us', 'phone_number' => '+919840594820'], $buttons[1]);
     }
 
     public function test_a_regular_offer_goes_out_again_next_week_until_its_next_round_is_cancelled(): void

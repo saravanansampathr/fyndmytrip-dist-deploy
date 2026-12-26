@@ -107,6 +107,24 @@ class WhatsAppBot
             return;
         }
 
+        // "Pay" for a held booking: a secure link to the gateway's page, never card details in the chat.
+        if (str_word_count($lower) <= 12 && preg_match('/\b(pay|payment|pay now|payment link)\b/', $lower)) {
+            $held = $this->bookingsQuery($conv)->where('status', Booking::STATUS_HELD)->orderByDesc('id')->limit(5)->get()
+                ->filter(fn ($b) => $this->belongsToNumber($b, $conv));
+            $code = $this->bookingCodeIn($text);
+            $booking = $code ? $held->first(fn ($b) => $b->booking_code === $code) : ($held->count() === 1 ? $held->first() : null);
+            if ($booking) {
+                app(PayLinks::class)->send($conv, $booking);
+
+                return;
+            }
+            if ($held->count() > 1) {
+                $this->say($conv, "You have more than one booking waiting for payment:\n".$held->map(fn ($b) => '- '.$this->summary($b))->implode("\n")."\n\nReply PAY and the booking ID (for example PAY {$held->first()->booking_code}) and we will send the secure payment page. ".PayLinks::SAFETY, 'bot_pay_choose');
+
+                return;
+            }
+        }
+
         switch ($choice) {
             case 'MENU_BOOKINGS':
                 $this->listBookings($conv);

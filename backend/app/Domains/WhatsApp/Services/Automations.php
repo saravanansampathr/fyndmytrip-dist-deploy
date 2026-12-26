@@ -17,7 +17,7 @@ use App\Domains\Settings\Services\SettingsService;
 class Automations
 {
     /** Sent by a person or always needed: not switchable here. */
-    public const NOT_AUTOMATIC = ['promotion', 'agent_followup', 'login_otp'];
+    public const NOT_AUTOMATIC = ['promotion', 'offer_flyer', 'agent_followup', 'login_otp'];
 
     public function __construct(protected SettingsService $settings, protected TemplateCatalogue $catalogue)
     {
@@ -53,6 +53,17 @@ class Automations
     public function botOn(?int $tenantId): bool
     {
         return ! $this->scope($tenantId)['bot_off'];
+    }
+
+    /** The travel assistant answers questions on WhatsApp (one setting for the platform, Admin settings → assistant). */
+    public function aiOn(): bool
+    {
+        return (bool) $this->settings->value('assistant', 'enabled', false) && ! empty(((array) $this->settings->value('assistant', 'channels', []))['whatsapp']);
+    }
+
+    public function setAi(bool $on, ?int $userId): void
+    {
+        $this->settings->put('assistant', ['channels' => ['whatsapp' => $on]] + ($on ? ['enabled' => true] : []), $userId);
     }
 
     public function setEvent(?int $tenantId, string $event, bool $on, ?int $userId): void

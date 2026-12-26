@@ -107,6 +107,9 @@ Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Co
 // WhatsApp (Meta Cloud API) webhook: Meta's verify check and signed customer messages / delivery ticks.
 Route::get('/whatsapp/embed', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'show'])->middleware('throttle:60,1,get-whatsapp-embed');
 Route::get('/whatsapp/open', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'open'])->middleware('throttle:60,1,get-whatsapp-open');
+// Pay a held booking from a WhatsApp chat: signed 24-hour link to the gateway's own page, and the page after paying.
+Route::get('/whatsapp/pay/{booking}', [\App\Http\Controllers\Api\WhatsAppPayController::class, 'pay'])->whereNumber('booking')->middleware(['signed', 'throttle:20,1,get-whatsapp-pay'])->name('whatsapp.pay');
+Route::get('/whatsapp/paid', [\App\Http\Controllers\Api\WhatsAppPayController::class, 'paid'])->middleware('throttle:30,1,get-whatsapp-paid')->name('whatsapp.paid');
 Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1,get-whatsapp-webhook');
 Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:1200,1,post-whatsapp-webhook');
 
@@ -538,6 +541,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/whatsapp/agents', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'agents']);
         Route::get('/whatsapp/conversations/{conversation}/timeline', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'timeline'])->whereNumber('conversation');
         Route::post('/whatsapp/conversations/{conversation}/ticket', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'ticket'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-ticket');
+        Route::post('/whatsapp/conversations/{conversation}/pay-link', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'payLink'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-pay-link');
         Route::post('/whatsapp/conversations/{conversation}/suggest', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'suggest'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-suggest');
         Route::get('/whatsapp/teams', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'index']);
         Route::post('/whatsapp/teams', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'store']);
@@ -546,6 +550,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/whatsapp/broadcasts', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'index']);
         Route::post('/whatsapp/broadcasts/count', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'count'])->middleware('throttle:60,1,post-whatsapp-broadcast-count');
         Route::post('/whatsapp/broadcasts', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'store'])->middleware('throttle:20,1,post-whatsapp-broadcast');
+        Route::post('/whatsapp/broadcasts/flyer', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'flyer'])->middleware('throttle:20,1,post-whatsapp-broadcast-flyer');
+        Route::get('/whatsapp/broadcasts/vouchers', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'vouchers']);
         Route::post('/whatsapp/broadcasts/{broadcast}/start', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'start'])->whereNumber('broadcast')->middleware('throttle:10,1,post-whatsapp-broadcast-start');
         Route::post('/whatsapp/broadcasts/{broadcast}/cancel', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'cancel'])->whereNumber('broadcast');
         Route::get('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'show']);

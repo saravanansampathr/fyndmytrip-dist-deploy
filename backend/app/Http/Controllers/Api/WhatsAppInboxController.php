@@ -262,6 +262,28 @@ class WhatsAppInboxController extends Controller
         return response()->json(['message' => 'Sent '.$pdf['name'].'.'], 201);
     }
 
+    /** Sends the customer a secure payment link for a held booking (no card details in the chat). */
+    public function payLink(Request $request, int $conversation)
+    {
+        $user = $this->agent($request);
+        $conv = $this->find($user, $conversation);
+        $data = $request->validate(['booking_id' => ['required', 'integer']]);
+        $booking = $this->bookingIn($conv, (int) $data['booking_id']);
+        abort_unless($booking, 404, 'That booking is not one of this customer\'s.');
+        try {
+            $how = app(\App\Domains\WhatsApp\Services\PayLinks::class)->send($conv, $booking, $user->id);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        $conv->forceFill(['booking_id' => $booking->id])->save();
+
+        return response()->json(['message' => $how === 'message'
+            ? 'Payment link sent in the chat.'
+            : 'The chat window is closed, so the link went as the approved "payment pending" message.'], 201);
+    }
+
     /**
      * A reply drafted by the travel assistant for the agent to check, edit and
      * send. Nothing goes to the customer from here.

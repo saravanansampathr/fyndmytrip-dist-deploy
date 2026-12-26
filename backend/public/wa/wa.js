@@ -24,9 +24,10 @@
 
   function api(method, path, body) {
     var headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    var isForm = typeof FormData !== 'undefined' && body instanceof FormData; // file uploads
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
-    return fetch(API + path, { method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: 'omit' })
+    return fetch(API + path, { method: method, headers: headers, body: body === undefined ? undefined : (isForm ? body : JSON.stringify(body)), credentials: 'omit' })
       .then(function (res) {
         return res.text().then(function (t) {
           var data = {};
@@ -331,6 +332,11 @@
         open.addEventListener('click', function () { openInCrm('/bookings-desk?range=last_365&search=' + encodeURIComponent(b.code) + '&open=' + Number(b.id)); });
         li.appendChild(open);
       }
+      if (b.status === 'held') {
+        var pay = el('button', 'link small', 'Send payment link');
+        pay.addEventListener('click', function () { sendPayLink(b); });
+        li.appendChild(pay);
+      }
       if (TICKET_MODULES.indexOf(b.module) >= 0 && (b.status === 'ticketed' || b.status === 'confirmed')) {
         var t = el('button', 'link small', 'Send ticket in chat');
         t.addEventListener('click', function () { sendTicket(b); });
@@ -365,6 +371,14 @@
   });
 
   var TICKET_MODULES = ['flight', 'hotel', 'bus', 'cab', 'cruise', 'activity', 'insurance'];
+
+  // A secure link to the payment gateway's page; card details are never asked for in the chat.
+  function sendPayLink(b) {
+    if (!window.confirm('Send a secure payment link for ' + b.code + ' to this chat?')) return;
+    api('POST', '/whatsapp/conversations/' + state.open + '/pay-link', { booking_id: b.id })
+      .then(function (r) { $('chat-error').textContent = r.message; loadChat(state.open, false); })
+      .catch(function (e) { $('chat-error').textContent = e.message; });
+  }
 
   function sendTicket(b) {
     if (!window.confirm('Send the ticket, voucher or policy for ' + b.code + ' to this chat as a PDF?')) return;

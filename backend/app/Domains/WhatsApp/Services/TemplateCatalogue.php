@@ -90,6 +90,34 @@ class TemplateCatalogue
         return [$m[1], $m[2] ?? $this->language()];
     }
 
+    /** The business number for "Call us" buttons, or '' when none is set. */
+    public static function callNumber(): string
+    {
+        $n = preg_replace('/[^\d+]/', '', (string) config('whatsapp.call_number'));
+
+        return preg_match('/^\+\d{8,15}$/', $n) ? $n : '';
+    }
+
+    /** The send-time buttons of a template: link suffixes and quick-reply payloads, by button index. */
+    public function sendButtons(array $def, array $vars): array
+    {
+        $buttons = [];
+        $i = 0;
+        foreach (($def['buttons'] ?? []) as $b) {
+            if ($b['type'] === 'PHONE_NUMBER' && self::callNumber() === '') {
+                continue; // left out of the approved template too
+            }
+            if ($b['type'] === 'URL' && ! empty($b['url_placeholder'])) {
+                $buttons[$i] = ['type' => 'url', 'value' => $this->urlSuffix((string) ($vars[$b['url_placeholder']] ?? ''), $vars)];
+            } elseif ($b['type'] === 'QUICK_REPLY') {
+                $buttons[$i] = ['type' => 'payload', 'value' => self::payloadFor($b['text'])];
+            }
+            $i++;
+        }
+
+        return $buttons;
+    }
+
     /** Quick-reply buttons come back to the webhook with this payload. */
     public static function payloadFor(string $buttonText): string
     {
@@ -130,7 +158,7 @@ class TemplateCatalogue
      * The template exactly as Meta's message_templates API takes it, for one
      * business account. $site is its website (https://...), $brand its name.
      */
-    public function metaPayload(string $key, string $site, string $brand): array
+    public function metaPayload(string $key, string $site, string $brand, ?string $headerHandle = null): array
     {
         $def = $this->all()[$key] ?? throw new RuntimeException("Unknown WhatsApp template {$key}.");
         $examples = (array) config('whatsapp_templates.examples', []);
@@ -162,6 +190,10 @@ class TemplateCatalogue
             'example' => $names ? ['body_text' => [array_map(fn ($k) => (string) ($examples[$k] ?? $k), $names)]] : null,
         ]];
         $components[0] = array_filter($components[0]);
+        if (($def['header'] ?? null) === 'IMAGE') {
+            // A picture on top (flyer); Meta needs a sample, uploaded first (TemplateManager).
+            array_unshift($components, ['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => [(string) $headerHandle]]]);
+        }
         $components[] = ['type' => 'FOOTER', 'text' => mb_substr($brand, 0, 60)];
 
         $buttons = [];
@@ -170,6 +202,8 @@ class TemplateCatalogue
                 $buttons[] = ['type' => 'URL', 'text' => $b['text'], 'url' => $site.'/{{1}}', 'example' => [$site.'/'.($examples['url_suffix'] ?? 'my-trips')]];
             } elseif ($b['type'] === 'QUICK_REPLY') {
                 $buttons[] = ['type' => 'QUICK_REPLY', 'text' => $b['text']];
+            } elseif ($b['type'] === 'PHONE_NUMBER' && self::callNumber() !== '') {
+                $buttons[] = ['type' => 'PHONE_NUMBER', 'text' => $b['text'], 'phone_number' => self::callNumber()];
             }
         }
         if ($buttons) {
@@ -221,7 +255,8 @@ class TemplateCatalogue
         }
         $urls = array_filter($def['buttons'] ?? [], fn ($b) => $b['type'] === 'URL');
         $quick = array_filter($def['buttons'] ?? [], fn ($b) => $b['type'] === 'QUICK_REPLY');
-        if (count($urls) > 2 || count($quick) > 3 || count($def['buttons'] ?? []) > 10) {
+        $phones = array_filter($def['buttons'] ?? [], fn ($b) => $b['type'] === 'PHONE_NUMBER');
+        if (count($urls) > 2 || count($quick) > 3 || count($phones) > 1 || count($def['buttons'] ?? []) > 10) {
             $errors[] = 'too many buttons';
         }
         foreach ($def['buttons'] ?? [] as $b) {

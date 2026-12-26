@@ -56,8 +56,14 @@ class TemplateManager
 
                 continue;
             }
-            $payload = $this->catalogue->metaPayload($key, $site, $brand);
             try {
+                $handle = null;
+                if (($def['header'] ?? null) === 'IMAGE') {
+                    // Meta wants a sample picture with a picture template.
+                    $file = public_path((string) config('whatsapp.flyer_example'));
+                    $handle = $this->meta->uploadExample($gateway, (string) file_get_contents($file), 'image/png', basename($file));
+                }
+                $payload = $this->catalogue->metaPayload($key, $site, $brand, $handle);
                 $res = $this->meta->createTemplate($gateway, $payload);
                 $row->fill([
                     'tenant_id' => $gateway->tenant_id,

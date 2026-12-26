@@ -66,6 +66,8 @@ return [
         'enquiry_ref' => 'ENQ-2041',
         'quote_code' => 'Q-000418',
         'url_suffix' => 'my-trips',
+        'offer_details' => 'Valid on bookings made before 31 January for travel until 30 June.',
+        'offer_url' => 'https://fyndmytrip.com/holidays',
     ],
 
     'templates' => [
@@ -295,6 +297,21 @@ return [
             'when' => 'Offers, only to people who opted in to WhatsApp offers',
             'body' => "Hi {{customer_name}}, {{offer_title}}. Use code {{offer_code}} when you book on {{brand_name}}.\n\nReply STOP to stop offers.",
             'buttons' => [
+                ['type' => 'QUICK_REPLY', 'text' => 'Stop offers'],
+            ],
+        ],
+        // Broadcast with a picture: the flyer is chosen per broadcast; buttons open the
+        // offer page, call the business (WHATSAPP_CALL_NUMBER) or stop offers.
+        'offer_flyer' => [
+            'event' => 'offer_flyer',
+            'category' => 'MARKETING',
+            'stage' => 'After the trip',
+            'when' => 'Offers with a picture (flyer), only to people who opted in to WhatsApp offers',
+            'header' => 'IMAGE',
+            'body' => "Hi {{customer_name}}, here is a new offer for you from {{brand_name}}.\n\n{{offer_title}}. Details: {{offer_details}}\n\nUse the voucher code {{offer_code}} when you book on our website or app. Tap Book now to see the offer, or reply STOP to stop offers.",
+            'buttons' => [
+                ['type' => 'URL', 'text' => 'Book now', 'url_placeholder' => 'offer_url'],
+                ['type' => 'PHONE_NUMBER', 'text' => 'Call us'],
                 ['type' => 'QUICK_REPLY', 'text' => 'Stop offers'],
             ],
         ],

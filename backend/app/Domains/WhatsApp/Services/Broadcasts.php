@@ -37,6 +37,29 @@ class Broadcasts
     {
     }
 
+    /** Where uploaded flyer pictures are served from (only these go in a broadcast). */
+    public static function flyerBase(): string
+    {
+        return rtrim((string) config('app.url'), '/').'/storage/wa-flyers/';
+    }
+
+    /** Saves a flyer picture (JPEG or PNG, checked and redrawn) and returns its public https address. */
+    public function storeFlyer(\Illuminate\Http\UploadedFile $file, ?int $tenantId): string
+    {
+        $clean = \App\Support\Security\UploadGuard::clean($file);
+        $ext = \App\Support\Security\UploadGuard::extensionFor($clean->getRealPath());
+        if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
+            throw new RuntimeException('The flyer must be a JPEG or PNG picture.');
+        }
+        $path = $clean->storeAs('wa-flyers/'.($tenantId ?? 0), Str::random(24).'.'.($ext === 'jpeg' ? 'jpg' : $ext), 'public');
+        $url = rtrim((string) config('app.url'), '/').'/storage/'.$path; // public disk, linked at public/storage
+        if (! str_starts_with($url, 'https://')) {
+            throw new RuntimeException('The flyer was saved, but the site address is not https, so Meta cannot fetch it. Set APP_URL to the https address.');
+        }
+
+        return $url;
+    }
+
     /** Broadcast templates: approved MARKETING ones. */
     public function templates(): array
     {
@@ -49,7 +72,20 @@ class Broadcasts
     {
         $def = $this->catalogue->all()[$key] ?? null;
 
-        return $def ? array_values(array_diff($this->catalogue->placeholders($def['body']), ['customer_name', 'brand_name'])) : [];
+        if (! $def) {
+            return [];
+        }
+        $fields = array_values(array_diff($this->catalogue->placeholders($def['body']), ['customer_name', 'brand_name']));
+        foreach ($def['buttons'] ?? [] as $b) {
+            if ($b['type'] === 'URL' && ! empty($b['url_placeholder']) && ! in_array($b['url_placeholder'], $fields, true)) {
+                $fields[] = $b['url_placeholder']; // the page "Book now" opens
+            }
+        }
+        if (($def['header'] ?? null) === 'IMAGE') {
+            $fields[] = 'flyer_url'; // the picture on top
+        }
+
+        return $fields;
     }
 
     public function audienceQuery(int|null $tenantId, array $audience)
@@ -88,7 +124,13 @@ class Broadcasts
             if ($v === '') {
                 throw new RuntimeException("Fill in \"{$f}\" for this message.");
             }
-            $values[$f] = Str::limit(preg_replace('/\s+/u', ' ', strip_tags($v)), 200, '');
+            if ($f === 'flyer_url' && ! str_starts_with($v, self::flyerBase())) {
+                throw new RuntimeException('Upload the flyer picture here first, then send.');
+            }
+            if (str_ends_with($f, '_url') && $f !== 'flyer_url' && ! preg_match('#^https://[^\s]+$#', $v)) {
+                throw new RuntimeException("\"{$f}\" must be a link starting with https:// on your website.");
+            }
+            $values[$f] = Str::limit(preg_replace('/\s+/u', ' ', strip_tags($v)), 300, '');
         }
         $audience = array_intersect_key((array) ($data['audience'] ?? []), array_flip(self::AUDIENCE_KEYS));
         $repeat = in_array($data['repeat'] ?? 'none', WhatsAppBroadcast::REPEATS, true) ? ($data['repeat'] ?? 'none') : 'none';
@@ -189,6 +231,8 @@ class Broadcasts
         $def = $this->catalogue->all()[$b->template_key] ?? null;
         $name = $this->catalogue->name($b->template_key);
         $count = 0;
+        $tenant = $b->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($b->tenant_id) : null;
+        $site = rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/');
 
         $batch = WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->orderBy('id')->limit($limit)->get();
         foreach ($batch as $r) {
@@ -203,14 +247,9 @@ class Broadcasts
                 'brand_name' => $brand,
             ];
             $body = array_map(fn ($k) => (string) ($vars[$k] ?? ''), $this->catalogue->placeholders($def['body']));
-            $buttons = [];
-            foreach (($def['buttons'] ?? []) as $i => $btn) {
-                if ($btn['type'] === 'QUICK_REPLY') {
-                    $buttons[$i] = ['type' => 'payload', 'value' => TemplateCatalogue::payloadFor($btn['text'])];
-                }
-            }
+            $buttons = $this->catalogue->sendButtons($def, $vars + ['manage_url' => $site.'/my-trips']);
             try {
-                $id = $this->meta->sendTemplate($gateway, $conv->wa_id, $name, $this->catalogue->language(), $body, $buttons);
+                $id = $this->meta->sendTemplate($gateway, $conv->wa_id, $name, $this->catalogue->language(), $body, $buttons, false, ($def['header'] ?? null) === 'IMAGE' ? (string) ($vars['flyer_url'] ?? '') : null);
                 $text = $def['body'];
                 foreach ($vars as $k => $v) {
                     $text = str_replace('{{'.$k.'}}', (string) $v, $text);

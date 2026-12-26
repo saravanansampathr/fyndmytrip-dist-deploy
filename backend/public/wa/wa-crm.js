@@ -18,6 +18,7 @@
   var bcTemplates = [];
 
   WA.views.broadcasts = function () {
+    loadVouchers();
     api('GET', '/whatsapp/broadcasts').then(function (res) {
       bcTemplates = res.templates || [];
       var sel = $('bc-template'), keep = sel.value; sel.textContent = '';
@@ -35,10 +36,44 @@
     if (!t) return;
     box.appendChild(el('p', 'muted small', t.body));
     t.fields.forEach(function (f) {
-      var label = el('label', '', f.replace(/_/g, ' ') + ' ');
-      var input = el('input'); input.name = 'v_' + f; input.required = true; input.maxLength = 200;
-      label.appendChild(input); box.appendChild(label);
+      var label = el('label', '', (FIELD_LABELS[f] || f.replace(/_/g, ' ')) + ' ');
+      var input = el('input'); input.name = 'v_' + f; input.required = true; input.maxLength = 300;
+      if (f === 'flyer_url') {
+        // The picture is uploaded here first; only its address goes in the broadcast.
+        input.type = 'hidden';
+        var file = el('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png';
+        var shown = el('img', 'flyer-preview'); shown.alt = 'Flyer'; shown.hidden = true;
+        file.addEventListener('change', function () {
+          if (!file.files[0]) return;
+          var fd = new FormData(); fd.append('file', file.files[0]);
+          $('bc-msg').textContent = 'Uploading the flyer…';
+          api('POST', '/whatsapp/broadcasts/flyer', fd)
+            .then(function (r) { input.value = r.url; shown.src = r.url; shown.hidden = false; $('bc-msg').textContent = 'Flyer ready.'; })
+            .catch(function (e) { input.value = ''; $('bc-msg').textContent = firstError(e); });
+        });
+        label.appendChild(file); label.appendChild(input); label.appendChild(shown);
+      } else if (f === 'offer_code') {
+        // Pick a voucher from the CRM, or type one.
+        var pick = el('select'); var none = el('option', '', 'Choose a voucher from the CRM…'); none.value = ''; pick.appendChild(none);
+        (bcVouchers || []).forEach(function (v) { var o = el('option', '', v.label); o.value = v.code; pick.appendChild(o); });
+        pick.addEventListener('change', function () { if (pick.value) input.value = pick.value; });
+        input.placeholder = 'or type the code';
+        label.appendChild(pick); label.appendChild(input);
+      } else {
+        if (/_url$/.test(f)) { input.type = 'url'; input.placeholder = 'https://…'; }
+        label.appendChild(input);
+      }
+      box.appendChild(label);
     });
+  }
+  var FIELD_LABELS = {
+    offer_title: 'Offer headline', offer_details: 'Offer details', offer_code: 'Voucher code',
+    offer_url: 'Page the "Book now" button opens', flyer_url: 'Flyer picture (JPEG or PNG, up to 5 MB)',
+  };
+  var bcVouchers = null;
+  function loadVouchers() {
+    if (bcVouchers) return;
+    api('GET', '/whatsapp/broadcasts/vouchers').then(function (r) { bcVouchers = r.data || []; bcFields(); }).catch(function () { bcVouchers = []; });
   }
 
   function audience() {
@@ -204,6 +239,9 @@
     var bot = $('auto-bot');
     bot.checked = !!r.bot_on; bot.disabled = !r.can_change;
     bot.onchange = function () { setAutomation({ bot: bot.checked }); };
+    var ai = $('auto-ai');
+    ai.checked = !!r.ai_on; ai.disabled = !r.can_change_ai;
+    ai.onchange = function () { setAutomation({ ai: ai.checked }); };
     var ul = $('auto-list'); ul.textContent = '';
     var stage = null;
     (r.data || []).forEach(function (a) {

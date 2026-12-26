@@ -109,3 +109,4 @@ input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid va
 html.embedded #logout { display: none; }
 label.check { display: flex !important; align-items: flex-start; justify-content: flex-start; gap: 10px; font-size: 14px; text-align: left; }
 label.check input { width: auto !important; flex: 0 0 auto; margin: 3px 0 0; }
+.flyer-preview { display: block; max-width: 220px; max-height: 220px; margin-top: 6px; border-radius: 8px; border: 1px solid var(--line); }
