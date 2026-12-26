@@ -19,12 +19,18 @@
 #     never starts over (was: started over every day). Ids already given out stay.
 #   - My bookings rows name what was booked: airline(s) on every flight, bus operator,
 #     cab type, insurer, ship, visa country.
+#   - Find my booking (page-audit task): guests open, download and cancel their booking
+#     from a one-time emailed link (/manage-booking page, link on the sign-in page).
+#     New ManageBookingController.php; five shared API files get small anchored edits
+#     (apply_edits.php + edits-find-my-booking.json), so other releases' changes to them stay.
+#     Needs a cache that lasts between requests (file/database/redis, not array).
 # Every other layer on the server (legal pages, assistant, WhatsApp, security) stays.
 #   bash deploy-fixes1.sh demo|live check|backup|apply|verify
-# Upload deploy-fixes1.sh, SHA256SUMS-fixes1, base-fixes1.sha256, site/ and api/ to ~/deploy-uploads/fixes1/.
-# Rollback: cd ~/<site folder> && tar xzf ~/deploy-backups/fixes1b-<env>/site.tgz
-#           cd <api folder> && tar xzf ~/deploy-backups/fixes1b-<env>/api.tgz && php artisan optimize:clear
-#           (store-*.js in the backup go back to store/js/)
+# Upload fixes1.tgz to ~/deploy-uploads/fixes1/ and extract it there.
+# Rollback: cd ~/<site folder> && tar xzf ~/deploy-backups/fixes1c-<env>/site.tgz
+#           cd <api folder> && tar xzf ~/deploy-backups/fixes1c-<env>/api.tgz && php artisan optimize:clear
+#           (store-*.js in the backup go back to store/js/; delete ManageBookingController.php
+#           if the backup's new-files.txt lists it)
 set -euo pipefail
 U=$HOME/deploy-uploads/fixes1
 PHP=/opt/cpanel/ea-php85/root/usr/bin/php; [ -x "$PHP" ] || PHP=$(command -v php)
@@ -34,8 +40,11 @@ case "${1:-}" in
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
 esac
 S=$HOME/$SITE
-B=$HOME/deploy-backups/fixes1b-$1
+B=$HOME/deploy-backups/fixes1c-$1
 SITE_FILES="bot-check.js fmt-data-transfer.js fmt-assistant.js"
+NEW_API_FILES="app/Http/Controllers/Api/ManageBookingController.php"
+EDITS=edits-find-my-booking.json
+EDIT_FILES=$(python3 -c "import json,sys;print(' '.join(sorted({e['file'] for e in json.load(open(sys.argv[1]))})))" "$U/$EDITS")
 STORE_FILES="bot-check.js fmt-assistant.js"
 API_FILES="app/Domains/Booking/Models/Booking.php app/Http/Controllers/Api/MyBookingsController.php"
 sha() { sha256sum "$1" | cut -d' ' -f1; }
@@ -49,6 +58,25 @@ polish() {  # polish <bundle path> check|apply
   local T; T=$(mktemp -d); mkdir -p "$T/assets"; cp "$1" "$T/assets/$(basename "$1")"
   python3 "$U/site/patch_checkout_polish.py" "$T" || { rm -rf "$T"; return 1; }
   [ "$2" = apply ] && cp "$T/assets/$(basename "$1")" "$1"
+  rm -rf "$T"
+}
+
+# Find my booking on the bundle: patched in a temp copy (the patcher renames files), then the
+# content goes back under the current name; name_bundle.py renames everything at the end.
+manage_booking() {  # manage_booking check|apply
+  local MAIN T NEW TAG; MAIN=$(main_bundle)
+  if grep -q 'FmtManageBookingPage' "$S/assets/$MAIN"; then echo "find my booking: already in $MAIN"; return 0; fi
+  T=$(mktemp -d); mkdir -p "$T/assets"; cp "$S/index.html" "$T/"; cp "$S/assets/$MAIN" "$T/assets/"
+  python3 "$U/site/manage-booking/patch_manage_booking.py" "$T" >/dev/null || { rm -rf "$T"; return 1; }
+  if [ "$1" = apply ]; then
+    NEW=$(grep -o 'index-[0-9a-f]*\.js' "$T/index.html" | head -1)
+    TAG=$(grep -o '<script src="/fmt-manage-booking.js?v=[0-9a-f]*" defer></script>' "$T/index.html")
+    cp "$T/assets/$NEW" "$S/assets/$MAIN"; cp "$T/fmt-manage-booking.js" "$S/fmt-manage-booking.js"
+    for h in "$S/index.html" "$S/seo/shell.html"; do
+      grep -q 'fmt-manage-booking.js' "$h" || python3 -c "import sys;p,m,t=sys.argv[1:];s=open(p).read();a='<script type=\"module\" crossorigin src=\"/assets/'+m+'\"';assert s.count(a)==1,p;open(p,'w').write(s.replace(a,t+'\n    '+a))" "$h" "$MAIN" "$TAG"
+    done
+    echo "find my booking: added"
+  fi
   rm -rf "$T"
 }
 
@@ -67,6 +95,14 @@ case "${2:-}" in
       elif [ "$now" = "$(sha "$U/api/$f")" ]; then echo "api $f: already this version"
       else echo "api $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
     done
+    for f in $NEW_API_FILES; do
+      if [ ! -f "$API/$f" ]; then echo "api $f: new file, OK"
+      elif [ "$(sha "$API/$f")" = "$(sha "$U/api/$f")" ]; then echo "api $f: already this version"
+      else echo "api $f exists with other content: stop and check"; exit 1; fi
+    done
+    "$PHP" "$U/apply_edits.php" "$API" check "$EDITS" || { echo "api edits: stop and check"; exit 1; }
+    C=$(grep -E '^CACHE_(STORE|DRIVER)=' "$API/.env" | tail -1 | cut -d= -f2 | tr -d '"' || true)
+    case "$C" in array|null) echo "cache store is '$C': find my booking links need a lasting cache: stop and check"; exit 1;; *) echo "cache store: ${C:-default (database)}";; esac
     for f in $STORE_FILES; do
       [ -f "$S/store/js/$f" ] || continue
       now=$(sha "$S/store/js/$f")
@@ -78,19 +114,27 @@ case "${2:-}" in
     python3 "$U/site/patch_booking_list.py" "$T" check || { rm -rf "$T"; echo "booking list: the bundle changed, stop and check"; exit 1; }
     polish "$T/assets/$MAIN" check || { rm -rf "$T"; echo "checkout polish: the bundle changed, stop and check"; exit 1; }
     rm -rf "$T"
+    manage_booking check || { echo "find my booking: the bundle changed, stop and check"; exit 1; }
     echo "site bundle now: $MAIN"
     echo CHECK-OK;;
   backup)
     mkdir -p "$B" && chmod 700 "$B"; cd "$S"
-    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html assets $SITE_FILES; gzip -t "$B/site.tgz"; }
+    EXTRA=""; [ -f fmt-manage-booking.js ] && EXTRA=fmt-manage-booking.js
+    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html assets $SITE_FILES $EXTRA; gzip -t "$B/site.tgz"; }
     for f in $STORE_FILES; do [ -f "$S/store/js/$f" ] && { [ -f "$B/store-$f" ] || cp -p "$S/store/js/$f" "$B/store-$f"; }; done
-    [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $API_FILES; gzip -t "$B/api.tgz"; }
+    if [ ! -f "$B/api.tgz" ]; then
+      : > "$B/new-files.txt"; OLD=""
+      for f in $API_FILES $EDIT_FILES $NEW_API_FILES; do if [ -f "$API/$f" ]; then OLD="$OLD $f"; else echo "$f" >> "$B/new-files.txt"; fi; done
+      tar czf "$B/api.tgz" -C "$API" $OLD; gzip -t "$B/api.tgz"
+    fi
     ls -la "$B"; echo BACKUP-OK;;
   apply)
     [ -f "$B/site.tgz" ] && [ -f "$B/api.tgz" ] || { echo "RUN backup FIRST"; exit 1; }
     # API
-    for f in $API_FILES; do "$PHP" -l "$U/api/$f" >/dev/null; done
-    for f in $API_FILES; do cp "$U/api/$f" "$API/$f"; done
+    for f in $API_FILES $NEW_API_FILES; do "$PHP" -l "$U/api/$f" >/dev/null; done
+    for f in $API_FILES $NEW_API_FILES; do cp "$U/api/$f" "$API/$f"; done
+    "$PHP" "$U/apply_edits.php" "$API" apply "$EDITS"
+    for f in $EDIT_FILES; do "$PHP" -l "$API/$f" >/dev/null || { echo "$f DOES NOT PARSE: restoring api.tgz"; tar xzf "$B/api.tgz" -C "$API"; exit 1; }; done
     (cd "$API" && "$PHP" artisan optimize:clear >/dev/null && echo "api: files updated, caches cleared")
     # Website files and their ?v= numbers
     for f in $SITE_FILES; do cp "$U/site/$f" "$S/$f"; done
@@ -105,6 +149,7 @@ case "${2:-}" in
     MAIN=$(main_bundle)
     polish "$S/assets/$MAIN" apply
     python3 "$U/site/patch_booking_list.py" "$S"
+    manage_booking apply
     python3 "$U/site/name_bundle.py" "$S"
     MAIN=$(main_bundle)
     if command -v node >/dev/null && ! node --check "$S/assets/$MAIN" 2>/dev/null; then
@@ -113,9 +158,14 @@ case "${2:-}" in
     echo "site bundle: $MAIN"
     echo APPLY-OK;;
   verify)
-    ok=1
+    ok=1; MAIN=$(main_bundle)
     for f in $SITE_FILES; do [ "$(sha "$S/$f")" = "$(sha "$U/site/$f")" ] && echo "site $f: new version" || { echo "site $f: NOT the new version"; ok=0; }; done
-    for f in $API_FILES; do [ "$(sha "$API/$f")" = "$(sha "$U/api/$f")" ] && echo "api $(basename "$f"): new version" || { echo "api $f: NOT the new version"; ok=0; }; done
+    for f in $API_FILES $NEW_API_FILES; do [ "$(sha "$API/$f")" = "$(sha "$U/api/$f")" ] && echo "api $(basename "$f"): new version" || { echo "api $f: NOT the new version"; ok=0; }; done
+    "$PHP" "$U/apply_edits.php" "$API" check "$EDITS" | grep -c 'already done' | xargs -I{} echo "api edits: {} of $(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$U/$EDITS") in place"
+    "$PHP" "$U/apply_edits.php" "$API" check "$EDITS" | grep -q 'will change' && { echo "api edits: NOT all in place"; ok=0; }
+    (cd "$API" && "$PHP" artisan route:list --path=manage-booking 2>/dev/null | grep -c 'manage-booking' | xargs -I{} echo "api routes for manage-booking: {}")
+    grep -q 'FmtManageBookingPage' "$S/assets/$MAIN" && echo "find my booking: in $MAIN" || { echo "find my booking: MISSING"; ok=0; }
+    for h in index.html seo/shell.html; do grep -q 'fmt-manage-booking.js' "$S/$h" || { echo "$h: no find my booking script"; ok=0; }; done
     MAIN=$(main_bundle)
     grep -q 'fyndmytrip booking list layer' "$S/assets/$MAIN" && echo "booking list layer: in $MAIN" || { echo "booking list layer: MISSING"; ok=0; }
     grep -qF "$POLISH_DONE" "$S/assets/$MAIN" && echo "checkout polish: in $MAIN" || { echo "checkout polish: MISSING"; ok=0; }
