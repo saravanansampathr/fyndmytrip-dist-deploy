@@ -96,7 +96,7 @@ def main():
 
     # ---- cruises: adults, children, infants (our own card, tools/cruise-search) ----
     R0, R1 = 'function FmtCruiseForm(', 'function Use(){'
-    s = sub_in(s, R0, R1, 'let[dest,setDest]=x.useState(`Chennai`),', 'let[fmtMix,setFmtMix]=x.useState(()=>({adults:Math.max(1,+travellers||2),children:0,infants:0})),[dest,setDest]=x.useState(`Chennai`),', 'cruise mix state')
+    s = sub_in(s, R0, R1, 'let[dest,setDest]=x.useState(`Chennai`),', 'let[fmtMix,setFmtMix]=x.useState(()=>({adults:+travellers>1?+travellers:2,children:0,infants:0})),[dest,setDest]=x.useState(`Chennai`),', 'cruise mix state')
     s = sub_in(s, R0, R1, 'onSearch({destination:known?known.city:d,sail_month:month,...(nights?{nights}:{}),...(line?{cruise_line:line}:{}),travellers})',
                'onSearch({destination:known?known.city:d,sail_month:month,...(nights?{nights}:{}),...(line?{cruise_line:line}:{}),travellers:fmtMixTotal(fmtMix),adults:fmtMix.adults,children:fmtMix.children,infants:fmtMix.infants})', 'cruise submit')
     old_trav = ("tile(`lg:w-32`,`Travellers`,`cruise-travellers`,`Travellers`,fmtH(`input`,{id:`cruise-travellers`,type:`number`,min:1,max:12,value:travellers,"
