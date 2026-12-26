@@ -39,7 +39,7 @@ class TripJackAdapterTest extends TestCase
         return new TripJackSupplierAdapter;
     }
 
-    private function count(string $path): int
+    private function calls(string $path): int
     {
         return Http::recorded(fn (Request $r) => str_contains($r->url(), $path))->count();
     }
@@ -97,19 +97,19 @@ class TripJackAdapterTest extends TestCase
             ['first_name' => 'Ravi', 'last_name' => 'Rao', 'title' => 'Mr', 'passenger_type' => 'adult']];
         $hold = $this->adapter()->holdBooking('fl~P1', $passengers, $this->creds);
         $this->assertSame('fl~TJS100', $hold->supplierBookingRef);
-        $this->assertSame(0, $this->count('/oms/v1/air/book'), 'hold must not book or pay');
+        $this->assertSame(0, $this->calls('/oms/v1/air/book'), 'hold must not book or pay');
 
         $done = $this->adapter()->confirmBooking($hold->supplierBookingRef, $this->creds);
         $this->assertTrue($done->isTicketed);
         $this->assertSame(['1234567890'], $done->ticketNumbers);
-        $this->assertSame(1, $this->count('/oms/v1/air/book'));
+        $this->assertSame(1, $this->calls('/oms/v1/air/book'));
         $book = Http::recorded(fn (Request $r) => str_contains($r->url(), '/oms/v1/air/book'))->first()[0];
         $this->assertEquals(10000, $book['paymentInfos'][0]['amount']);
         $this->assertSame('test-key', $book->header('apikey')[0]);
 
         // A retry (auto-ticketing) reads the booking and pays nothing.
         $this->adapter()->confirmBooking($hold->supplierBookingRef, $this->creds);
-        $this->assertSame(1, $this->count('/oms/v1/air/book'));
+        $this->assertSame(1, $this->calls('/oms/v1/air/book'));
 
         // Auto-ticketing reads a plain status and the ticket numbers.
         $found = $this->adapter()->retrieveBooking($hold->supplierBookingRef, $this->creds);
@@ -145,7 +145,7 @@ class TripJackAdapterTest extends TestCase
 
         $hold = $this->adapter()->holdBooking($items[0]->externalId, [['name' => 'Asha Rao', 'dob' => '1992-05-01', 'gender' => 'female']], $this->creds);
         $this->assertStringStartsWith('in~p~', $hold->supplierBookingRef);
-        $this->assertSame(0, $this->count('/insurance/v2/booking'));
+        $this->assertSame(0, $this->calls('/insurance/v2/booking'));
 
         $done = $this->adapter()->confirmBooking($hold->supplierBookingRef, $this->creds);
         $this->assertTrue($done->isTicketed);
@@ -182,7 +182,7 @@ class TripJackAdapterTest extends TestCase
 
         $hold = $this->adapter()->holdBooking('bu~RB_1', [['name' => 'Ravi Kumar', 'seat_number' => 'L4', 'gender' => 'male', 'age' => 32]], $this->creds);
         $this->assertSame('bu~TJB1', $hold->supplierBookingRef);
-        $this->assertSame(0, $this->count('/payment/create'));
+        $this->assertSame(0, $this->calls('/payment/create'));
         $lock = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/seats/lock'))->first()[0];
         $this->assertSame(['L4'], $lock['seatIds']);
         $this->assertSame('9000000001', $lock['passengers'][0]['mobile']);
@@ -191,7 +191,7 @@ class TripJackAdapterTest extends TestCase
         $this->assertTrue($done->isTicketed);
         $this->assertSame(['PNR77', 'Seat L4'], $done->ticketNumbers);
         $this->adapter()->confirmBooking('bu~TJB1', $this->creds);
-        $this->assertSame(1, $this->count('/payment/create'));
+        $this->assertSame(1, $this->calls('/payment/create'));
     }
 
     public function test_cab_hold_books_unpaid_and_confirm_pays_once(): void
@@ -224,7 +224,7 @@ class TripJackAdapterTest extends TestCase
         $hold = $this->adapter()->holdBooking('cb~Q1~36', [['name' => 'Asha Rao', 'age' => 30]], $this->creds);
         $this->assertSame('cb~TJS8', $hold->supplierBookingRef);
         $this->assertSame('1400.00', $hold->netAmount);
-        $this->assertSame(0, $this->count('/payment/create'));
+        $this->assertSame(0, $this->calls('/payment/create'));
 
         $done = $this->adapter()->confirmBooking('cb~TJS8', $this->creds);
         $this->assertTrue($done->isTicketed);
@@ -232,7 +232,7 @@ class TripJackAdapterTest extends TestCase
         $this->assertSame('WALLET', $pay['paymentMedium']);
         $this->assertEquals(1400, $pay['amount']);
         $this->adapter()->confirmBooking('cb~TJS8', $this->creds);
-        $this->assertSame(1, $this->count('/payment/create'));
+        $this->assertSame(1, $this->calls('/payment/create'));
     }
 
     public function test_round_trip_cabs_are_left_to_other_suppliers(): void
