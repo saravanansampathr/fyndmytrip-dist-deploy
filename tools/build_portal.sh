@@ -112,6 +112,8 @@ python3 "$ROOT/tools/tenant-list/patch_tenant_list.py" "$TMP/out"
 python3 "$ROOT/tools/brand-buttons/patch_brand_buttons.py" "$TMP/out"
 # Logo addresses carry a version, so browsers drop a cached older logo at once.
 python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
+# Find my booking: guests open, download and cancel their booking from an emailed one-time link.
+python3 "$ROOT/tools/manage-booking/patch_manage_booking.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.

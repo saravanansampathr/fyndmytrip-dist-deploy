@@ -145,6 +145,9 @@ Route::middleware('tenant')->group(function () {
     // FlightBookingController::guestHold()'s docblock. Mirrors
     // /packages/{slug}/guest-bookings above.
     Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);
+    // Find my booking (guests): email a one-time link, then swap it for a guest session — see ManageBookingController.
+    Route::post('/manage-booking/request', [\App\Http\Controllers\Api\ManageBookingController::class, 'requestLink'])->middleware(['throttle:5,1,manage-booking-request', 'captcha']);
+    Route::post('/manage-booking/open', [\App\Http\Controllers\Api\ManageBookingController::class, 'open'])->middleware(['throttle:20,1,manage-booking-open', 'captcha']);
 
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
@@ -550,6 +553,7 @@ Route::middleware('tenant')->group(function () {
         // for the logged-in user, in one list (see MyBookingsController).
         Route::get('/my-bookings', [MyBookingsController::class, 'index']);
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
+        Route::get('/manage-booking/{booking}', [\App\Http\Controllers\Api\ManageBookingController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
