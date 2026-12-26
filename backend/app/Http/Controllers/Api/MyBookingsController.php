@@ -160,28 +160,41 @@ class MyBookingsController extends Controller
         return response()->json($response);
     }
 
-    /** A one-line, module-appropriate description for the list row. */
+    /**
+     * A one-line, module-appropriate description for the list row (Dec 26:
+     * every row names what was booked): "DEL ⇄ BOM · IndiGo / Air India",
+     * "Taj Mahal Palace · Mumbai", "DEL → JAI · Zingbus · AC Sleeper",
+     * "Innova · Airport transfer · MAA → Airport", "UAE · Tourist e-visa".
+     * Parts that are missing are left out, never shown as blanks.
+     */
     public function summaryFor(Booking $booking): string
     {
         $meta = $booking->metadata ?? [];
+        $join = fn (array $parts) => implode(' · ', array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : $v, $parts), fn ($v) => $v !== null && $v !== '')));
+        $route = fn ($a, $b) => ($a || $b) ? ($a ?: '—').' → '.($b ?: '—') : null;
+        $nice = fn ($v) => $v ? ucfirst(str_replace('_', ' ', (string) $v)) : null;
 
-        return match ($booking->module) {
+        $line = match ($booking->module) {
             Booking::MODULE_FLIGHT => $this->flightRoute($booking) ?? 'Flight booking',
             Booking::MODULE_HOLIDAY => $meta['package_name'] ?? ($meta['route_summary'] ?? 'Holiday package'),
-            Booking::MODULE_HOTEL => trim(($meta['hotel_name'] ?? 'Hotel').(($meta['city'] ?? null) ? ' · '.$meta['city'] : '')),
-            Booking::MODULE_BUS => trim(($meta['origin'] ?? '—').' → '.($meta['destination'] ?? '—')),
-            Booking::MODULE_CAB => trim(($meta['provider_name'] ?? 'Cab').' · '.($meta['origin'] ?? '—').' → '.($meta['destination'] ?? '—')),
-            Booking::MODULE_INSURANCE => trim(($meta['plan_name'] ?? 'Insurance plan').(($meta['destination'] ?? null) ? ' · '.$meta['destination'] : '')),
-            Booking::MODULE_CRUISE => trim(($meta['cruise_line'] ?? 'Cruise').' · '.($meta['departure_port'] ?? '—').' → '.($meta['arrival_port'] ?? '—')),
-            Booking::MODULE_ACTIVITY => trim(($meta['category'] ?? 'Activity').(($meta['city'] ?? null) ? ' · '.$meta['city'] : '')),
-            Booking::MODULE_VISA => trim(($meta['visa_type'] ?? 'Visa').(($meta['destination_country_name'] ?? null) ? ' · '.$meta['destination_country_name'] : '')),
+            Booking::MODULE_HOTEL => $join([$meta['hotel_name'] ?? 'Hotel', $meta['city'] ?? null]),
+            Booking::MODULE_BUS => $join([$route($meta['origin'] ?? null, $meta['destination'] ?? null), $meta['operator_name'] ?? null, $meta['bus_type'] ?? null]),
+            Booking::MODULE_CAB => $join([$meta['car_type'] ?? null, $nice($meta['trip_type'] ?? null), $route($meta['origin'] ?? null, $meta['destination'] ?? null), $meta['provider_name'] ?? null]),
+            Booking::MODULE_INSURANCE => $join([$meta['plan_name'] ?? 'Insurance plan', $meta['provider_name'] ?? null, $meta['destination'] ?? null]),
+            Booking::MODULE_CRUISE => $join([$meta['cruise_line'] ?? 'Cruise', $meta['ship_name'] ?? null, $route($meta['departure_port'] ?? null, $meta['arrival_port'] ?? null)]),
+            Booking::MODULE_ACTIVITY => $join([$meta['provider_name'] ?? null, $meta['category'] ?? 'Activity', $meta['city'] ?? null]),
+            Booking::MODULE_VISA => $join([$meta['destination_country_name'] ?? null, $meta['visa_type'] ?? 'Visa', $nice($meta['entry_type'] ?? null)]),
             default => ucfirst($booking->module),
         };
+
+        return $line !== '' ? $line : ucfirst($booking->module);
     }
 
     /**
-     * "DEL → BOM · IndiGo" for a one-way flight, "DEL ⇄ BOM · IndiGo" for a
-     * return, "DEL → BOM → GOI" for multi-city; null without segments.
+     * "DEL → BOM · IndiGo" one way, "DEL ⇄ BOM · IndiGo" for a return,
+     * "DEL ⇄ BOM · IndiGo / Air India" when the legs fly different airlines,
+     * "DEL → BOM → GOI · IndiGo" for multi-city (more than two airlines:
+     * the first two and "+N"); null without segments.
      */
     protected function flightRoute(Booking $booking): ?string
     {
@@ -200,8 +213,12 @@ class MyBookingsController extends Controller
             ? $stops[0].' ⇄ '.$stops[1]
             : implode(' → ', $stops);
         $airlines = $segs->pluck('carrier_or_provider')->filter()->unique()->values();
+        if ($airlines->isEmpty()) {
+            $airlines = collect([($booking->metadata ?? [])['carrier'] ?? null])->filter()->values();
+        }
+        $names = $airlines->take(2)->implode(' / ').($airlines->count() > 2 ? ' +'.($airlines->count() - 2) : '');
 
-        return $route.($airlines->count() === 1 ? ' · '.$airlines->first() : '');
+        return $route.($names !== '' ? ' · '.$names : '');
     }
 
     /** The first traveller's name, e.g. "Meera Iyer" (null when none are saved). */
