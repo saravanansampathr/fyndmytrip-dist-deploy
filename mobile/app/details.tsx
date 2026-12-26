@@ -14,6 +14,7 @@ import { C } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 import { visaSplit } from '../src/visaFees';
 import { TravellerForm, TravellerFormHandle } from '../src/components/TravellerForm';
+import { ItinerarySheet } from '../src/components/ItinerarySheet';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
@@ -34,6 +35,7 @@ export default function Details() {
   const pax = svc.pax(q);
   const form = useRef<TravellerFormHandle>(null);
   const [busy, setBusy] = useState(false);
+  const [itinOpen, setItinOpen] = useState(false);
 
   // Holidays: exact price for the date and party size (dated rate + group price).
   useEffect(() => {
@@ -141,6 +143,7 @@ export default function Details() {
             {(o.exclusions || []).map((x: string) => <View key={x} style={st.li}><Ionicons name="close-circle" size={16} color={C.muted} /><Text style={st.liT}>{x}</Text></View>)}
             {(o.itinerary || []).length ? <Text style={st.sub}>Itinerary</Text> : null}
             {(o.itinerary || []).map((d: any, i: number) => <View key={i} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}>{d.title || 'Day ' + d.day}</Text>{d.description ? <Muted>{d.description}</Muted> : null}</View>)}
+            {o.slug ? <Button kind="ghost" title="Email me the itinerary (PDF)" icon="document-text-outline" onPress={() => setItinOpen(true)} testID="itinerary-open" style={{ marginTop: 6 }} /> : null}
           </Card>
         ) : null}
         {svc.key === 'visa' ? (
@@ -218,6 +221,7 @@ export default function Details() {
       <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : o.more ? ' · multi-city' : ''}` : o.ret ? 'round trip' : o.more ? 'multi-city' : 'incl. taxes'}>
         <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue to payment'} icon="arrow-forward" busy={busy} onPress={cont} testID="to-payment" />
       </StickyBar>
+      {svc.key === 'holiday' ? <ItinerarySheet pkg={o} open={itinOpen} onClose={() => setItinOpen(false)} /> : null}
     </KeyboardAvoidingView>
   );
 }

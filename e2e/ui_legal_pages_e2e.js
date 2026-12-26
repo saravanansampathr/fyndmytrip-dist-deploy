@@ -68,6 +68,10 @@ async function open(browser, viewport = { width: 1366, height: 900 }) {
   check('"Use original text" offered after an edit', await page.locator('button:has-text("Use original text")').count() > 0);
   await page.click('button:has-text("Edit HTML")');
   check('HTML view shows the same text', (await page.locator('textarea').first().inputValue()).includes('E2E added line'));
+  // Signed in as admin, a public page with a table (cookie policy) must not get the list page Export bar.
+  await page.goto(FE + '/cookie-policy'); await page.waitForSelector('.fmt-cms', { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  check('admin sees no Export button on the cookie page', await page.locator('[data-testid=fmt-dt-export]').count() === 0);
   check('no page errors (admin)', errors.length === 0, errors.join(' | '));
   await ctx.close();
 

@@ -55,7 +55,18 @@
     box.id = 'fmt-bot-check';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Security check');
-    box.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;max-width:calc(100vw - 32px)';
+    // Bottom-left corner on wider screens, so it never sits on a page's Save /
+    // Pay bar (bottom centre) or the chat button (bottom right). Phones keep it
+    // centred above the bottom tab bar.
+    box.style.cssText = 'position:fixed;bottom:16px;z-index:2147483000;max-width:calc(100vw - 32px)';
+    var place = function () {
+      var wide = window.innerWidth >= 768;
+      box.style.left = wide ? '16px' : '50%';
+      box.style.transform = wide ? 'none' : 'translateX(-50%)';
+      box.style.bottom = wide ? '16px' : '76px';
+    };
+    place();
+    window.addEventListener('resize', place);
     document.body.appendChild(box);
     return box;
   }
@@ -68,14 +79,16 @@
       return new Promise(function (ok, fail) {
         var opts = {
           sitekey: cfg.site_key,
-          callback: function (t) { ok(t); },
+          // Once passed, take the box off the screen so nothing stays over the page.
+          callback: function (t) { ok(t); setTimeout(function () { if (box) box.style.display = 'none'; }, 1200); },
           'error-callback': function () { fail(new Error('bot check failed')); },
           'expired-callback': function () { fail(new Error('bot check expired')); },
         };
         if (cfg.provider === 'turnstile') {
           opts.appearance = 'interaction-only';
           if (widget !== null) { try { l.remove(widget); } catch (e) { /* gone */ } }
-          widget = l.render(container(), opts);
+          container().style.display = '';
+          widget = l.render(box, opts);
         } else {
           opts.size = 'invisible';
           if (widget === null) widget = l.render(container(), opts); else l.reset(widget);
