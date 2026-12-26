@@ -11,18 +11,27 @@
 |
 */
 
+// The live API's own host names. Free test payments and free wallet top-ups
+// are never allowed on these, whatever APP_ENV or the switches below say:
+// one wrong line in the live .env must not hand out real tickets for nothing.
+$liveApiHosts = array_filter(array_map('trim', explode(',', (string) env('SECURITY_LIVE_API_HOSTS', 'api.fyndmytrip.com'))));
+$isLiveApi = in_array(strtolower((string) parse_url((string) env('APP_URL', ''), PHP_URL_HOST)), array_map('strtolower', $liveApiHosts), true);
+
 return [
+
+    'live_api_hosts' => $liveApiHosts,
+    'is_live_api' => $isLiveApi,
 
     // Simulated ("demo") payments confirm a booking without any money
     // being taken when no Razorpay/Stripe keys are entered. Never allowed in
     // production unless explicitly switched on (e.g. on the demo server).
-    'allow_simulated_payments' => env('PAYMENTS_ALLOW_SIMULATED', env('APP_ENV', 'production') !== 'production'),
+    'allow_simulated_payments' => ! $isLiveApi && (bool) env('PAYMENTS_ALLOW_SIMULATED', env('APP_ENV', 'production') !== 'production'),
 
     // The instant "Top up (demo)" wallet button credits money without any
     // payment. Kept separate from simulated payments so the demo server can
     // take test bookings (PAYMENTS_ALLOW_SIMULATED=true) while wallets are
     // still only funded through offline payment requests reviewed by staff.
-    'allow_free_wallet_topup' => (bool) env('WALLET_ALLOW_FREE_TOPUP', env('APP_ENV', 'production') !== 'production'),
+    'allow_free_wallet_topup' => ! $isLiveApi && (bool) env('WALLET_ALLOW_FREE_TOPUP', env('APP_ENV', 'production') !== 'production'),
 
     // How long a second payment/confirm request for the same booking waits
     // for the first to finish before getting "already being processed".
@@ -34,6 +43,11 @@ return [
         'business' => ['open' => (int) env('HOLD_LIMIT_BUSINESS_OPEN', 25), 'per_hour' => (int) env('HOLD_LIMIT_BUSINESS_HOUR', 120)],
         'guest_per_hour' => (int) env('HOLD_LIMIT_GUEST_HOUR', 6),
     ],
+
+    // Office / VPN addresses that super admin and staff logins must come from
+    // (comma separated, ranges allowed). Empty = no limit. Needs
+    // TRUSTED_PROXIES behind Cloudflare. See App\Support\Security\StaffNetwork.
+    'staff_ip_allowlist' => array_filter(array_map('trim', explode(',', (string) env('STAFF_IP_ALLOWLIST', '')))),
 
     'booking_lock_wait_seconds' => (int) env('SECURITY_BOOKING_LOCK_WAIT', 10),
 

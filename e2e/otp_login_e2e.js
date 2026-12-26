@@ -46,7 +46,7 @@ async function open(browser, opts = {}) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   // A customer moved over from the old portal without a password, and an agent with a mobile number.
-  tinker(`App\\Models\\User::where('email','customer@fyndmytrip.com')->update(['password_hash'=>'']); App\\Models\\User::where('email','agent@fyndmytrip.com')->update(['phone'=>'9876501234']); echo "ok";`);
+  tinker(`App\\Models\\User::where('email','customer@fyndmytrip.com')->update(['password_hash'=>'']); App\\Models\\User::where('email','agent@fyndmytrip.com')->update(['phone'=>'9876501234']); App\\Models\\User::firstOrCreate(['email'=>'otp-web@fyndmytrip.com'],['tenant_id'=>App\\Domains\\Tenancy\\Models\\Tenant::where('type','master')->value('id'),'name'=>'Website Traveller','password_hash'=>'','role'=>'customer','status'=>'active']); echo "ok";`);
   const browser = await chromium.launch();
 
   // 1. Portal: customer with no password signs in with an emailed code.
@@ -117,13 +117,14 @@ async function open(browser, opts = {}) {
     await page.click('[data-go=otp]');
     await page.screenshot({ path: OUT + '/website-1-otp.png' });
     const from = logSize();
-    await page.fill('[data-pane=otp] [name=login]', 'staff@fyndmytrip.com');
+    // Admin and staff logins never sign in by code alone (AuthController), so a traveller.
+    await page.fill('[data-pane=otp] [name=login]', 'otp-web@fyndmytrip.com');
     await page.click('[data-otp-btn]');
     await page.waitForSelector('[data-pane=otp] [name=code]:visible', { timeout: 10000 });
     await sleep(2200);
     const left = await page.textContent('[data-resend]');
     check('website: resend countdown ticks', Number((left.match(/(\d+)s/) || [])[1]) <= 58 && await page.isDisabled('[data-resend]'), left);
-    const code = await codeSince(from, 'staff@fyndmytrip.com');
+    const code = await codeSince(from, 'otp-web@fyndmytrip.com');
     check('website: code emailed', code);
     await page.fill('[data-pane=otp] [name=code]', code || '');
     await page.screenshot({ path: OUT + '/website-2-code.png' });

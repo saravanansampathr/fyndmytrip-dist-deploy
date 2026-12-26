@@ -14,6 +14,9 @@
 5. Offline payments: only FyndMyTrip staff approve or reject (the API refuses anyone
    else), so agents and partner admins see the "tell us about a payment" wording and no
    Approve / Reject column.
+6. Tenant users page: the role picker only listed the roles staff can give on that tenant, so a
+   login with any other role (customers on the master tenant) showed as the first choice,
+   "Super Admin". The login's own role is now always one of the choices (Dec 23 2026).
 
 Runs in tools/build_portal.sh just before the list kit:
     python3 tools/page-fixes/patch_page_fixes.py <built frontend dir>
@@ -87,6 +90,11 @@ def main():
     # 5. Offline payments: reviewers are platform staff only, as in the API.
     s = sub_once(s, 'function Zoe(){let e=Xs(e=>e.auth.user),t=e?.role===`super_admin`||e?.role===`staff`||e?.role===`partner_admin`||e?.role===`agent`,',
                  'function Zoe(){let e=Xs(e=>e.auth.user),t=e?.role===`super_admin`||e?.role===`staff`,', 'offline payment reviewers')
+
+    # 6. Users page role picker: always include the login's own role.
+    s = sub_once(s, "value:e.role,onChange:t=>S.mutate({user:e,newRole:t.target.value}),className:`rounded-md border border-slate-300 px-2 py-1 text-xs shadow-sm focus:border-brand-teal focus:outline-none focus:ring-1 focus:ring-brand-teal`,children:l.map(e=>(0,U.jsx)(`option`,{value:e,children:f5[e]??e},e))",
+                 "value:e.role,onChange:t=>S.mutate({user:e,newRole:t.target.value}),className:`rounded-md border border-slate-300 px-2 py-1 text-xs shadow-sm focus:border-brand-teal focus:outline-none focus:ring-1 focus:ring-brand-teal`,children:(l.includes(e.role)?l:[e.role,...l]).map(e=>(0,U.jsx)(`option`,{value:e,children:f5[e]??e},e))",
+                 'users page role picker')
 
     new_main = f'index-{hashlib.sha256(s.encode()).hexdigest()[:8]}.js'
     for chunk in sorted(assets.glob('*.js')):

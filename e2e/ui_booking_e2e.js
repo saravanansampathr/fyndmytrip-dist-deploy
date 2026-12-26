@@ -129,7 +129,7 @@ const flows = {
 };
 for (const [svc, path, btn, extra] of [
   ['cab', '/cabs', /^Search cabs$/, null],
-  ['cruise', '/cruises', /^Search sailings$/, null],
+  ['cruise', '/cruises', /^Search cruises$/, null],
   ['activity', '/activities', /^Search activities$/, ['#activity-travellers', '2']],
   ['insurance', '/insurance', /^Search plans$/, ['[data-testid=fhd-ins-dob]', '1990-04-12']],
 ]) {
@@ -170,7 +170,7 @@ async function run(browser, email, svc, opts = {}) {
       check(`${label}: guest session is not an account`, me?.data?.is_guest === true && me.data.email === null, JSON.stringify(me).slice(0, 200));
     }
   } catch (e) {
-    check(`${label}: completes`, false, e.message.split('\n')[0]);
+    check(`${label}: completes`, false, e.message.split('\n').filter(Boolean).slice(0, 12).join(' | '));
     await page.screenshot({ path: `${OUT}/shots/fail-${svc}-${(email || 'guest').split('@')[0]}.png`, fullPage: true }).catch(() => {});
   }
   check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
@@ -291,7 +291,7 @@ async function run(browser, email, svc, opts = {}) {
     await page.goto(FE + '/visa'); await page.waitForLoadState('networkidle');
     await page.fill('main input', 'Thailand'); await page.waitForTimeout(1200);
     await click(page, /^Apply now$/);
-    check('visa: guests are asked to sign in', /to apply for this visa/.test(await bodyText(page)));
+    check('visa: guests get the quick sign-up (name, email, phone) to apply', /Start your application/.test(await bodyText(page)) && /Already have an account\?/.test(await bodyText(page)));
     await ctx.close();
   }
 

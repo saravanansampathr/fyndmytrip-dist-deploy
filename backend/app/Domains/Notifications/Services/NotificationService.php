@@ -98,7 +98,8 @@ class NotificationService
             'brand_name' => $brand['brand_name'],
             'support_email' => $brand['support_email'],
             'support_phone' => $brand['support_phone'] ?? '',
-            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/').'/my-trips',
+            'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/')
+                .($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),
         ], $extra);
     }
 
@@ -108,11 +109,13 @@ class NotificationService
         try {
             $vars = $this->bookingVars($booking, $extra);
             $email = $booking->contact_email ?: $booking->createdBy?->email;
+            // The confirmation email carries the ticket, voucher or policy as a PDF.
+            $pdf = ($event === 'booking_confirmed' && $email) ? app(\App\Domains\Booking\Services\BookingTicketPdf::class)->forBooking($booking) : null;
             $phone = $booking->contact_phone ?: $booking->createdBy?->phone;
 
             foreach (['email' => $email, 'sms' => $phone, 'whatsapp' => $phone] as $channel => $to) {
                 if ($to) {
-                    $this->send($event, $channel, $to, $vars, $booking->tenant, $booking->id);
+                    $this->send($event, $channel, $to, $channel === 'email' && $pdf ? [...$vars, '__attachments' => [$pdf]] : $vars, $booking->tenant, $booking->id);
                 }
             }
         } catch (Throwable $e) {

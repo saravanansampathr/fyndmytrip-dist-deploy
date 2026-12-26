@@ -117,6 +117,10 @@ class HolidayDestinations
             // on the site any more; the tile uses the cover photo of one of its own packages instead.
             if ($photo && ! empty($photo['caption'])) {
                 $cover = (clone $q)->whereNotNull('cover_image_url')->where('cover_image_url', '!=', '')
+                    ->whereNotExists(fn ($m) => $m->from('holiday_package_media')
+                        ->whereColumn('holiday_package_media.holiday_package_id', 'holiday_packages.id')
+                        ->whereColumn('holiday_package_media.url', 'holiday_packages.cover_image_url')
+                        ->where('holiday_package_media.caption', 'like', 'Photo: %'))
                     ->orderBy('id')->value('cover_image_url');
                 $photo = $cover ? ['url' => $cover, 'card_url' => null, 'caption' => null] : null;
             }

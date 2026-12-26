@@ -201,4 +201,95 @@ class CruiseBookingFlowTest extends TestCase
         $this->confirmViaWallet("/api/cruises/bookings/{$bookingId}/confirm", $bookingId)->assertOk();
         $this->assertSame(Booking::STATUS_TICKETED, $booking->fresh()->status);
     }
+
+    public function test_search_card_options_list_destinations_months_nights_and_cruise_lines(): void
+    {
+        $master = $this->createMasterTenant();
+        $this->seedCruiseSupplier($master->id);
+        CruiseInventoryItem::create([
+            'tenant_id' => null, 'title' => 'Andaman hop', 'cruise_line' => 'Island Ferries Co', 'ship_name' => 'Island Star',
+            'departure_port' => 'Havelock', 'arrival_port' => 'Port Blair', 'departure_date' => now()->addDays(10)->toDateString(),
+            'nights' => 2, 'cabin_type' => 'Interior', 'is_refundable' => true, 'capacity' => 4, 'net_price' => '9000.00',
+        ]);
+
+        $data = $this->getJson('/api/cruises/options')->assertOk()->json('data');
+
+        $cities = collect($data['destinations'])->pluck('city');
+        $this->assertContains('Chennai', $cities);
+        $this->assertContains('Agatti', $cities);
+        $this->assertContains('Havelock', $cities, 'Ports our own inventory sails from are listed too.');
+        $this->assertSame(1, $cities->filter(fn ($c) => $c === 'Port Blair')->count(), 'No duplicate cities.');
+        $this->assertSame(now()->format('Y-m'), $data['months'][0]['value']);
+        $this->assertSame(['1-3', '4-6', '7-9', '10-13', '14+'], array_column($data['nights'], 'value'));
+        $this->assertContains('Island Ferries Co', $data['cruise_lines']);
+        $this->assertContains('Sundram Seas Cruises', $data['cruise_lines']);
+    }
+
+    public function test_month_search_finds_sailings_calling_at_the_city_and_filters_by_nights_and_line(): void
+    {
+        $master = $this->createMasterTenant();
+        $this->seedCruiseSupplier($master->id);
+        $month = now()->addMonths(2)->format('Y-m');
+        CruiseInventoryItem::create([
+            'tenant_id' => null, 'title' => 'Kochi weekend', 'cruise_line' => 'Test Cruise Line', 'ship_name' => 'Test Voyager',
+            'departure_port' => 'Kochi', 'arrival_port' => 'Agatti', 'departure_date' => $month.'-12',
+            'nights' => 3, 'cabin_type' => 'Balcony', 'is_refundable' => true, 'capacity' => 4, 'net_price' => '15000.00',
+        ]);
+
+        $all = $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => $month])
+            ->assertOk()->json('data');
+        $this->assertSame('Kochi', $all['destination']);
+        $this->assertNotEmpty($all['offers']);
+        foreach ($all['offers'] as $offer) {
+            $this->assertStringStartsWith($month, $offer['sail_date'], 'Every sailing leaves in the month picked.');
+            $segment = $offer['segments'][0];
+            $calls = $segment['ports'] ?? [$segment['origin'], $segment['destination']];
+            $this->assertContains('Kochi', $calls, 'Every sailing calls at the destination picked.');
+        }
+        $this->assertNotNull(collect($all['offers'])->firstWhere('supplier_code', CruiseInventoryItem::SUPPLIER_CODE));
+
+        $short = $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => $month, 'nights' => '1-3'])
+            ->assertOk()->json('data.offers');
+        foreach ($short as $offer) {
+            $this->assertLessThanOrEqual(3, $offer['nights']);
+        }
+
+        $line = $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => $month, 'cruise_line' => 'Test Cruise Line'])
+            ->assertOk()->json('data.offers');
+        $this->assertNotEmpty($line);
+        $this->assertSame(['Test Cruise Line'], array_values(array_unique(array_column($line, 'carrier_or_provider'))));
+
+        $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => now()->subMonth()->format('Y-m')])
+            ->assertStatus(422);
+        $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => $month, 'nights' => '2-5'])
+            ->assertStatus(422);
+    }
+
+    public function test_a_sailing_from_a_month_search_can_be_held_on_its_own_date(): void
+    {
+        $master = $this->createMasterTenant();
+        $this->seedCruiseSupplier($master->id);
+        $customer = $this->createUserForTenant($master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($customer, ['*']);
+
+        $offer = collect($this->postJson('/api/cruises/search', [
+            'destination' => 'Chennai', 'sail_month' => now()->addMonth()->format('Y-m'), 'travellers' => 2,
+        ])->assertOk()->json('data.offers'))->firstWhere('supplier_code', 'MOCKCRUISE');
+        $this->assertNotNull($offer);
+
+        $hold = [
+            'supplier_code' => $offer['supplier_code'],
+            'external_id' => $offer['external_id'],
+            'segment' => $offer['segments'][0],
+            'passengers' => [['name' => 'Jane Traveller'], ['name' => 'John Traveller']],
+        ];
+        $other = date('Y-m-d', strtotime($offer['sail_date'].' +1 day'));
+        $this->postJson('/api/cruises/bookings', $hold + ['sail_date' => $other])->assertStatus(422);
+
+        $id = $this->postJson('/api/cruises/bookings', $hold + ['sail_date' => $offer['sail_date']])
+            ->assertCreated()->json('data.id');
+        $booking = Booking::withoutTenantScope()->findOrFail($id);
+        $this->assertSame($offer['sail_date'], $booking->travel_date_start->toDateString());
+        $this->assertSame($offer['segments'][0]['origin'], $booking->metadata['departure_port']);
+    }
 }

@@ -17,9 +17,22 @@ function FmtTripType({value:v,onChange:on,options:o}){
 function FmtAddReturn({onClick:onClick,label:label}){
  function go(ev){let el=ev.currentTarget,form=el.closest(`form`);
   if(onClick)onClick();else for(let n=el;n&&n!==document.body;n=n.parentElement){let b=[...n.querySelectorAll(`button`)].find(b=>/^\s*round\s*trip\s*$/i.test(b.textContent||``));if(b){b.click();break}}
-  fsxOpenSoon(form,1)}
+  fsxAfterRoute(form)}
  return fmtH(`div`,{className:`fsx-addret-w`},fmtH(`span`,{className:`fsx-cap`},label||`Return`),
   fmtH(`button`,{type:`button`,className:`fsx-addret`,"data-testid":`add-return`,onClick:go},fmtH(`b`,{},`+ Add return`),fmtH(`small`,{},`Book both ways`)))}
+// round trip: the From / To fields come first. With both filled, one calendar
+// takes the departure date and then the return date; with one missing, that
+// field gets the focus and the calendar opens once both are filled.
+function fsxRoute(form){if(!form)return[];let d=form.querySelector(`input[type=date]`);
+ return[...form.querySelectorAll(`input:not([type=date]):not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=number])`)].filter(i=>i.offsetParent&&!i.disabled&&(!d||i.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)).slice(0,2)}
+function fsxAfterRoute(form){setTimeout(()=>{if(!form||!form.isConnected)return;let gap=fsxRoute(form).find(i=>!String(i.value||``).trim());
+ if(gap){form.dataset.fsxRtWait=`1`;gap.focus({preventScroll:!1});return}delete form.dataset.fsxRtWait;
+ let t=0,wait=()=>{if(form.querySelectorAll(`input[type=date]`).length>1||++t>20)fsxOpenSoon(form,0);else setTimeout(wait,50)};wait()},40)}
+// once From and To are both filled (and the person has left those fields), open the calendar
+function fsxRouteDone(ev){let form=ev.target&&ev.target.closest&&ev.target.closest(`form[data-fsx-rt-wait]`);if(!form)return;
+ setTimeout(()=>{if(!form.isConnected||!form.dataset.fsxRtWait)return;let r=fsxRoute(form);if(r.includes(document.activeElement)||r.some(i=>!String(i.value||``).trim()))return;
+  if(document.querySelector(`[role=listbox]:not([hidden]),[role=option]`)&&form.contains(document.querySelector(`[role=listbox],[role=option]`)))return;
+  delete form.dataset.fsxRtWait;fsxOpenSoon(form,0)},250)}
 // open the calendar of the n-th date field of a form once React has drawn it
 function fsxOpenSoon(form,n){let t=0,tick=()=>{let ins=form&&form.isConnected?[...form.querySelectorAll(`input[type=date]`)]:[],el=ins[n];if(el){fsxCalOpen(el);return}if(++t<20)setTimeout(tick,50)};setTimeout(tick,30)}
 
@@ -59,7 +72,11 @@ function fsxCalOpen(inp){
  let focus=sel||anchor||min;
  function pick(d){if(d<min||max&&d>max)return;fsxSet(inp,fsxIso(d));
   // a new start after the current end clears the end; then go straight to the end date
-  if(end){let e=fsxParse(end.value);if(e&&e<d)fsxSet(end,/check-?out/i.test(end.id)?fsxIso(fsxAdd(d,1)):fsxIso(d));fsxClose();let e2=end;setTimeout(()=>e2.isConnected&&fsxCalOpen(e2),60);return}
+  // one calendar for both dates: after the start date it stays open for the end date
+  if(end){let night=/check-?out/i.test(end.id+fsxLabel(end)),emin=night?fsxAdd(d,1):d,e=fsxParse(end.value);if(e&&e<emin)fsxSet(end,fsxIso(emin));
+   inp.setAttribute(`aria-expanded`,`false`);start=inp;anchor=d;inp=end;end=null;fsxCal.inp=inp;inp.setAttribute(`aria-expanded`,`true`);
+   sel=fsxParse(inp.value);min=emin;max=fsxParse(inp.max);focus=sel&&sel>=min?sel:min;el.setAttribute(`aria-label`,`Choose ${fsxLabel(inp)||`date`}`);
+   draw();setTimeout(()=>el.querySelector(`.fsx-d.is-focus:not([disabled])`)?.focus({preventScroll:!0}),0);return}
   fsxCal.focusBack=!0;fsxClose()}
  function chips(){let out=[];if(start&&anchor){let night=/check-?out/i.test(inp.id+fsxLabel(inp));
    (night?[[1,`1 night`],[2,`2 nights`],[3,`3 nights`],[7,`1 week`]]:[[0,`Same day`],[1,`Next day`],[2,`+2 days`],[7,`+1 week`]]).forEach(([n,l])=>out.push([fsxAdd(anchor,n),l]))}
@@ -109,6 +126,7 @@ function fsxDocEvents(){
  let hit=ev=>{let inp=ev.target&&ev.target.closest&&ev.target.closest(`input[data-fsx-cal]`);if(!inp){let t=ev.target&&ev.target.closest&&ev.target.closest(`.fpu-tile`);inp=t&&t.querySelector(`input[data-fsx-cal]`);if(inp&&ev.target.closest(`button,a,select,input:not([type=date])`))inp=null}return inp};
  document.addEventListener(`click`,ev=>{let inp=hit(ev);if(inp){ev.preventDefault();ev.stopPropagation();fsxCalOpen(inp);return}
   if(fsxCal&&!fsxCal.el.contains(ev.target))fsxClose()},!0);
+ document.addEventListener(`focusout`,fsxRouteDone,!0);document.addEventListener(`change`,fsxRouteDone,!0);
  document.addEventListener(`keydown`,ev=>{let inp=ev.target&&ev.target.matches&&ev.target.matches(`input[data-fsx-cal]`)?ev.target:null;
   if(inp&&(ev.key===`Enter`||ev.key===` `||ev.key===`ArrowDown`)){ev.preventDefault();fsxCalOpen(inp)}},!0)}
 
@@ -127,6 +145,9 @@ function fsxSvcBar(){
  if(bar._sig!==sig){bar._sig=sig;bar.innerHTML=`<div class="fsx-svcbar-in">`+[...src.querySelectorAll(`a`)].map(a=>{let ic=a.querySelector(`.ota-svc-ic`),l=a.querySelector(`.ota-svc-l`);
    return`<a href="${fsxEsc(a.getAttribute(`href`))}" data-to="${fsxEsc(a.getAttribute(`href`))}" class="fsx-sb${a.classList.contains(`is-on`)?` is-on`:``}"${a.classList.contains(`is-on`)?` aria-current="page"`:``}><span class="fsx-sb-ic">${ic?ic.innerHTML:``}</span><span>${fsxEsc(l?l.textContent:``)}</span></a>`}).join(``)+`</div>`}
  let r=src.getBoundingClientRect(),show=r.bottom<hh+4;
+ // Logged-in pages have a sidebar: the bar centres over the content beside it, never over the sidebar.
+ let col=document.querySelector(`#root main`)||hdr,cr=col.getBoundingClientRect();
+ bar.style.left=Math.max(0,Math.round(cr.left))+`px`;bar.style.right=Math.max(0,Math.round(document.documentElement.clientWidth-cr.right))+`px`;
  bar.style.top=hh+`px`;bar.classList.toggle(`is-on`,show);document.documentElement.classList.toggle(`fsx-bar-on`,show);
  bar.inert=!show}
 

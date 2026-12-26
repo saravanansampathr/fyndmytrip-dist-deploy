@@ -91,6 +91,10 @@ Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sit
 
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
+// Hosted gateways (PayU, Cashfree, CCAvenue): our page that hands the customer to the gateway (signed
+// link for one payment), and where the gateway sends them back (the reply is checked before use).
+Route::get('/payments/hosted/{transaction}/start', [\App\Http\Controllers\Api\HostedPaymentController::class, 'start'])->whereNumber('transaction')->middleware('throttle:30,1,payments-hosted-start')->name('payments.hosted.start');
+Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Controllers\Api\HostedPaymentController::class, 'return'])->whereIn('gateway', ['payu', 'cashfree', 'ccavenue'])->middleware('throttle:60,1,payments-hosted-return')->name('payments.hosted.return');
 
 Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');
@@ -102,6 +106,9 @@ Route::middleware('tenant')->group(function () {
     // Login with OTP: a one-time code by email / SMS instead of the password.
     Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware(['throttle:5,1,post-auth-otp-request', 'captcha'])->name('auth.otp.request');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware(['throttle:login', 'captcha'])->name('auth.otp.verify');
+    // Quick sign-up at Apply (name, email, mobile, then a code by email): QuickSignupController.
+    Route::post('/auth/quick-signup', [\App\Http\Controllers\Api\QuickSignupController::class, 'request'])->middleware(['throttle:5,1,post-auth-quick-signup', 'captcha'])->name('auth.quick-signup');
+    Route::post('/auth/quick-signup/verify', [\App\Http\Controllers\Api\QuickSignupController::class, 'verify'])->middleware(['throttle:login', 'captcha'])->name('auth.quick-signup.verify');
 
     // Public, guest-accessible browsing — genuinely no login required, so a
     // direct customer or an agent's own customer can look at (and an agent
@@ -138,6 +145,9 @@ Route::middleware('tenant')->group(function () {
     // FlightBookingController::guestHold()'s docblock. Mirrors
     // /packages/{slug}/guest-bookings above.
     Route::post('/flights/guest-bookings', [FlightBookingController::class, 'guestHold'])->middleware(['throttle:public-write', 'captcha', 'hold.limit']);
+    // Find my booking (guests): email a one-time link, then swap it for a guest session — see ManageBookingController.
+    Route::post('/manage-booking/request', [\App\Http\Controllers\Api\ManageBookingController::class, 'requestLink'])->middleware(['throttle:5,1,manage-booking-request', 'captcha']);
+    Route::post('/manage-booking/open', [\App\Http\Controllers\Api\ManageBookingController::class, 'open'])->middleware(['throttle:20,1,manage-booking-open', 'captcha']);
 
     // Public storefront's hotel search — same "guest-accessible browsing,
     // login required only to complete a booking" convention as /flights/*
@@ -172,6 +182,7 @@ Route::middleware('tenant')->group(function () {
     Route::post('/cabs/search', [CabBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
     Route::post('/insurance/search', [InsuranceBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
     Route::post('/cruises/search', [CruiseBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
+    Route::get('/cruises/options', [CruiseBookingController::class, 'options'])->middleware('throttle:search');
     Route::post('/activities/search', [ActivityBookingController::class, 'search'])->middleware(['throttle:search', 'captcha']);
 
     // Visa product browsing — same "guest-accessible catalog browsing"
@@ -193,6 +204,8 @@ Route::middleware('tenant')->group(function () {
     Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
+    // "Email me this checklist" on the Visa page (a lead for the CRM).
+    Route::post('/visa-checklists/{cc}', [\App\Http\Controllers\Api\VisaChecklistController::class, 'send'])->middleware(['throttle:public-write', 'captcha']);
 
     // Public storefront homepage's "Offers & promos" section — see
     // CouponController::active()'s docblock. Registered before
@@ -369,6 +382,14 @@ Route::middleware('tenant')->group(function () {
         Route::put('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'update']);
         Route::delete('/admin/content/{item}', [\App\Http\Controllers\Api\ContentController::class, 'destroy']);
         Route::post('/admin/media', [\App\Http\Controllers\Api\ContentController::class, 'upload'])->middleware('throttle:30,1,post-admin-media');
+        // Coupons: codes, offer banners and publishing them to the website (CRM).
+        Route::get('/admin/coupons', [\App\Http\Controllers\Api\CouponAdminController::class, 'index']);
+        Route::post('/admin/coupons', [\App\Http\Controllers\Api\CouponAdminController::class, 'store']);
+        Route::put('/admin/coupons/{coupon}', [\App\Http\Controllers\Api\CouponAdminController::class, 'update']);
+        Route::delete('/admin/coupons/{coupon}', [\App\Http\Controllers\Api\CouponAdminController::class, 'destroy']);
+        Route::post('/admin/coupons/{coupon}/banner', [\App\Http\Controllers\Api\CouponAdminController::class, 'banner'])->middleware('throttle:30,1,post-admin-coupon-banner');
+        Route::post('/admin/coupons/{coupon}/publish', [\App\Http\Controllers\Api\CouponAdminController::class, 'publish']);
+        Route::post('/admin/coupons/{coupon}/unpublish', [\App\Http\Controllers\Api\CouponAdminController::class, 'unpublish']);
         Route::get('/admin/agent-applications', [\App\Http\Controllers\Api\AgentApplicationController::class, 'index']);
         Route::get('/admin/agent-applications/{id}', [\App\Http\Controllers\Api\AgentApplicationController::class, 'show'])->whereNumber('id');
         Route::post('/admin/agent-applications/{id}/approve', [\App\Http\Controllers\Api\AgentApplicationController::class, 'approve'])->whereNumber('id');
@@ -479,6 +500,15 @@ Route::middleware('tenant')->group(function () {
         Route::post('/offline-payments/{offlinePayment}/reject', [OfflinePaymentController::class, 'reject']);
         Route::get('/offline-payments/{offlinePayment}/attachments/{attachment}', [OfflinePaymentController::class, 'downloadAttachment']);
 
+        // Two-step money approval: staff ask, a money.check login checks, a
+        // super admin approves. See MoneyApprovalService.
+        Route::get('/money-approvals', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'index']);
+        Route::get('/money-approvals/checkers', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'checkers']);
+        Route::put('/money-approvals/checkers/{user}', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'setChecker']);
+        Route::post('/money-approvals/{moneyApproval}/check', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'check'])->middleware('throttle:60,1,post-money-approval-check');
+        Route::post('/money-approvals/{moneyApproval}/approve', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'approve'])->middleware('throttle:60,1,post-money-approval-approve');
+        Route::post('/money-approvals/{moneyApproval}/reject', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'reject'])->middleware('throttle:60,1,post-money-approval-reject');
+
         // Credit system — "enable credit system to partners, Agents, API,
         // Whitelable, Sub Agents, Corporates ... fix the limit." See
         // CreditController/Wallet::debitFloor().
@@ -523,6 +553,7 @@ Route::middleware('tenant')->group(function () {
         // for the logged-in user, in one list (see MyBookingsController).
         Route::get('/my-bookings', [MyBookingsController::class, 'index']);
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
+        Route::get('/manage-booking/{booking}', [\App\Http\Controllers\Api\ManageBookingController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
@@ -745,6 +776,9 @@ Route::middleware('tenant')->group(function () {
         // CRM holiday enquiries (package details and customisation requests).
         Route::get('/holiday-enquiries', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'index']);
         Route::patch('/holiday-enquiries/{holidayEnquiry}', [\App\Http\Controllers\Api\HolidayEnquiryController::class, 'update'])->whereNumber('holidayEnquiry');
+        // CRM leads from the website (holiday itinerary, visa checklist, visa apply).
+        Route::get('/leads', [\App\Http\Controllers\Api\LeadController::class, 'index']);
+        Route::get('/leads/export', [\App\Http\Controllers\Api\LeadController::class, 'export']);
         // Group pricing slabs for every service (Admin → Group pricing).
         Route::post('/group-pricing/preview', [\App\Http\Controllers\Api\GroupPricingController::class, 'preview']);
         Route::get('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'index']);
@@ -754,6 +788,9 @@ Route::middleware('tenant')->group(function () {
         // Default service charge + GST for a destination (CRM visa form fills it in).
         Route::get('/visa-products/service-fee', [VisaProductController::class, 'serviceFee']);
         Route::apiResource('visa-products', VisaProductController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Embassy visa fee per country (CRM → Visa fees by country).
+        Route::get('/admin/visa-country-fees', [\App\Http\Controllers\Api\VisaCountryFeeController::class, 'index']);
+        Route::put('/admin/visa-country-fees/{cc}', [\App\Http\Controllers\Api\VisaCountryFeeController::class, 'update'])->where('cc', '[A-Za-z]{2}');
 
         // Holiday Management (DMC) — booking still requires an account
         // (browsing/search/PDF above are public — see backlog: guest checkout

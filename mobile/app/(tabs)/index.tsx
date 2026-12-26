@@ -1,5 +1,6 @@
 // Home: a brand top bar (logo, currency, notifications) that stays put while
-// the page scrolls, a greeting, a search bar and grid of service tiles, recent
+// the page scrolls, a greeting, every service as a tile with the chosen one's
+// search card right under it (searched from here, no extra screen), recent
 // searches, an offers carousel with dots, photo holiday cards and popular
 // routes as cards. Once the service grid scrolls out of view, a compact row of
 // the same services slides in under the top bar, as in the big OTA apps, so
@@ -13,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { ORDER, POPULAR, SERVICES, defaults } from '../../src/services';
 import { flow, useApp } from '../../src/store';
-import { openSearch, startSearch } from '../../src/nav';
+import { startSearch } from '../../src/nav';
 import { money } from '../../src/money';
 import { Recent, describe, loadRecent } from '../../src/recent';
 import { loadInbox, offerTitle, seenIds } from '../../src/inbox';
@@ -24,6 +25,7 @@ import { C, SVC_COLOR, elevate, grad, shade, shadeBottom } from '../../src/theme
 import { BrandLogo } from '../../src/components/BrandLogo';
 import { ServiceIcon } from '../../src/components/ServiceIcon';
 import { ServiceStrip, useStickyAfter } from '../../src/components/StickyServices';
+import { SearchForm } from '../../src/components/SearchForm';
 
 const OFFER_BG = [['#2563eb', '#1e3a8a'], ['#9333ea', '#4c1d95'], ['#0d9488', '#134e4a'], ['#e11d48', '#881337'], ['#f59e0b', '#9a3412'], ['#0284c7', '#0c4a6e']];
 
@@ -43,9 +45,14 @@ export default function Home() {
   const [gridEnd, setGridEnd] = useState(300);
   const [barH, setBarH] = useState(ins.top + 56);
   const sticky = useStickyAfter(gridEnd);
+  // The service whose search card shows on the home screen.
+  const [sel, setSel] = useState<string>(order[0] || 'flight');
+  useEffect(() => { if (!order.includes(sel) && order[0]) setSel(order[0]); }, [order.join(',')]);
+  const scroll = React.useRef<any>(null);
+  const pick = (k: string) => { setSel(k); scroll.current?.scrollTo?.({ y: 0, animated: true }); };
 
   // "Book for a customer" on the partner dashboard opens that service's search.
-  useEffect(() => { if (sParam && SERVICES[sParam]) { router.setParams({ s: undefined } as any); openSearch(sParam); } }, [sParam]);
+  useEffect(() => { if (sParam && SERVICES[sParam]) { router.setParams({ s: undefined } as any); setSel(sParam); } }, [sParam]);
   useEffect(() => {
     api('GET', '/packages', { per_page: 6 }).then((r) => setPkgs(r.data || [])).catch(() => setPkgs([]));
     api('GET', '/coupons/active').then((r) => setOffers((r.data || []).slice(0, 6))).catch(() => setOffers([]));
@@ -74,8 +81,8 @@ export default function Home() {
         <Pressable onPress={() => router.navigate('/account')} style={st.cur} accessibilityRole="button" accessibilityLabel={`Prices in ${currency}. Change currency`} testID="home-currency"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{currency}</Text></Pressable>
         <IconButton icon="notifications-outline" light label="Notifications" badge={unread} onPress={() => router.push('/notifications')} testID="home-bell" />
       </View>
-      <ServiceStrip services={order} top={barH} show={sticky} onPress={openSearch} testID="home-sticky-services" />
-      <Animated.ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} onScroll={sticky.onScroll} scrollEventThrottle={16} testID="home-scroll">
+      <ServiceStrip services={order} top={barH} show={sticky} onPress={pick} testID="home-sticky-services" />
+      <Animated.ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} onScroll={sticky.onScroll} scrollEventThrottle={16} testID="home-scroll">
         {/* Brand colour above the hero, so an overscroll pull shows no gap under the bar. */}
         <View pointerEvents="none" style={st.overscroll} />
         {/* Approved design D09: our own travel photo (no credit needed) behind the greeting, search card floating over its edge. */}
@@ -87,45 +94,24 @@ export default function Home() {
         </ImageBackground>
 
         <View style={[st.card, elevate(3)]} onLayout={(e) => setGridEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-        {order[0] === 'flight' ? (<>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 4 }} testID="home-pills">
-            {order.slice(0, 5).map((k, i) => (
-              <Pressable key={k} onPress={() => openSearch(k)} style={[st.pill, i === 0 && st.pillOn]} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} testID={`svc-${k}`}>
-                <ServiceIcon svc={k} size={20} variant="plain" color={i === 0 ? '#fff' : C.primary} />
-                <Text style={[st.pillT, i === 0 && { color: '#fff' }]}>{SERVICES[k].label}</Text>
+        {/* Every service at once (Saravanan, Dec 23 2026: Cabs and Insurance hid off-screen in a sideways row),
+            and the search card for the chosen one right here: fields open in place and Search runs from home. */}
+        <View style={st.grid} accessibilityRole="tablist" testID="home-services">
+          {order.map((k) => {
+            const on = k === sel;
+            return (
+              <Pressable key={k} testID={`svc-${k}`} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={SERVICES[k].label} onPress={() => setSel(k)} style={({ pressed }) => [st.tile, on && st.tileOn, pressed && { opacity: 0.7 }]}>
+                <ServiceIcon svc={k} size={40} variant={on ? 'solid' : 'soft'} />
+                <Text style={[st.tileT, on && { color: C.primary, fontWeight: '800' }]} numberOfLines={1}>{SERVICES[k].label}</Text>
               </Pressable>
-            ))}
-          </ScrollView>
-          <Pressable onPress={() => openSearch('flight')} style={st.fields} accessibilityRole="button" accessibilityLabel={`Flights from ${fq.origin} to ${fq.destination} on ${fmtDate(fq.departure_date)}. Change search`} testID="home-search">
-            <View style={st.field}><Ionicons name="airplane-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>From</Text><Text style={st.fieldV} numberOfLines={1}>{airportCity(fq.origin)?.[1] || fq.origin} ({fq.origin})</Text></View></View>
-            <View style={st.swap}><Ionicons name="swap-vertical" size={18} color={C.primary} /></View>
-            <View style={[st.field, st.fieldTop]}><Ionicons name="location-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>To</Text><Text style={st.fieldV} numberOfLines={1}>{airportCity(fq.destination)?.[1] || fq.destination} ({fq.destination})</Text></View></View>
-            <View style={{ flexDirection: 'row' }}>
-              <View style={[st.field, st.fieldTop, { flex: 1 }]}><Ionicons name="calendar-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>Depart</Text><Text style={st.fieldV} numberOfLines={1}>{fmtDate(fq.departure_date)}</Text></View></View>
-              <View style={[st.field, st.fieldTop, st.fieldLeft, { flex: 1 }]}><Ionicons name="person-outline" size={20} color={C.muted} /><View style={{ flex: 1 }}><Text style={st.fieldL}>Travellers</Text><Text style={st.fieldV} numberOfLines={1}>{fq.adults || 1} Adult{(+fq.adults || 1) > 1 ? 's' : ''}</Text></View></View>
-            </View>
-          </Pressable>
-          <Pressable onPress={() => startSearch('flight', fq)} style={({ pressed }) => [st.cta, pressed && { opacity: 0.85 }]} accessibilityRole="button" testID="home-search-go">
-            <Ionicons name="search" size={20} color="#fff" /><Text style={st.ctaT}>Search Flights</Text>
-          </Pressable>
-        </>) : order.length ? (
-          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={`Search ${SERVICES[order[0]].label.toLowerCase()}`} onPress={() => openSearch(order[0])} style={({ pressed }) => [st.search, pressed && { backgroundColor: C.hair }]}>
-            <View style={[st.searchIc, { backgroundColor: C.primary }]}><Ionicons name="search" size={18} color="#fff" /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{order[0] === 'flight' ? 'Where are you flying?' : `Search ${SERVICES[order[0]].label.toLowerCase()}`}</Text>
-              <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 1 }} numberOfLines={1}>{order[0] === 'flight' ? 'Cities, airports, dates and travellers' : 'Pick where, when and who is going'}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={C.faint} />
-          </Pressable>
-        ) : null}
-        <View style={st.grid} accessibilityRole="menu">
-          {(order[0] === 'flight' ? order.slice(5) : order).map((k) => (
-            <Pressable key={k} testID={`svc-${k}`} accessibilityRole="button" accessibilityLabel={`Book ${SERVICES[k].label}`} onPress={() => openSearch(k)} style={({ pressed }) => [st.tile, pressed && { opacity: 0.7 }]}>
-              <ServiceIcon svc={k} size={50} />
-              <Text style={st.tileT} numberOfLines={1}>{SERVICES[k].label}</Text>
-            </Pressable>
-          ))}
+            );
+          })}
         </View>
+        {sel && SERVICES[sel] ? (
+          <View style={{ marginTop: 10 }} testID="home-search">
+            <SearchForm key={sel} svc={SERVICES[sel]} initial={sel === 'flight' ? { ...fq, ...(flow.query.flight || {}) } : flow.query[sel]} onSearch={(q) => startSearch(sel, q)} />
+          </View>
+        ) : null}
         </View>
 
         <View style={{ paddingHorizontal: 16 }}>
@@ -235,7 +221,8 @@ const st = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, padding: 10, marginBottom: 4, borderWidth: 1, borderColor: C.line },
   searchIc: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 4 },
-  tile: { width: '20%', alignItems: 'center', paddingVertical: 9 },
+  tile: { width: '20%', alignItems: 'center', paddingVertical: 8, borderRadius: 14 },
+  tileOn: { backgroundColor: C.primaryTint },
   tileIc: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   tileT: { fontSize: 11.5, fontWeight: '700', color: C.ink, marginTop: 6 },
   recent: { width: 220, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, padding: 12 },

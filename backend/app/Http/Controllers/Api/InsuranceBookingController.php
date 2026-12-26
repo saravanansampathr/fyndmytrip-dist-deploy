@@ -67,6 +67,9 @@ use Illuminate\Support\Facades\DB;
  */
 class InsuranceBookingController extends Controller
 {
+    /** Kinds of travel cover a traveller can search for (Saravanan, 2026-12-22). */
+    public const PLAN_TYPES = ['individual', 'annual_multi_trip', 'family', 'friends', 'student'];
+
     public function __construct(
         protected MarkupService $markupService,
         protected SupplierOrchestrator $orchestrator,
@@ -130,7 +133,12 @@ class InsuranceBookingController extends Controller
             // Each traveller's date of birth: the premium depends on age.
             'traveller_dobs' => ['nullable', 'array', 'min:1', 'max:20'],
             'traveller_dobs.*' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
+            // Kind of cover and where the trip starts (India unless the traveller says otherwise).
+            'plan_type' => ['nullable', 'string', 'in:'.implode(',', self::PLAN_TYPES)],
+            'origin_country' => ['nullable', 'string', 'max:100'],
         ]);
+        $planType = $data['plan_type'] ?? 'individual';
+        $originCountry = trim($data['origin_country'] ?? '') ?: 'India';
 
         $ages = array_map(fn ($dob) => InsurancePremium::ageOn($dob, $data['trip_start_date']), $data['traveller_dobs'] ?? []);
         $travellerCount = $ages ? count($ages) : ($data['travellers'] ?? 1);
@@ -152,7 +160,7 @@ class InsuranceBookingController extends Controller
             departureDate: $data['trip_start_date'],
             returnDate: $data['trip_end_date'],
             passengerCount: $travellerCount,
-            extra: ['traveller_ages' => $ages],
+            extra: ['traveller_ages' => $ages, 'plan_type' => $planType, 'origin_country' => $originCountry],
         );
 
         $offers = $this->orchestrator->search($tenant, $searchRequest);
@@ -197,6 +205,8 @@ class InsuranceBookingController extends Controller
                 'trip_days' => $tripDays,
                 'travellers' => $travellerCount,
                 'traveller_ages' => $ages,
+                'plan_type' => $planType,
+                'origin_country' => $originCountry,
                 'region' => $regionLabel,
                 'can_view_margin' => $canViewMargin,
                 'offers' => $offers,
@@ -268,6 +278,8 @@ class InsuranceBookingController extends Controller
             'passengers.*.passport_country' => ['nullable', 'string', 'size:2'],
             'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
             'passengers.*.passport_scan_id' => ['nullable', 'uuid'],
+            'plan_type' => ['nullable', 'string', 'in:'.implode(',', self::PLAN_TYPES)],
+            'origin_country' => ['nullable', 'string', 'max:100'],
         ]);
 
         // Overseas cover: every insured person needs a date of birth and a
@@ -352,6 +364,8 @@ class InsuranceBookingController extends Controller
                 'plan_name' => $segment['fare_basis'] ?? null,
                 'coverage_amount' => $segment['coverage_amount'] ?? null,
                 'policy_term_days' => $segment['policy_term_days'] ?? null,
+                'plan_type' => $data['plan_type'] ?? 'individual',
+                'origin_country' => trim($data['origin_country'] ?? '') ?: 'India',
             ],
         ]);
 

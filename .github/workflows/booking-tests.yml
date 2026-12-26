@@ -1,0 +1,93 @@
+# Full booking tests (Saravanan, 2026-12-22): every service from search to payment and
+# confirmation, cancellation and refund, booking history, wallet top-up, statements and
+# ledger entries, on desktop and phone, plus the Dec 22 features (insurance type, visa popup,
+# leads). Runs on a throwaway SQLite database with the test suppliers and test payment modes:
+# no real money, no real supplier booking. Results: the run's summary page and the
+# booking-test-results artifact (report.md, *_results.json, screenshots).
+name: Booking tests
+
+on:
+  pull_request:
+    paths: ['frontend/**', 'storefront/**', 'tools/**', 'backend/**', 'e2e/**', '.github/workflows/booking-tests.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: booking-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  booking-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      API_URL: http://127.0.0.1:8010
+      FE_URL: http://127.0.0.1:8020
+      SF_URL: http://127.0.0.1:8030
+      RESULTS_DIR: ${{ github.workspace }}/e2e/results
+      E2E_DB: ${{ github.workspace }}/e2e/results/e2e.sqlite
+      BACKEND_DIR: ${{ github.workspace }}/backend
+      CACHE_STORE: file
+      FX_FIXED_RATES: USD=0.012,EUR=0.011,GBP=0.0094,AED=0.044,SAR=0.045,SGD=0.016,AUD=0.018,CAD=0.016
+      NODE_PATH: ${{ github.workspace }}/e2e/ux/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/ux/package-lock.json
+      - name: Install API dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+      - name: Install browser test tools
+        working-directory: e2e/ux
+        run: |
+          npm ci --no-audit --no-fund
+          for i in 1 2 3 4; do npx playwright install --with-deps chromium && break; [ "$i" = 4 ] && exit 1; sleep $((i * 20)); sudo apt-get update -o Acquire::Retries=5 || true; done
+      - name: Start API, portal and storefront
+        run: |
+          mkdir -p "$RESULTS_DIR/shots"
+          e2e/reset_db.sh
+          (cd backend && WALLET_ALLOW_FREE_TOPUP=false RATE_LIMITS_ENABLED=false HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 \
+            CORS_ALLOWED_ORIGINS="$FE_URL,$SF_URL" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          nohup python3 e2e/spa_server.py frontend 8020 > /dev/null 2>&1 &
+          nohup python3 e2e/spa_server.py storefront 8030 > /dev/null 2>&1 &
+          sleep 4 && curl -sf "$API_URL/api/health" > /dev/null
+      # Each suite starts from a fresh database; a failing suite does not stop the others.
+      - name: Run every booking suite
+        run: |
+          run() { name=$1; shift; e2e/reset_db.sh > /dev/null; set +e; "$@" > "$RESULTS_DIR/$name.log" 2>&1; code=$?; set -e; echo "$name=$code" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/$name.log"; grep -E "^FAIL|Error:|TimeoutError" "$RESULTS_DIR/$name.log" | head -15 || true; }
+          (cd backend && set +e; CACHE_STORE=array php artisan test > "$RESULTS_DIR/backend-tests.log" 2>&1; echo "backend-tests=$?" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/backend-tests.log")
+          run api-every-user-every-service python3 e2e/api_e2e.py
+          run website-bookings-every-service node e2e/ui_booking_e2e.js
+          run holiday-booking-desktop-phone node e2e/ui_holiday_booking_e2e.js
+          run manage-trip-cancel-refund node e2e/ui_trip_tools_e2e.js
+          run wallet-topup-statements-refunds node e2e/money_flows_e2e.js
+          run two-step-money-approval node e2e/money_approvals_e2e.js
+          run storefront-bookings node e2e/storefront_e2e.js
+          run service-pages node e2e/service_pages_e2e.js
+          run phone-journey-and-layout node e2e/ux/quality.js
+          run dec22-insurance-visa-leads node e2e/lead_capture_e2e.js
+          run dec22-cruise-search-card node e2e/cruise_search_e2e.js
+          run dec26-find-my-booking node e2e/manage_booking_e2e.js
+      - name: Pass/fail report
+        if: always()
+        run: python3 e2e/booking_report.py "$RESULTS_DIR" | tee -a "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: booking-test-results
+          path: |
+            e2e/results/**/*.json
+            e2e/results/**/*.png
+            e2e/results/*.log
+            e2e/results/report.md
+            e2e/results/steps.txt
+          retention-days: 30

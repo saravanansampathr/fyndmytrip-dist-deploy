@@ -120,3 +120,15 @@ function FmtInsTravellers({dobs,set}){let today=new Date().toISOString().slice(0
     fmtH(`input`,{type:`date`,max:today,min:`1920-01-01`,required:!0,value:d,"data-testid":`fhd-ins-dob`,"data-fpu":`1`,"aria-label":`Traveller ${i+1} date of birth`,onInvalid:()=>setOpen(!0),onChange:e=>set(dobs.map((x2,k)=>k===i?e.target.value:x2))}))})),
    fmtH(`small`,{className:`fhd-muted`},`Premium is worked out from the destination, trip length and each traveller's age.`),
    fmtH(`button`,{type:`button`,className:`fhd-ins-done`,onClick:()=>setOpen(!1)},`Done`)))}
+
+// ---- Travel insurance: kind of cover and where the trip starts (Saravanan, 2026-12-22:
+// individual, annual multi-trip, family, friends, student; from India by default).
+// Sent with the search as plan_type and origin_country, and kept on the booking.
+var FMT_INS_PLANS=[[`individual`,`Individual`],[`annual_multi_trip`,`Annual multi-trip`],[`family`,`Family`],[`friends`,`Friends`],[`student`,`Student`]];
+var FMT_INS_NOTE={individual:`One trip. Add every traveller on the same policy.`,annual_multi_trip:`Every trip you take in the year from the start date.`,family:`Your family on one policy: add each member's date of birth.`,friends:`Friends travelling together on one policy.`,student:`For students going abroad to study.`};
+function fmtInsPlanLabel(k){let p=FMT_INS_PLANS.find(p=>p[0]===k);return p?p[1]:``}
+function fmtInsYearEnd(start){let d=new Date(`${start}T00:00:00`);if(isNaN(d))return start;d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);let z=n=>String(n).padStart(2,`0`);return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`}
+function FmtInsPlan({v,on}){
+ return fmtH(`div`,{className:`fhd-ins-plan`,"data-testid":`fhd-ins-plan`},
+  fmtH(`div`,{className:`fsx-trip`,role:`radiogroup`,"aria-label":`Insurance type`},FMT_INS_PLANS.map(([k,l])=>fmtH(`button`,{key:k,type:`button`,role:`radio`,"aria-checked":v===k,"data-testid":`ins-plan-${k}`,className:`fsx-trip-b${v===k?` is-on`:``}`,onClick:()=>v!==k&&on(k)},fmtH(`span`,{className:`fsx-trip-dot`,"aria-hidden":`true`}),l))),
+  fmtH(`small`,{className:`fhd-ins-plan-note`},FMT_INS_NOTE[v]||``))}

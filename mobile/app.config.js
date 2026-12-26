@@ -118,6 +118,8 @@ module.exports = ({ config }) => {
       },
     },
     web: { ...config.web, ...(wl ? { favicon: icon, name } : {}) },
+    // A web preview served from a folder (e.g. demo.fyndmytrip.com/app-preview) for checking on a phone browser.
+    ...(e.APP_WEB_BASE ? { experiments: { ...(config.experiments || {}), baseUrl: e.APP_WEB_BASE } } : {}),
     extra: {
       ...config.extra,
       apiBase: e.EXPO_PUBLIC_API_BASE || p.api_base || config.extra.apiBase,

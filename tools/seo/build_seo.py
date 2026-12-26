@@ -168,6 +168,10 @@ DirectoryIndex seo.php index.html
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteBase /
+# Never serve hidden files (.env, .git), archives, database dumps, logs or
+# scripts, even if a deploy leaves one in this folder by mistake.
+RewriteRule (^|/)\.(?!well-known/) - [F]
+RewriteRule \.(zip|tgz|tar|gz|7z|rar|sql|bak|old|orig|log|sh|env|ini|sha256)$ - [F,NC]
 # Per-site robots.txt and sitemap.xml, and the storefront's home page.
 RewriteRule ^robots\.txt$ seo.php?fmt_seo=robots [L,QSA]
 RewriteRule ^sitemap\.xml$ seo.php?fmt_seo=sitemap [L,QSA]
@@ -190,6 +194,12 @@ Header set Cache-Control "no-cache"
 </FilesMatch>
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
+# Only our own sites may show these pages in a frame (stops click-jacking on
+# the portal's admin, wallet and payment pages).
+Header always set Content-Security-Policy "frame-ancestors 'self' https://fyndmytrip.com https://*.fyndmytrip.com"
+Header always set Permissions-Policy "microphone=(), usb=()"
+# Browsers ignore this header on plain http, so it is safe to send always.
+Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 """
 

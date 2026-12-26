@@ -131,7 +131,7 @@ var FMT_AP_DOM=/^(DEL|BOM|BLR|MAA|CCU|HYD|GOI|GOX|COK|AMD|PNQ|JAI|LKO|IXC|SXR|TR
 function FmtApDest({packages:packages,routes:routes,t:t}){
  let tabs=[[`popular`,`Popular`],[`domestic`,`Domestic`],[`international`,`International`]];packages.length&&tabs.push([`holidays`,`Holidays`]);
  let[tab,setTab]=(0,x.useState)(`popular`),cards;
- if(tab===`holidays`)cards=packages.slice(0,6).map(p=>({k:`p`+p.id,to:`/packages/${p.slug||p.id}`,img:p.cover_image_url||fmtLandmark(null,p.destination_city),title:p.destination_city||p.name,sub:p.name||``,price:+p.sell_price||0,word:`Holidays from`}));
+ if(tab===`holidays`)cards=packages.slice(0,6).map(p=>({k:`p`+p.id,to:`/packages/${p.slug||p.id}`,img:(`card_photo` in p?p.card_photo:p.cover_image_url)||fmtLandmark(null,p.destination_city),title:p.destination_city||p.name,sub:p.name||``,price:+p.sell_price||0,word:`Holidays from`}));
  else{let r=routes.filter(x1=>tab===`popular`||(tab===`domestic`)===(FMT_AP_DOM.test(x1.from)&&FMT_AP_DOM.test(x1.to)));
   let seen={};r=r.filter(x1=>!seen[x1.to]&&(seen[x1.to]=1));
   cards=r.slice(0,t.home===`d11`?6:5).map(x1=>({k:x1.from+x1.to,to:fmtFlightPath(x1),img:fmtLandmark(x1.to,x1.toLabel),title:x1.toLabel,sub:`From ${x1.fromLabel} (${x1.from})`,word:`View fares`}))}
@@ -211,9 +211,9 @@ function FmtApAgentTop(){let t=useFmtAp(),u=Xs(e=>e.auth.user),nav=ht(),[w,setW]
 // company behind it; partner sites under their own brand do not.
 var FMT_AP_OWNER={name:`Afynd`,url:`https://www.afynd.com`},FMT_AP_MAKER={name:`FyndTech`,url:`https://fyndtech.com`};
 function fmtApOwn(){return fmtBrandInfo().name===`FyndMyTrip`}
-function FmtApFootLogo(){let t=useFmtAp(),own=fmtApOwn(),dark=t&&(t.footer===`dark`||t.footer===`navy`);
- return fmtH(`span`,{className:`ap-foot-mark`},fmtH(`img`,{src:dark?`/logo-light.png`:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto ap-foot-logo`}),
-  own&&fmtH(`sup`,{className:`ap-tm`,"aria-label":`trademark`},`™`))}
+// The TM is part of the logo files themselves (brand/add_trademark.py), so it keeps one size relative to the logo.
+function FmtApFootLogo(){let t=useFmtAp(),dark=t&&(t.footer===`dark`||t.footer===`navy`);
+ return fmtH(`span`,{className:`ap-foot-mark`},fmtH(`img`,{src:dark?`/logo-light.png`:`/logo.png`,alt:`FyndMyTrip`,className:`h-7 w-auto ap-foot-logo`}))}
 // Bottom row: copyright, then the company line (FyndMyTrip's own site only).
 function FmtApCopyright(){let own=fmtApOwn(),a=o=>fmtH(`a`,{href:o.url,target:`_blank`,rel:`noopener`},o.name);
  return fmtH(`div`,{className:`ap-copy`},fmtH(`span`,{},`© `,new Date().getFullYear(),` ${fmtBN()}`,own?`™`:``,`. All rights reserved.`),

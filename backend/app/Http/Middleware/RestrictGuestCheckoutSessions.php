@@ -29,6 +29,10 @@ class RestrictGuestCheckoutSessions
         [['GET'], '#^payments/checkout/[^/]+/status$#'],
         [['GET'], '#^payments/quote$#'],
         [['GET'], '#^bookings/\d+/invoice\.pdf$#'],
+        // Find my booking: the guest views and cancels their own booking.
+        [['GET'], '#^my-bookings/\d+/cancellation-quote$#'],
+        [['POST'], '#^my-bookings/\d+/cancel$#'],
+        [['GET'], '#^manage-booking/\d+$#'],
     ];
 
     public function handle(Request $request, Closure $next): Response

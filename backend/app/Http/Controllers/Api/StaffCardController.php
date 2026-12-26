@@ -223,7 +223,9 @@ class StaffCardController extends Controller
             return false;
         }
         if ($actor->isPlatformStaff()) {
-            return true;
+            // Staff cannot edit, revoke or re-issue a super admin's or another
+            // staff member's card; only a super admin can.
+            return ! $target->isPlatformStaff() || $actor->isSuperAdmin();
         }
 
         return $target->tenant_id !== null && in_array((int) $target->tenant_id, $this->subtree((int) $actor->tenant_id), true)

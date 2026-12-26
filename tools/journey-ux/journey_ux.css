@@ -59,7 +59,10 @@
 .fx-tag i{font-style:normal;font-size:10px;opacity:.8}
 
 /* ---- offers strip ---- */
-.fx-offers{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.fx-offers{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fx-offers::-webkit-scrollbar{display:none}
+/* Desktop: every offer shows, wrapping to a second line, with no scrollbar (Dec 23). Phones swipe. */
+@media (min-width:1024px){.fx-offers{flex-wrap:wrap;overflow:visible}.fx-offers>.fx-offer{flex:1 1 300px;min-width:0;max-width:none}}
 .fx-offer{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:220px;max-width:280px;text-align:left;border:1px dashed color-mix(in srgb,var(--ota-accent) 60%,var(--ota-line));background:color-mix(in srgb,var(--ota-accent) 7%,#fff);border-radius:12px;padding:10px 12px;cursor:pointer}
 .fx-offer-ic{width:32px;height:32px;border-radius:50%;background:var(--ota-accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
 .fx-offer b{display:block;font-size:14px;color:var(--ota-ink)}
@@ -122,7 +125,6 @@
 @media (max-width:1023px){
   html.fmt-sheet-open .fx-filters{border-radius:18px 18px 0 0;border:0}
 }
-@media (min-width:1024px){.fx-filters{max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}
 /* phones: the chat button moves up above the Filters button and the pay bar */
 @media (max-width:1023px){
   body:has(>.fmt-filter-fab) button[title="Chat with our assistant"],html.fmt-has-paybar button[title="Chat with our assistant"]{bottom:84px!important}

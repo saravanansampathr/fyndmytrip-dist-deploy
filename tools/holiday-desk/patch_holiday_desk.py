@@ -92,6 +92,24 @@ def main():
                  "` (`,l.trip_days,` days)`,l.region?` · ${l.region}`:``,l.traveller_ages?.length?` · age${l.traveller_ages.length>1?`s`:``} ${l.traveller_ages.join(`, `)}`:``]", 'insurance summary')
     s = sub_once(s, 'tripEndDate:l.trip_end_date,travellers:s};', 'tripEndDate:l.trip_end_date,travellers:s,dobs:fmtDob};', 'insurance checkout dobs')
 
+    # Travel insurance: kind of cover (individual, annual multi-trip, family, friends,
+    # student) and the country the trip starts from (India by default).
+    s = sub_once(s, '[fmtDob,setFmtDob]=(0,x.useState)([``]),',
+                 '[fmtDob,setFmtDob]=(0,x.useState)([``]),[fmtPlan,setFmtPlan]=(0,x.useState)(`individual`),[fmtFrom,setFmtFrom]=(0,x.useState)(`India`),', 'insurance plan state')
+    s = sub_once(s, 'C({destination:t,trip_start_date:r,trip_end_date:a,travellers:fmtDob.length,traveller_dobs:fmtDob})}',
+                 'if((fmtPlan===`family`||fmtPlan===`friends`)&&fmtDob.length<2){g(`A ${fmtInsPlanLabel(fmtPlan).toLowerCase()} policy covers 2 or more travellers: add each traveller in Travellers.`);return}'
+                 'C({destination:t,origin_country:fmtFrom.trim()||`India`,plan_type:fmtPlan,trip_start_date:r,trip_end_date:fmtPlan===`annual_multi_trip`?fmtInsYearEnd(r):a,travellers:fmtDob.length,traveller_dobs:fmtDob})}', 'insurance plan submit')
+    s = sub_once(s, 'setFmtDob(t.traveller_dobs?.length?t.traveller_dobs:Array.from({length:t.travellers??1},()=>``)),C(t)}',
+                 'setFmtDob(t.traveller_dobs?.length?t.traveller_dobs:Array.from({length:t.travellers??1},()=>``)),setFmtPlan(t.plan_type||`individual`),setFmtFrom(t.origin_country||`India`),C(t)}', 'insurance plan recent')
+    s = sub_once(s, "(0,U.jsxs)(`form`,{onSubmit:w,className:`space-y-4`,children:[(0,U.jsxs)(`div`,{className:`flex flex-col gap-3 lg:flex-row lg:items-stretch`,children:[(0,U.jsxs)(`div`,{className:`flex-[2] rounded-lg border border-slate-200 bg-slate-50 p-3`,children:[(0,U.jsx)(`div`,{className:`mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400`,children:`Trip destination`}),(0,U.jsx)(Y,{id:`insurance-destination`,label:`Destination country`,value:t,onChange:e=>n(e.target.value)})",
+                 "(0,U.jsxs)(`form`,{onSubmit:w,className:`space-y-4`,children:[(0,U.jsx)(FmtInsPlan,{v:fmtPlan,on:k=>{setFmtPlan(k),k===`annual_multi_trip`&&o(fmtInsYearEnd(r))}}),(0,U.jsxs)(`div`,{className:`flex flex-col gap-3 lg:flex-row lg:items-stretch`,children:[(0,U.jsxs)(`div`,{className:`flex-[2] rounded-lg border border-slate-200 bg-slate-50 p-3`,children:[(0,U.jsx)(`div`,{className:`mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400`,children:`Trip`}),(0,U.jsxs)(`div`,{className:`grid grid-cols-2 gap-2`,children:[(0,U.jsx)(Y,{id:`insurance-origin`,label:`From`,value:fmtFrom,onChange:e=>setFmtFrom(e.target.value)}),(0,U.jsx)(Y,{id:`insurance-destination`,label:`Travelling to`,value:t,onChange:e=>n(e.target.value)})]})", 'insurance plan form')
+    s = sub_once(s, "l.region?` · ${l.region}`:``,", "l.plan_type&&l.plan_type!==`individual`?` · ${fmtInsPlanLabel(l.plan_type)}`:``,l.region?` · ${l.region}`:``,", 'insurance plan summary')
+    s = sub_once(s, 'travellers:s,dobs:fmtDob};', 'travellers:s,dobs:fmtDob,planType:l.plan_type||fmtPlan,originCountry:l.origin_country||fmtFrom};', 'insurance plan to checkout')
+    s = sub_once(s, 'let{offer:re,destination:ie,tripStartDate:B,tripEndDate:ae}=n',
+                 'let{offer:re,destination:ie,tripStartDate:B,tripEndDate:ae,planType:fmtPT,originCountry:fmtOC}=n', 'insurance checkout plan')
+    s = sub_once(s, 'destination:ie,trip_start_date:B,trip_end_date:ae,contact_email:y',
+                 'destination:ie,plan_type:fmtPT||void 0,origin_country:fmtOC||void 0,trip_start_date:B,trip_end_date:ae,contact_email:y', 'insurance hold plan')
+
     css = (HERE / 'holiday_desk.css').read_text(encoding='utf-8')
     css_name = f'fmt-hdesk-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'
     (assets / css_name).write_text(css, encoding='utf-8')

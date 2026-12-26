@@ -1,0 +1,5 @@
+app/Domains/Approvals/Exceptions/MoneyActionFailed.php
+app/Domains/Approvals/Models/MoneyApproval.php
+app/Domains/Approvals/Services/MoneyApprovalService.php
+app/Http/Controllers/Api/MoneyApprovalController.php
+database/migrations/2024_02_01_000175_create_money_approvals_table.php

@@ -71,7 +71,7 @@ BUS_DATES_NEW = (
 )
 BUS_TRIP = (
     "(0,U.jsx)(FmtTripType,{value:fmtRt?`round`:`one`,options:[[`one`,`One way`],[`round`,`Round trip`]],"
-    "onChange:k=>{if(k===`one`){fmtRtS(!1),fmtRetS(``),h(null)}else{fmtRtS(!0),fsxOpenSoon(document.getElementById(`bus-departure-date`)?.closest(`form`),1)}}}),"
+    "onChange:k=>{if(k===`one`){fmtRtS(!1),fmtRetS(``),h(null)}else{fmtRtS(!0),fsxAfterRoute(document.getElementById(`bus-departure-date`)?.closest(`form`))}}}),"
 )
 
 

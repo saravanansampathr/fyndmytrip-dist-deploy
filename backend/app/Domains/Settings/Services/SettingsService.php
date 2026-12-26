@@ -81,6 +81,21 @@ class SettingsService
                 'customer_session_days' => 30,
                 // Roles that must set up two-factor login.
                 'require_2fa_roles' => [],
+                // Coupons, points and cashback may take a booking below what
+                // the supplier charges (a promotion we pay for). Off = never
+                // below cost (Booking::promotionAllowance()).
+                'promotions_below_cost' => false,
+                // Money moves (refunds to wallets, credit limits, deposits,
+                // points, settlements, cashback/commission/margin rules) by
+                // super admins only; staff keep bookings, tickets and support.
+                'money_actions_super_admin_only' => false,
+                // The whole back office for super admins only (staff logins
+                // can only sign in and see their own profile).
+                'back_office_super_admin_only' => false,
+                // On (the default, Dec 23): a staff login's deposit approvals, credit limits, loyalty
+                // points, refunds and settlement payouts wait for a check by a
+                // login with the money.check right, then a super admin's approval.
+                'two_step_money_approval' => true,
             ],
             // Values that used to be .env-only; applyPlatformConfig() puts
             // whatever is saved here over the config defaults at boot.

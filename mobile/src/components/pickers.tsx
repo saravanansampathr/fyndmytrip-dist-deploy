@@ -73,7 +73,7 @@ export function PaxSheet({ open, svcKey, q, onClose, onDone, fields }: {
   // Each lap infant needs an adult: fewer adults also lowers the infants.
   const change = (name: string, n: number) => setV((p) => { const next = { ...p, [name]: n }; if (name === 'adults' && 'infants' in p && +p.infants > n) next.infants = n; return next; });
   return (
-    <Sheet open={open} onClose={onClose} title={svcKey === 'flight' ? 'Travellers & class' : svcKey === 'hotel' ? 'Rooms & guests' : 'Travellers'} testID="pax"
+    <Sheet open={open} onClose={onClose} title={svcKey === 'flight' ? 'Travellers & class' : svcKey === 'hotel' ? 'Rooms & guests' : svcKey === 'cruise' ? 'Your cruise' : 'Travellers'} testID="pax"
       footer={<Button title="Done" onPress={() => onDone(v)} testID="pax-done" />}>
       <ScrollView style={{ paddingHorizontal: 16 }}>
         {fields.filter((f) => f.type === 'number').map((f) => (

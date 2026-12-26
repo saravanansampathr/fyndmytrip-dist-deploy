@@ -67,7 +67,11 @@ class HolidayPackageSearchController extends Controller
             ->when($request->string('sort') === 'price_low', fn ($q) => $q->orderBy('sell_price'))
             ->when($request->string('sort') === 'price_high', fn ($q) => $q->orderByDesc('sell_price'))
             ->when($request->string('sort') === 'name', fn ($q) => $q->orderBy('name'))
-            ->when(! $request->filled('sort'), fn ($q) => $q->orderByDesc('created_at'))
+            // Default order: packages with a photo we can show first (a cover that needs a credit is
+            // not shown, the card draws artwork), then newest.
+            ->when(! $request->filled('sort'), fn ($q) => $q
+                ->orderByRaw("exists (select 1 from holiday_package_media m where m.holiday_package_id = holiday_packages.id and m.url = holiday_packages.cover_image_url and m.caption like 'Photo: %')")
+                ->orderByDesc('created_at'))
             ->with(['rates', 'priceTiers'])
             ->paginate(max(1, min(96, $request->integer('per_page', 12))));
 
@@ -75,8 +79,33 @@ class HolidayPackageSearchController extends Controller
             $this->presentPrices($request, $p, withTiers: false, listing: true);
             $this->hideCost($request, $p);
         });
+        $this->addCardPhotos($packages->getCollection());
 
         return response()->json($packages);
+    }
+
+    /**
+     * card_photo: the photo a package card shows. FyndMyTrip shows no photo that needs a credit
+     * (gallery caption "Photo: ..., via Wikimedia Commons"), the same rule as the package page,
+     * so the card takes the cover, or else the first gallery photo, that needs none. Null when every
+     * photo needs a credit: the card then shows a drawing until the package gets its own photos.
+     */
+    private function addCardPhotos($packages): void
+    {
+        $ids = $packages->pluck('id')->all();
+        if (! $ids) {
+            return;
+        }
+        $media = \Illuminate\Support\Facades\DB::table('holiday_package_media')->whereIn('holiday_package_id', $ids)
+            ->where('media_type', 'image')->orderBy('sort_order')->orderBy('id')
+            ->get(['holiday_package_id', 'url', 'caption'])->groupBy('holiday_package_id');
+        foreach ($packages as $p) {
+            $rows = $media[$p->id] ?? collect();
+            $credited = $rows->filter(fn ($m) => str_starts_with((string) $m->caption, 'Photo: '))->pluck('url')->all();
+            $photo = collect([$p->cover_image_url])->merge($rows->pluck('url'))
+                ->first(fn ($u) => $u && ! in_array($u, $credited, true));
+            $p->setAttribute('card_photo', $photo);
+        }
     }
 
     public function show(Request $request, string $slug)
@@ -195,7 +224,20 @@ class HolidayPackageSearchController extends Controller
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:20'],
             'message' => ['nullable', 'string', 'max:1000'],
+            // "Download itinerary" from the package page: the PDF goes by email too.
+            'itinerary_pdf' => ['nullable', 'boolean'],
+            // The separate, unticked "Send me deals and offers" box (DPDP Act).
+            'marketing_consent' => ['nullable', 'boolean'],
         ]);
+        app(\App\Domains\Marketing\Services\LeadRecorder::class)->record($request, \App\Domains\Marketing\Models\Lead::SOURCE_HOLIDAY_ITINERARY, $data, $package->name, $package->slug);
+        $pdf = null;
+        if ($request->boolean('itinerary_pdf')) {
+            try {
+                $pdf = app(HolidayPackagePdfController::class)->download($request, $slug)->getContent();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
@@ -273,17 +315,20 @@ class HolidayPackageSearchController extends Controller
         ]);
 
         try {
-            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName) {
+            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName, $pdf) {
                 $message->to($data['email'])
                     ->replyTo($supportEmail)
                     ->subject("Your requested details: {$package->name}")
                     ->from(config('mail.from.address'), $brandName);
+                if ($pdf) {
+                    $message->attachData($pdf, $package->slug.'-itinerary.pdf', ['mime' => 'application/pdf']);
+                }
             });
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return response()->json(['message' => 'Package details sent to '.$data['email'].'.']);
+        return response()->json(['message' => ($pdf ? 'Itinerary sent to ' : 'Package details sent to ').$data['email'].'.']);
     }
 
     /**

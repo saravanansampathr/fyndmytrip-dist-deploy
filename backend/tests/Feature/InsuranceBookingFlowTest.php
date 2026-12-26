@@ -227,4 +227,19 @@ class InsuranceBookingFlowTest extends TestCase
         $this->assertSame('USA & Canada', $usa['region']);
         $this->assertSame(1, $usa['travellers']);
     }
+    public function test_the_search_carries_the_kind_of_cover_and_the_home_country(): void
+    {
+        $master = $this->createMasterTenant();
+        $this->seedInsuranceSupplier($master->id);
+        $base = ['destination' => 'Thailand', 'trip_start_date' => now()->addDays(10)->toDateString(), 'trip_end_date' => now()->addDays(17)->toDateString(), 'traveller_dobs' => [now()->subYears(30)->toDateString()]];
+
+        $plain = $this->postJson('/api/insurance/search', $base)->assertOk()->json('data');
+        $this->assertSame('individual', $plain['plan_type']);
+        $this->assertSame('India', $plain['origin_country']);
+
+        $student = $this->postJson('/api/insurance/search', $base + ['plan_type' => 'student', 'origin_country' => 'India'])->assertOk()->json('data');
+        $this->assertSame('student', $student['plan_type']);
+
+        $this->postJson('/api/insurance/search', $base + ['plan_type' => 'business'])->assertStatus(422)->assertJsonValidationErrors('plan_type');
+    }
 }

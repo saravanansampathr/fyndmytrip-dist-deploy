@@ -61,6 +61,10 @@ class AdminSettingsController extends Controller
         $user = $request->user();
         $this->staffOnly($user);
         abort_unless(in_array($group, ['tax', 'security', 'monitoring', 'platform', 'currency', 'fraud', 'loyalty', 'fare_alerts', 'trip_tools', 'reviews'], true), 404);
+        // Sign-in rules (two-factor, lock-out, session length) and who gets the
+        // security alerts protect against a rogue or hijacked staff login, so
+        // only a super admin may loosen or change them.
+        abort_if(in_array($group, ['security', 'monitoring'], true) && ! $user->isSuperAdmin(), 403, 'Only a super admin can change sign-in security and alert settings.');
 
         $rules = match ($group) {
             'tax' => [
@@ -108,6 +112,10 @@ class AdminSettingsController extends Controller
                 'customer_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
                 'require_2fa_roles' => ['sometimes', 'array'],
                 'require_2fa_roles.*' => ['string', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER])],
+                'promotions_below_cost' => ['sometimes', 'boolean'],
+                'money_actions_super_admin_only' => ['sometimes', 'boolean'],
+                'back_office_super_admin_only' => ['sometimes', 'boolean'],
+                'two_step_money_approval' => ['sometimes', 'boolean'],
             ],
             'platform' => [
                 'home_country' => ['sometimes', 'string', 'size:2'],

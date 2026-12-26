@@ -154,6 +154,21 @@ class Booking extends Model
 
     protected static function booted(): void
     {
+        // Last line of defence for promotionAllowance(): a booking whose
+        // coupon and points add up to more than our margin can never become
+        // confirmed or ticketed, whatever code path tries it.
+        static::saving(function (self $booking) {
+            if (! $booking->isDirty('status') || ! in_array($booking->status, [self::STATUS_CONFIRMED, self::STATUS_TICKETED], true)) {
+                return;
+            }
+            $promos = \Brick\Math\BigDecimal::of((string) ($booking->discount_amount ?? '0'))->plus((string) ($booking->loyalty_discount ?? '0'));
+            if ($promos->isGreaterThan($booking->promotionAllowance()->plus('0.01'))) {
+                \App\Support\Security\SecurityEvents::record('below_cost_blocked', ['booking_id' => $booking->id, 'promos' => (string) $promos, 'allowance' => (string) $booking->promotionAllowance()], request()?->user()?->id, $booking->tenant_id);
+
+                throw new \RuntimeException('This booking\'s discounts are more than allowed. Remove the coupon or points and try again.');
+            }
+        });
+
         static::creating(function (self $booking) {
             // Agents who signed up instantly book only once their business
             // documents are verified (Admin → Customer journeys setting).
@@ -296,6 +311,35 @@ class Booking extends Model
             ->plus((string) ($this->metadata['card_fee'] ?? '0'));
 
         return (string) $total->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
+    }
+
+    /**
+     * The most that promotions (coupon, points, cashback) may give away on
+     * this booking: our margin above what the supplier charges. Promotions
+     * can never take a booking below cost, so no code, points or cashback
+     * rule, however it was set up, can hand out a free or loss-making ticket.
+     */
+    public function promotionAllowance(): \Brick\Math\BigDecimal
+    {
+        // A super admin may choose to pay for promotions below cost
+        // (Admin settings → Security & health): then up to the full amount.
+        if ((bool) app(\App\Domains\Settings\Services\SettingsService::class)->value('security', 'promotions_below_cost', false)) {
+            return \Brick\Math\BigDecimal::of((string) ($this->gross_amount ?? '0'))->plus((string) ($this->extras_amount ?? '0'))->toScale(2);
+        }
+        $room = \Brick\Math\BigDecimal::of((string) ($this->gross_amount ?? '0'))
+            ->minus((string) ($this->supplier_net_amount ?? '0'));
+
+        return $room->isNegative() ? \Brick\Math\BigDecimal::zero()->toScale(2) : $room->toScale(2, \Brick\Math\RoundingMode::DOWN);
+    }
+
+    /** What is left of promotionAllowance() after the coupon and points already on it. */
+    public function promotionRoomLeft(bool $countPoints = true): \Brick\Math\BigDecimal
+    {
+        $left = $this->promotionAllowance()
+            ->minus((string) ($this->discount_amount ?? '0'))
+            ->minus($countPoints ? (string) ($this->loyalty_discount ?? '0') : '0');
+
+        return $left->isNegative() ? \Brick\Math\BigDecimal::zero()->toScale(2) : $left->toScale(2);
     }
 
     public function ancillaries(): HasMany

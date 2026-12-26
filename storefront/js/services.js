@@ -12,6 +12,10 @@ const dur = (m) => (m ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0'
 // Drops empty values so optional traveller fields are simply left out.
 const clean = (p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v !== undefined && v !== null).map(([k, v]) => [k, ['passport_number', 'document_number'].includes(k) ? String(v).toUpperCase() : v]));
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// This month and the next 17, as [YYYY-MM, "Jan 2027"] (cruise sail month).
+const sailMonths = (n = 18) => { const d = new Date(); return Array.from({ length: n }, (_, i) => { const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
+
 const common = {
   offers: (r) => r.data.offers || [],
   price: (o) => Number(o.gross_amount),
@@ -112,19 +116,20 @@ export const SERVICES = {
   cruise: {
     ...common, key: 'cruise', label: 'Cruises', noun: 'cruise', icon: 'ship', base: '/cruises/bookings', guest: null,
     search: '/cruises/search',
+    // Search card (Dec 22): destination by city, sail month and nights.
     fields: [
-      { name: 'departure_port', label: 'Departure port', value: 'Chennai', kind: 'place' },
-      { name: 'arrival_port', label: 'Arrival port', value: 'Colombo', kind: 'place' },
-      { name: 'sail_date', label: 'Sail date', type: 'date', value: () => day(20) },
+      { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
+      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => sailMonths()[0][0], options: sailMonths() },
+      { name: 'nights', label: 'Nights', type: 'select', value: '', options: [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']] },
       { name: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 9 },
     ],
-    body: (q) => ({ departure_port: q.departure_port, arrival_port: q.arrival_port, sail_date: q.sail_date, travellers: +q.travellers || 1 }),
+    body: (q) => ({ destination: q.destination, sail_month: q.sail_month, nights: q.nights || undefined, travellers: +q.travellers || 1 }),
     pax: (q) => +q.travellers || 1,
     title: (o) => o.ship_name || o.carrier_or_provider,
-    subtitle: (o) => `${o.carrier_or_provider} · ${o.fare_basis} cabin`,
-    facts: (o) => [`${o.nights} nights`, `${o.fare_basis} cabin`, `${o.seats_available} cabins left`, o.is_refundable ? 'Refundable' : 'Non-refundable'],
+    subtitle: (o) => `${o.carrier_or_provider} · ${o.segments?.[0]?.origin} → ${o.segments?.[0]?.destination}`,
+    facts: (o) => [o.sail_date ? `Sails ${o.sail_date}` : '', `${o.nights} nights`, `${o.fare_basis} cabin`, `${o.seats_available} cabins left`, o.is_refundable ? 'Refundable' : 'Non-refundable'].filter(Boolean),
     traveller: [['name', 'Full name']],
-    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], sail_date: q.sail_date, passengers: pax.map((p) => ({ name: p.name })) }),
+    hold: (o, q, pax) => ({ supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], sail_date: o.sail_date || q.sail_date, passengers: pax.map((p) => ({ name: p.name })) }),
   },
   activity: {
     ...common, key: 'activity', label: 'Activities', noun: 'activity', icon: 'ticket', base: '/activities/bookings', guest: null,

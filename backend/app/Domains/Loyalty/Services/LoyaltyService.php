@@ -365,6 +365,9 @@ class LoyaltyService
             return $out;
         }
         $cap = (int) floor(self::redeemBase($booking) * $pct / 100 / $value + 1e-9);
+        // With the coupon, points can still never take the booking below cost
+        // (Booking::promotionAllowance()).
+        $cap = min($cap, (int) floor((float) (string) $booking->promotionRoomLeft(false) / $value + 1e-9));
         // Points already on this booking count towards what is available.
         $out['max_points'] = max(0, min($cap, $balance + $applied));
         if ($out['max_points'] < $out['min_points']) {

@@ -9,6 +9,7 @@ use App\Domains\Tenancy\Services\TenantService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TenantController extends Controller
 {
@@ -36,10 +37,39 @@ class TenantController extends Controller
             ->where('parent_tenant_id', $parentId)
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')));
         $this->applyListFilters($children, $request, ['search' => ['name', 'legal_name', 'subdomain', 'custom_domain', 'support_email']]);
-        $children = $children->orderBy('name')
+        $children = $this->withMoneyColumns($children->select('tenants.*'))->orderBy('name')
             ->paginate($this->listPerPage($request));
 
         return TenantResource::collection($children);
+    }
+
+    /**
+     * Money and activity for each account in the list (Tenants page, Dec 23 2026): what its
+     * users hold in their wallets, the credit they have and use, the next due date of credit in
+     * use, and its bookings (all time, this month, sales this month, last booking).
+     * Agents' money sits in their users' own wallets (owner_type user); the account's
+     * commission wallet (owner_type tenant) is not counted here.
+     */
+    protected function withMoneyColumns($query)
+    {
+        $wallets = fn (string $expr) => DB::table('wallets')->selectRaw($expr)
+            ->whereColumn('wallets.tenant_id', 'tenants.id')->where('wallets.owner_type', 'user');
+        $bookings = fn (string $expr) => DB::table('bookings')->selectRaw($expr)
+            ->where(fn ($w) => $w->whereColumn('bookings.tenant_id', 'tenants.id')->orWhereColumn('bookings.agent_tenant_id', 'tenants.id'))
+            ->whereNull('bookings.deleted_at')
+            ->whereNotIn('bookings.status', ['cart', 'failed']);
+        $monthStart = now()->startOfMonth();
+
+        return $query
+            ->selectSub($wallets('COALESCE(SUM(balance), 0)'), 'stat_balance')
+            ->selectSub($wallets('COALESCE(SUM(credit_limit), 0)'), 'stat_credit_limit')
+            ->selectSub($wallets('COALESCE(SUM(CASE WHEN balance < 0 THEN -balance ELSE 0 END), 0)'), 'stat_credit_used')
+            ->selectSub($wallets('MIN(CASE WHEN balance < 0 THEN credit_next_due_at END)'), 'stat_credit_due_at')
+            ->selectSub($bookings('COUNT(*)'), 'stat_bookings')
+            ->selectSub($bookings('COUNT(*)')->where('bookings.created_at', '>=', $monthStart), 'stat_bookings_month')
+            ->selectSub($bookings('COALESCE(SUM(total_amount), 0)')->where('bookings.created_at', '>=', $monthStart)
+                ->whereIn('bookings.status', ['confirmed', 'ticketed']), 'stat_sales_month')
+            ->selectSub($bookings('MAX(created_at)'), 'stat_last_booking_at');
     }
 
     public function show(Request $request, Tenant $tenant)
@@ -86,7 +116,9 @@ class TenantController extends Controller
             'max_sub_tenant_depth' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
-        $parent = Tenant::withoutTenantScope()->findOrFail($user->tenant_id);
+        // Tenant is the tenancy root and has no tenant scope to lift (Dec 23 2026: withoutTenantScope() here
+        // made every "Create sub-tenant" fail with a server error).
+        $parent = Tenant::query()->findOrFail($user->tenant_id);
 
         try {
             $tenant = $this->tenantService->createTenant($data, $parent);

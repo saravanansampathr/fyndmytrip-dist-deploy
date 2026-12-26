@@ -1,14 +1,15 @@
 // Search results the way the big OTAs show them: a date strip to move the
 // trip a day either way, sort tabs (Best / Cheapest / Fastest ...) with the
 // top price or time under each, a row of quick filters, result cards with
-// Best / Cheapest / Fastest badges, and full Sort and Filter sheets built
-// per service from the results themselves (src/filters.ts).
+// Best / Cheapest / Fastest badges, and full Sort and Filter pages built
+// per service from the results themselves (src/filters.ts). Sort and Filters
+// sit in one row at the top of the list; nothing floats over the results.
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults, isRound } from '../src/services';
+import { SERVICES, defaults, isMulti, isRound } from '../src/services';
 import { flow } from '../src/store';
 import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
@@ -16,6 +17,8 @@ import { Button, Empty, SkeletonCards, Tag } from '../src/components/ui';
 import { Sheet } from '../src/components/Sheet';
 import { RangeSlider } from '../src/components/RangeSlider';
 import { ServiceIcon } from '../src/components/ServiceIcon';
+import { VisaAskSheet } from '../src/components/VisaAskSheet';
+import { useVisaFees, visaServiceFee, visaSplit } from '../src/visaFees';
 import { addDays, dateParts, toISO } from '../src/components/pickers';
 import { C, SVC_COLOR, elevate, shade } from '../src/theme';
 import {
@@ -29,7 +32,7 @@ const mins = (o: any) => Number(o.duration_minutes) || 0;
 // "6 visas found", "17 insurance plans found".
 const NOUN: Record<string, [string, string]> = {
   flight: ['flight', 'flights'], hotel: ['hotel', 'hotels'], bus: ['bus', 'buses'], cab: ['cab', 'cabs'], holiday: ['holiday', 'holidays'],
-  cruise: ['cruise', 'cruises'], activity: ['activity', 'activities'], insurance: ['insurance plan', 'insurance plans'], visa: ['visa', 'visas'],
+  cruise: ['cruise', 'cruises'], activity: ['activity', 'activities'], insurance: ['insurance plan', 'insurance plans'], visa: ['country', 'countries'],
 };
 const noun = (k: string, n: number) => (NOUN[k] || [k, k])[n === 1 ? 0 : 1];
 
@@ -65,18 +68,22 @@ export default function Results() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Round-trip flights: pick the onward flight, then the return one.
   const round = svc.key === 'flight' && isRound(q);
+  // Multi-city flights: one flight per leg, in order (2 to 6 legs).
+  const multi = svc.key === 'flight' && isMulti(q);
+  const chained = round || multi;
   const [legs, setLegs] = useState<any[][]>([]);
   const [leg, setLeg] = useState(0);
-  const [onward, setOnward] = useState<any>(null);
+  const [picks, setPicks] = useState<any[]>([]);
+  const onward = picks[0] || null;
   const dateField = svc.fields.find((x) => x.type === 'date');
 
   const load = () => {
-    setOffers(null); setErr(''); setLeg(0); setOnward(null);
+    setOffers(null); setErr(''); setLeg(0); setPicks([]);
     // A new search has new prices and times: keep the choices, reset the sliders.
     setF((s) => ({ ...s, price: null, max: {} }));
     api(svc.method || 'POST', svc.search, svc.body(q))
       .then((r) => {
-        const lists = round && svc.legOffers ? svc.legOffers(r) : [svc.offers(r)];
+        const lists = chained && svc.legOffers ? svc.legOffers(r) : [svc.offers(r, q)];
         if (svc.key === 'hotel') lists[0] = groupHotels(r, lists[0]);
         setLegs(lists);
         flow.offers[svc.key] = lists[0]; setOffers(lists[0]);
@@ -85,14 +92,18 @@ export default function Results() {
   };
   useEffect(load, [key, q]);
 
+  // Go to leg n, keeping the flights picked for the legs before it.
   const toLeg = (n: number, picked: any) => {
-    setOnward(picked); setLeg(n); setOffers(legs[n] || []);
+    setPicks((p) => { const next = p.slice(0, n); if (picked && n > 0) next[n - 1] = picked; return next; });
+    setLeg(n); setOffers(legs[n] || []);
     setF(emptyState()); setSort('best');
   };
+  const [ask, setAsk] = useState<any>(null);
   const choose = (o: any) => {
-    if (round && leg === 0) { toLeg(1, o); return; }
-    const pick = round ? { ...onward, ret: o } : o;
-    if (round) flow.offers[svc.key] = [pick];
+    if (o.ask) { setAsk(o); return; }
+    if (chained && leg < legs.length - 1) { toLeg(leg + 1, o); return; }
+    const pick = round ? { ...onward, ret: o } : multi ? { ...picks[0], more: [...picks.slice(1), o] } : o;
+    if (chained) flow.offers[svc.key] = [pick];
     router.push({ pathname: '/details', params: { svc: svc.key, id: svc.id(pick) } });
   };
 
@@ -105,14 +116,15 @@ export default function Results() {
     flow.query[svc.key] = next; saveRecent(svc.key, next).catch(() => {}); setQ(next);
   };
 
-  const all = offers || [];
+  // Visa countries with fees on request stay after the priced visas, outside sorting and filters.
+  const allRows = offers || [], askRows = useMemo(() => allRows.filter((o) => o.ask), [offers]), all = useMemo(() => allRows.filter((o) => !o.ask), [offers]);
   const scores = useMemo(() => bestScores(svc, all), [offers]);
   const prices = useMemo(() => all.map((o) => svc.price(o)).filter((n) => Number.isFinite(n)), [offers]);
   const pMin = prices.length ? Math.min(...prices) : 0;
   const pMax = prices.length ? Math.max(...prices) : 0;
   const pStep = Math.max(1, Math.round((pMax - pMin) / 100));
   const filtered = useMemo(() => all.filter((o) => passes(svc, groups, f, o)), [offers, f]);
-  const list = useMemo(() => sortOffers(svc, filtered, sort, scores), [filtered, sort, scores]);
+  const list = useMemo(() => [...sortOffers(svc, filtered, sort, scores), ...askRows], [filtered, sort, scores, askRows]);
   const n = activeCount(f);
   const sorts = sortsFor(svc.key);
 
@@ -150,7 +162,10 @@ export default function Results() {
 
   const places = svc.fields.filter((x) => x.kind).map((x) => q[x.name]).filter(Boolean).join(round ? ' ⇄ ' : ' → ');
   const pax = svc.pax(q);
-  const sub = [dateField ? dateParts(q[dateField.name]).short + (round ? ' – ' + dateParts(q.return_date).short : '') : '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  const month = svc.key === 'cruise' ? (svc.fields.find((x) => x.name === 'sail_month')?.options || []).find(([v]) => v === q.sail_month)?.[1] : '';
+  const sub = [dateField ? dateParts(q[dateField.name]).short + (round ? ' – ' + dateParts(q.return_date).short : '') : month || '', `${pax} ${svc.key === 'hotel' ? 'guest' : 'traveller'}${pax > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  const mPlaces = multi ? [q.legs[0].origin, ...q.legs.map((l: any) => l.destination)].join(' → ') : '';
+  const mSub = multi ? `${dateParts(q.legs[0].departure_date).short} – ${dateParts(q.legs[q.legs.length - 1].departure_date).short} · ${pax} traveller${pax > 1 ? 's' : ''}` : '';
   const strip = dateField && leg === 0 ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
 
   return (
@@ -158,13 +173,13 @@ export default function Results() {
       <Stack.Screen options={{
         headerTitle: () => (
           <View style={{ alignItems: 'flex-start' }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }} numberOfLines={1} testID="results-title">{places || svc.label}</Text>
-            <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={1}>{sub}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }} numberOfLines={1} testID="results-title">{mPlaces || places || svc.label}</Text>
+            <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={1}>{mSub || sub}</Text>
           </View>
         ),
         headerRight: () => <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/search', params: { svc: svc.key } })} hitSlop={8} testID="results-edit" style={st.edit}><Ionicons name="create-outline" size={16} color={C.primary} /><Text style={{ color: C.primary, fontWeight: '700' }}>Edit</Text></Pressable>,
       }} />
-      {strip.length ? (
+      {strip.length && !multi ? (
         <View style={st.strip}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10, gap: 6 }}>
             {strip.map((d) => { const on = d === q[dateField!.name]; const p = dateParts(d); return (
@@ -194,14 +209,28 @@ export default function Results() {
           })}
         </View>
       ) : null}
+      {multi && offers ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={st.legBar} testID="leg-bar">
+          {(q.legs || []).map((l: any, i: number) => {
+            const on = leg === i, done = i < leg && picks[i];
+            return (
+              <Pressable key={i} onPress={() => (i < leg ? toLeg(i, null) : null)} disabled={i >= leg} testID={`leg-${i}`} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[st.legTab, { minWidth: 132 }, on && st.legTabOn]}>
+                <Text style={[st.legK, on && { color: C.primary }]}>Flight {i + 1} · {dateParts(l.departure_date).short}</Text>
+                <Text style={st.legV} numberOfLines={1}>{l.origin} → {l.destination}</Text>
+                {done ? <Text style={{ fontSize: 11.5, color: C.ok, fontWeight: '700' }} numberOfLines={1}>✓ {picks[i].carrier_or_provider} {svc.times?.(picks[i]).dep} · Change</Text> : <Text style={{ fontSize: 11.5, color: C.muted }}>{on ? 'Choose a flight' : ''}</Text>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
       {err ? <Empty icon="cloud-offline-outline" title="We couldn't search right now" text={err}><Button title="Try again" onPress={load} /></Empty>
         : offers === null ? <SkeletonCards testID="results-loading" />
         : (
           <FlatList
             data={list}
             keyExtractor={(o, i) => svc.id(o) + ':' + i}
-            contentContainerStyle={{ paddingBottom: 110 }}
-            ListHeaderComponent={all.length ? (
+            contentContainerStyle={{ paddingBottom: 32 }}
+            ListHeaderComponent={allRows.length ? (
               <View>
                 {tabs.length ? (
                   <View style={st.tabs} accessibilityRole="tablist">
@@ -218,6 +247,11 @@ export default function Results() {
                     <MaterialCommunityIcons name="tune-variant" size={16} color={n ? C.primary : C.ink} />
                     <Text style={[st.qchipT, n ? { color: C.primary } : null]}>Filters{n ? ` · ${n}` : ''}</Text>
                   </Pressable>
+                  {/* Sort sits in the same row as the filters (Dec 23 2026: no floating button over the list). */}
+                  <Pressable onPress={() => setSheet('sort')} style={st.qchip} testID="sort-btn" accessibilityRole="button" accessibilityLabel={`Sort, now ${SORT_META[sort].label}`}>
+                    <MaterialCommunityIcons name="sort" size={16} color={C.ink} />
+                    <Text style={st.qchipT}>Sort</Text>
+                  </Pressable>
                   {quick.map((x) => { const on = quickOn(x); return (
                     <Pressable key={x.label} onPress={() => quickPress(x)} style={[st.qchip, on && st.qchipOn]} testID={`quick-${x.toggle || x.group + '-' + x.value}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
                       <MaterialCommunityIcons name={x.icon as any} size={15} color={on ? C.primary : C.muted} />
@@ -227,29 +261,16 @@ export default function Results() {
                   ); })}
                 </ScrollView>
                 <View style={st.countRow}>
-                  <Text testID="result-count" style={st.count}>{list.length === all.length ? `${list.length} ${noun(svc.key, list.length)} found` : `${list.length} of ${all.length} ${noun(svc.key, all.length)}`}</Text>
+                  <Text testID="result-count" style={st.count}>{list.length === (all.length + askRows.length) ? `${list.length} ${noun(svc.key, list.length)} found` : `${list.length} of ${(all.length + askRows.length)} ${noun(svc.key, (all.length + askRows.length))}`}</Text>
                   {n ? <Pressable onPress={clearAll} hitSlop={8} testID="clear-filters"><Text style={{ color: C.primary, fontWeight: '700', fontSize: 13 }}>Clear filters</Text></Pressable>
                     : <Text style={{ color: C.faint, fontSize: 12 }}>{SORT_META[sort].label === 'Best' ? 'Sorted by best' : `Sorted: ${SORT_META[sort].label.toLowerCase()}`}</Text>}
                 </View>
               </View>
             ) : undefined}
             ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text={all.length ? 'Loosen a filter or two to see more options.' : 'Try another date or place.'}>{n ? <Button kind="soft" title="Clear filters" onPress={clearAll} testID="empty-clear" /> : null}</Empty>}
-            renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} onPress={() => choose(o)} extra={round && leg === 1 && onward ? Number(onward.gross_amount) : 0} />}
+            renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} onPress={() => choose(o)} extra={chained && leg > 0 ? picks.slice(0, leg).reduce((t, x) => t + Number(x?.gross_amount || 0), 0) : 0} extraLabel={multi ? 'all flights' : 'round trip'} />}
           />
         )}
-
-      {all.length ? (
-        <View style={[st.fab, elevate(3)]}>
-          <Pressable onPress={() => setSheet('sort')} style={st.fabBtn} testID="sort-btn" accessibilityRole="button" accessibilityLabel={`Sort, now ${SORT_META[sort].label}`}>
-            <MaterialCommunityIcons name="sort" size={18} color="#fff" /><Text style={st.fabT}>Sort</Text>
-          </Pressable>
-          <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 10 }} />
-          <Pressable onPress={() => setSheet('filter')} style={st.fabBtn} testID="filter-btn" accessibilityRole="button" accessibilityLabel={`Filter${n ? `, ${n} on` : ''}`}>
-            <MaterialCommunityIcons name="tune-variant" size={18} color="#fff" /><Text style={st.fabT}>Filter</Text>
-            {n ? <View style={st.fabBadge}><Text style={{ fontSize: 11, fontWeight: '800', color: C.navy }}>{n}</Text></View> : null}
-          </Pressable>
-        </View>
-      ) : null}
 
       <Sheet open={sheet === 'sort'} onClose={() => setSheet('')} title="Sort by" testID="sort-sheet">
         <ScrollView style={{ paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 8 }}>
@@ -289,6 +310,7 @@ export default function Results() {
             expanded={!!expanded[g.id]} expand={() => setExpanded((e) => ({ ...e, [g.id]: !e[g.id] }))} />)}
         </ScrollView>
       </Sheet>
+      <VisaAskSheet row={ask} onClose={() => setAsk(null)} />
     </View>
   );
 }
@@ -400,7 +422,7 @@ const initials = (s: string) => String(s).split(/\s+/).filter((w) => /^[A-Za-z]/
 const AV = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#4f46e5', '#16a34a'];
 const avatarColour = (s: string) => AV[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
 
-function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top: { best: any; cheap: any; fast: any }; onPress: () => void; extra?: number }) {
+function ResultCard({ svc, o, top, onPress, extra = 0, extraLabel = 'round trip' }: { svc: any; o: any; top: { best: any; cheap: any; fast: any }; onPress: () => void; extra?: number; extraLabel?: string }) {
   const t = svc.times ? svc.times(o) : null;
   const img = svc.image ? svc.image(o) : null;
   const price = svc.price(o);
@@ -410,8 +432,11 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
   if (o === top.cheap) badges.push(['Cheapest', 'ok', 'trending-down']);
   if (o === top.fast && o !== top.cheap) badges.push(['Fastest', 'plain', 'flash']);
   const stars = svc.key === 'hotel' ? Number(o.star_rating) || 0 : 0;
+  const vfees = useVisaFees();
+  const vq = svc.key === 'visa' ? visaSplit(o, vfees) : null;
+  const vsvc = svc.key === 'visa' ? visaServiceFee(vfees, o.cc || o.destination_country) : 0;
   return (
-    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${money(price, o.currency)}`} onPress={onPress}
+    <Pressable testID="result-card" accessibilityRole="button" accessibilityLabel={`${title}, ${Number.isFinite(price) ? money(price, o.currency) : vq ? money(vq.total) : 'fees on request'}`} onPress={onPress}
       style={({ pressed }) => [st.card, elevate(1), o === top.best && { borderColor: shade(C.primary, 0.6) }, pressed && { transform: [{ scale: 0.99 }] }]}>
       {badges.length ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{badges.map(([b, tone, ic]) => <Tag key={b} text={b} tone={tone} icon={ic} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -423,8 +448,9 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
           {stars ? <Text style={{ color: C.gold, fontSize: 13, letterSpacing: 1 }} accessibilityLabel={`${stars} star`}>{'★'.repeat(stars)}<Text style={{ color: C.line }}>{'★'.repeat(Math.max(0, 5 - stars))}</Text></Text> : null}
           {svc.subtitle(o) ? <Text style={st.sub} numberOfLines={1}>{svc.subtitle(o)}</Text> : null}
         </View>
-        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
+        {!t ? <View style={{ alignItems: 'flex-end' }}><Text style={st.price} testID="card-price">{Number.isFinite(price) ? money(price, o.currency) : vq ? money(vq.total) : 'On request'}</Text><Text style={st.sub}>{svc.key === 'visa' ? 'per traveller' : svc.perTraveller ? 'per adult' : svc.key === 'hotel' ? `${o.nights || 1} night${(o.nights || 1) > 1 ? 's' : ''}` : 'total'}</Text></View> : null}
       </View>
+      {svc.key === 'visa' ? <Text style={st.vsplit} testID="card-visa-split">{vq ? `${vq.free ? 'No visa fee' : `Visa fee ${money(vq.fee)}`} + FyndMyTrip charge ${money(vq.svc)} + GST ${money(vq.gst)}` : o.ask && vsvc ? `FyndMyTrip charge ${money(vsvc)} + GST, plus the embassy visa fee` : ''}</Text> : null}
       {t ? (
         <View style={st.times}>
           <View><Text style={st.time}>{t.dep}</Text><Text style={st.sub}>{t.from}</Text></View>
@@ -434,7 +460,7 @@ function ResultCard({ svc, o, top, onPress, extra = 0 }: { svc: any; o: any; top
             <Text style={{ fontSize: 11, color: svc.key === 'flight' && o.stops ? C.warn : C.ok, fontWeight: '600' }}>{svc.key === 'flight' ? (o.stops ? `${o.stops} stop${o.layover_city ? ` · ${o.layover_city}` : ''}` : 'Non-stop') : o.bus_type || ''}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}><Text style={st.time}>{t.arr}</Text><Text style={st.sub}>{t.to}</Text></View>
-          <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : 'per seat'}</Text>{extra ? <Text style={{ fontSize: 11, color: C.ok, fontWeight: '700' }} testID="card-round-total">{money(price + extra, o.currency)} round trip</Text> : null}</View>
+          <View style={{ alignItems: 'flex-end', marginLeft: 14, minWidth: 82 }}><Text style={st.price} testID="card-price">{money(price, o.currency)}</Text><Text style={st.sub}>{svc.perTraveller ? 'per adult' : 'per seat'}</Text>{extra ? <Text style={{ fontSize: 11, color: C.ok, fontWeight: '700' }} testID="card-round-total">{money(price + extra, o.currency)} {extraLabel}</Text> : null}</View>
         </View>
       ) : null}
       <View style={st.facts}>
@@ -470,6 +496,7 @@ const st = StyleSheet.create({
   thumb: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15.5, fontWeight: '700', color: C.ink },
   sub: { fontSize: 12, color: C.muted },
+  vsplit: { fontSize: 11.5, color: C.muted, marginTop: 8, lineHeight: 16 },
   price: { fontSize: 19, fontWeight: '800', color: C.ink },
   times: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   time: { fontSize: 19, fontWeight: '800', color: C.ink },
@@ -477,10 +504,6 @@ const st = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.faint },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.hair, alignItems: 'center' },
   fact: { fontSize: 11.5, color: C.muted, backgroundColor: C.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
-  fab: { position: 'absolute', bottom: 24, alignSelf: 'center', flexDirection: 'row', backgroundColor: C.navy, borderRadius: 28, paddingHorizontal: 6 },
-  fabBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 13 },
-  fabT: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  fabBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 14, marginBottom: 4 },
   optOn: { backgroundColor: C.primaryTint },
   optIc: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
