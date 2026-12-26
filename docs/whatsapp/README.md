@@ -58,6 +58,45 @@ freely; after that only an approved template can start the chat again
 Customers reply **STOP** to stop offers (booking messages still come) and
 **START** to get offers again.
 
+## Files, saved replies, settings (Dec 26)
+
+Modelled on what airlines, OTAs and bus companies send (picture offers, link
+buttons, PDFs to download, wallet updates):
+
+- **Ticket PDF after the booking** (`DocumentMessages`): right after
+  `booking_confirmed`, `insurance_policy_issued` or `booking_changed` goes
+  out on Meta, the booking's PDF follows. Inside the 24-hour window it is a
+  plain document message; after it, the approved `document_ready` template
+  with the PDF as its header. Switch it off in Automations (`document_ready`).
+- **Wallet credits** (`wallet_credited`): WalletNotificationService sends it
+  for every credit (refund, top-up, cashback) to the wallet owner's phone.
+- **Brochure offers** (`offer_brochure`): a broadcast with a PDF on top,
+  uploaded in the Broadcasts tab (`POST /api/whatsapp/broadcasts/brochure`,
+  PDF only, checked by UploadGuard, stored under `storage/wa-brochures`).
+- **Pictures and PDFs from a chat**: the paperclip in the composer
+  (`POST /api/whatsapp/conversations/{id}/attachments`, JPG/PNG up to 5 MB,
+  PDF up to 10 MB, only inside the 24-hour window). Pictures show inline.
+- **Saved replies**: the lightning button in the composer; managers edit them
+  in Settings (`GET/PUT /api/whatsapp/quick-replies`, settings group
+  `whatsapp_quick_replies`, per business).
+- **Settings tab** (managers): what Meta reports for the number (name review,
+  quality, messaging limit, status), which keys are saved (never their
+  values), the webhook address, the WhatsApp profile (photo, about,
+  description, address, email, websites, category: written to Meta's
+  `whatsapp_business_profile`), the Call us number (settings group
+  `whatsapp_settings`, overrides `WHATSAPP_CALL_NUMBER`) and the blue tick
+  checklist.
+
+Templates with a PDF header need a sample for approval:
+`public/wa/sample-ticket.pdf` (`WHATSAPP_DOCUMENT_EXAMPLE`).
+
+### Analytics and ads on the portal
+
+`tools/marketing-tags/fmt-tags.src.js` loads the GA4, Tag Manager, Google Ads
+and Meta Pixel IDs saved in Admin settings → Analytics & ads on the main
+portal too (page views on every route change, begin_checkout on checkout
+pages). Partner storefronts already did this in `storefront/js/extras.js`.
+
 ## Security
 
 - Every webhook POST must carry `X-Hub-Signature-256` matching the number's

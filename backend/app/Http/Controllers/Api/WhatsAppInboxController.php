@@ -30,6 +30,8 @@ use Throwable;
  */
 class WhatsAppInboxController extends Controller
 {
+    use \App\Http\Controllers\Concerns\WhatsAppAccess;
+
     public function __construct(protected Conversations $conversations)
     {
     }
@@ -97,6 +99,7 @@ class WhatsAppInboxController extends Controller
         $messages = $conv->messages()->when($before > 0, fn ($q) => $q->where('id', '<', $before))
             ->orderByDesc('id')->limit(100)->get()->reverse()->values();
         $senders = User::query()->whereIn('id', $messages->pluck('sent_by_user_id')->filter()->unique())->pluck('name', 'id');
+        $templates = $this->templateLooks();
 
         return response()->json([
             'conversation' => $this->row($conv, User::query()->whereKey($conv->assigned_to_user_id)->pluck('name', 'id')),
@@ -112,6 +115,8 @@ class WhatsAppInboxController extends Controller
                 'error' => $m->error,
                 'has_media' => (bool) $m->media_id,
                 'media_mime' => $m->media_mime,
+                // How a template looked in WhatsApp: its picture/PDF on top and its buttons.
+                'template' => $m->template_name ? ($templates[$m->template_name] ?? null) : null,
                 'sent_by' => $m->sent_by_user_id ? ($senders[$m->sent_by_user_id] ?? 'Agent') : null,
                 'at' => ($m->sent_at ?? $m->created_at)?->toIso8601String(),
             ]),
@@ -139,6 +144,106 @@ class WhatsAppInboxController extends Controller
         ])->save();
 
         return response()->json(['data' => ['id' => $msg->id, 'status' => $msg->status]], 201);
+    }
+
+    /**
+     * A picture or a PDF from an agent, with an optional caption. Pictures are
+     * redrawn and PDFs checked (UploadGuard) before they go to Meta. Only
+     * inside the 24-hour window.
+     */
+    public function attach(Request $request, int $conversation)
+    {
+        $user = $this->agent($request);
+        $conv = $this->find($user, $conversation);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'max:10240', \App\Support\Security\UploadGuard::rule(['image/jpeg', 'image/png', 'application/pdf'])],
+            'caption' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $file = $request->file('file');
+        $mime = \App\Support\Security\UploadGuard::sniff($file->getRealPath());
+        if ($mime !== 'application/pdf' && $file->getSize() > 5 * 1024 * 1024) {
+            return response()->json(['message' => 'WhatsApp takes pictures up to 5 MB. Make it smaller and try again.'], 422);
+        }
+        $clean = \App\Support\Security\UploadGuard::clean($file);
+        $name = preg_replace('/[^\w.\- ]/u', '', (string) $file->getClientOriginalName()) ?: ($mime === 'application/pdf' ? 'document.pdf' : 'picture.jpg');
+
+        try {
+            $msg = $mime === 'application/pdf'
+                ? $this->conversations->sendDocument($conv, (string) file_get_contents($clean->getRealPath()), $mime, $name, (string) ($data['caption'] ?? ''), 'agent_file', null, $user->id)
+                : $this->conversations->sendImage($conv, (string) file_get_contents($clean->getRealPath()), (string) $mime, $name, (string) ($data['caption'] ?? ''), 'agent_file', $user->id);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        $conv->forceFill([
+            'bot_active' => false,
+            'status' => WhatsAppConversation::STATUS_OPEN,
+            'assigned_to_user_id' => $conv->assigned_to_user_id ?? $user->id,
+            'unread_count' => 0,
+        ])->save();
+
+        return response()->json(['data' => ['id' => $msg->id, 'status' => $msg->status]], 201);
+    }
+
+    /** Saved replies agents pick in a chat; managers edit them in Settings. */
+    public function quickReplies(Request $request)
+    {
+        $user = $this->agent($request);
+
+        return response()->json(['data' => $this->savedReplies($user), 'can_manage' => $this->canManageNumber($user)]);
+    }
+
+    public function saveQuickReplies(Request $request)
+    {
+        $user = $this->agent($request);
+        abort_unless($this->canManageNumber($user), 403, 'Only a manager can change the saved replies.');
+        $data = $request->validate([
+            'replies' => ['present', 'array', 'max:40'],
+            'replies.*.title' => ['required', 'string', 'max:40'],
+            'replies.*.text' => ['required', 'string', 'max:1000'],
+        ]);
+        $key = 'tenant_'.($this->waConversationTenantId($user) ?? 0);
+        $all = app(\App\Domains\Settings\Services\SettingsService::class)->get('whatsapp_quick_replies');
+        $all[$key] = array_values(array_map(fn ($r) => ['title' => trim($r['title']), 'text' => trim($r['text'])], $data['replies']));
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('whatsapp_quick_replies', [$key => $all[$key]], $user->id);
+
+        return response()->json(['data' => $all[$key], 'message' => 'Saved replies updated.']);
+    }
+
+    /** @return array<int, array{title: string, text: string}> */
+    protected function savedReplies(User $user): array
+    {
+        $saved = app(\App\Domains\Settings\Services\SettingsService::class)->get('whatsapp_quick_replies')['tenant_'.($this->waConversationTenantId($user) ?? 0)] ?? null;
+
+        return is_array($saved) ? $saved : self::DEFAULT_REPLIES;
+    }
+
+    public const DEFAULT_REPLIES = [
+        ['title' => 'Greeting', 'text' => 'Hi, thank you for contacting us. How can I help you with your trip today?'],
+        ['title' => 'Checking', 'text' => 'Thank you for waiting. I am checking this with the airline (or hotel) and will update you here shortly.'],
+        ['title' => 'Booking ID please', 'text' => 'Could you please share your booking ID? It starts with FMT and is in your confirmation email and in My Trips.'],
+        ['title' => 'Payment link sent', 'text' => 'I have sent you a secure payment link. It opens our payment page, and we never ask for card numbers, CVV or OTPs on WhatsApp.'],
+        ['title' => 'Refund timeline', 'text' => 'Your refund has been started. It usually reaches your account in 5 to 7 working days, depending on your bank.'],
+        ['title' => 'Thank you', 'text' => 'Thank you for choosing us. Have a wonderful trip! Reply here any time if you need help.'],
+    ];
+
+    protected function canManageNumber(User $user): bool
+    {
+        return $user->isSuperAdmin() || $user->hasPermission('notification_gateway.configure');
+    }
+
+    /** template name => what it looked like (header and buttons), from config/whatsapp_templates.php. */
+    protected function templateLooks(): array
+    {
+        $cat = app(TemplateCatalogue::class);
+        $out = [];
+        foreach ($cat->all() as $key => $def) {
+            $out[$cat->name($key)] = [
+                'header' => $def['header'] ?? null,
+                'buttons' => array_values(array_map(fn ($b) => ['type' => $b['type'], 'text' => $b['text']], array_filter($def['buttons'] ?? [], fn ($b) => $b['type'] !== 'PHONE_NUMBER' || TemplateCatalogue::callNumber() !== ''))),
+            ];
+        }
+
+        return $out;
     }
 
     /** After 24 hours only an approved template may go: the follow-up, or a booking's stage. */

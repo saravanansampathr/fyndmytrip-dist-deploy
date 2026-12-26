@@ -90,10 +90,21 @@ class TemplateCatalogue
         return [$m[1], $m[2] ?? $this->language()];
     }
 
+    /** The sample Meta needs with a template that has a picture or PDF on top: [path, mime]. */
+    public static function headerExample(array $def): ?array
+    {
+        return match ($def['header'] ?? null) {
+            'IMAGE' => [public_path((string) config('whatsapp.flyer_example')), 'image/png'],
+            'DOCUMENT' => [public_path((string) config('whatsapp.document_example')), 'application/pdf'],
+            default => null,
+        };
+    }
+
     /** The business number for "Call us" buttons, or '' when none is set. */
     public static function callNumber(): string
     {
-        $n = preg_replace('/[^\d+]/', '', (string) config('whatsapp.call_number'));
+        $saved = (string) (app(\App\Domains\Settings\Services\SettingsService::class)->get('whatsapp_settings')['call_number'] ?? '');
+        $n = preg_replace('/[^\d+]/', '', $saved !== '' ? $saved : (string) config('whatsapp.call_number'));
 
         return preg_match('/^\+\d{8,15}$/', $n) ? $n : '';
     }
@@ -190,9 +201,10 @@ class TemplateCatalogue
             'example' => $names ? ['body_text' => [array_map(fn ($k) => (string) ($examples[$k] ?? $k), $names)]] : null,
         ]];
         $components[0] = array_filter($components[0]);
-        if (($def['header'] ?? null) === 'IMAGE') {
-            // A picture on top (flyer); Meta needs a sample, uploaded first (TemplateManager).
-            array_unshift($components, ['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => [(string) $headerHandle]]]);
+        if (in_array($def['header'] ?? null, ['IMAGE', 'DOCUMENT'], true)) {
+            // A picture (flyer) or a PDF (ticket, brochure) on top; Meta needs a
+            // sample of it, uploaded first (TemplateManager).
+            array_unshift($components, ['type' => 'HEADER', 'format' => $def['header'], 'example' => ['header_handle' => [(string) $headerHandle]]]);
         }
         $components[] = ['type' => 'FOOTER', 'text' => mb_substr($brand, 0, 60)];
 

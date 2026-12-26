@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>WhatsApp inbox</title>
 <link rel="icon" href="/wa/favicon.png">
-<link rel="stylesheet" href="/wa/wa.css?v=6">
+<link rel="stylesheet" href="/wa/wa.css?v=7">
 </head>
 <body>
 <div id="app">
@@ -36,6 +36,7 @@
         <button data-view="automations" class="tab">Automations</button>
         <button data-view="connect" class="tab manager-only" hidden>Number</button>
         <button data-view="templates" class="tab">Templates</button>
+        <button data-view="settings" class="tab manager-only" hidden>Settings</button>
       </nav>
       <span id="me" class="muted"></span>
       <button id="logout" class="link">Sign out</button>
@@ -99,8 +100,19 @@
             </aside>
           </div>
           <div id="window-note" class="window-note" hidden></div>
+          <div id="attach-bar" class="attach-bar" hidden>
+            <img id="attach-thumb" alt="" hidden>
+            <span id="attach-name" class="small"></span>
+            <input id="attach-caption" maxlength="1000" placeholder="Add a caption (optional)">
+            <button type="button" id="attach-send" class="primary">Send file</button>
+            <button type="button" id="attach-cancel" class="link">Cancel</button>
+          </div>
           <form id="composer" class="composer">
-            <textarea id="reply" rows="2" maxlength="4000" placeholder="Type a reply"></textarea>
+            <div id="qr-pop" class="popover" hidden></div>
+            <button type="button" id="qr-btn" class="icon-btn" title="Saved replies" aria-label="Saved replies">&#9889;</button>
+            <button type="button" id="attach-btn" class="icon-btn" title="Send a picture or PDF" aria-label="Send a picture or PDF">&#128206;</button>
+            <input type="file" id="attach-file" accept="image/jpeg,image/png,application/pdf" hidden>
+            <textarea id="reply" rows="1" maxlength="4000" placeholder="Type a message"></textarea>
             <button type="button" id="suggest" class="secondary" title="The travel assistant drafts a reply for you to check">Draft with AI</button>
             <button type="submit" class="primary">Send</button>
           </form>
@@ -112,9 +124,14 @@
     <div id="broadcasts" class="panel" hidden>
       <h2>Broadcasts</h2>
       <p class="muted">Offers go only to people who agreed to get them on WhatsApp and have not sent STOP. Meta charges for each message.</p>
+      <div class="bc-wrap">
       <form id="bc-form" class="card wide">
         <label>Name (for you) <input name="name" required maxlength="120" placeholder="New year Dubai offer"></label>
-        <label>Message <select name="template_key" id="bc-template" required></select></label>
+        <fieldset>
+          <legend>Message</legend>
+          <select name="template_key" id="bc-template" required hidden></select>
+          <div id="bc-pick" class="tpl-pick"></div>
+        </fieldset>
         <div id="bc-fields"></div>
         <fieldset>
           <legend>Who gets it</legend>
@@ -130,6 +147,8 @@
         <p id="bc-count" class="muted"></p>
         <button type="submit" class="secondary">Save as draft</button>
       </form>
+      <aside class="bc-preview"><h3>How it looks on the phone</h3><div class="phone" id="bc-preview"></div></aside>
+      </div>
       <p id="bc-msg" class="muted" role="status"></p>
       <table class="tpl-table">
         <thead><tr><th>Broadcast</th><th>Status</th><th>Sent</th><th></th></tr></thead>
@@ -189,14 +208,49 @@
         <button id="tpl-submit" class="primary" hidden>Send for approval</button>
       </div>
       <p id="tpl-msg" class="muted"></p>
-      <table class="tpl-table">
-        <thead><tr><th>Stage</th><th>Message</th><th>Type</th><th>Meta</th></tr></thead>
-        <tbody id="tpl-rows"></tbody>
-      </table>
+      <p class="muted small">Every message WhatsApp lets a business start needs Meta's approval once. Each card shows the message as customers see it, with sample values.</p>
+      <div id="tpl-chips" class="chips"></div>
+      <div id="tpl-grid" class="tpl-grid"></div>
+    </div>
+
+    <div id="settings" class="panel" hidden style="max-width:1200px">
+      <h2>WhatsApp settings</h2>
+      <p class="muted">How your number is set up with Meta, the profile customers see, and the saved replies your team uses. Keys are never shown here, only whether they are saved.</p>
+      <div class="tpl-head"><select id="set-number" aria-label="WhatsApp number"></select><button id="set-refresh" class="secondary">Check with Meta again</button></div>
+      <p id="set-msg" class="muted" role="status"></p>
+      <div class="set-grid">
+        <section class="set-card" id="set-meta"><h3>Meta setup</h3><div id="set-meta-body" class="muted">Loading…</div></section>
+        <section class="set-card"><h3>WhatsApp profile</h3>
+          <form id="set-profile" class="card wide" style="border:0;padding:0;margin:0">
+            <div style="display:flex;gap:12px;align-items:center">
+              <img id="set-photo" class="profile-pic" alt="Profile photo">
+              <label style="flex:1">Profile photo (square logo, JPG or PNG) <input type="file" id="set-photo-file" accept="image/jpeg,image/png"></label>
+            </div>
+            <label>Short line under the name (about) <input name="about" maxlength="139"></label>
+            <label>Description <textarea name="description" rows="3" maxlength="512"></textarea></label>
+            <label>Address <input name="address" maxlength="256"></label>
+            <label>Email <input name="email" type="email" maxlength="128"></label>
+            <label>Website <input name="website1" type="url" maxlength="256" placeholder="https://fyndmytrip.com"></label>
+            <label>Second website (optional) <input name="website2" type="url" maxlength="256"></label>
+            <label>Category <select name="vertical"></select></label>
+            <button type="submit" class="primary">Save profile to WhatsApp</button>
+          </form>
+        </section>
+        <section class="set-card"><h3>Call us button</h3>
+          <p class="muted small">The number the Call us button rings on offer messages. Templates use it from the next time they are sent to Meta.</p>
+          <form id="set-call" class="copy-row"><input name="call_number" placeholder="+919840594820" maxlength="16"><button type="submit" class="secondary">Save</button></form>
+        </section>
+        <section class="set-card"><h3>Blue tick (official business account)</h3><div id="set-blue"></div></section>
+        <section class="set-card" style="grid-column:1/-1"><h3>Saved replies</h3>
+          <p class="muted small">Agents pick these with the lightning button in a chat, then edit before sending.</p>
+          <div id="qr-list" style="display:grid;gap:8px"></div>
+          <div class="copy-row"><button type="button" id="qr-add" class="secondary">Add a reply</button><button type="button" id="qr-save" class="primary">Save replies</button></div>
+        </section>
+      </div>
     </div>
   </section>
 </div>
-<script src="/wa/wa.js?v=9"></script>
-<script src="/wa/wa-crm.js?v=9"></script>
+<script src="/wa/wa.js?v=10"></script>
+<script src="/wa/wa-crm.js?v=10"></script>
 </body>
 </html>

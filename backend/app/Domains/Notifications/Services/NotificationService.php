@@ -259,6 +259,8 @@ class NotificationService
                 // The WhatsApp inbox shows every booking message with the chat.
                 app(Conversations::class)->recordNotification($gateway, $to, $event, self::render($template['body'], $vars),
                     $whatsappDef ? app(TemplateCatalogue::class)->name($whatsappDef['key']) : ($template['provider_template_id'] ?? null), $messageId, $bookingId);
+                // Then the ticket, voucher or policy PDF, to download from the chat.
+                app(\App\Domains\WhatsApp\Services\DocumentMessages::class)->queueAfter($event, $bookingId, $gateway, $to);
             }
         } catch (Throwable $e) {
             $log->forceFill(['status' => 'failed', 'error' => substr($e->getMessage(), 0, 2000)])->save();

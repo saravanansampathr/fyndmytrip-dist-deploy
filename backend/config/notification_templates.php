@@ -302,6 +302,9 @@ $labels = [
     'visa_approved' => 'Visa: approved',
     'visa_rejected' => 'Visa: not granted',
     'agent_followup' => 'WhatsApp: agent follow-up after 24 hours',
+    'document_ready' => 'WhatsApp: ticket, voucher or policy PDF',
+    'wallet_credited' => 'Wallet: money added',
+    'offer_brochure' => 'WhatsApp: offer with a PDF brochure',
 ];
 foreach ($whatsapp['templates'] as $def) {
     $event = $def['event'];
@@ -319,6 +322,12 @@ $config['placeholders'] += [
     'policy_number' => 'Insurance: policy number',
     'cover_dates' => 'Insurance: cover start and end dates',
     'enquiry_ref' => 'Enquiries: the enquiry reference',
+    'document_name' => 'WhatsApp: what the attached PDF is (e-ticket, hotel voucher...)',
+    'wallet_amount' => 'Wallet: the amount added',
+    'wallet_balance' => 'Wallet: the balance after it',
+    'wallet_reason' => 'Wallet: what the money is for',
+    'wallet_url' => 'Wallet: the wallet page',
+    'brochure_title' => 'Brochure: its title',
 ];
 
 return $config;

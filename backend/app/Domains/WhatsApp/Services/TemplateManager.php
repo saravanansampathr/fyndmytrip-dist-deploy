@@ -58,10 +58,10 @@ class TemplateManager
             }
             try {
                 $handle = null;
-                if (($def['header'] ?? null) === 'IMAGE') {
-                    // Meta wants a sample picture with a picture template.
-                    $file = public_path((string) config('whatsapp.flyer_example'));
-                    $handle = $this->meta->uploadExample($gateway, (string) file_get_contents($file), 'image/png', basename($file));
+                if ($example = TemplateCatalogue::headerExample($def)) {
+                    // Meta wants a sample picture or PDF with such a template.
+                    [$file, $mime] = $example;
+                    $handle = $this->meta->uploadExample($gateway, (string) file_get_contents($file), $mime, basename($file));
                 }
                 $payload = $this->catalogue->metaPayload($key, $site, $brand, $handle);
                 $res = $this->meta->createTemplate($gateway, $payload);
@@ -116,7 +116,9 @@ class TemplateManager
     {
         $approvals = $gateway ? WhatsAppTemplateApproval::query()->where('gateway_config_id', $gateway->id)->get()->keyBy('name') : collect();
 
-        return collect($this->catalogue->all())->map(function ($def, $key) use ($approvals) {
+        $examples = (array) config('whatsapp_templates.examples', []);
+
+        return collect($this->catalogue->all())->map(function ($def, $key) use ($approvals, $examples) {
             $name = $this->catalogue->name($key);
             $a = $approvals[$name] ?? null;
 
@@ -129,6 +131,12 @@ class TemplateManager
                 'category' => $def['category'],
                 'body' => $def['body'],
                 'buttons' => array_map(fn ($b) => $b['text'], $def['buttons'] ?? []),
+                // For the phone-style preview: the text with sample values, the picture or PDF on top, button kinds.
+                'header' => $def['header'] ?? null,
+                'sample' => $def['category'] === 'AUTHENTICATION'
+                    ? str_replace('{{otp}}', (string) ($examples['otp'] ?? '482913'), $def['body']).' For your security, do not share this code.'
+                    : preg_replace_callback(TemplateCatalogue::PLACEHOLDER, fn ($m) => (string) ($examples[$m[1]] ?? $m[1]), $def['body']),
+                'button_kinds' => array_map(fn ($b) => ['type' => $b['type'], 'text' => $b['text']], $def['buttons'] ?? []),
                 'problems' => $this->catalogue->lint($key),
                 'status' => $a?->status ?? 'not_submitted',
                 'rejected_reason' => $a?->rejected_reason,

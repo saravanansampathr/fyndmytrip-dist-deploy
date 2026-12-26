@@ -40,7 +40,35 @@
   }
 
   // Shared with wa-crm.js (Broadcasts, Teams, Number tabs).
-  window.WA = { api: api, el: el, $: $, when: when, state: state, views: views, refreshTeams: function () { return loadTeams(); } };
+  window.WA = { api: api, el: el, $: $, when: when, state: state, views: views, refreshTeams: function () { return loadTeams(); }, bubble: function (o) { return bubble(o); } };
+
+  // ---------- WhatsApp-style message bubble (chat, template cards, broadcast preview) ----------
+  // o: { dir: 'in'|'out', text, header: null|'IMAGE'|'DOCUMENT', image: url, fileName, buttons: [{type,text}], meta, onFile }
+  var BTN_ICON = { URL: '\u2197', QUICK_REPLY: '\u21A9', PHONE_NUMBER: '\u260E', OTP: '\u2398' };
+  function bubble(o) {
+    var hasTpl = o.header || (o.buttons && o.buttons.length);
+    var li = el('li', 'msg ' + (o.dir || 'out') + (hasTpl ? ' tpl' : ''));
+    if (o.header === 'IMAGE' || o.image) {
+      if (o.image) { var im = el('img', 'wa-thumb'); im.alt = 'Picture'; im.src = o.image; li.appendChild(im); }
+      else li.appendChild(el('div', 'wa-head-img', 'Offer picture'));
+    } else if (o.header === 'DOCUMENT') {
+      var d = el('div', 'wa-doc'); d.appendChild(el('span', 'ic', 'PDF')); d.appendChild(el('span', 'nm', o.fileName || 'document.pdf'));
+      if (o.onFile) { var b = el('button', 'secondary', 'Download'); b.type = 'button'; b.addEventListener('click', o.onFile); d.appendChild(b); }
+      li.appendChild(d);
+    }
+    if (o.text) li.appendChild(el('div', 'text', o.text));
+    if (o.meta) li.appendChild(o.meta);
+    if (o.buttons && o.buttons.length) {
+      var box = el('div', 'wa-btns');
+      o.buttons.forEach(function (bt) { var r = el('div'); r.appendChild(el('span', 'ic', BTN_ICON[bt.type] || '\u21A9')); r.appendChild(document.createTextNode(bt.text)); box.appendChild(r); });
+      li.appendChild(box);
+    }
+    return li;
+  }
+  function initials(name) {
+    var p = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/);
+    return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
+  }
 
   // ---------- sign in ----------
   // One login: outside the CRM frame this page sends people to the CRM's WhatsApp page.
@@ -170,7 +198,7 @@
   }
 
   // ---------- tabs ----------
-  var VIEWS = ['chats', 'broadcasts', 'teams', 'automations', 'connect', 'templates'];
+  var VIEWS = ['chats', 'broadcasts', 'teams', 'automations', 'connect', 'templates', 'settings'];
   views.templates = function () { loadTemplates(); };
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () {
@@ -199,6 +227,7 @@
       if (!state.list.length) ul.appendChild(el('li', 'muted', 'No chats here yet.'));
       state.list.forEach(function (cv) {
         var li = el('li', state.open === cv.id ? 'active' : '');
+        li.appendChild(el('span', 'avatar' + (cv.status === 'waiting_agent' ? ' wait' : (cv.contact_type === 'agent' ? ' agent' : '')), initials(cv.name || cv.number)));
         var who = el('span', 'who', cv.name || cv.number);
         if (cv.status === 'waiting_agent') who.appendChild(el('span', 'tag wait', 'waiting'));
         if (cv.status === 'closed') who.appendChild(el('span', 'tag', 'closed'));
@@ -239,7 +268,7 @@
       renderBookings(res.bookings || [], res.stages || []);
       if (!quiet) loadTimeline(id);
       var open = cv.window_open;
-      $('reply').disabled = !open; $('composer').querySelector('button').disabled = !open;
+      $('reply').disabled = !open; $('composer').querySelector('button[type=submit]').disabled = !open; $('attach-btn').disabled = !open;
       var note = $('window-note'); note.textContent = '';
       if (!open) {
         note.hidden = false;
@@ -294,28 +323,56 @@
     }).catch(function () {});
   }
 
+  var thumbs = {}; // message id -> blob url of its picture
   function renderMessages(list, quiet) {
     var box = $('messages');
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     box.textContent = '';
+    var lastDay = '';
     list.forEach(function (m) {
-      var li = el('li', 'msg ' + (m.type === 'note' ? 'note' : m.direction));
-      li.appendChild(document.createTextNode(m.body || (m.template_name ? '[' + m.template_name + ']' : '[' + m.type + ']')));
-      if (m.has_media) {
-        var a = el('button', 'link', 'Open file');
-        a.addEventListener('click', function () { openMedia(m.id); });
-        li.appendChild(document.createElement('br')); li.appendChild(a);
+      var day = m.at ? new Date(m.at).toDateString() : '';
+      if (day && day !== lastDay) {
+        lastDay = day;
+        var dd = new Date(m.at), today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
+        box.appendChild(el('li', 'day-sep', day === today ? 'Today' : (day === yest ? 'Yesterday' : dd.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }))));
       }
       var meta = el('span', 'meta');
-      var who = m.type === 'note' ? 'Note for agents' : (m.direction === 'in' ? 'Customer'
-        : (m.origin === 'phone' ? 'Phone app' : (m.sent_by || (m.event && m.event.indexOf('bot_') === 0 ? 'Bot' : (m.event === 'broadcast' ? 'Broadcast' : 'Automatic')))));
+      var who = m.type === 'note' ? 'Note for agents' : (m.direction === 'in' ? '' : (m.origin === 'phone' ? 'Phone app' : (m.sent_by || (m.event && m.event.indexOf('bot_') === 0 ? 'Bot' : (m.event === 'broadcast' ? 'Broadcast' : 'Automatic')))));
       if (m.origin === 'history') who += ' (copied from the phone app)';
-      meta.appendChild(document.createTextNode(who + ' · ' + when(m.at) + (m.direction === 'out' && m.type !== 'note' ? ' · ' + m.status : '')));
-      if (m.error) meta.appendChild(el('span', 'failed', ' · ' + m.error));
-      li.appendChild(meta);
+      var tick = m.direction === 'out' && m.type !== 'note' ? ({ read: ' \u2713\u2713 read', delivered: ' \u2713\u2713', sent: ' \u2713', failed: ' failed' }[m.status] || ' ' + m.status) : '';
+      meta.appendChild(document.createTextNode((who ? who + ' \u00b7 ' : '') + when(m.at) + tick));
+      if (m.error) meta.appendChild(el('span', 'failed', ' \u00b7 ' + m.error));
+      if (m.type === 'note') { var n = el('li', 'msg note'); n.appendChild(el('div', 'text', m.body)); n.appendChild(meta); box.appendChild(n); return; }
+
+      var isImage = m.has_media && /^image\//.test(m.media_mime || '');
+      var isFile = m.has_media && !isImage;
+      var tpl = m.template || {};
+      var text = m.body || (m.template_name ? '' : '[' + m.type + ']');
+      var fileName = null;
+      if (isFile && /^\[([^\]]+)\]\s?/.test(text)) { fileName = text.match(/^\[([^\]]+)\]/)[1]; text = text.replace(/^\[[^\]]+\]\s?/, ''); }
+      var li = bubble({
+        dir: m.direction, text: text, meta: meta,
+        header: isImage ? null : (isFile ? 'DOCUMENT' : (tpl.header === 'IMAGE' ? 'IMAGE' : null)),
+        fileName: fileName || (isFile ? 'file' + ((m.media_mime || '').indexOf('pdf') > 0 ? '.pdf' : '') : null),
+        buttons: tpl.buttons || [],
+        onFile: isFile ? function () { openMedia(m.id); } : null,
+      });
+      if (isImage) {
+        var im = el('img', 'wa-thumb'); im.alt = 'Picture';
+        li.insertBefore(im, li.firstChild);
+        im.addEventListener('click', function () { openMedia(m.id); });
+        if (thumbs[m.id]) im.src = thumbs[m.id]; else loadThumb(m.id, im);
+      }
       box.appendChild(li);
     });
     if (!quiet || atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function loadThumb(id, img) {
+    fetch(API + '/whatsapp/conversations/' + state.open + '/messages/' + id + '/media', { headers: { 'Authorization': 'Bearer ' + state.token } })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
+      .then(function (b) { thumbs[id] = URL.createObjectURL(b); img.src = thumbs[id]; })
+      .catch(function () { img.replaceWith(el('div', 'muted small', 'Picture (could not be loaded)')); });
   }
 
   function renderBookings(bookings, stages) {
@@ -406,15 +463,62 @@
     ev.preventDefault();
     var text = $('reply').value.trim();
     if (!text || !state.open) return;
-    var btn = ev.target.querySelector('button'); btn.disabled = true;
+    var btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true;
     api('POST', '/whatsapp/conversations/' + state.open + '/messages', { text: text })
-      .then(function () { $('reply').value = ''; $('chat-error').textContent = ''; return loadChat(state.open, false); })
+      .then(function () { $('reply').value = ''; $('reply').style.height = ''; $('chat-error').textContent = ''; return loadChat(state.open, false); })
       .catch(function (e) { $('chat-error').textContent = e.message; })
       .then(function () { btn.disabled = false; loadList(); });
   });
   $('reply').addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) $('composer').requestSubmit();
+    // Enter sends; Shift+Enter makes a new line (as in WhatsApp Web).
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('composer').requestSubmit(); }
   });
+  $('reply').addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 160) + 'px'; });
+
+  // Pictures and PDFs: chosen, previewed, then sent with an optional caption.
+  var pending = null;
+  $('attach-btn').addEventListener('click', function () { $('attach-file').click(); });
+  $('attach-file').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(f.type)) { $('chat-error').textContent = 'Send a JPG or PNG picture, or a PDF.'; return; }
+    if (f.size > (f.type === 'application/pdf' ? 10 : 5) * 1024 * 1024) { $('chat-error').textContent = f.type === 'application/pdf' ? 'PDFs can be up to 10 MB.' : 'Pictures can be up to 5 MB.'; return; }
+    pending = f;
+    $('attach-name').textContent = f.name;
+    var th = $('attach-thumb');
+    if (/^image\//.test(f.type)) { th.src = URL.createObjectURL(f); th.hidden = false; } else { th.hidden = true; }
+    $('attach-caption').value = $('reply').value.trim(); $('attach-bar').hidden = false; $('attach-caption').focus();
+  });
+  $('attach-cancel').addEventListener('click', function () { pending = null; $('attach-bar').hidden = true; });
+  $('attach-send').addEventListener('click', function () {
+    if (!pending || !state.open) return;
+    var btn = this; btn.disabled = true; $('chat-error').textContent = 'Sending the file…';
+    var fd = new FormData(); fd.append('file', pending); if ($('attach-caption').value.trim()) fd.append('caption', $('attach-caption').value.trim());
+    api('POST', '/whatsapp/conversations/' + state.open + '/attachments', fd)
+      .then(function () { pending = null; $('attach-bar').hidden = true; $('chat-error').textContent = ''; if ($('attach-caption').value.trim() === $('reply').value.trim()) $('reply').value = ''; return loadChat(state.open, false); })
+      .catch(function (e) { $('chat-error').textContent = (e.data && e.data.errors && Object.values(e.data.errors)[0][0]) || e.message; })
+      .then(function () { btn.disabled = false; loadList(); });
+  });
+
+  // Saved replies: pick one, it goes in the box to check and edit.
+  var replies = null;
+  function showReplies() {
+    var pop = $('qr-pop'); pop.textContent = '';
+    (replies || []).forEach(function (r) {
+      var b = el('button'); b.type = 'button'; b.appendChild(el('b', '', r.title)); b.appendChild(el('span', '', r.text));
+      b.addEventListener('click', function () { $('reply').value = r.text; pop.hidden = true; $('reply').focus(); $('reply').dispatchEvent(new Event('input')); });
+      pop.appendChild(b);
+    });
+    if (!(replies || []).length) pop.appendChild(el('p', 'muted small', 'No saved replies yet. A manager adds them in Settings.'));
+    pop.hidden = false;
+  }
+  $('qr-btn').addEventListener('click', function () {
+    if (!$('qr-pop').hidden) { $('qr-pop').hidden = true; return; }
+    if (replies) { showReplies(); return; }
+    api('GET', '/whatsapp/quick-replies').then(function (r) { replies = r.data || []; showReplies(); }).catch(function (e) { $('chat-error').textContent = e.message; });
+  });
+  document.addEventListener('click', function (ev) { if (!ev.target.closest('#qr-pop') && ev.target.id !== 'qr-btn') $('qr-pop').hidden = true; });
+  window.WA.resetReplies = function () { replies = null; };
 
   function sendFollowUp(cv) {
     if (!window.confirm('Send the approved follow-up message to ' + (cv.name || cv.number) + '?')) return;
@@ -444,26 +548,48 @@
     api('GET', '/whatsapp/templates' + qs).then(renderTemplates).catch(function (e) { $('tpl-msg').textContent = e.message; });
   }
 
+  var tplStage = '';
+  var tplLast = null;
+  var STATUS_WORDS = { approved: 'Approved', pending: 'With Meta', rejected: 'Not approved', not_submitted: 'Not sent yet', paused: 'Paused', disabled: 'Disabled' };
   function renderTemplates(res) {
+    tplLast = res;
     var sel = $('tpl-number'); sel.textContent = '';
-    (res.numbers || []).forEach(function (n) { var o = el('option', '', 'Number #' + n.id + (n.tenant_id ? ' (partner ' + n.tenant_id + ')' : ' (platform)') + (n.verified ? '' : ' · not tested')); o.value = n.id; sel.appendChild(o); });
+    (res.numbers || []).forEach(function (n) { var o = el('option', '', 'Number #' + n.id + (n.tenant_id ? ' (partner ' + n.tenant_id + ')' : ' (platform)') + (n.verified ? '' : ' \u00b7 not tested')); o.value = n.id; sel.appendChild(o); });
     if (!res.numbers || !res.numbers.length) sel.appendChild(el('option', '', 'No Meta WhatsApp number connected yet'));
     if (res.gateway_config_id) { sel.value = res.gateway_config_id; state.tplGateway = res.gateway_config_id; }
     $('tpl-submit').hidden = !(res.can_submit && res.gateway_config_id);
     $('tpl-sync').disabled = !res.gateway_config_id;
-    var rows = $('tpl-rows'); rows.textContent = '';
-    (res.templates || []).forEach(function (t) {
-      var tr = el('tr');
-      var stage = el('td'); stage.appendChild(el('strong', '', t.stage)); stage.appendChild(el('div', 'muted small', t.when)); tr.appendChild(stage);
-      var body = el('td', 'body', t.body);
-      if (t.buttons.length) body.appendChild(el('div', 'muted small', 'Buttons: ' + t.buttons.join(' · ')));
-      if (t.problems.length) body.appendChild(el('div', 'error small', t.problems.join('; ')));
-      tr.appendChild(body);
-      tr.appendChild(el('td', '', t.category.toLowerCase() + '\n' + t.name));
-      var st = el('td', 'st-' + t.status, t.status.replace('_', ' '));
-      if (t.rejected_reason) st.appendChild(el('div', 'small', t.rejected_reason));
-      tr.appendChild(st);
-      rows.appendChild(tr);
+    var list = res.templates || [];
+    var stages = [];
+    list.forEach(function (t) { if (t.stage && stages.indexOf(t.stage) < 0) stages.push(t.stage); });
+    var counts = {}; list.forEach(function (t) { counts[t.status] = (counts[t.status] || 0) + 1; });
+    $('tpl-msg').textContent = list.length + ' messages \u00b7 ' + (counts.approved || 0) + ' approved \u00b7 ' + (counts.pending || 0) + ' with Meta \u00b7 ' + (counts.not_submitted || 0) + ' not sent yet' + (counts.rejected ? ' \u00b7 ' + counts.rejected + ' not approved' : '');
+    var chips = $('tpl-chips'); chips.textContent = '';
+    ['', ...stages].forEach(function (st) {
+      var c = el('button', 'chip' + (tplStage === st ? ' on' : ''), st || 'All'); c.type = 'button';
+      c.addEventListener('click', function () { tplStage = st; renderTemplates(tplLast); });
+      chips.appendChild(c);
+    });
+    var grid = $('tpl-grid'); grid.textContent = '';
+    list.filter(function (t) { return !tplStage || t.stage === tplStage; }).forEach(function (t) {
+      var card = el('article', 'tpl-card');
+      var h = el('header');
+      h.appendChild(el('h3', '', t.when || t.name));
+      h.appendChild(el('div', 'when', t.stage));
+      var row = el('div', 'row');
+      row.appendChild(el('span', 'pill ' + t.category.toLowerCase(), t.category === 'MARKETING' ? 'Offer' : (t.category === 'UTILITY' ? 'Update' : 'Code')));
+      row.appendChild(el('span', 'pill st-' + t.status, STATUS_WORDS[t.status] || t.status));
+      h.appendChild(row);
+      card.appendChild(h);
+      var phone = el('ol', 'phone messages');
+      phone.style.listStyle = 'none'; phone.style.margin = '0';
+      phone.appendChild(bubble({ dir: 'in', header: t.header, fileName: t.header === 'DOCUMENT' ? 'FMTFL27011201-eticket.pdf' : null, text: t.sample || t.body, buttons: t.button_kinds || [] }));
+      card.appendChild(phone);
+      var f = el('footer', '', t.name);
+      if (t.rejected_reason) f.appendChild(el('div', 'error small', 'Meta: ' + t.rejected_reason));
+      if (t.problems && t.problems.length) f.appendChild(el('div', 'error small', t.problems.join('; ')));
+      card.appendChild(f);
+      grid.appendChild(card);
     });
   }
 

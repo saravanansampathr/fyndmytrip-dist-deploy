@@ -34,6 +34,10 @@ class WalletNotificationService
         $wallet = $entry->wallet;
         $user = $this->resolveOwnerUser($wallet);
 
+        if ($user && $entry->entry_type === WalletLedgerEntry::CREDIT) {
+            $this->whatsappCredit($entry, $wallet, $user);
+        }
+
         // Guest checkout users have no email (see GuestCheckoutService).
         if (! $user || ! $user->email) {
             return;
@@ -100,6 +104,31 @@ class WalletNotificationService
             'credit_next_due_at' => $wallet->credit_next_due_at?->toDateString(),
             'credit_status' => $wallet->credit_status,
         ];
+    }
+
+    /** "Money added to your wallet" on WhatsApp too (switchable in the inbox's Automations tab). */
+    protected function whatsappCredit(WalletLedgerEntry $entry, Wallet $wallet, User $user): void
+    {
+        if (! $user->phone) {
+            return;
+        }
+        try {
+            $tenant = \App\Domains\Tenancy\Models\Tenant::query()->find($wallet->tenant_id);
+            $site = rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/');
+            $branding = TenantMailBranding::resolveForTenantId($wallet->tenant_id);
+            $label = self::REFERENCE_LABELS[$entry->reference_type] ?? str_replace('_', ' ', (string) $entry->reference_type);
+            app(\App\Domains\Notifications\Services\NotificationService::class)->send('wallet_credited', 'whatsapp', $user->phone, [
+                'customer_name' => $user->name ?: 'there',
+                'wallet_amount' => 'INR '.number_format((float) $entry->amount, 2),
+                'wallet_balance' => 'INR '.number_format((float) $entry->running_balance, 2),
+                'wallet_reason' => $label,
+                'brand_name' => $branding['brand_name'],
+                'manage_url' => $site.'/my-trips',
+                'wallet_url' => $site.'/wallet',
+            ], $tenant);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     protected function resolveOwnerUser(Wallet $wallet): ?User

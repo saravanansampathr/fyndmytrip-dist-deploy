@@ -22,19 +22,52 @@
     api('GET', '/whatsapp/broadcasts').then(function (res) {
       bcTemplates = res.templates || [];
       var sel = $('bc-template'), keep = sel.value; sel.textContent = '';
-      bcTemplates.forEach(function (t) { var o = el('option', '', t.name); o.value = t.key; sel.appendChild(o); });
+      bcTemplates.forEach(function (t) { var o = el('option', '', t.label || t.name); o.value = t.key; sel.appendChild(o); });
       if (keep) sel.value = keep;
+      else if (bcTemplates.some(function (t) { return t.key === 'offer_flyer'; })) sel.value = 'offer_flyer';
+      bcPick();
       bcFields();
       renderBroadcasts(res.data || []);
       bcCount();
     }).catch(function (e) { $('bc-msg').textContent = e.message; });
   };
 
+  // The offer types as cards to choose from.
+  function bcPick() {
+    var box = $('bc-pick'); box.textContent = '';
+    bcTemplates.forEach(function (t) {
+      var l = el('label', $('bc-template').value === t.key ? 'on' : '');
+      var r = el('input'); r.type = 'radio'; r.name = 'bc_pick'; r.value = t.key; r.checked = $('bc-template').value === t.key;
+      r.addEventListener('change', function () { $('bc-template').value = t.key; bcPick(); bcFields(); });
+      var txt = el('span'); txt.appendChild(el('strong', '', t.label || t.name));
+      txt.appendChild(el('div', 'muted small', (t.header === 'IMAGE' ? 'Picture on top \u00b7 ' : (t.header === 'DOCUMENT' ? 'PDF on top \u00b7 ' : '')) + (t.buttons || []).map(function (b) { return b.text; }).join(' \u00b7 ')));
+      l.appendChild(r); l.appendChild(txt); box.appendChild(l);
+    });
+  }
+
+  // What the customer will see, filled with what is typed so far.
+  var flyerShown = null;
+  function bcPreview() {
+    var t = bcTemplates.filter(function (x) { return x.key === $('bc-template').value; })[0];
+    var box = $('bc-preview'); box.textContent = '';
+    if (!t) return;
+    var vals = {};
+    Array.prototype.forEach.call($('bc-form').querySelectorAll('[name^="v_"]'), function (i) { vals[i.name.slice(2)] = i.value.trim(); });
+    var text = t.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, function (m, k) {
+      if (k === 'customer_name') return 'Priya';
+      if (k === 'brand_name') return 'FyndMyTrip';
+      return vals[k] || '[' + (FIELD_LABELS[k] || k.replace(/_/g, ' ')) + ']';
+    });
+    var ol = el('ol', 'messages'); ol.style.listStyle = 'none'; ol.style.margin = '0'; ol.style.padding = '0'; ol.style.background = 'none';
+    ol.appendChild(WA.bubble({ dir: 'in', header: t.header, image: t.header === 'IMAGE' ? (vals.flyer_url || null) : null, fileName: (vals.brochure_title || 'brochure') + '.pdf', text: text, buttons: t.buttons || [] }));
+    box.appendChild(ol);
+  }
+  $('bc-form').addEventListener('input', bcPreview);
+
   function bcFields() {
     var t = bcTemplates.filter(function (x) { return x.key === $('bc-template').value; })[0];
     var box = $('bc-fields'); box.textContent = '';
-    if (!t) return;
-    box.appendChild(el('p', 'muted small', t.body));
+    if (!t) { bcPreview(); return; }
     t.fields.forEach(function (f) {
       var label = el('label', '', (FIELD_LABELS[f] || f.replace(/_/g, ' ')) + ' ');
       var input = el('input'); input.name = 'v_' + f; input.required = true; input.maxLength = 300;
@@ -48,10 +81,24 @@
           var fd = new FormData(); fd.append('file', file.files[0]);
           $('bc-msg').textContent = 'Uploading the flyer…';
           api('POST', '/whatsapp/broadcasts/flyer', fd)
-            .then(function (r) { input.value = r.url; shown.src = r.url; shown.hidden = false; $('bc-msg').textContent = 'Flyer ready.'; })
+            .then(function (r) { input.value = r.url; shown.src = r.url; shown.hidden = false; $('bc-msg').textContent = 'Flyer ready.'; bcPreview(); })
             .catch(function (e) { input.value = ''; $('bc-msg').textContent = firstError(e); });
         });
         label.appendChild(file); label.appendChild(input); label.appendChild(shown);
+      } else if (f === 'brochure_url') {
+        // The PDF is uploaded here first; only its address goes in the broadcast.
+        input.type = 'hidden';
+        var pdf = el('input'); pdf.type = 'file'; pdf.accept = 'application/pdf';
+        var done = el('span', 'small muted');
+        pdf.addEventListener('change', function () {
+          if (!pdf.files[0]) return;
+          var fd = new FormData(); fd.append('file', pdf.files[0]);
+          $('bc-msg').textContent = 'Uploading the brochure…';
+          api('POST', '/whatsapp/broadcasts/brochure', fd)
+            .then(function (r) { input.value = r.url; done.textContent = 'Uploaded: ' + pdf.files[0].name; $('bc-msg').textContent = 'Brochure ready.'; bcPreview(); })
+            .catch(function (e) { input.value = ''; $('bc-msg').textContent = firstError(e); });
+        });
+        label.appendChild(pdf); label.appendChild(input); label.appendChild(done);
       } else if (f === 'offer_code') {
         // Pick a voucher from the CRM, or type one.
         var pick = el('select'); var none = el('option', '', 'Choose a voucher from the CRM…'); none.value = ''; pick.appendChild(none);
@@ -65,10 +112,13 @@
       }
       box.appendChild(label);
     });
+    bcPreview();
   }
   var FIELD_LABELS = {
     offer_title: 'Offer headline', offer_details: 'Offer details', offer_code: 'Voucher code',
     offer_url: 'Page the "Book now" button opens', flyer_url: 'Flyer picture (JPEG or PNG, up to 5 MB)',
+    brochure_url: 'Brochure (PDF, up to 10 MB)', brochure_title: 'Brochure title', trip: 'Trip', search_url: 'Page the button opens',
+    old_amount: 'Old price', amount: 'New price', manage_url: 'Page the button opens',
   };
   var bcVouchers = null;
   function loadVouchers() {
@@ -111,7 +161,8 @@
     list.forEach(function (b) {
       var tr = el('tr');
       var name = el('td'); name.appendChild(el('strong', '', b.name)); var every = { weekly: ' · every week', monthly: ' · every month' }[b.repeat] || '';
-      name.appendChild(el('div', 'muted small', b.template_key + every + ' · ' + when(b.created_at))); tr.appendChild(name);
+      var lbl = (bcTemplates.filter(function (x) { return x.key === b.template_key; })[0] || {}).label || b.template_key;
+      name.appendChild(el('div', 'muted small', lbl + every + ' · ' + when(b.created_at))); tr.appendChild(name);
       tr.appendChild(el('td', 'st-' + b.status, b.status + (b.scheduled_at && b.status === 'scheduled' ? ' · ' + when(b.scheduled_at) : '')));
       tr.appendChild(el('td', '', b.sent + ' of ' + b.total + (b.failed ? ' · ' + b.failed + ' failed' : '')));
       var act = el('td');
@@ -312,5 +363,148 @@
         })();
       }, { config_id: signup.cfg.config_id, response_type: 'code', override_default_response_type: true, extras: extras });
     });
+  });
+
+  /* ---------- Settings: Meta setup, WhatsApp profile, Call us, blue tick, saved replies ---------- */
+  var setState = { gateway: null, data: null };
+  WA.views.settings = function () { loadSettings(); loadQuickReplies(); };
+
+  function loadSettings() {
+    $('set-msg').textContent = 'Checking with Meta…';
+    api('GET', '/whatsapp/settings' + (setState.gateway ? '?gateway_config_id=' + setState.gateway : '')).then(function (d) {
+      setState.data = d; setState.gateway = d.gateway_config_id;
+      $('set-msg').textContent = '';
+      var sel = $('set-number'); sel.textContent = '';
+      (d.numbers || []).forEach(function (n) { var o = el('option', '', n.label); o.value = n.id; sel.appendChild(o); });
+      if (!(d.numbers || []).length) sel.appendChild(el('option', '', 'No number linked yet'));
+      if (d.gateway_config_id) sel.value = d.gateway_config_id;
+      renderMeta(d); renderProfile(d); renderBlue(d);
+      var call = $('set-call');
+      call.call_number.value = d.call_number || '';
+      call.call_number.disabled = !d.can_change_call_number;
+      call.querySelector('button').disabled = !d.can_change_call_number;
+    }).catch(function (e) { $('set-msg').textContent = firstError(e); });
+  }
+  $('set-number').addEventListener('change', function () { setState.gateway = Number(this.value) || null; loadSettings(); });
+  $('set-refresh').addEventListener('click', loadSettings);
+
+  var WORDS = {
+    APPROVED: ['Approved', 'ok'], AVAILABLE_WITHOUT_REVIEW: ['Can be used, review later', 'ok'], PENDING_REVIEW: ['In review with Meta', 'warn'], DECLINED: ['Not approved', 'bad'], EXPIRED: ['Expired', 'bad'], NONE: ['Not set', 'warn'],
+    GREEN: ['High', 'ok'], YELLOW: ['Medium', 'warn'], RED: ['Low', 'bad'], UNKNOWN: ['Not rated yet', 'warn'], NA: ['Not rated yet', 'warn'],
+    VERIFIED: ['Verified', 'ok'], NOT_VERIFIED: ['Not verified', 'bad'], EXPIRED_CODE: ['Expired', 'bad'],
+    CONNECTED: ['Connected', 'ok'], PENDING: ['Pending', 'warn'], DISCONNECTED: ['Disconnected', 'bad'], FLAGGED: ['Flagged', 'bad'], RESTRICTED: ['Restricted', 'bad'],
+    TIER_50: ['50 people a day', 'warn'], TIER_250: ['250 people a day', 'warn'], TIER_1K: ['1,000 people a day', 'ok'], TIER_10K: ['10,000 people a day', 'ok'], TIER_100K: ['100,000 people a day', 'ok'], TIER_UNLIMITED: ['No limit', 'ok'],
+  };
+  function word(v) { var w = WORDS[String(v || '').toUpperCase()]; var s = el('span', w ? w[1] : '', w ? w[0] : (v ? String(v) : '\u2014')); return s; }
+  function yes(b, good, missing) { return el('span', b ? 'ok' : 'bad', b ? (good || 'Saved') : (missing || 'Missing')); }
+
+  function renderMeta(d) {
+    var box = $('set-meta-body'); box.textContent = ''; box.className = '';
+    if (!d.setup) { box.appendChild(el('p', 'muted', 'No WhatsApp number is linked yet. Link it in the Number tab with the permanent key and PIN.')); return; }
+    var st = d.status || {}, su = d.setup;
+    var dl = el('dl', 'kv');
+    function row(k, v) { dl.appendChild(el('dt', '', k)); var dd = el('dd'); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); }
+    if (st.ok) {
+      row('Number', st.display_phone_number || '\u2014');
+      row('Name customers see', (st.verified_name || '\u2014'));
+      row('Name review', word(st.name_status));
+      row('Number status', word(st.status || st.code_verification_status));
+      row('Quality', word(st.quality_rating));
+      row('Can start chats with', word(st.messaging_limit_tier));
+      row('Blue tick', el('span', st.is_official_business_account ? 'ok' : 'muted', st.is_official_business_account ? 'Yes' : 'Not yet'));
+    } else {
+      row('Meta says', el('span', 'bad', st.error || 'Could not read the number from Meta.'));
+    }
+    row('Phone number id', su.phone_number_id || '\u2014');
+    row('WhatsApp account id', su.waba_id || '\u2014');
+    row('Permanent key', yes(su.access_token_saved));
+    row('App secret (checks webhooks)', yes(su.app_secret_saved));
+    row('Webhook verify text', yes(su.verify_token_saved));
+    row('Meta app id', yes(su.app_id_saved));
+    row('Templates', su.templates.approved + ' of ' + su.templates.total + ' approved' + (su.templates.pending ? ', ' + su.templates.pending + ' with Meta' : '') + (su.templates.rejected ? ', ' + su.templates.rejected + ' not approved' : ''));
+    row('Last customer message', su.last_customer_message_at ? when(su.last_customer_message_at) : 'None yet');
+    box.appendChild(dl);
+    var wh = el('div'); wh.appendChild(el('div', 'small muted', 'Webhook address (Meta app \u2192 WhatsApp \u2192 Configuration)'));
+    var cr = el('div', 'copy-row'); var inp = el('input'); inp.readOnly = true; inp.value = d.webhook_url; cr.appendChild(inp);
+    var cb = el('button', 'secondary', 'Copy'); cb.type = 'button'; cb.addEventListener('click', function () { inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (x) { document.execCommand('copy'); } cb.textContent = 'Copied'; });
+    cr.appendChild(cb); wh.appendChild(cr); box.appendChild(wh);
+  }
+
+  function renderProfile(d) {
+    var f = $('set-profile'), p = d.profile || {};
+    var vs = f.vertical; vs.textContent = '';
+    var none = el('option', '', 'Choose\u2026'); none.value = ''; vs.appendChild(none);
+    Object.keys(d.verticals || {}).forEach(function (k) { var o = el('option', '', d.verticals[k]); o.value = k; vs.appendChild(o); });
+    var ok = !!(d.gateway_config_id && p.ok);
+    Array.prototype.forEach.call(f.elements, function (x) { x.disabled = !ok; });
+    $('set-photo-file').disabled = !ok;
+    if (!ok) { $('set-photo').removeAttribute('src'); if (d.gateway_config_id && p.error) $('set-msg').textContent = 'Profile: ' + p.error; return; }
+    f.about.value = p.about || ''; f.description.value = p.description || ''; f.address.value = p.address || ''; f.email.value = p.email || '';
+    f.website1.value = (p.websites || [])[0] || ''; f.website2.value = (p.websites || [])[1] || '';
+    f.vertical.value = p.vertical && d.verticals[p.vertical] ? p.vertical : '';
+    if (p.profile_picture_url && /^https:\/\//.test(p.profile_picture_url)) $('set-photo').src = p.profile_picture_url; else $('set-photo').removeAttribute('src');
+  }
+
+  $('set-profile').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    var body = { gateway_config_id: setState.gateway, about: f.about.value.trim(), description: f.description.value.trim(), address: f.address.value.trim(), email: f.email.value.trim() || null,
+      websites: [f.website1.value.trim(), f.website2.value.trim()].filter(Boolean), vertical: f.vertical.value || null };
+    $('set-msg').textContent = 'Saving to WhatsApp…';
+    api('PUT', '/whatsapp/settings/profile', body).then(function (r) { $('set-msg').textContent = r.message; }).catch(function (e) { $('set-msg').textContent = firstError(e); });
+  });
+  $('set-photo-file').addEventListener('change', function () {
+    var file = this.files[0]; if (!file) return;
+    var fd = new FormData(); fd.append('file', file); fd.append('gateway_config_id', setState.gateway);
+    $('set-msg').textContent = 'Uploading the photo to WhatsApp…';
+    $('set-photo').src = URL.createObjectURL(file);
+    api('POST', '/whatsapp/settings/photo', fd).then(function (r) { $('set-msg').textContent = r.message; }).catch(function (e) { $('set-msg').textContent = firstError(e); });
+  });
+  $('set-call').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    api('PUT', '/whatsapp/settings', { call_number: ev.target.call_number.value.trim() || null })
+      .then(function (r) { $('set-msg').textContent = r.message; })
+      .catch(function (e) { $('set-msg').textContent = firstError(e); });
+  });
+
+  // What Meta asks for before it gives the blue tick, and where this number stands.
+  function renderBlue(d) {
+    var box = $('set-blue'); box.textContent = '';
+    var st = d.status || {};
+    if (st.is_official_business_account) { box.appendChild(el('p', 'ok', 'This number has the blue tick.')); return; }
+    box.appendChild(el('p', 'small', 'Meta gives the blue tick free of charge to well-known brands. You request it in WhatsApp Manager (the number \u2192 Profile \u2192 Submit request). Before you do:'));
+    var ol = el('ol', 'steps');
+    function step(done, text) { var li = el('li'); li.appendChild(el('span', done === true ? 'ok' : (done === false ? 'bad' : 'warn'), done === true ? '\u2713 ' : (done === false ? '\u2717 ' : '\u2022 '))); li.appendChild(document.createTextNode(text)); ol.appendChild(li); }
+    step(st.name_status ? st.name_status === 'APPROVED' : null, 'The display name "FyndMyTrip" is approved by Meta (now: ' + (WORDS[String(st.name_status || '').toUpperCase()] || [st.name_status || 'unknown'])[0] + ').');
+    step(null, 'The number has been on the WhatsApp Business Platform for at least 30 days (FyndMyTrip\u2019s was added on 25 December 2026, so from 24 January 2027).');
+    step(null, 'Afynd Private Limited is verified in Meta Business settings (Security centre \u2192 Business verification).');
+    step(null, 'Two-step verification (the 6-digit PIN) is on for the number.');
+    step(null, 'The profile is complete: logo, description, address, email and website.');
+    step(null, 'Two to five news articles about FyndMyTrip from known news sites (not paid or press-release sites), ready to paste as links.');
+    box.appendChild(ol);
+    box.appendChild(el('p', 'muted small', 'Meta does not charge for the request. It usually answers within a few days to a few weeks. If it says no, you can ask again after 30 days.'));
+  }
+
+  // Saved replies editor
+  var qrRows = [];
+  function loadQuickReplies() {
+    api('GET', '/whatsapp/quick-replies').then(function (r) { qrRows = (r.data || []).slice(); renderQr(r.can_manage); }).catch(function () {});
+  }
+  function renderQr(canManage) {
+    var box = $('qr-list'); box.textContent = '';
+    qrRows.forEach(function (r, i) {
+      var row = el('div', 'qr-row');
+      var t = el('input'); t.value = r.title; t.maxLength = 40; t.placeholder = 'Name'; t.disabled = !canManage; t.addEventListener('input', function () { r.title = t.value; });
+      var x = el('textarea'); x.rows = 2; x.value = r.text; x.maxLength = 1000; x.disabled = !canManage; x.addEventListener('input', function () { r.text = x.value; });
+      var del = el('button', 'link', 'Remove'); del.type = 'button'; del.disabled = !canManage; del.addEventListener('click', function () { qrRows.splice(i, 1); renderQr(canManage); });
+      row.appendChild(t); row.appendChild(x); row.appendChild(del); box.appendChild(row);
+    });
+    $('qr-add').disabled = !canManage; $('qr-save').disabled = !canManage;
+    $('qr-add').onclick = function () { qrRows.push({ title: '', text: '' }); renderQr(canManage); };
+  }
+  $('qr-save').addEventListener('click', function () {
+    var rows = qrRows.map(function (r) { return { title: (r.title || '').trim(), text: (r.text || '').trim() }; }).filter(function (r) { return r.title && r.text; });
+    api('PUT', '/whatsapp/quick-replies', { replies: rows }).then(function (r) { qrRows = r.data; $('set-msg').textContent = r.message; if (WA.resetReplies) WA.resetReplies(); loadQuickReplies(); })
+      .catch(function (e) { $('set-msg').textContent = firstError(e); });
   });
 })();

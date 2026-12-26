@@ -17,7 +17,7 @@ use App\Domains\Settings\Services\SettingsService;
 class Automations
 {
     /** Sent by a person or always needed: not switchable here. */
-    public const NOT_AUTOMATIC = ['promotion', 'offer_flyer', 'agent_followup', 'login_otp'];
+    public const NOT_AUTOMATIC = ['promotion', 'offer_flyer', 'offer_brochure', 'agent_followup', 'login_otp'];
 
     public function __construct(protected SettingsService $settings, protected TemplateCatalogue $catalogue)
     {

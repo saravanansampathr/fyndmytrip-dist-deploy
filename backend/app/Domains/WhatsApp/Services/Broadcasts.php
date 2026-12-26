@@ -43,6 +43,43 @@ class Broadcasts
         return rtrim((string) config('app.url'), '/').'/storage/wa-flyers/';
     }
 
+    /** What managers see in the broadcast's message list. */
+    public const LABELS = [
+        'offer_flyer' => 'Offer with a picture (flyer), voucher and buttons',
+        'offer_brochure' => 'Offer with a PDF brochure to download',
+        'promotion' => 'Short text offer with a voucher',
+        'fare_drop' => 'Fare drop on a searched trip',
+        'abandoned_search' => 'Still planning your trip? (searched, did not book)',
+        'review_request' => 'Ask for a review after the trip',
+    ];
+
+    public static function brochureBase(): string
+    {
+        return rtrim((string) config('app.url'), '/').'/storage/wa-brochures/';
+    }
+
+    /** Saves a brochure PDF (already checked by UploadGuard) and returns its public https address. */
+    public function storeBrochure(\Illuminate\Http\UploadedFile $file, ?int $tenantId): string
+    {
+        $path = $file->storeAs('wa-brochures/'.($tenantId ?? 0), Str::random(24).'.pdf', 'public');
+        $url = rtrim((string) config('app.url'), '/').'/storage/'.$path;
+        if (! str_starts_with($url, 'https://')) {
+            throw new RuntimeException('The brochure was saved, but the site address is not https, so Meta cannot fetch it. Set APP_URL to the https address.');
+        }
+
+        return $url;
+    }
+
+    /** The picture or PDF on top of a broadcast's template, for sendTemplate. */
+    public static function headerFor(?array $def, array $vars): ?array
+    {
+        return match ($def['header'] ?? null) {
+            'IMAGE' => ['type' => 'image', 'link' => (string) ($vars['flyer_url'] ?? '')],
+            'DOCUMENT' => ['type' => 'document', 'link' => (string) ($vars['brochure_url'] ?? ''), 'filename' => Str::slug((string) ($vars['brochure_title'] ?? 'brochure')).'.pdf'],
+            default => null,
+        };
+    }
+
     /** Saves a flyer picture (JPEG or PNG, checked and redrawn) and returns its public https address. */
     public function storeFlyer(\Illuminate\Http\UploadedFile $file, ?int $tenantId): string
     {
@@ -64,7 +101,8 @@ class Broadcasts
     public function templates(): array
     {
         return collect($this->catalogue->all())->filter(fn ($d) => $d['category'] === 'MARKETING')
-            ->map(fn ($d, $k) => ['key' => $k, 'name' => $this->catalogue->name($k), 'body' => $d['body'], 'fields' => $this->fields($k)])->values()->all();
+            ->map(fn ($d, $k) => ['key' => $k, 'name' => $this->catalogue->name($k), 'label' => self::LABELS[$k] ?? ucfirst(str_replace('_', ' ', $k)), 'body' => $d['body'], 'fields' => $this->fields($k),
+                'header' => $d['header'] ?? null, 'buttons' => array_values(array_map(fn ($b) => ['type' => $b['type'], 'text' => $b['text']], array_filter($d['buttons'] ?? [], fn ($b) => $b['type'] !== 'PHONE_NUMBER' || TemplateCatalogue::callNumber() !== '')))])->values()->all();
     }
 
     /** Placeholders the manager fills once for everyone (the name and brand are filled per person). */
@@ -83,6 +121,9 @@ class Broadcasts
         }
         if (($def['header'] ?? null) === 'IMAGE') {
             $fields[] = 'flyer_url'; // the picture on top
+        }
+        if (($def['header'] ?? null) === 'DOCUMENT') {
+            $fields[] = 'brochure_url'; // the PDF on top
         }
 
         return $fields;
@@ -127,7 +168,10 @@ class Broadcasts
             if ($f === 'flyer_url' && ! str_starts_with($v, self::flyerBase())) {
                 throw new RuntimeException('Upload the flyer picture here first, then send.');
             }
-            if (str_ends_with($f, '_url') && $f !== 'flyer_url' && ! preg_match('#^https://[^\s]+$#', $v)) {
+            if ($f === 'brochure_url' && ! str_starts_with($v, self::brochureBase())) {
+                throw new RuntimeException('Upload the brochure PDF here first, then send.');
+            }
+            if (str_ends_with($f, '_url') && ! in_array($f, ['flyer_url', 'brochure_url'], true) && ! preg_match('#^https://[^\s]+$#', $v)) {
                 throw new RuntimeException("\"{$f}\" must be a link starting with https:// on your website.");
             }
             $values[$f] = Str::limit(preg_replace('/\s+/u', ' ', strip_tags($v)), 300, '');
@@ -249,7 +293,7 @@ class Broadcasts
             $body = array_map(fn ($k) => (string) ($vars[$k] ?? ''), $this->catalogue->placeholders($def['body']));
             $buttons = $this->catalogue->sendButtons($def, $vars + ['manage_url' => $site.'/my-trips']);
             try {
-                $id = $this->meta->sendTemplate($gateway, $conv->wa_id, $name, $this->catalogue->language(), $body, $buttons, false, ($def['header'] ?? null) === 'IMAGE' ? (string) ($vars['flyer_url'] ?? '') : null);
+                $id = $this->meta->sendTemplate($gateway, $conv->wa_id, $name, $this->catalogue->language(), $body, $buttons, false, self::headerFor($def, $vars));
                 $text = $def['body'];
                 foreach ($vars as $k => $v) {
                     $text = str_replace('{{'.$k.'}}', (string) $v, $text);

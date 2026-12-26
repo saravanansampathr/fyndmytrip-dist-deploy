@@ -68,6 +68,11 @@ return [
         'url_suffix' => 'my-trips',
         'offer_details' => 'Valid on bookings made before 31 January for travel until 30 June.',
         'offer_url' => 'https://fyndmytrip.com/holidays',
+        'document_name' => 'e-ticket',
+        'wallet_amount' => 'INR 500.00',
+        'wallet_balance' => 'INR 1,250.00',
+        'wallet_reason' => 'refund for booking FMTFL27011201',
+        'brochure_title' => 'Dubai holiday packages 2027',
     ],
 
     'templates' => [
@@ -154,6 +159,31 @@ return [
             'buttons' => [
                 ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
                 ['type' => 'QUICK_REPLY', 'text' => 'Get my ticket here'],
+            ],
+        ],
+        // Sent on its own right after the confirmation (and after a change or
+        // a visa approval) with the ticket, voucher, policy or visa PDF as the
+        // message's file: the customer downloads it straight from the chat.
+        'document_ready' => [
+            'event' => 'document_ready',
+            'category' => 'UTILITY',
+            'stage' => 'Booking and payment',
+            'when' => 'Right after the confirmation: the ticket, voucher, policy or visa as a PDF to download',
+            'header' => 'DOCUMENT',
+            'body' => "Hi {{customer_name}}, your {{document_name}} for booking {{booking_code}} is attached to this message as a PDF.\n\nPlease keep it handy for your trip. It is also saved in My Trips, along with your invoice.",
+            'buttons' => [
+                ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
+                ['type' => 'QUICK_REPLY', 'text' => 'Talk to an agent'],
+            ],
+        ],
+        'wallet_credited' => [
+            'event' => 'wallet_credited',
+            'category' => 'UTILITY',
+            'stage' => 'Booking and payment',
+            'when' => 'Money is added to the customer\'s or agent\'s wallet (refund, top-up, cashback)',
+            'body' => "Hi {{customer_name}}, {{wallet_amount}} has been added to your {{brand_name}} wallet for the {{wallet_reason}}.\n\nYour wallet balance is now {{wallet_balance}}. You can use it on your next booking.",
+            'buttons' => [
+                ['type' => 'URL', 'text' => 'Check my wallet', 'url_placeholder' => 'wallet_url'],
             ],
         ],
         'booking_failed' => [
@@ -309,6 +339,21 @@ return [
             'when' => 'Offers with a picture (flyer), only to people who opted in to WhatsApp offers',
             'header' => 'IMAGE',
             'body' => "Hi {{customer_name}}, here is a new offer for you from {{brand_name}}.\n\n{{offer_title}}. Details: {{offer_details}}\n\nUse the voucher code {{offer_code}} when you book on our website or app. Tap Book now to see the offer, or reply STOP to stop offers.",
+            'buttons' => [
+                ['type' => 'URL', 'text' => 'Book now', 'url_placeholder' => 'offer_url'],
+                ['type' => 'PHONE_NUMBER', 'text' => 'Call us'],
+                ['type' => 'QUICK_REPLY', 'text' => 'Stop offers'],
+            ],
+        ],
+        // Broadcast with a PDF (brochure, price list, itinerary): the file is
+        // chosen per broadcast and the customer downloads it from the chat.
+        'offer_brochure' => [
+            'event' => 'offer_brochure',
+            'category' => 'MARKETING',
+            'stage' => 'After the trip',
+            'when' => 'Offers with a PDF brochure to download, only to people who opted in to WhatsApp offers',
+            'header' => 'DOCUMENT',
+            'body' => "Hi {{customer_name}}, here is our {{brochure_title}} brochure from {{brand_name}}, attached as a PDF.\n\n{{offer_details}}\n\nTap Book now to see the offers, or reply STOP to stop offers.",
             'buttons' => [
                 ['type' => 'URL', 'text' => 'Book now', 'url_placeholder' => 'offer_url'],
                 ['type' => 'PHONE_NUMBER', 'text' => 'Call us'],

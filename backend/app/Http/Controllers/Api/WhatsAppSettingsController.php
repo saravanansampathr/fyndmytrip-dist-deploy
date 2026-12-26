@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Domains\Notifications\Models\NotificationGatewayConfig;
+use App\Domains\Settings\Services\SettingsService;
+use App\Domains\WhatsApp\Models\WhatsAppConversation;
+use App\Domains\WhatsApp\Models\WhatsAppTemplateApproval;
+use App\Domains\WhatsApp\Services\Conversations;
+use App\Domains\WhatsApp\Services\MetaCloudClient;
+use App\Domains\WhatsApp\Services\TemplateCatalogue;
+use App\Http\Controllers\Concerns\WhatsAppAccess;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Security\UploadGuard;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+/**
+ * Inbox → Settings: how the WhatsApp number is set up with Meta (ids, the
+ * name review, quality, messaging limit, webhook, keys present or missing),
+ * the WhatsApp profile customers see (photo, description, address, email,
+ * websites, category) and the "Call us" number on offer buttons.
+ *
+ * Keys are never shown: only whether each one is saved.
+ */
+class WhatsAppSettingsController extends Controller
+{
+    use WhatsAppAccess;
+
+    /** Meta's business categories, with the words the page shows. */
+    public const VERTICALS = [
+        'TRAVEL' => 'Travel and transportation', 'HOTEL' => 'Hotel and lodging', 'EDU' => 'Education',
+        'FINANCE' => 'Finance and banking', 'PROF_SERVICES' => 'Professional services', 'RETAIL' => 'Shopping and retail',
+        'EVENT_PLAN' => 'Event planning and service', 'OTHER' => 'Other',
+    ];
+
+    public function __construct(protected MetaCloudClient $meta)
+    {
+    }
+
+    public function show(Request $request)
+    {
+        $user = $this->waManager($request);
+        $gateways = $this->gateways($user);
+        $gateway = $request->query('gateway_config_id') ? $gateways->firstWhere('id', (int) $request->query('gateway_config_id')) : $gateways->first();
+
+        $out = [
+            'numbers' => $gateways->map(fn ($g) => ['id' => $g->id, 'label' => $this->label($g)])->values(),
+            'gateway_config_id' => $gateway?->id,
+            'verticals' => self::VERTICALS,
+            'call_number' => TemplateCatalogue::callNumber(),
+            'can_change_call_number' => $user->isSuperAdmin() && $user->isPlatformStaff(),
+            'webhook_url' => url('/api/whatsapp/webhook'),
+            'blue_tick' => [
+                'help' => 'https://www.facebook.com/business/help/604726921052590',
+            ],
+        ];
+        if (! $gateway) {
+            return response()->json($out + ['setup' => null, 'status' => null, 'profile' => null]);
+        }
+
+        $c = MetaCloudClient::creds($gateway);
+        $tenantId = Conversations::tenantIdFor($gateway);
+        $templates = WhatsAppTemplateApproval::query()->where('gateway_config_id', $gateway->id)->get(['status']);
+        $out['setup'] = [
+            'phone_number_id' => $c['phone_number_id'] ?: null,
+            'waba_id' => $c['waba_id'] ?? null,
+            'access_token_saved' => ! empty($c['access_token']),
+            'app_secret_saved' => ! empty($c['app_secret']) || (string) config('whatsapp.app_secret') !== '',
+            'verify_token_saved' => ! empty($c['verify_token']) || (string) config('whatsapp.verify_token') !== '',
+            'app_id_saved' => (string) config('whatsapp.embedded_signup.app_id') !== '',
+            'tested' => $gateway->verified_at !== null,
+            'active' => (bool) $gateway->is_active,
+            'last_customer_message_at' => WhatsAppConversation::query()->where('tenant_id', $tenantId)->max('last_inbound_at'),
+            'templates' => [
+                'total' => count(app(TemplateCatalogue::class)->all()),
+                'approved' => $templates->where('status', 'approved')->count(),
+                'pending' => $templates->where('status', 'pending')->count(),
+                'rejected' => $templates->where('status', 'rejected')->count(),
+            ],
+        ];
+        $out['status'] = $this->safely(fn () => $this->meta->numberStatus($gateway));
+        $out['profile'] = $this->safely(fn () => $this->meta->businessProfile($gateway));
+
+        return response()->json($out);
+    }
+
+    /** The WhatsApp profile customers see when they tap the business name. */
+    public function profile(Request $request)
+    {
+        $user = $this->waManager($request);
+        $data = $request->validate([
+            'gateway_config_id' => ['required', 'integer'],
+            'about' => ['nullable', 'string', 'max:139'],
+            'description' => ['nullable', 'string', 'max:512'],
+            'address' => ['nullable', 'string', 'max:256'],
+            'email' => ['nullable', 'email', 'max:128'],
+            'websites' => ['nullable', 'array', 'max:2'],
+            'websites.*' => ['nullable', 'string', 'max:256', 'regex:#^https?://[^\s]+$#'],
+            'vertical' => ['nullable', Rule::in(array_keys(self::VERTICALS))],
+        ]);
+        $gateway = $this->gateway($user, (int) $data['gateway_config_id']);
+        $fields = array_filter([
+            'about' => $data['about'] ?? null,
+            'description' => $data['description'] ?? null,
+            'address' => $data['address'] ?? null,
+            'email' => $data['email'] ?? null,
+            'vertical' => $data['vertical'] ?? null,
+        ], fn ($v) => $v !== null);
+        if (array_key_exists('websites', $data)) {
+            $fields['websites'] = array_values(array_unique(array_filter(array_map('trim', (array) $data['websites']))));
+        }
+        try {
+            $this->meta->updateBusinessProfile($gateway, $fields);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Saved. WhatsApp shows the new profile within a few minutes.', 'profile' => $this->safely(fn () => $this->meta->businessProfile($gateway))]);
+    }
+
+    /** The profile photo: redrawn as a 640 × 640 square, then given to Meta. */
+    public function photo(Request $request)
+    {
+        $user = $this->waManager($request);
+        $request->validate([
+            'gateway_config_id' => ['required', 'integer'],
+            'file' => ['required', 'file', 'max:5120', UploadGuard::rule(['image/jpeg', 'image/png'])],
+        ]);
+        $gateway = $this->gateway($user, (int) $request->input('gateway_config_id'));
+        $square = $this->square(UploadGuard::clean($request->file('file'))->getRealPath());
+        try {
+            $handle = $this->meta->uploadExample($gateway, $square, 'image/jpeg', 'whatsapp-profile.jpg');
+            $this->meta->updateBusinessProfile($gateway, ['profile_picture_handle' => $handle]);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Photo saved. WhatsApp shows it within a few minutes.']);
+    }
+
+    /** The "Call us" number on offer buttons (one for the platform). */
+    public function update(Request $request, SettingsService $settings)
+    {
+        $user = $this->waManager($request);
+        abort_unless($user->isSuperAdmin() && $user->isPlatformStaff(), 403, 'Only a FyndMyTrip super admin can change this.');
+        $data = $request->validate(['call_number' => ['nullable', 'string', 'regex:/^\+\d{8,15}$/']], ['regex' => 'Type the number with the country code, like +919840594820.']);
+        $settings->put('whatsapp_settings', ['call_number' => (string) ($data['call_number'] ?? '')], $user->id);
+
+        return response()->json(['call_number' => TemplateCatalogue::callNumber(), 'message' => 'Saved. Templates with a Call us button use it from the next one sent to Meta.']);
+    }
+
+    protected function square(string $path): string
+    {
+        $img = imagecreatefromstring((string) file_get_contents($path));
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $side = max($w, $h);
+        $out = imagecreatetruecolor(640, 640);
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        $scale = 640 / $side;
+        imagecopyresampled($out, $img, (int) ((640 - $w * $scale) / 2), (int) ((640 - $h * $scale) / 2), 0, 0, (int) ($w * $scale), (int) ($h * $scale), $w, $h);
+        ob_start();
+        imagejpeg($out, null, 90);
+        imagedestroy($img);
+        imagedestroy($out);
+
+        return (string) ob_get_clean();
+    }
+
+    /** Meta's answer, or the reason it could not be read. */
+    protected function safely(callable $fn): array
+    {
+        try {
+            return ['ok' => true] + (array) $fn();
+        } catch (Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    protected function label(NotificationGatewayConfig $g): string
+    {
+        return 'Number #'.$g->id.($g->tenant_id ? ' (partner '.$g->tenant_id.')' : ' (FyndMyTrip)');
+    }
+
+    protected function gateways(User $user)
+    {
+        return NotificationGatewayConfig::query()->where('channel', 'whatsapp')->where('provider', MetaCloudClient::PROVIDER)
+            ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id ?? -1))
+            ->orderByRaw('tenant_id is not null')->orderBy('id')->get();
+    }
+
+    protected function gateway(User $user, int $id): NotificationGatewayConfig
+    {
+        $g = $this->gateways($user)->firstWhere('id', $id);
+        abort_unless($g, 404);
+
+        return $g;
+    }
+}

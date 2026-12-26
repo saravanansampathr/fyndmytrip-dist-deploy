@@ -130,6 +130,8 @@ python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 # Copy and clone deterrents: AI crawlers and scrapers refused, no-AI headers, picture guard (docs/security/ANTI_COPY.md).
 cp "$ROOT/tools/security-hardening/fmt-guard.js" "$TMP/out/fmt-guard.js"
 python3 "$ROOT/tools/security-hardening/patch_anticopy.py" "$TMP/out"
+# Analytics and ads tags (Admin settings → Analytics & ads) on the portal too, not only partner storefronts.
+python3 "$ROOT/tools/marketing-tags/patch_marketing_tags.py" "$TMP/out"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "${OUT_DIR:-$ROOT/frontend}"
 cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"

@@ -79,6 +79,18 @@ class WhatsAppBroadcastController extends Controller
         }
     }
 
+    /** A PDF brochure for an offer with a file to download. */
+    public function brochure(Request $request)
+    {
+        $user = $this->waManager($request);
+        $request->validate(['file' => ['required', 'file', 'max:10240', \App\Support\Security\UploadGuard::rule(['application/pdf'])]]);
+        try {
+            return response()->json(['url' => $this->broadcasts->storeBrochure($request->file('file'), $this->waConversationTenantId($user))], 201);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     /** Vouchers (coupons) in the CRM that are valid now, to put in an offer. */
     public function vouchers(Request $request)
     {

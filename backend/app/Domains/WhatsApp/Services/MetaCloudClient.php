@@ -50,11 +50,11 @@ class MetaCloudClient
      * @param  array<int, string>  $bodyParams  values in the order the placeholders appear
      * @param  array<int, array{type: string, value: string}>  $buttonParams  button index => url suffix or quick-reply payload
      */
-    public function sendTemplate(NotificationGatewayConfig $gateway, string $to, string $name, string $language, array $bodyParams, array $buttonParams = [], bool $authentication = false, ?string $headerImageUrl = null): ?string
+    public function sendTemplate(NotificationGatewayConfig $gateway, string $to, string $name, string $language, array $bodyParams, array $buttonParams = [], bool $authentication = false, string|array|null $header = null): ?string
     {
         $components = [];
-        if ($headerImageUrl !== null && str_starts_with($headerImageUrl, 'https://')) {
-            $components[] = ['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['link' => $headerImageUrl]]]];
+        if ($part = self::headerParameter($header)) {
+            $components[] = ['type' => 'header', 'parameters' => [$part]];
         }
         if ($bodyParams) {
             $components[] = ['type' => 'body', 'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => self::param($v)], array_values($bodyParams))];
@@ -77,6 +77,76 @@ class MetaCloudClient
                 'components' => $components ?: null,
             ]),
         ]);
+    }
+
+    /**
+     * The header of a template with a picture or a file: an https link to a
+     * picture (as before), or ['type' => image|document, 'link' => https…
+     * or 'id' => uploaded media id, 'filename' => for documents].
+     */
+    public static function headerParameter(string|array|null $header): ?array
+    {
+        if (is_string($header)) {
+            $header = ['type' => 'image', 'link' => $header];
+        }
+        if (! is_array($header) || ! in_array($header['type'] ?? '', ['image', 'document'], true)) {
+            return null;
+        }
+        $media = [];
+        if (! empty($header['id']) && preg_match('/^\d{3,40}$/', (string) $header['id'])) {
+            $media['id'] = (string) $header['id'];
+        } elseif (! empty($header['link']) && str_starts_with((string) $header['link'], 'https://')) {
+            $media['link'] = (string) $header['link'];
+        } else {
+            return null;
+        }
+        if ($header['type'] === 'document') {
+            $media['filename'] = mb_substr(preg_replace('/[^\w.\- ]/u', '', (string) ($header['filename'] ?? '')) ?: 'document.pdf', 0, 120);
+        }
+
+        return ['type' => $header['type'], $header['type'] => $media];
+    }
+
+    /** A picture (uploaded first with uploadMedia), inside the 24-hour window. */
+    public function sendImage(NotificationGatewayConfig $gateway, string $to, string $mediaId, string $caption = ''): ?string
+    {
+        return $this->message($gateway, $to, ['type' => 'image', 'image' => array_filter([
+            'id' => $mediaId,
+            'caption' => $caption !== '' ? mb_substr($caption, 0, 1024) : null,
+        ])]);
+    }
+
+    /* ---------- Settings page: the number's state and its WhatsApp profile ---------- */
+
+    public const PROFILE_FIELDS = 'about,address,description,email,profile_picture_url,websites,vertical';
+
+    /** Everything Meta reports about the number that a manager may want to see. */
+    public function numberStatus(NotificationGatewayConfig $gateway): array
+    {
+        $c = self::creds($gateway);
+        if ($c['phone_number_id'] === '') {
+            throw new RuntimeException('Enter the phone number id from Meta (WhatsApp Manager → API setup).');
+        }
+        $res = $this->http($c)->get($this->url($c['phone_number_id']), ['fields' => 'display_phone_number,verified_name,name_status,new_name_status,quality_rating,messaging_limit_tier,code_verification_status,platform_type,throughput,is_official_business_account,account_mode,status']);
+        $this->ok($res);
+
+        return (array) $res->json();
+    }
+
+    public function businessProfile(NotificationGatewayConfig $gateway): array
+    {
+        $c = self::creds($gateway);
+        $res = $this->http($c)->get($this->url($c['phone_number_id'].'/whatsapp_business_profile'), ['fields' => self::PROFILE_FIELDS]);
+        $this->ok($res);
+
+        return (array) ($res->json('data.0') ?? []);
+    }
+
+    /** @param array{about?: string, address?: string, description?: string, email?: string, websites?: string[], vertical?: string, profile_picture_handle?: string} $fields */
+    public function updateBusinessProfile(NotificationGatewayConfig $gateway, array $fields): void
+    {
+        $c = self::creds($gateway);
+        $this->ok($this->http($c)->post($this->url($c['phone_number_id'].'/whatsapp_business_profile'), ['messaging_product' => 'whatsapp'] + $fields));
     }
 
     /** Free text: only inside the 24 hours after the customer's last message. */

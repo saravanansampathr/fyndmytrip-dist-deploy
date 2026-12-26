@@ -50,6 +50,8 @@ return [
 
     // Sample picture sent to Meta when the flyer template is submitted for approval.
     'flyer_example' => env('WHATSAPP_FLYER_EXAMPLE', 'wa/flyer-example.png'),
+    // Sample PDF sent to Meta with the templates that carry a PDF (ticket, brochure).
+    'document_example' => env('WHATSAPP_DOCUMENT_EXAMPLE', 'wa/sample-ticket.pdf'),
 
     // Website used in template buttons when submitting to Meta (approved
     // templates keep it). Set to the live site on demo. Empty: FRONTEND_URL.

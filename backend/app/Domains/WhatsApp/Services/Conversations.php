@@ -170,6 +170,19 @@ class Conversations
         return $this->recordOutbound($conv, ['wa_message_id' => $id, 'type' => 'document', 'body' => '['.$filename.'] '.$caption, 'media_id' => $mediaId, 'media_mime' => $mime, 'event' => $event, 'booking_id' => $bookingId, 'sent_by_user_id' => $userId]);
     }
 
+    /** A picture from an agent, inside the 24-hour window. */
+    public function sendImage(WhatsAppConversation $conv, string $data, string $mime, string $filename, string $caption, string $event, ?int $userId = null): WhatsAppMessage
+    {
+        $gateway = $this->gatewayOf($conv);
+        if (! $conv->windowOpen()) {
+            throw new RuntimeException('The customer last wrote more than 24 hours ago, so a picture cannot be sent now. Send the follow-up template first.');
+        }
+        $mediaId = $this->meta->uploadMedia($gateway, $data, $mime, $filename);
+        $id = $this->meta->sendImage($gateway, $conv->wa_id, $mediaId, $caption);
+
+        return $this->recordOutbound($conv, ['wa_message_id' => $id, 'type' => 'image', 'body' => $caption, 'media_id' => $mediaId, 'media_mime' => $mime, 'event' => $event, 'sent_by_user_id' => $userId]);
+    }
+
     public function gatewayOf(WhatsAppConversation $conv): NotificationGatewayConfig
     {
         $gateway = $conv->gateway_config_id ? NotificationGatewayConfig::query()->find($conv->gateway_config_id) : null;
