@@ -235,6 +235,16 @@ class TripJackAdapterTest extends TestCase
         $this->assertSame(1, $this->calls('/payment/create'));
     }
 
+    public function test_holidays_never_go_to_tripjack(): void
+    {
+        // Holidays are FyndMyTrip's own packages only; no supplier API.
+        $this->assertNotContains('holiday', config('suppliers.integrated_modules.TRIPJACK'));
+        Http::fake();
+        $request = new SearchRequest('holiday', 'Goa', null, '2027-02-01', '2027-02-05', 2);
+        $this->assertSame([], $this->adapter()->searchAvailability($request, $this->creds));
+        Http::assertNothingSent();
+    }
+
     public function test_round_trip_cabs_are_left_to_other_suppliers(): void
     {
         Http::fake();

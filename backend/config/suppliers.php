@@ -59,7 +59,8 @@ return [
         'TBO' => ['flight'],
         // Built from TripJack's published API reference (Dec 26): Flights v2,
         // Hotels v3, TripSafe insurance v2, Bus v1 and Cabs v2. Each service
-        // still needs TripJack to enable it on the API key.
+        // still needs TripJack to enable it on the API key. Never add
+        // 'holiday': holidays are FyndMyTrip's own packages only.
         'TRIPJACK' => ['flight', 'hotel', 'insurance', 'bus', 'cab'],
         'OYO' => [],
         'FAB' => [],

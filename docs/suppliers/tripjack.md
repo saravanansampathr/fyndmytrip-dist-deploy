@@ -97,5 +97,11 @@ Needs checking with real test calls:
 * **Hotels**: search uses TripJack's city → hotel-id mapping, at most 300
   hotels per search (`hotel_max_per_search`), in the countries listed in
   `hotel_countries`.
-* **Holidays** are not in TripJack's API; packages stay on FyndMyTrip's own
-  inventory.
+## Holidays stay on FyndMyTrip's own packages
+
+Holidays use FyndMyTrip's own packages only, with no supplier API (confirmed
+by Saravanan on 26 Dec 2026). TripJack has no holiday API either. Switching
+TripJack on never sends a holiday search or booking to TripJack: `holiday`
+is not in `integrated_modules.TRIPJACK`, the adapter answers a holiday
+search with nothing, and a test (`test_holidays_never_go_to_tripjack`)
+keeps it that way. Do not add `holiday` to TripJack's list.
