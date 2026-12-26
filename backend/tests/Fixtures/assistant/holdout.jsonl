@@ -1,0 +1,76 @@
+{"q":"pls show flights hyd to blr on 7th jan","intent":"search_flight","url":["from=HYD","to=BLR","date=2027-01-07"]}
+{"q":"any flight leaving chennai for kochi tonight","intent":"search_flight","url":["from=MAA","to=COK","date=2026-12-26"]}
+{"q":"need 2 tickets delhi to srinagar","intent":"search_flight","url":["from=DEL","to=SXR"],"search":{"adults":2}}
+{"q":"Flight from Ahmedabad to Goa for me and my wife","intent":"search_flight","url":["from=AMD","to=GOI"],"search":{"adults":2}}
+{"q":"Can you find me a flight to Singapore from Bangalore next month","intent":"search_flight","url":["from=BLR","to=SIN"]}
+{"q":"Delhi-Mumbai flight 12/1","intent":"search_flight","url":["from=DEL","to=BOM","date=2027-01-12"]}
+{"q":"flights frm pune to nagpur","intent":"search_flight","url":["from=PNQ","to=NAG"]}
+{"q":"vizag to hyderabad flight","intent":"search_flight","url":["from=VTZ","to=HYD"]}
+{"q":"tirupati to chennai flight tickets","intent":"search_flight","url":["from=TIR","to=MAA"]}
+{"q":"calicut to dubai","intent":"search_flight","url":["from=CCJ","to=DXB"]}
+{"q":"mangalore to mumbai flight on friday","intent":"search_flight","url":["from=IXE","to=BOM","date=2027-01-01"]}
+{"q":"trivandrum to delhi business class","intent":"search_flight","url":["from=TRV","to=DEL"],"search":{"cabin_class":"business"}}
+{"q":"chennai to colombo return flight 3 jan to 8 jan","intent":"search_flight","url":["from=MAA","to=CMB","date=2027-01-03"],"search":{"trip_type":"round_trip","return_date":"2027-01-08"}}
+{"q":"family of 4 flying mumbai to delhi on 20 jan","intent":"search_flight","url":["from=BOM","to=DEL","date=2027-01-20"]}
+{"q":"flight tickets kolkata to bagdogra","intent":"search_flight","url":["from=CCU","to=IXB"]}
+{"q":"bangalore se delhi flight chahiye kal ke liye","intent":"search_flight","url":["from=BLR","to=DEL","date=2026-12-27"]}
+{"q":"chennai la irundhu madurai ku flight","intent":"search_flight","url":["from=MAA","to=IXM"]}
+{"q":"मुंबई से दिल्ली की फ्लाइट कल","intent":"search_flight","url":["from=BOM","to=DEL","date=2026-12-27"]}
+{"q":"கோவை to சென்னை விமானம்","intent":"search_flight","url":["from=CJB","to=MAA"]}
+{"q":"cheap air tickets to bangkok","intent":"search_flight","reply_has":"from"}
+{"q":"bus to tirupati from chennai","intent":"search_bus","url":["from=Chennai","to=Tirupati"]}
+{"q":"night bus from bangalore to goa","intent":"search_bus","url":["from=Bengaluru","to=Goa"]}
+{"q":"ac sleeper chennai to trichy tomorrow night","intent":"search_bus","url":["from=Chennai","to=Tiruchirappalli","date=2026-12-27"]}
+{"q":"hyderabad to vijayawada bus 2 seats","intent":"search_bus","url":["from=Hyderabad","to=Vijayawada"]}
+{"q":"bus booking madurai to kanyakumari","intent":"search_bus","url":["from=Madurai","to=Kanyakumari"]}
+{"q":"is there bus from salem to ooty","intent":"search_bus","url":["from=Salem","to=Ooty"]}
+{"q":"hotels in shimla for new year","intent":"search_hotel","url":["city=Shimla"]}
+{"q":"good hotel in mysore","intent":"search_hotel","url":["city=Mysuru"]}
+{"q":"budget stay near tirupati temple","intent":"search_hotel","url":["city=Tirupati"]}
+{"q":"rooms available in darjeeling on 2 jan","intent":"search_hotel","url":["city=Darjeeling","check_in=2027-01-02"]}
+{"q":"book hotel in chennai for 3 nights from 10 jan","intent":"search_hotel","url":["city=Chennai","check_in=2027-01-10","check_out=2027-01-13"]}
+{"q":"hotels at alleppey","intent":"search_hotel","url":["city=Alappuzha"]}
+{"q":"singapore hotel","intent":"search_hotel","url":["city=Singapore"]}
+{"q":"homestay in wayanad","intent":"search_hotel","url":["city=Wayanad"]}
+{"q":"airport pickup in bangalore","intent":"search_cab","url":["/cabs"]}
+{"q":"need a taxi from madurai to rameswaram","intent":"search_cab","url":["/cabs"]}
+{"q":"andaman package for 5 days","intent":"search_holiday","url":["/packages","q=Andaman"]}
+{"q":"europe tour packages","intent":"search_holiday","url":["/packages","q=Europe"]}
+{"q":"best honeymoon packages","intent":"search_holiday","url":["/packages"]}
+{"q":"scuba diving in goa","intent":"search_activity","url":["/activities"]}
+{"q":"burj khalifa tickets","intent":"search_activity","url":["/activities"]}
+{"q":"insurance for my trip to europe","intent":"insurance_info","url":["/insurance"]}
+{"q":"visa for singapore how much","intent":"visa_info","reply_has":"Singapore"}
+{"q":"thailand visa on arrival","intent":"visa_info","reply_has":"Thailand"}
+{"q":"I want to apply uk visa","intent":"visa_info","reply_has":"United Kingdom"}
+{"q":"visa to london","intent":"visa_info","reply_has":"United Kingdom"}
+{"q":"malaysia ka visa","intent":"visa_info","reply_has":"Malaysia"}
+{"q":"please cancel FMTFL2612260001","intent":"money"}
+{"q":"I need refund for my cancelled flight","intent":"money"}
+{"q":"booking failed but money cut from account","intent":"money"}
+{"q":"change passenger name","intent":"money"}
+{"q":"can I change my flight date","intent":"money"}
+{"q":"ticket cancel karna hai","intent":"money"}
+{"q":"refund kab milega","intent":"money"}
+{"q":"how long does refund take","intent":"faq"}
+{"q":"what are cancellation charges","intent":"faq"}
+{"q":"how much baggage is free","intent":"faq"}
+{"q":"do you accept credit cards","intent":"faq"}
+{"q":"which id proof to carry","intent":"faq"}
+{"q":"send me the invoice with gst","intent":"faq"}
+{"q":"is fyndmytrip genuine","intent":"faq"}
+{"q":"i need to talk with your support team","intent":"human"}
+{"q":"please arrange a call back","intent":"human"}
+{"q":"connect to executive","intent":"human"}
+{"q":"not helpful, real person please","intent":"human"}
+{"q":"my ticket not received","intent":"booking_status","reply_has":"booking"}
+{"q":"what is the status of my booking","intent":"booking_status","reply_has":"booking"}
+{"q":"hey","intent":"greeting"}
+{"q":"good evening","intent":"greeting"}
+{"q":"thanks for the help","intent":"thanks"}
+{"q":"ok thank you","intent":"thanks"}
+{"turns":[{"q":"flights mumbai to goa","intent":"search_flight","url":["from=BOM","to=GOI"]},{"q":"on 5 jan","intent":"search_flight","url":["from=BOM","to=GOI","date=2027-01-05"]}]}
+{"turns":[{"q":"flight to dubai","intent":"search_flight","reply_has":"from"},{"q":"chennai","intent":"search_flight","url":["from=MAA","to=DXB"]}]}
+{"turns":[{"q":"bus from chennai to madurai","intent":"search_bus","url":["from=Chennai","to=Madurai"]},{"q":"and hotels there","intent":"search_hotel","url":["city=Madurai"]}]}
+{"turns":[{"q":"delhi to goa flight 10 jan","intent":"search_flight","url":["from=DEL","to=GOI"]},{"q":"business class","intent":"search_flight","url":["from=DEL","to=GOI","date=2027-01-10"],"search":{"cabin_class":"business"}}]}
+{"turns":[{"q":"flights from bangalore","intent":"search_flight","reply_has":"go"},{"q":"to kolkata","intent":"search_flight","url":["from=BLR","to=CCU"]}]}

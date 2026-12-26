@@ -54,7 +54,7 @@ class AssistantEngine
 
     /**
      * @param  array{user?: ?User, site?: ?Tenant, language?: ?string, contact?: array}  $ctx
-     *         contact: what the channel already knows (WhatsApp/voice caller number).
+     *                                                                                         contact: what the channel already knows (WhatsApp/voice caller number).
      * @return array{conversation_id: string, reply: string, actions: array, quick_replies: array, handoff: bool, transfer: bool, language: string, intent: string, user_text: string}
      */
     public function handle(AssistantConversation $c, string $text, array $ctx = []): array
@@ -96,28 +96,29 @@ class AssistantEngine
     /** Rules first; the AI only when the rules are unsure. */
     protected function understand(AssistantConversation $c, string $text, string $lang): array
     {
-        $rules = $this->router->route($text);
+        $rules = $this->withLastSearch($c, $text, $this->router->route($text));
         $plan = $rules + ['language' => null, 'reply' => null];
+        $s = $rules['slots'] ?? [];
 
         $sure = match ($rules['intent']) {
             'money', 'human', 'greeting', 'thanks', 'insurance_info', 'search_cab', 'search_cruise', 'search_activity' => true,
-            'booking_status' => ! empty($rules['slots']['code']),
-            'search_flight' => ! empty($rules['slots']['from']) && ! empty($rules['slots']['to']) && empty($rules['slots']['guessed']),
-            'search_bus' => ! empty($rules['slots']['from']) && ! empty($rules['slots']['to']),
-            'search_hotel' => ! empty($rules['slots']['city']),
-            'search_holiday' => true,
-            'visa_info' => (bool) $this->visa->countryCode($rules['slots']['country'] ?? null),
+            'booking_status' => ! empty($s['code']),
+            'search_flight' => (! empty($s['from_code']) && ! empty($s['to_code']) && empty($s['guessed'])) || ! empty($rules['followup']),
+            'search_bus' => ! empty($s['from']) && ! empty($s['to']),
+            'search_hotel' => ! empty($s['city']),
+            'search_holiday', 'faq' => true,
+            'visa_info' => (bool) $this->visa->countryCode($s['country'] ?? null),
             default => false,
         };
         // Script languages other than English: the rules know only a few words.
-        if (! in_array($lang, ['en', 'hi-Latn'], true) && in_array($rules['intent'], ['unknown', 'faq', 'search_flight', 'search_bus', 'search_hotel', 'visa_info'], true)) {
+        if (! in_array($lang, ['en', 'hi-Latn'], true) && in_array($rules['intent'], ['unknown', 'faq', 'visa_info'], true)) {
             $sure = false;
         }
         if ($sure || ! $this->planner->enabled()) {
             return $plan;
         }
 
-        $ai = $this->planner->plan($text, $c->recentTurns(5), $this->brand($c), $c->channel);
+        $ai = $this->planner->plan($text, $c->recentTurns(6), $this->brand($c), $c->channel, $c->state['last'] ?? null);
         if (! $ai) {
             return $plan;
         }
@@ -126,10 +127,80 @@ class AssistantEngine
             return $plan;
         }
         // Keep what the rules found when the AI left a slot out.
-        $ai['slots'] = $ai['slots'] + array_filter($rules['slots'] ?? [], fn ($v) => $v !== null && $v !== true);
+        $ai['slots'] = $ai['slots'] + array_filter($s, fn ($v) => $v !== null && $v !== true);
         unset($ai['slots']['guessed']);
 
         return $ai;
+    }
+
+    /**
+     * Read a message in the light of the customer's last search:
+     *  - "tomorrow", "make it 11 jan", "for 2 people", "from chennai" change that search;
+     *  - "what about by bus" keeps the cities and date;
+     *  - "and flights from Mumbai" after hotels in Goa flies to Goa.
+     */
+    protected function withLastSearch(AssistantConversation $c, string $text, array $rules): array
+    {
+        $last = $c->state['last'] ?? null;
+        if (! $last || empty($last['intent'])) {
+            return $rules;
+        }
+        $li = $last['intent'];
+        $ls = (array) ($last['slots'] ?? []);
+        $intent = $rules['intent'];
+        $s = $rules['slots'] ?? [];
+        $prevTo = $ls['to'] ?? $ls['city'] ?? $ls['destination'] ?? null;
+
+        if (in_array($intent, ['search_flight', 'search_bus'], true)) {
+            if (empty($s['from']) && empty($s['to']) && ! empty($ls['from']) && ! empty($ls['to'])) {
+                $s['from'] = $ls['from'];
+                $s['to'] = $ls['to'];
+                $s['date'] ??= $ls['date'] ?? null;
+            } elseif (! empty($s['from']) && empty($s['to']) && $prevTo && $prevTo !== $s['from']) {
+                $s['to'] = $prevTo;
+                $s['date'] ??= $ls['date'] ?? null;
+            } elseif (empty($s['from']) && ! empty($s['to']) && ! empty($ls['from']) && $ls['from'] !== $s['to']) {
+                $s['from'] = $ls['from'];
+            }
+            unset($s['guessed']);
+
+            return ['intent' => $intent, 'slots' => $this->withCodes($s)];
+        }
+        if ($intent === 'search_hotel' && empty($s['city']) && $prevTo) {
+            $s['city'] = $prevTo;
+            $s['date'] ??= $ls['date'] ?? null;
+
+            return ['intent' => $intent, 'slots' => $s];
+        }
+        if ($intent === 'unknown' && in_array($li, IntentRouter::SEARCH_INTENTS, true)) {
+            $f = $this->router->followUp($text, $li);
+            unset($f['_change'], $f['from_code'], $f['to_code']);
+            if (! $f) {
+                return $rules;
+            }
+            if (isset($f['date']) && ! isset($f['check_out'])) {
+                unset($ls['check_out']);
+            }
+            if (isset($f['date']) && isset($ls['return_date']) && $f['date'] > $ls['return_date']) {
+                unset($ls['return_date']);
+            }
+
+            return ['intent' => $li, 'slots' => $this->withCodes(array_merge($ls, $f)), 'followup' => true];
+        }
+
+        return $rules;
+    }
+
+    /** Airport codes for the from/to names (Places list first, then the airports table). */
+    protected function withCodes(array $s): array
+    {
+        foreach (['from', 'to'] as $k) {
+            if (! empty($s[$k]) && empty($s[$k.'_code'])) {
+                $s[$k.'_code'] = $this->search->airportCode($s[$k]);
+            }
+        }
+
+        return $s;
     }
 
     protected function dispatch(AssistantConversation $c, array $plan, string $text, string $lang, ?User $user, ?Tenant $site, array $ctx): array
@@ -150,7 +221,7 @@ class AssistantEngine
                 $action = $slots['action'] ?? 'other';
                 if (! empty($slots['code']) && ! $c->verified_booking_id) {
                     // Prove the booking first, so the team gets a ticket on it.
-                    $c->update(['state' => ['awaiting' => 'booking_contact', 'code' => $slots['code'], 'then' => 'handoff', 'reason' => $action]]);
+                    $this->setState($c, ['awaiting' => 'booking_contact', 'code' => $slots['code'], 'then' => 'handoff', 'reason' => $action]);
 
                     return $out($this->replies->say('money_handoff', $lang).' '.$this->replies->say('ask_booking_contact', $lang, ['code' => $slots['code']]), ['handoff' => true]);
                 }
@@ -162,7 +233,7 @@ class AssistantEngine
 
             case 'booking_status':
                 if (empty($slots['code'])) {
-                    $c->update(['state' => ['awaiting' => 'booking_code']]);
+                    $this->setState($c, ['awaiting' => 'booking_code']);
 
                     return $out($this->replies->say('ask_booking_code', $lang));
                 }
@@ -171,42 +242,46 @@ class AssistantEngine
 
             case 'search_flight':
             case 'search_bus':
+                $slots = $intent === 'search_flight' ? $this->withCodes($slots) : $slots;
                 $from = $slots['from'] ?? null;
                 $to = $slots['to'] ?? null;
-                if ($intent === 'search_flight') {
-                    $fa = $this->search->airport($from);
-                    $ta = $this->search->airport($to);
-                    if (! empty($slots['guessed']) && (! $fa || ! $ta)) {
-                        return $this->fallback($c, $text, $lang, $plan);
-                    }
-                    if (! $fa || ! $ta) {
-                        $c->update(['state' => ['awaiting' => 'slot', 'intent' => $intent]]);
-
-                        return $out($this->replies->say('ask_route', $lang));
-                    }
-                    $slots['from_code'] = $fa->code;
-                    $slots['to_code'] = $ta->code;
-                    $from = $fa->city;
-                    $to = $ta->city;
-                } elseif (! $from || ! $to) {
-                    $c->update(['state' => ['awaiting' => 'slot', 'intent' => $intent]]);
-
-                    return $out($this->replies->say('ask_route', $lang));
+                $haveFrom = $intent === 'search_flight' ? ! empty($slots['from_code']) : (bool) $from;
+                $haveTo = $intent === 'search_flight' ? ! empty($slots['to_code']) : (bool) $to;
+                if (! empty($slots['guessed']) && (! $haveFrom || ! $haveTo)) {
+                    return $this->fallback($c, $text, $lang, $plan);
                 }
+                if (! $haveFrom || ! $haveTo) {
+                    $this->setState($c, ['awaiting' => 'slot', 'intent' => $intent, 'slots' => array_filter($slots, fn ($v) => $v !== null)]);
+                    $key = match (true) {
+                        $haveTo && ! $haveFrom => 'ask_from',
+                        $haveFrom && ! $haveTo => 'ask_to',
+                        default => 'ask_route',
+                    };
+
+                    return $out($this->replies->say($key, $lang, ['from' => $from, 'to' => $to, 'service' => $intent === 'search_flight' ? 'flying' : 'travelling']));
+                }
+                if ($intent === 'search_flight') {
+                    $from = $this->search->cityName($slots['from_code'], $from);
+                    $to = $this->search->cityName($slots['to_code'], $to);
+                }
+                $this->rememberSearch($c, $intent, $slots);
                 if ($voice) {
                     return $out($this->replies->say('voice_search', $lang, ['service' => $intent === 'search_flight' ? 'flights' : 'buses']));
                 }
                 $date = ! empty($slots['date']) ? $this->replies->say('on_date', $lang, ['date' => date('d M', strtotime($slots['date']))]) : '';
+                $extra = $this->tripExtras($slots, $lang);
 
-                return $out($this->replies->say($intent === 'search_flight' ? 'flights_link' : 'buses_link', $lang, ['from' => $from, 'to' => $to, 'date' => $date]),
+                return $out($this->replies->say($intent === 'search_flight' ? 'flights_link' : 'buses_link', $lang, ['from' => $from, 'to' => $to, 'date' => $date]).$extra,
                     ['actions' => [$this->search->link($intent, $slots, $this->linkBase($c, $site))]]);
 
             case 'search_hotel':
                 if (empty($slots['city'])) {
-                    $c->update(['state' => ['awaiting' => 'slot', 'intent' => $intent]]);
+                    $this->setState($c, ['awaiting' => 'slot', 'intent' => $intent, 'slots' => array_filter($slots, fn ($v) => $v !== null)]);
 
                     return $out($this->replies->say('ask_hotel_city', $lang));
                 }
+                $slots['city'] = $this->search->placeName($slots['city']);
+                $this->rememberSearch($c, $intent, $slots);
                 if ($voice) {
                     return $out($this->replies->say('voice_search', $lang, ['service' => 'hotels']));
                 }
@@ -219,6 +294,7 @@ class AssistantEngine
             case 'search_holiday':
             case 'search_cruise':
             case 'search_activity':
+                $this->rememberSearch($c, $intent, $slots);
                 $label = SearchLinks::SERVICES[$intent]['label'];
                 if ($voice) {
                     return $out($this->replies->say('voice_search', $lang, ['service' => $label]));
@@ -234,6 +310,13 @@ class AssistantEngine
 
             case 'faq':
                 $hit = $this->faq->find($text, $site, $slots['topic'] ?? null);
+                // The site's own FAQ answer first; then our standard answer for common questions.
+                $topic = $slots['topic'] ?? null;
+                if (! ($hit['answer'] ?? null) && in_array($topic, ['baggage', 'web_checkin', 'payment_methods', 'documents', 'safety', 'invoice'], true)) {
+                    $chips = $topic === 'invoice' ? ['quick_replies' => [['label' => 'Talk to a person', 'text' => 'Talk to a person']]] : [];
+
+                    return $out($this->replies->say('faq_'.$topic, $lang), $chips);
+                }
                 if ($hit && $hit['answer']) {
                     return $out($voice ? strip_tags($hit['answer']) : $hit['answer']);
                 }
@@ -269,7 +352,7 @@ class AssistantEngine
         $newIntent = $this->router->route($text)['intent'];
 
         if ($awaiting === 'booking_code') {
-            $c->update(['state' => null]);
+            $this->setState($c, null);
             if (preg_match(IntentRouter::BOOKING_CODE, $text, $m)) {
                 return $this->bookingStatus($c, strtoupper($m[0]), $lang, $user, $site, null);
             }
@@ -279,7 +362,7 @@ class AssistantEngine
 
         if ($awaiting === 'booking_contact') {
             if (! $looksLikeContact) {
-                $c->update(['state' => null]);
+                $this->setState($c, null);
 
                 return null;
             }
@@ -291,16 +374,16 @@ class AssistantEngine
             $contact = $this->handoff->parseContact($text);
             if (empty($contact['phone']) && empty($contact['email'])) {
                 if (! in_array($newIntent, ['unknown', 'greeting', 'thanks'], true)) {
-                    $c->update(['state' => null]);
+                    $this->setState($c, null);
 
                     return null;
                 }
                 $tries = (int) ($state['tries'] ?? 0) + 1;
-                $c->update(['state' => $tries >= 2 ? null : $state + ['tries' => $tries]]);
+                $this->setState($c, $tries >= 2 ? null : $state + ['tries' => $tries]);
 
                 return ['intent' => 'handoff', 'reply' => $this->replies->say('handoff_bad_contact', $lang), 'handoff' => true];
             }
-            $c->update(['state' => null]);
+            $this->setState($c, null);
             $done = $this->handoff->create($c, (string) ($state['reason'] ?? 'other'), $contact);
 
             return ['intent' => 'handoff', 'reply' => $this->replies->say('handoff_done', $lang, [
@@ -309,25 +392,56 @@ class AssistantEngine
         }
 
         if ($awaiting === 'slot') {
-            $c->update(['state' => null]);
+            $this->setState($c, null);
             $intent = (string) ($state['intent'] ?? '');
             if ($newIntent !== 'unknown' && $newIntent !== $intent && ! in_array($newIntent, ['search_flight', 'search_bus', 'search_hotel', 'visa_info'], true)) {
                 return null;
             }
-            $rules = $this->router->route($text);
-            $slots = $rules['slots'];
-            unset($slots['guessed']);
+            $bare = trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '');
             if ($intent === 'visa_info') {
-                return $this->visaAnswer($c, $slots['country'] ?? (trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '') ?: null), $lang, $site, $c->channel === AssistantConversation::CHANNEL_VOICE, $text);
+                $rules = $this->router->route($text);
+
+                return $this->visaAnswer($c, $rules['slots']['country'] ?? ($bare ?: null), $lang, $site, $c->channel === AssistantConversation::CHANNEL_VOICE, $text);
             }
-            if ($intent === 'search_hotel' && empty($slots['city'])) {
-                $slots['city'] = trim(preg_replace('/[^\p{L}\s.-]/u', '', $text) ?? '') ?: null;
+            // What they say now, added to what they said before ("flight to delhi" → "from chennai").
+            $had = (array) ($state['slots'] ?? []);
+            $now = $this->router->followUp($text, $intent);
+            unset($now['_change']);
+            if (in_array($intent, ['search_flight', 'search_bus'], true)) {
+                $places = $this->router->details($this->router->normalise($text), $intent);
+                // A single city answers whichever end was missing.
+                if (empty($places['from']) xor empty($places['to'])) {
+                    $city = $places['from'] ?? $places['to'];
+                    $before = preg_match('/\bfrom\b/u', mb_strtolower($text)) ? 'from' : (preg_match('/\b(to|for)\b/u', mb_strtolower($text)) ? 'to' : null);
+                    unset($now['from'], $now['to'], $now['from_code'], $now['to_code']);
+                    if ($before === 'from' || ($before === null && empty($had['from']) && ! empty($had['to']))) {
+                        $now['from'] = $city;
+                    } else {
+                        $now['to'] = $city;
+                    }
+                }
+                $slots = $this->withCodes(array_merge(array_diff_key($had, array_flip(['from_code', 'to_code'])), array_filter($now, fn ($v) => $v !== null)));
+                if (empty($slots['from']) || empty($slots['to'])) {
+                    if (! $now) {
+                        return null;
+                    }
+                }
+
+                return $this->dispatch($c, ['intent' => $intent, 'slots' => $slots, 'language' => null, 'reply' => null], $text, $lang, $user, $site, $ctx);
             }
-            if (in_array($intent, ['search_flight', 'search_bus'], true) && (empty($slots['from']) || empty($slots['to']))) {
-                return null;
+            if ($intent === 'search_hotel') {
+                $slots = array_merge($had, array_filter($now, fn ($v) => $v !== null));
+                if (empty($slots['city'])) {
+                    $slots['city'] = $this->search->placeName($bare) ?: null;
+                }
+                if (empty($slots['city'])) {
+                    return null;
+                }
+
+                return $this->dispatch($c, ['intent' => $intent, 'slots' => $slots, 'language' => null, 'reply' => null], $text, $lang, $user, $site, $ctx);
             }
 
-            return $this->dispatch($c, ['intent' => $intent, 'slots' => $slots, 'language' => null, 'reply' => null], $text, $lang, $user, $site, $ctx);
+            return null;
         }
 
         return null;
@@ -336,7 +450,7 @@ class AssistantEngine
     protected function bookingStatus(AssistantConversation $c, string $code, string $lang, ?User $user, ?Tenant $site, ?string $contactAnswer, array $state = []): array
     {
         if ($c->failed_lookups >= BookingLookup::MAX_FAILED) {
-            $c->update(['state' => null]);
+            $this->setState($c, null);
 
             return ['intent' => 'booking_status', 'reply' => $this->replies->say('booking_locked', $lang), 'quick_replies' => [['label' => 'Talk to a person', 'text' => 'Talk to a person']]];
         }
@@ -347,20 +461,22 @@ class AssistantEngine
         if (! $verified && $contactAnswer === null) {
             // Ask for the email or mobile even when the code is wrong, so a
             // guesser can't tell which codes exist.
-            $c->update(['state' => ['awaiting' => 'booking_contact', 'code' => $code] + array_intersect_key($state, array_flip(['then', 'reason']))]);
+            $this->setState($c, ['awaiting' => 'booking_contact', 'code' => $code] + array_intersect_key($state, array_flip(['then', 'reason'])));
 
             return ['intent' => 'booking_status', 'reply' => $this->replies->say('ask_booking_contact', $lang, ['code' => $code])];
         }
         if (! $verified) {
             $verified = $booking && $this->bookings->contactMatches($booking, $contactAnswer);
             if (! $verified) {
-                $c->update(['failed_lookups' => $c->failed_lookups + 1, 'state' => null]);
+                $c->update(['failed_lookups' => $c->failed_lookups + 1]);
+                $this->setState($c, null);
 
                 return ['intent' => 'booking_status', 'reply' => $this->replies->say($c->failed_lookups >= BookingLookup::MAX_FAILED ? 'booking_locked' : 'booking_not_found', $lang)];
             }
         }
 
-        $c->update(['verified_booking_id' => $booking->id, 'state' => null]);
+        $c->update(['verified_booking_id' => $booking->id]);
+        $this->setState($c, null);
 
         // A money request that waited for the booking check now goes to the team as a ticket.
         if (($state['then'] ?? null) === 'handoff') {
@@ -388,7 +504,7 @@ class AssistantEngine
             $country = $found;
         }
         if (! $country) {
-            $c->update(['state' => ['awaiting' => 'slot', 'intent' => 'visa_info']]);
+            $this->setState($c, ['awaiting' => 'slot', 'intent' => 'visa_info']);
 
             return ['intent' => 'visa_info', 'reply' => $this->replies->say('visa_ask_country', $lang)];
         }
@@ -425,9 +541,56 @@ class AssistantEngine
                 'ref' => $done['ref'], 'code' => $done['code'] ?? '', 'contact' => $known['phone'] ?? $known['email'] ?? '',
             ]), 'handoff' => true, 'transfer' => $voice];
         }
-        $c->update(['state' => ['awaiting' => 'handoff_contact', 'reason' => $reason]]);
+        $this->setState($c, ['awaiting' => 'handoff_contact', 'reason' => $reason]);
 
         return ['intent' => $intent, 'reply' => $prefix.$this->replies->say('ask_handoff_contact', $lang), 'handoff' => true];
+    }
+
+    /** " For 2 adults, 1 child, business class. Return on 17 Jan." when given. */
+    protected function tripExtras(array $s, string $lang): string
+    {
+        $who = [];
+        if (! empty($s['adults']) && ((int) $s['adults'] > 1 || ! empty($s['children']) || ! empty($s['infants']))) {
+            $who[] = $s['adults'].' '.((int) $s['adults'] === 1 ? 'adult' : 'adults');
+        }
+        if (! empty($s['children'])) {
+            $who[] = $s['children'].' '.((int) $s['children'] === 1 ? 'child' : 'children');
+        }
+        if (! empty($s['infants'])) {
+            $who[] = $s['infants'].' '.((int) $s['infants'] === 1 ? 'infant' : 'infants');
+        }
+        $class = ['business' => 'business class', 'premium_economy' => 'premium economy', 'first' => 'first class'][$s['cabin_class'] ?? ''] ?? null;
+        $parts = array_filter([$who ? implode(', ', $who) : null, $class]);
+        $out = $parts ? ' '.$this->replies->say('trip_for', $lang, ['who' => implode(', ', $parts)]) : '';
+        if (! empty($s['return_date'])) {
+            $out .= ' '.$this->replies->say('trip_return', $lang, ['date' => date('d M', strtotime($s['return_date']))]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Save what the bot waits for next, keeping the customer's last search
+     * (state['last']) so "tomorrow" or "for 2 people" can change it later.
+     */
+    protected function setState(AssistantConversation $c, ?array $state): void
+    {
+        $last = $c->state['last'] ?? null;
+        if ($last && ! array_key_exists('last', (array) $state)) {
+            $state = (array) $state + ['last' => $last];
+        }
+        $c->update(['state' => $state ?: null]);
+    }
+
+    /** Remember a search the customer just made, for follow-ups. */
+    protected function rememberSearch(AssistantConversation $c, string $intent, array $slots): void
+    {
+        $keep = array_intersect_key($slots, array_flip(['from', 'to', 'from_code', 'to_code', 'date', 'return_date', 'trip_type',
+            'adults', 'children', 'infants', 'cabin_class', 'city', 'check_out', 'destination']));
+        $state = (array) ($c->state ?? []);
+        unset($state['unclear']);
+        $state['last'] = ['intent' => $intent, 'slots' => array_filter($keep, fn ($v) => $v !== null && $v !== '')];
+        $c->update(['state' => $state]);
     }
 
     protected function fallback(AssistantConversation $c, string $text, string $lang, array $plan): array
@@ -438,7 +601,7 @@ class AssistantEngine
             // Three misses in a row: offer a person rather than looping.
             $chips = [['label' => 'Talk to a person', 'text' => 'Talk to a person']];
         }
-        $c->update(['state' => ['unclear' => $unclear]]);
+        $this->setState($c, ['unclear' => $unclear]);
 
         return ['intent' => 'unknown', 'reply' => $this->replies->say('fallback', $lang), 'quick_replies' => $chips];
     }
@@ -448,7 +611,7 @@ class AssistantEngine
         if ($intent !== 'unknown' && ($c->state['unclear'] ?? null)) {
             $state = $c->state;
             unset($state['unclear']);
-            $c->update(['state' => $state ?: null]);
+            $this->setState($c, $state ?: null);
         }
         $userMsg->update(['intent' => $intent]);
         $actions = array_values(array_filter((array) ($out['actions'] ?? [])));

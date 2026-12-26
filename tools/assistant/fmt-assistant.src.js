@@ -137,7 +137,30 @@
     if (/^\/(?!\/)/.test(u)) return u;
     try { var p = new URL(u); return p.protocol === 'https:' && p.hostname === location.hostname ? p.pathname + p.search : null; } catch (e) { return null; }
   }
-  function go(path) {
+  // A flight link can carry the full search (travellers, class, return date).
+  // The flights page reads it from sessionStorage, as it does for the home
+  // page's search form. Only known fields with checked values are kept.
+  function keepSearch(path, search) {
+    if (!search || path.split('?')[0] !== '/flights') return false;
+    var code = /^[A-Z]{3}$/, day = /^\d{4}-\d{2}-\d{2}$/;
+    if (!code.test(search.origin || '') || !code.test(search.destination || '')) return false;
+    var n = function (v, lo, hi) { v = parseInt(v, 10); return isNaN(v) ? lo : Math.max(lo, Math.min(hi, v)); };
+    var s = {
+      trip_type: search.trip_type === 'round_trip' && day.test(search.return_date || '') ? 'round_trip' : 'one_way',
+      origin: search.origin, destination: search.destination,
+      departure_date: day.test(search.departure_date || '') ? search.departure_date : undefined,
+      adults: n(search.adults, 1, 9), children: n(search.children, 0, 8), infants: n(search.infants, 0, 4),
+      cabin_class: ['economy', 'premium_economy', 'business', 'first'].indexOf(search.cabin_class) >= 0 ? search.cabin_class : 'economy',
+      fare_type: 'regular', include_nearby_airports: false
+    };
+    if (s.trip_type === 'round_trip') s.return_date = search.return_date;
+    if (!s.departure_date) delete s.departure_date;
+    try { sessionStorage.setItem('fmt.homeSearch.flight', JSON.stringify(s)); return true; } catch (e) { return false; }
+  }
+  function go(path, search) {
+    var kept = keepSearch(path, search);
+    // Already on that page: load it again so it reads the new search.
+    if (kept && location.pathname === path.split('?')[0]) { location.assign(path); return; }
     // In the React site, move without reloading; elsewhere a normal visit.
     if (window.FMTApi && window.history && window.history.pushState) {
       window.history.pushState({}, '', path);
@@ -157,7 +180,7 @@
     (actions || []).forEach(function (a) {
       var url = safeUrl(a.url);
       if (!url) return;
-      bubble.appendChild(h('button', { type: 'button', class: 'fmt-ai-action', text: a.label || 'Open', onclick: function () { go(url); } }));
+      bubble.appendChild(h('button', { type: 'button', class: 'fmt-ai-action', text: a.label || 'Open', onclick: function () { go(url, a.search); } }));
     });
     els.list.appendChild(bubble);
     els.list.scrollTop = els.list.scrollHeight;

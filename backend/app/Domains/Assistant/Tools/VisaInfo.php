@@ -34,7 +34,7 @@ class VisaInfo
         for ($len = min(3, count($words)); $len >= 1; $len--) {
             for ($i = 0; $i + $len <= count($words); $i++) {
                 $phrase = implode(' ', array_slice($words, $i, $len));
-                if ($len === 1 && (mb_strlen($phrase) < 3 || in_array($phrase, self::NOT_COUNTRIES, true))) {
+                if ($len === 1 && ((mb_strlen($phrase) < 3 && ! isset(self::ALIASES[$phrase])) || in_array($phrase, self::NOT_COUNTRIES, true))) {
                     continue;
                 }
                 if ($code = $this->exact($phrase)) {
@@ -49,7 +49,7 @@ class VisaInfo
     /** Words that are never a country, so "visa fee" does not match "Fe…". */
     private const NOT_COUNTRIES = ['visa', 'fee', 'fees', 'cost', 'price', 'charge', 'charges', 'how', 'much', 'what', 'the',
         'for', 'and', 'need', 'want', 'apply', 'tourist', 'business', 'documents', 'required', 'process', 'time', 'days',
-        'please', 'details', 'info', 'about', 'evisa', 'india', 'indian', 'from'];
+        'please', 'details', 'info', 'about', 'evisa', 'india', 'indian', 'from', 'us'];
 
     /** Exact alias or country name only (no prefix guessing). */
     private function exact(string $n): ?string
