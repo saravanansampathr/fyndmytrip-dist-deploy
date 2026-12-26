@@ -14,8 +14,8 @@ use Throwable;
 /**
  * Daily backup of the database (and uploaded files) to
  * storage/app/backups, keeping the number of days set in Admin settings →
- * Monitoring. Uses mysqldump when the server has it, otherwise dumps
- * table by table in PHP. Download the files from cPanel File Manager or
+ * Monitoring. Uses mysqldump when the server has it and allows running
+ * it, otherwise dumps table by table in PHP (pure PDO). Download the files from cPanel File Manager or
  * copy them off the server for safe keeping.
  */
 class BackupDatabase extends Command
@@ -82,8 +82,12 @@ class BackupDatabase extends Command
         }
 
         $target = "{$dir}/database_{$stamp}.sql.gz";
-        $mysqldump = trim((string) @shell_exec('command -v mysqldump 2>/dev/null'));
-        if ($mysqldump && function_exists('proc_open')) {
+        // Shared hosting often disables shell_exec / proc_open (MilesWeb does):
+        // calling a disabled function is a fatal error, so look first and use
+        // the PHP dump below when they are not there.
+        $canShell = function_exists('shell_exec') && function_exists('proc_open');
+        $mysqldump = $canShell ? trim((string) @shell_exec('command -v mysqldump 2>/dev/null')) : '';
+        if ($mysqldump) {
             $cmd = sprintf('%s --single-transaction --quick --routines --no-tablespaces -h %s -P %s -u %s %s | gzip > %s',
                 escapeshellarg($mysqldump), escapeshellarg($cfg['host'] ?? '127.0.0.1'), escapeshellarg((string) ($cfg['port'] ?? 3306)),
                 escapeshellarg($cfg['username'] ?? ''), escapeshellarg($cfg['database']), escapeshellarg($target));
