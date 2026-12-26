@@ -74,6 +74,8 @@ python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 # Money approvals (/money-approvals): staff money actions wait for a check and a super admin approval.
 python3 "$ROOT/tools/money-approvals/patch_money_approvals.py" "$TMP/out"
+# WhatsApp (/whatsapp): the inbox inside the CRM login, signed in with the CRM token (no second login).
+python3 "$ROOT/tools/whatsapp-inbox/patch_whatsapp_inbox.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.

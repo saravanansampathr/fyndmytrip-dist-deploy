@@ -15,7 +15,7 @@
   "cruise",
   "activity"
  ],
- "built": "2026-12-25",
+ "built": "2026-12-26",
  "routes": [
   "/",
   "/about-us",
@@ -119,6 +119,7 @@
   "/visa/:fmtSlug",
   "/wallet",
   "/webhooks",
+  "/whatsapp",
   "/wishlist"
  ],
  "private": [
@@ -192,6 +193,7 @@
   "/verify-card",
   "/wallet",
   "/webhooks",
+  "/whatsapp",
   "/wishlist"
  ],
  "noindex_follow": [

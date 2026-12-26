@@ -264,7 +264,8 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
         Sanctum::actingAs($staff, ['*']);
         $t = $this->getJson("/api/whatsapp/conversations/{$conv->id}/timeline")->assertOk();
-        $t->assertJsonPath('contact.type', 'agent')->assertJsonPath('contact.agent_company', 'Kumar Travels')->assertJsonPath('summary.bookings', 1);
+        $t->assertJsonPath('contact.type', 'agent')->assertJsonPath('contact.agent_company', 'Kumar Travels')->assertJsonPath('summary.bookings', 1)
+            ->assertJsonPath('contact.search_phone', '9876543210'); // the CRM's bookings search for this person
         $this->assertTrue(collect($t->json('items'))->contains(fn ($i) => $i['kind'] === 'booking' && str_contains($i['title'], 'FMTFL26122501')));
     }
 

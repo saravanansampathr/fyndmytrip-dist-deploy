@@ -81,6 +81,8 @@ class ContactTimeline
                 'agent_tenant_id' => $conv->agent_tenant_id,
                 'agent_company' => $conv->agent_tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->whereKey($conv->agent_tenant_id)->value('name') : null,
                 'customer_since' => $user?->created_at?->toDateString(),
+                // Last 10 digits, as the CRM's bookings search matches numbers typed in any format.
+                'search_phone' => substr(preg_replace('/\D/', '', (string) $conv->wa_id), -10) ?: null,
             ],
             'summary' => [
                 'bookings' => $this->bookings($conv)->count(),

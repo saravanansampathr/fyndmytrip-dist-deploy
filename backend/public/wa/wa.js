@@ -100,6 +100,11 @@
   var EMBED = document.documentElement.getAttribute('data-embed') === '1';
   var PARENTS = (document.documentElement.getAttribute('data-parents') || '').split(' ').filter(Boolean);
   var rejectedToken = null;
+  var parentOrigin = null; // the CRM site that signed this page in
+  // Opens a CRM page (a booking, this person's bookings) in the CRM around this page.
+  function openInCrm(path) {
+    if (EMBED && parentOrigin) window.parent.postMessage({ type: 'fmt-wa-open', path: path }, parentOrigin);
+  }
   function askParentForLogin() {
     $('login').hidden = true; $('main').hidden = true;
     $('embed-wait').hidden = false;
@@ -113,6 +118,8 @@
       var d = ev.data || {};
       if (d.type !== 'fmt-wa-token' || typeof d.token !== 'string' || d.token.length < 20 || d.token.length > 400) return;
       if (state.token === d.token || rejectedToken === d.token) return;
+      parentOrigin = ev.origin;
+      if (typeof d.search === 'string' && /^[\w +@.-]{1,60}$/.test(d.search)) $('search').value = d.search;
       state.token = d.token; sessionStorage.setItem(TOKEN_KEY, d.token);
       $('embed-wait').hidden = true;
       start();
@@ -265,6 +272,11 @@
       box.appendChild(el('strong', '', c.name || 'Unknown'));
       box.appendChild(el('div', 'muted small', kind + (c.customer_since ? ' · since ' + c.customer_since : '')));
       box.appendChild(el('div', 'small', (s.bookings || 0) + ' bookings · ' + (s.enquiries || 0) + ' enquiries · ' + (s.messages || 0) + ' messages'));
+      if (EMBED && c.search_phone && s.bookings) {
+        var all = el('button', 'link small', 'All their bookings in the CRM');
+        all.addEventListener('click', function () { openInCrm('/bookings-desk?range=last_365&search=' + encodeURIComponent(c.search_phone)); });
+        box.appendChild(all);
+      }
       var ol = $('timeline'); ol.textContent = '';
       (t.items || []).forEach(function (i) {
         var li = el('li', 'tl-' + i.kind);
@@ -310,6 +322,11 @@
       li.appendChild(el('strong', '', b.code));
       li.appendChild(document.createTextNode(' · ' + b.module + ' · ' + b.status));
       li.appendChild(el('div', 'muted', b.trip + (b.travel_date ? ' · ' + b.travel_date : '') + ' · ' + b.amount));
+      if (EMBED) {
+        var open = el('button', 'link small', 'Open booking and payments');
+        open.addEventListener('click', function () { openInCrm('/bookings-desk?range=last_365&search=' + encodeURIComponent(b.code) + '&open=' + Number(b.id)); });
+        li.appendChild(open);
+      }
       if (TICKET_MODULES.indexOf(b.module) >= 0 && (b.status === 'ticketed' || b.status === 'confirmed')) {
         var t = el('button', 'link small', 'Send ticket in chat');
         t.addEventListener('click', function () { sendTicket(b); });

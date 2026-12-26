@@ -70,6 +70,7 @@ Disallow: /theme-studio
 Disallow: /verify-card
 Disallow: /wallet
 Disallow: /webhooks
+Disallow: /whatsapp
 Disallow: /wishlist
 Disallow: /*/checkout
 Disallow: /seo/
