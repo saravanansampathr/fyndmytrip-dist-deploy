@@ -5,6 +5,7 @@
   served only framed by the CRM (/api/whatsapp/embed).
 - Automations tab: each automatic message and the bot on/off, per business.
 - wa8b.zip: Automations tab layout fix (css, js, inbox.html).
+- wa8c.zip: inbox no longer sticks on "Opening WhatsApp" after a reload (token kept in memory only).
 
 Install (as done on demo, Dec 26): stage api-wa8.zip, compare with the server,
 merge routes/api.php into the server's own copy (it carries the legal pages

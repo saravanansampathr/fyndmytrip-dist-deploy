@@ -102,6 +102,7 @@
   var EMBED = document.documentElement.getAttribute('data-embed') === '1';
   var PARENTS = (document.documentElement.getAttribute('data-parents') || '').split(' ').filter(Boolean);
   var rejectedToken = null;
+  var embedStarted = false;
   var parentOrigin = null; // the CRM site that signed this page in
   // Opens a CRM page (a booking, this person's bookings) in the CRM around this page.
   function openInCrm(path) {
@@ -119,10 +120,11 @@
       if (ev.source !== window.parent || PARENTS.indexOf(ev.origin) === -1) return;
       var d = ev.data || {};
       if (d.type !== 'fmt-wa-token' || typeof d.token !== 'string' || d.token.length < 20 || d.token.length > 400) return;
-      if (state.token === d.token || rejectedToken === d.token) return;
+      if ((embedStarted && state.token === d.token) || rejectedToken === d.token) return;
+      embedStarted = true;
       parentOrigin = ev.origin;
       if (typeof d.search === 'string' && /^[\w +@.-]{1,60}$/.test(d.search)) $('search').value = d.search;
-      state.token = d.token; sessionStorage.setItem(TOKEN_KEY, d.token);
+      state.token = d.token; // kept in memory only: the CRM hands it over each time
       $('embed-wait').hidden = true;
       start();
     });
