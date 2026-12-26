@@ -79,6 +79,7 @@ jobs:
           run dec22-cruise-search-card node e2e/cruise_search_e2e.js
           run dec25-search-forms node e2e/search_forms_e2e.js
           run dec26-find-my-booking node e2e/manage_booking_e2e.js
+          run dec26-analytics-ads-tags node e2e/tracking_e2e.js
       - name: Pass/fail report
         if: always()
         run: python3 e2e/booking_report.py "$RESULTS_DIR" | tee -a "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"

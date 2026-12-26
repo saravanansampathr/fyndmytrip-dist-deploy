@@ -14,7 +14,7 @@ async function call(method, path, token, body) {
   await call('POST', '/admin/content', token, { type: 'offer', title: 'E2E bank offer', data: { coupon_code: 'E2EBANK' } });
   await call('POST', '/admin/content', token, { type: 'faq', title: 'E2E: can I cancel?', body: 'Yes, from My trips.' });
   await call('POST', '/admin/content', token, { type: 'seo', data: { path: '/', meta_title: 'E2E cheap flights title', meta_description: 'E2E description' } });
-  await call('PUT', '/marketing-tags', token, { ga4_id: 'G-E2ESTORE1' });
+  await call('PUT', '/marketing-tags', token, { ga4_id: 'G-E2ESTORE1', ask_consent: false });
   const browser = await chromium.launch(); const page = await browser.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/config.js', (r) => r.fulfill({ contentType: 'application/javascript', body: `window.FMT_CONFIG={apiBase:'${API}'}` }));

@@ -10,8 +10,14 @@ use Illuminate\Http\Request;
 
 /**
  * Google Analytics, Google Ads, Google Tag Manager and Meta (Facebook)
- * Pixel IDs, per website. Only IDs are stored (never script code), and the
- * storefront loads the standard tag for each ID it is given.
+ * Pixel IDs, per website. Only IDs are stored (never script code). The
+ * website (frontend/fmt-tracking.js) and the storefront load the standard tag
+ * for each ID they are given, and report page views, searches, checkout,
+ * enquiries and paid bookings.
+ *
+ * ask_consent (default on): tags load only after the visitor accepts them in
+ * the cookie banner, as the Cookie Policy promises. A site that turns it off
+ * takes on its own consent duty.
  */
 class MarketingTagsController extends Controller
 {
@@ -20,14 +26,23 @@ class MarketingTagsController extends Controller
         'gtm_id' => ['nullable', 'regex:/^GTM-[A-Z0-9]{4,10}$/'],
         'google_ads_id' => ['nullable', 'regex:/^AW-\d{6,12}$/'],
         'google_ads_purchase_label' => ['nullable', 'regex:/^[A-Za-z0-9_-]{4,40}$/'],
+        'google_ads_lead_label' => ['nullable', 'regex:/^[A-Za-z0-9_-]{4,40}$/'],
         'meta_pixel_id' => ['nullable', 'regex:/^\d{10,20}$/'],
+        'ask_consent' => ['nullable', 'boolean'],
     ];
+
+    /** The ID fields (everything but the consent switch). */
+    public const IDS = ['ga4_id', 'gtm_id', 'google_ads_id', 'google_ads_purchase_label', 'google_ads_lead_label', 'meta_pixel_id'];
 
     public function show(Request $request)
     {
         $t = $this->tenant($request);
 
-        return response()->json(['data' => array_merge(array_fill_keys(array_keys(self::RULES), null), (array) (($t->config ?? [])['marketing'] ?? [])), 'tenant' => ['id' => $t->id, 'name' => $t->name]]);
+        $saved = (array) (($t->config ?? [])['marketing'] ?? []);
+        $data = array_merge(array_fill_keys(self::IDS, null), $saved);
+        $data['ask_consent'] = (bool) ($saved['ask_consent'] ?? true);
+
+        return response()->json(['data' => $data, 'tenant' => ['id' => $t->id, 'name' => $t->name], 'live' => self::forSite($t)]);
     }
 
     public function update(Request $request)
@@ -35,7 +50,11 @@ class MarketingTagsController extends Controller
         $t = $this->tenant($request);
         $d = $request->validate(self::RULES, ['regex' => 'This does not look like a valid ID. Copy it exactly from the provider.']);
         $config = $t->config ?? [];
-        $config['marketing'] = array_filter(array_map(fn ($v) => $v ? trim($v) : null, $d));
+        $ids = array_intersect_key($d, array_flip(self::IDS));
+        $config['marketing'] = array_filter(array_map(fn ($v) => $v ? trim($v) : null, $ids));
+        if ($config['marketing']) {
+            $config['marketing']['ask_consent'] = (bool) ($d['ask_consent'] ?? ($t->config['marketing']['ask_consent'] ?? true));
+        }
         $t->forceFill(['config' => $config])->save();
 
         return response()->json(['data' => $config['marketing'], 'message' => 'Saved. Your website loads these tags from the next page visit.']);
@@ -55,13 +74,16 @@ class MarketingTagsController extends Controller
         return Tenant::query()->findOrFail($id);
     }
 
-    /** What the storefront needs: the nearest site in the chain that set tags. */
+    /** What the website needs: the nearest site in the chain that set tags (with its consent switch). */
     public static function forSite(?Tenant $tenant): array
     {
         $t = $tenant;
         while ($t) {
-            $m = array_filter((array) (($t->config ?? [])['marketing'] ?? []));
+            $saved = (array) (($t->config ?? [])['marketing'] ?? []);
+            $m = array_filter(array_intersect_key($saved, array_flip(self::IDS)));
             if ($m) {
+                $m['ask_consent'] = (bool) ($saved['ask_consent'] ?? true);
+
                 return $m;
             }
             $t = $t->parent;
