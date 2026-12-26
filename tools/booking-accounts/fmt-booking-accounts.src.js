@@ -57,6 +57,8 @@
     '.ba-good{background:#ecfdf5;color:#047857}.ba-bad{background:#fff1f2;color:#be123c}.ba-warn{background:#fffbeb;color:#92400e}.ba-info{background:#eff6ff;color:#1d4ed8}' +
     '.ba-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.ba-grow{flex:1 1 auto}' +
     '.ba-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}@media(max-width:900px){.ba-grid{grid-template-columns:1fr}}' +
+    // Wide screens: both columns end where the screen ends and scroll on their own (see fitColumns).
+    '.ba-grid.ba-fit>div{overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}.ba-grid.ba-fit>div>.ba-card:last-child{margin-bottom:0}' +
     '.ba-steps{display:flex;gap:8px;flex-wrap:wrap}.ba-step{flex:1 1 130px;border:1px solid #e2e8f0;border-radius:12px;padding:10px;min-width:120px}' +
     '.ba-step b{display:block;font-size:13px}.ba-step.done{border-color:#a7f3d0;background:#f0fdf4}.ba-step.failed{border-color:#fecdd3;background:#fff1f2}.ba-step.active{border-color:#fde68a;background:#fffbeb}' +
     '.ba-tl{list-style:none;margin:0;padding:0}.ba-tl li{position:relative;padding:0 0 14px 22px;border-left:2px solid #e2e8f0;margin-left:6px}' +
@@ -106,7 +108,7 @@
 
   function searchBox(st) {
     return '<form data-ba="search" class="ba-row" style="margin-bottom:14px"><input name="q" class="ba-grow" placeholder="Booking ID, e.g. FMT-FL-000123, or supplier PNR" aria-label="Booking ID" value="">' +
-      '<button class="ba-primary" type="submit">Open</button><a href="/booking-accounts" style="margin-left:4px">All booking accounts</a></form>';
+      '<button class="ba-primary" type="submit">Open</button>' + (st.data && st.data.level !== 'accounts' ? '' : '<a href="/booking-accounts" style="margin-left:4px">All booking accounts</a>') + '</form>';
   }
 
   function drawActivity(el, st) {
@@ -124,12 +126,13 @@
       (b.ticket_numbers && b.ticket_numbers.length ? '<div class="ba-small">Ticket / PNR: <b>' + esc(b.ticket_numbers.join(', ')) + '</b></div>' : '') +
       (b.supplier_refs ? '<div class="ba-small ba-muted">Supplier ' + esc(b.supplier_code || '') + ' · ref ' + esc(b.supplier_refs) + '</div>' : '') + '</div></div></div>';
 
-    h += '<div class="ba-card"><h2>Milestones</h2><div class="ba-steps">' + d.milestones.map(function (m) {
+    var milestones = '<div class="ba-card"><h2>Milestones</h2><div class="ba-steps">' + d.milestones.map(function (m) {
       return '<div class="ba-step ' + esc(m.state) + '"><b>' + esc(m.label) + '</b><div class="ba-small ba-muted">' + (m.at ? esc(when(m.at)) : esc(m.state === 'pending' ? 'Not yet' : label(m.state))) + '</div>' +
         (m.detail ? '<div class="ba-small" style="margin-top:3px">' + esc(m.detail) + '</div>' : '') + '</div>';
     }).join('') + '</div></div>';
 
-    h += '<div class="ba-grid"><div><div class="ba-card"><h2>Timeline <span class="ba-muted ba-small">(' + d.timeline.length + ' steps, oldest first)</span></h2><ul class="ba-tl">' +
+    // Left column: milestones, then the timeline. Right column: money and refunds.
+    h += '<div class="ba-grid"><div>' + milestones + '<div class="ba-card"><h2>Timeline <span class="ba-muted ba-small">(' + d.timeline.length + ' steps, oldest first)</span></h2><ul class="ba-tl">' +
       d.timeline.map(function (t) {
         return '<li class="' + esc(t.tone) + '"><div class="ba-row" style="gap:6px"><b class="ba-grow">' + esc(t.title) + '</b>' + (t.amount != null ? '<span>' + money(t.amount, cur) + '</span>' : '') + '</div>' +
           '<div class="ba-small ba-muted">' + esc(when(t.at)) + (t.actor ? ' · by ' + esc(t.actor.name) + (t.actor.role ? ' (' + esc(t.actor.role) + ')' : '') : '') + '</div>' +
@@ -139,10 +142,59 @@
     if (d.accounts) h += statementCard(d.accounts);
     h += refundsCard(d, st);
     if (d.accounts) h += supplierCard(d, st);
+    if (!d.accounts && d.level === 'team') h += '<div class="ba-card ba-small ba-muted">Supplier cost, selling price and profit are shown only to the accounts team. A super admin can give the accounts right in Users → Rights.</div>';
     h += '</div></div>';
+    var keep = keepScroll(el);
     el.innerHTML = h;
+    fitColumns(el);
+    keep();
     bindActivity(el, st);
   }
+
+  /* Wide screens: the timeline and the money column end where the screen
+     ends (level with the sidebar) and each scrolls on its own, so the page
+     itself does not grow. Phones and narrow windows keep one long page. */
+  function scroller(el) {
+    for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      var o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  var MIN_COL = 320; // below this (very short windows) the page scrolls as well
+  function fitColumns(el) {
+    var g = el.querySelector('.ba-grid');
+    if (!g) return;
+    g.classList.remove('ba-fit'); g.style.height = '';
+    Array.prototype.forEach.call(g.children, function (c) { c.style.height = ''; });
+    if (window.innerWidth <= 900) return;
+    var sc = scroller(el), view = sc === document.scrollingElement || sc === document.documentElement ? window.innerHeight : sc.clientHeight;
+    var isDoc = sc === document.scrollingElement || sc === document.documentElement;
+    // Where the columns start inside the scrolling area, as if it were scrolled to the top.
+    var top = g.getBoundingClientRect().top - (isDoc ? 0 : sc.getBoundingClientRect().top) + sc.scrollTop;
+    var hgt = Math.max(MIN_COL, Math.floor(view - top - 16));
+    g.classList.add('ba-fit'); g.style.height = hgt + 'px';
+    Array.prototype.forEach.call(g.children, function (c) { c.style.height = hgt + 'px'; });
+    // Whatever still sits below (page padding, footer) would make the page scroll: take it off.
+    var extra = sc.scrollHeight - sc.clientHeight;
+    if (extra > 0 && hgt - extra >= MIN_COL) {
+      hgt -= extra; g.style.height = hgt + 'px';
+      Array.prototype.forEach.call(g.children, function (c) { c.style.height = hgt + 'px'; });
+    }
+  }
+  // Redrawing (after a refund, a saved line) keeps each column where it was.
+  function keepScroll(el) {
+    var g = el.querySelector('.ba-grid.ba-fit'), pos = g ? Array.prototype.map.call(g.children, function (c) { return c.scrollTop; }) : null;
+    return function () {
+      var n = el.querySelector('.ba-grid.ba-fit');
+      if (n && pos) Array.prototype.forEach.call(n.children, function (c, i) { c.scrollTop = pos[i] || 0; });
+    };
+  }
+  var fitTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () { var el = document.querySelector('.ba .ba-grid'); if (el) fitColumns(el.closest('.ba')); }, 120);
+  });
 
   function kv(k, v, cls) { return '<div class="ba-kv ' + (cls || '') + '"><span>' + k + '</span><span>' + v + '</span></div>'; }
 
@@ -178,7 +230,7 @@
   function refundsCard(d, st) {
     var b = d.booking, cur = b.currency;
     var h = '<div class="ba-card"><div class="ba-row"><h2 class="ba-grow" style="margin:0">Refunds</h2>' +
-      (d.accounts && Number(b.refundable) > 0 ? '<button data-ba="refund-open">Refund the customer</button>' : '') + '</div>';
+      ((d.level === 'accounts' || d.level === 'team') && Number(b.refundable) > 0 ? '<button data-ba="refund-open">Refund the customer</button>' : '') + '</div>';
     if (!d.refunds.length) h += '<p class="ba-muted ba-small" style="margin:8px 0 0">No refund on this booking.</p>';
     h += d.refunds.map(function (r) {
       var tone = r.status === 'completed' ? 'good' : r.status === 'failed' ? 'bad' : 'warn';
@@ -186,7 +238,7 @@
         '<div class="ba-small ba-muted">Started ' + esc(when(r.started_at)) + (r.started_by ? ' by ' + esc(r.started_by.name) : '') +
         (r.completed_at ? ' · ' + (r.status === 'failed' ? 'failed ' : 'done ') + esc(when(r.completed_at)) + (r.completed_by ? ' by ' + esc(r.completed_by.name) : '') : '') +
         (r.reference ? ' · ref ' + esc(r.reference) : '') + (r.failure_reason ? ' · ' + esc(r.failure_reason) : '') + '</div>' +
-        (d.accounts && r.status === 'processing' ? '<div class="ba-row" style="margin-top:6px"><input data-ba-ref="' + r.id + '" placeholder="Gateway / bank reference" class="ba-grow">' +
+        ((d.level === 'accounts' || d.level === 'team') && r.status === 'processing' ? '<div class="ba-row" style="margin-top:6px"><input data-ba-ref="' + r.id + '" placeholder="Gateway / bank reference" class="ba-grow">' +
           '<button data-ba="refund-complete" data-id="' + r.id + '">Mark done</button><button data-ba="refund-fail" data-id="' + r.id + '">Did not go through</button></div>' : '') + '</div>';
     }).join('');
     if (st.refundOpen) {

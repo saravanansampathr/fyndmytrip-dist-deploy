@@ -43,7 +43,7 @@ return [
         'refund_to' => 'Refunds: where the money goes (your wallet, the card / UPI you paid with, your bank account)',
         'supplier_name' => 'Supplier emails: the supplier\'s name',
         'supplier_ref' => 'Supplier emails: the supplier\'s booking reference / PNR',
-        'expected_amount' => 'Supplier emails and staff alerts: amount expected back from the supplier',
+        'expected_amount' => 'Supplier emails: amount expected back from the supplier',
         'due_date' => 'Supplier emails: date the supplier refund was due',
         'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',
         'handled_by' => 'Staff alerts: who did it',
@@ -136,7 +136,7 @@ return [
             'audience' => 'staff',
             'email' => [
                 'subject' => '{{step}}: {{booking_code}}',
-                'body' => "{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\n\nAmount: {{refund_amount}}\nTo / from: {{refund_to}}\nDone by: {{handled_by}}\nSupplier: {{supplier_name}} {{supplier_ref}}\nExpected from supplier: {{expected_amount}}\n\nOpen Booking accounts in the portal for the full activity and money record.",
+                'body' => "{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\n\nAmount: {{refund_amount}}\nTo / from: {{refund_to}}\nDone by: {{handled_by}}\nSupplier: {{supplier_name}} {{supplier_ref}}\n\nOpen Booking accounts in the portal for the full activity and money record.",
             ],
         ],
         'booking_failed' => [

@@ -103,14 +103,16 @@ class BookingMoneyNotifier
             return;
         }
         try {
+            // The alert list can include staff without the accounts right, so
+            // supplier figures stay in Booking accounts, not in this email.
             $this->notify->alertStaff('staff_money_step', $this->notify->bookingVars($booking, [
                 'step' => $step,
-                'refund_amount' => $amount,
+                'refund_amount' => $row ? 'see Booking accounts' : $amount,
                 'refund_to' => $to,
                 'handled_by' => $by ? ($by->name ?: $by->email) : 'System',
                 'supplier_name' => $row ? $this->supplierName($row->supplier_code) : $this->supplierName((string) $booking->supplier_code),
                 'supplier_ref' => $row?->reference ?? (string) $booking->supplier_booking_ref,
-                'expected_amount' => $row ? $row->currency.' '.number_format((float) $row->expected_amount, 2) : '',
+                'expected_amount' => '',
             ]), $booking->id);
         } catch (Throwable $e) {
             Log::warning("Staff money email for booking {$booking->id} failed: ".$e->getMessage());

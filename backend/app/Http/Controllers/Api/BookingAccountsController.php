@@ -28,9 +28,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   GET|PUT /admin/booking-accounts/settings      supplier refunds emails, gateway charges, due days
  *
  * The activity page is open to anyone who may see the booking (Reports
- * scope); partners and agents see their booking's history without our
- * supplier costs or margin. The accounts pages and supplier lines are for
- * FyndMyTrip staff only; settings are changed by a super admin. Recording
+ * scope; a traveller only their own bookings), at the level
+ * BookingActivityService::levelFor() gives them. The accounts pages and
+ * supplier lines need the accounts right (staff()); settings are changed
+ * by a super admin. Recording
  * a supplier line moves no money, so it is not a money approval; refunds
  * to customers keep going through Reports and Money approvals.
  */
@@ -47,17 +48,19 @@ class BookingAccountsController extends Controller
     public function activity(Request $request, int $booking)
     {
         $user = $request->user();
-        abort_unless($user->hasPermission('booking.view'), 403, 'Missing required permission: booking.view');
+        // A traveller may always read their own bookings (findInScope / the lookup keep them to those).
+        abort_unless($user->role === User::ROLE_CUSTOMER || $user->hasPermission('booking.view'), 403, 'Missing required permission: booking.view');
         $model = $this->findInScope($user, $booking);
 
-        return response()->json(['data' => $this->activity->build($model, $user->isPlatformStaff())]);
+        return response()->json(['data' => $this->activity->build($model, BookingActivityService::levelFor($user))]);
     }
 
     /** Find a booking by its booking ID (FMT-FL-000123) or number, for the search box. */
     public function lookup(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->hasPermission('booking.view'), 403, 'Missing required permission: booking.view');
+        // A traveller may always read their own bookings (findInScope / the lookup keep them to those).
+        abort_unless($user->role === User::ROLE_CUSTOMER || $user->hasPermission('booking.view'), 403, 'Missing required permission: booking.view');
         $q = trim((string) $request->query('q', ''));
         abort_if($q === '', 422, 'Type a booking ID.');
         $query = Booking::withoutTenantScope()->where(function ($w) use ($q) {
@@ -66,7 +69,9 @@ class BookingAccountsController extends Controller
                 $w->orWhere('id', (int) $q);
             }
         });
-        if (($scope = $this->scope($user)) !== null) {
+        if ($user->role === User::ROLE_CUSTOMER) {
+            $query->where('created_by_user_id', $user->id);
+        } elseif (($scope = $this->scope($user)) !== null) {
             $query->whereIn('tenant_id', $scope);
         }
         $found = $query->first(['id']);
@@ -153,7 +158,6 @@ class BookingAccountsController extends Controller
     public function addLine(Request $request, int $booking)
     {
         $user = $this->staff($request);
-        abort_unless($user->hasPermission('booking.refund'), 403, 'Missing required permission: booking.refund');
         $data = $request->validate([
             'kind' => ['required', 'in:'.implode(',', SupplierSettlement::KINDS)],
             'amount' => ['required', 'numeric', 'min:0', 'max:100000000'],
@@ -166,13 +170,12 @@ class BookingAccountsController extends Controller
         $model = $this->findInScope($user, $booking);
         $this->settlements->addManual($model, $data, $user);
 
-        return response()->json(['data' => $this->activity->build($model->fresh(), true)], 201);
+        return response()->json(['data' => $this->activity->build($model->fresh(), BookingActivityService::LEVEL_ACCOUNTS)], 201);
     }
 
     public function settle(Request $request, int $line)
     {
         $user = $this->staff($request);
-        abort_unless($user->hasPermission('booking.refund'), 403, 'Missing required permission: booking.refund');
         $data = $request->validate([
             'amount' => ['required_if:status,settled', 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'status' => ['nullable', 'in:settled,disputed,written_off'],
@@ -189,7 +192,7 @@ class BookingAccountsController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['data' => $this->activity->build($row->booking()->withoutGlobalScopes()->first(), true)]);
+        return response()->json(['data' => $this->activity->build($row->booking()->withoutGlobalScopes()->first(), BookingActivityService::LEVEL_ACCOUNTS)]);
     }
 
     public function settingsShow(Request $request)
@@ -232,11 +235,18 @@ class BookingAccountsController extends Controller
 
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Booking accounts (supplier cost, selling price, profit, supplier money):
+     * FyndMyTrip super admins, and FyndMyTrip logins given the accounts right
+     * ("Booking accounts: supplier cost, selling price and profit",
+     * accounts.view, on Admin settings → Roles or Users → Rights). Other
+     * staff, partners, agents and travellers never see these figures.
+     */
     protected function staff(Request $request): User
     {
         $user = $request->user();
-        abort_unless($user->isPlatformStaff(), 403, 'Booking accounts are for the FyndMyTrip team.');
-        abort_unless($user->hasPermission('booking.view'), 403, 'Missing required permission: booking.view');
+        abort_unless($user->isPlatformStaff() && BookingActivityService::levelFor($user) === BookingActivityService::LEVEL_ACCOUNTS, 403,
+            'Booking accounts show supplier cost and profit, so they need the accounts right. A super admin can give it in Users → Rights.');
 
         return $user;
     }
@@ -254,6 +264,12 @@ class BookingAccountsController extends Controller
     protected function findInScope(User $user, int $id): Booking
     {
         $model = Booking::withoutTenantScope()->findOrFail($id);
+        // A traveller sees only bookings they made themselves.
+        if ($user->role === User::ROLE_CUSTOMER) {
+            abort_unless((int) $model->created_by_user_id === (int) $user->id, 404);
+
+            return $model;
+        }
         $scope = $this->scope($user);
         abort_unless($scope === null || in_array($model->tenant_id, $scope, true), 403, 'That booking is outside your account.');
 

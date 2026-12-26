@@ -34,7 +34,8 @@ class BusinessReportsController extends Controller
     public function profit(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->isPlatformStaff() || $user->hasPermission('pricing.view_margin'), 403, 'Only staff who may see margins can open the profit report.');
+        // Supplier cost, selling price and profit: super admins and the accounts team only (Dec 26).
+        abort_unless($user->isSuperAdmin() || $user->hasPermission('accounts.view') || $user->hasPermission('pricing.view_margin'), 403, 'The profit report shows supplier cost and profit, so it needs the accounts right. A super admin can give it in Users → Rights.');
         $f = $this->filters($request);
         $group = $request->validate(['group_by' => ['nullable', 'in:booking,agent,partner,supplier,service,month']])['group_by'] ?? 'booking';
 

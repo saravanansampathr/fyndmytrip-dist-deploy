@@ -101,6 +101,62 @@ class BookingAccountsTest extends TestCase
         $this->getJson('/api/admin/booking-accounts')->assertForbidden();
     }
 
+    public function test_staff_without_the_accounts_right_and_travellers_never_see_supplier_cost_or_profit(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $booking = $this->ticketedFlight($customer);
+        Sanctum::actingAs($customer, ['*']);
+        $this->postJson("/api/my-bookings/{$booking->id}/cancel", [])->assertOk();
+
+        // Staff: the whole operational history, no supplier money or margin.
+        $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
+        Sanctum::actingAs($staff, ['*']);
+        $data = $this->getJson("/api/admin/bookings/{$booking->id}/activity")->assertOk()->json('data');
+        $this->assertSame('team', $data['level']);
+        $this->assertNull($data['accounts']);
+        $this->assertSame([], $data['supplier_lines']);
+        $this->assertNotEmpty(collect($data['timeline'])->where('kind', 'supplier_call'), 'staff see supplier calls and response times');
+        $json = json_encode($data);
+        foreach (['supplier_net', 'margin', '"cost"', 'Paid supplier', 'Refund received from'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $json, "staff never see {$hidden}");
+        }
+        $this->getJson('/api/admin/booking-accounts')->assertForbidden();
+        $this->getJson('/api/business-reports/profit')->assertForbidden();
+
+        // The traveller: their own booking only, without supplier or internal steps.
+        Sanctum::actingAs($customer, ['*']);
+        $this->getJson("/api/admin/bookings/{$booking->id}/activity")->assertForbidden(); // back-office page
+        $manage = $this->getJson("/api/my-bookings/{$booking->id}/manage")->assertOk()->json('data');
+        $titles = collect($manage['activity'])->pluck('title')->all();
+        $this->assertContains('Booking started', $titles);
+        $this->assertContains("Refund completed to your wallet", $titles);
+        $this->assertNotContains('message', collect($manage['activity'])->where('title', 'like', '%Supplier%')->pluck('kind')->all());
+        $mine = app(\App\Domains\BookingAccounts\Services\BookingActivityService::class)->build($booking->fresh(), 'customer');
+        $kinds = collect($mine['timeline'])->pluck('kind')->unique()->all();
+        foreach (['supplier_call', 'supplier_money', 'approval', 'event'] as $k) {
+            $this->assertNotContains($k, $kinds, "traveller sees no {$k}");
+        }
+        $this->assertNull($mine['accounts']);
+        $this->assertNull($mine['booking']['supplier_code']);
+        $this->assertNotContains('supplier', collect($mine['milestones'])->pluck('key')->all());
+        foreach ([json_encode($mine), json_encode($manage['activity'])] as $json) {
+            foreach (['supplier_net', 'margin', '"cost"', 'MOCKAIR', 'Supplier', 'Staff money'] as $hidden) {
+                $this->assertStringNotContainsString($hidden, $json, "traveller never sees {$hidden}");
+            }
+        }
+        $other = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($other, ['*']);
+        $this->getJson("/api/my-bookings/{$booking->id}/manage")->assertForbidden();
+
+        // An accountant (accounts right) sees the money.
+        $staff->forceFill(['permission_overrides' => ['grant' => ['accounts.view'], 'revoke' => []]])->save();
+        Sanctum::actingAs($staff->fresh(), ['*']);
+        $acc = $this->getJson("/api/admin/bookings/{$booking->id}/activity")->assertOk()->json('data');
+        $this->assertSame('accounts', $acc['level']);
+        $this->getJson('/api/business-reports/profit')->assertOk();
+        $this->assertEqualsWithDelta((float) $booking->supplier_net_amount, $acc['accounts']['supplier']['cost'], 0.01);
+    }
+
     public function test_self_cancel_to_wallet_expects_supplier_refund_and_emails_both_sides(): void
     {
         $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
@@ -176,6 +232,10 @@ class BookingAccountsTest extends TestCase
 
         $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
         Sanctum::actingAs($staff, ['*']);
+        $this->getJson('/api/admin/booking-accounts/supplier-dues')->assertForbidden();
+        // An accountant: a staff login given the accounts right.
+        $staff->forceFill(['permission_overrides' => ['grant' => ['accounts.view'], 'revoke' => []]])->save();
+        Sanctum::actingAs($staff->fresh(), ['*']);
         $this->getJson('/api/admin/booking-accounts/supplier-dues')->assertOk()->assertJsonPath('data.0.late', true);
         $this->putJson('/api/admin/booking-accounts/settings', ['supplier_refund_days' => 10])->assertForbidden();
         Sanctum::actingAs($this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN), ['*']);

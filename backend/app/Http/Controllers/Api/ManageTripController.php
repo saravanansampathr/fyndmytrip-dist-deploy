@@ -84,6 +84,14 @@ class ManageTripController extends Controller
                 'at' => $a->created_at,
             ])->values(),
             'history' => $b->statusHistory->sortBy('id')->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at, 'reason' => $h->reason])->values(),
+            // What happened on this trip, as the traveller (or their agent) may see it:
+            // no supplier, no internal notes, no supplier cost or margin.
+            'activity' => collect(app(\App\Domains\BookingAccounts\Services\BookingActivityService::class)
+                ->build($b, (int) $b->created_by_user_id === (int) $user->id && $user->role === User::ROLE_CUSTOMER
+                    ? \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_CUSTOMER
+                    : \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_PARTNER)['timeline'])
+                ->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])
+                ->values(),
             'requests' => $this->requests($b),
             'change_types' => $this->changeTypesFor($b),
             'change_blocked_reason' => $this->changeBlockedReason($b),

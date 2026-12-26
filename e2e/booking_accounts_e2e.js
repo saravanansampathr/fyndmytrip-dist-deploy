@@ -141,6 +141,50 @@ async function bookFlight(tok, days) {
   check('supplier refund recorded, ₹100 shows as kept by the supplier', /Refund received/.test(txtA2) && /Kept by the supplier/.test(txtA2) && /MOCKAIR-CN-4471/.test(txtA2), txtA2.slice(0, 400));
   await shot(ad.page, '06-activity-supplier-refund-received');
 
+  // ---- 5b. wide screen: both columns end with the screen and scroll on their own ----
+  const fit = await ad.page.evaluate(() => {
+    const g = document.querySelector('.ba-grid.ba-fit');
+    if (!g) return { ok: false, why: 'no fitted grid' };
+    const sc = document.scrollingElement, cols = [...g.children];
+    return { ok: true, bottom: Math.round(g.getBoundingClientRect().bottom), view: innerHeight, pageGrows: sc.scrollHeight - sc.clientHeight,
+      leftScrolls: cols[0].scrollHeight > cols[0].clientHeight, colsSame: cols[0].clientHeight === cols[1].clientHeight };
+  });
+  check('wide screen: timeline and money columns end with the screen, page does not grow', fit.ok && fit.bottom <= fit.view && fit.pageGrows <= 2 && fit.colsSame, JSON.stringify(fit));
+  check('wide screen: long timeline scrolls inside its column', fit.leftScrolls, JSON.stringify(fit));
+  await ad.page.screenshot({ path: `${OUT}/shots/ba-06b-activity-fits-screen.png` }).catch(() => {});
+  await ad.page.locator('.ba-grid.ba-fit > div').first().evaluate(c => { c.scrollTop = c.scrollHeight; });
+  await ad.page.screenshot({ path: `${OUT}/shots/ba-06c-timeline-scrolled.png` }).catch(() => {});
+
+  // ---- 5c. staff without the accounts right: whole history, no supplier cost / selling price / profit ----
+  const staffTok = await login('staff@fyndmytrip.com');
+  const sv = await api(staffTok, 'GET', `/admin/bookings/${A.id}/activity`);
+  const svj = JSON.stringify(sv.json || {});
+  check('staff (no accounts right): activity opens with supplier calls, no money statement', sv.status === 200 && sv.json?.data?.level === 'team' && sv.json?.data?.accounts === null && /answered in/.test(svj), sv.status + ' ' + svj.slice(0, 200));
+  check('staff (no accounts right): no supplier cost, margin or supplier money anywhere', !/supplier_net|margin|"cost"|Refund received from|Paid supplier/.test(svj), svj.slice(0, 300));
+  const sa = await api(staffTok, 'GET', '/admin/booking-accounts');
+  const sp = await api(staffTok, 'GET', '/business-reports/profit');
+  check('staff (no accounts right): Booking accounts and profit report refused', sa.status === 403 && sp.status === 403, sa.status + '/' + sp.status);
+  const st = await session(browser, 'staff@fyndmytrip.com');
+  await go(st.page, `/booking-activity?id=${A.id}`);
+  const txtS = await st.page.locator('.ba').innerText().catch(() => '');
+  check('staff screen: no Money in and out or Supplier card, says who can see it', !/Money in and out|Supplier lines|Margin/.test(txtS) && /only to the accounts team/.test(txtS), txtS.slice(0, 300));
+  await st.page.screenshot({ path: `${OUT}/shots/ba-06d-staff-view.png` }).catch(() => {});
+  await go(st.page, '/booking-accounts');
+  const txtSA = await st.page.locator('.ba').innerText().catch(() => '');
+  check('staff screen: Booking accounts explains the accounts right', /needs? the accounts right/.test(txtSA), txtSA.slice(0, 200));
+
+  // ---- 5d. traveller: own trip steps only ----
+  const mt = await api(custTok, 'GET', `/my-bookings/${A.id}/manage`);
+  const mtj = JSON.stringify(mt.json?.data?.activity || []);
+  check('traveller: trip steps with payment and refund, nothing from the supplier', mt.status === 200 && /Booking started/.test(mtj) && /Refund completed to your wallet/.test(mtj) && !/MOCKAIR|Supplier|supplier_net|margin|Staff money/.test(mtj), mt.status + ' ' + mtj.slice(0, 300));
+  const ca2 = await api(custTok, 'GET', `/admin/bookings/${A.id}/activity`);
+  check('traveller: back-office activity page refused', ca2.status === 403, ca2.status);
+  await go(cu.page, `/manage-trip/${A.id}`);
+  const txtM = await cu.page.locator('[data-testid=mt-activity]').innerText().catch(() => '');
+  check('traveller screen: Manage trip shows the booking timeline', /Booking started/.test(txtM) && /Refund completed to your wallet/.test(txtM), txtM.slice(0, 200));
+  await cu.page.locator('[data-testid=mt-activity]').scrollIntoViewIfNeeded().catch(() => {});
+  await cu.page.screenshot({ path: `${OUT}/shots/ba-06e-traveller-manage-trip.png` }).catch(() => {});
+
   // ---- 6. Booking accounts ----
   await go(ad.page, '/booking-accounts');
   const txtL = await ad.page.locator('.ba').innerText().catch(() => '');
@@ -160,7 +204,7 @@ async function bookFlight(tok, days) {
   check('activity page fits a phone (no sideways scroll)', wide <= 2, wide);
   await shot(ph.page, '10-phone-activity');
 
-  const errs = [...cu.st.errors, ...ad.st.errors, ...ph.st.errors];
+  const errs = [...cu.st.errors, ...ad.st.errors, ...ph.st.errors, ...st.st.errors];
   check('no page errors', errs.length === 0, errs.join(' | '));
   await browser.close();
   require('fs').writeFileSync(OUT + '/booking_accounts_e2e.json', JSON.stringify(results, null, 1));

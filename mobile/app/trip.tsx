@@ -256,7 +256,23 @@ export default function Trip() {
         </Card>
       ) : loading ? <Skeleton h={90} r={16} /> : null}
 
-      {(m?.history || []).length > 1 ? (
+      {(m?.activity || []).length > 0 ? (
+        <Card>
+          <H2>Booking timeline</H2>
+          {m.activity.map((h: any, i: number) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }} testID={`trip-activity-${i}`}>
+              <Ionicons name="ellipse" size={8} color={h.tone === 'bad' ? '#f43f5e' : h.tone === 'good' ? '#10b981' : C.primary} style={{ marginTop: 6 }} />
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: C.ink, flex: 1 }}>{h.title}</Text>
+                  {h.amount != null ? <Text style={{ color: C.ink }}>{money(h.amount, m.currency)}</Text> : null}
+                </View>
+                <Muted style={{ fontSize: 12 }}>{when(h.at)}{h.detail ? ` · ${h.detail}` : ''}</Muted>
+              </View>
+            </View>
+          ))}
+        </Card>
+      ) : (m?.history || []).length > 1 ? (
         <Card>
           <H2>Booking timeline</H2>
           {m.history.map((h: any, i: number) => (

@@ -2,6 +2,20 @@
 
 Every booking and ticket keeps its full history and its money, for every service and every account (white-label partners included).
 
+## Who sees what
+
+| | Super admin, accounts team | Staff | Partners, agents | Traveller |
+|---|---|---|---|---|
+| Milestones, timeline, refunds, requests | Yes | Yes | Own bookings | Own trip, in Manage trip (website and app) |
+| Supplier used, supplier calls and response time | Yes | Yes | No | No |
+| Internal notes, money approvals, staff names | Yes | Yes | No ("Our team") | No ("Our team") |
+| Supplier cost, supplier money, gateway charges, commission, margin | Yes | No | No | No |
+| Booking accounts page, profit report | Yes | No | No | No |
+
+The **accounts team** is any login with the right "Booking accounts: supplier cost, selling price and profit" (`accounts.view`), which a super admin gives in Users → Rights. `pricing.view_margin` counts too. Staff without it still start refunds; the screen tells them who can see the money.
+
+On wide screens the activity page fits the window: the left column (milestones and timeline) and the right column (money and refunds) end where the screen ends and each scrolls on its own. Phones get one page.
+
 ## What staff see
 
 **Booking activity** (`/booking-activity?id=<booking id>`, or search by booking ID / supplier PNR)
@@ -12,9 +26,7 @@ Every booking and ticket keeps its full history and its money, for every service
 - **Refund the customer:** to the wallet (instant), back to the card / UPI they paid with, or to a bank account. With "Money needs two approvals" on, staff refunds wait in Money approvals as before. Card / bank refunds that the gateway did not finish by itself are marked done (with the reference) or "did not go through".
 - **Supplier money:** record what the supplier refunded (amount, date, credit note / UTR); a refund lower than expected records the difference as the supplier's charge. Lines can be disputed, written off or added by hand.
 
-Partners and agents can open the activity of their own bookings; they never see supplier costs, supplier calls or margin.
-
-**Booking accounts** (`/booking-accounts`, FyndMyTrip super admins and staff)
+**Booking accounts** (`/booking-accounts`, super admins and the accounts team)
 
 - Every booking's money with filters (dates, service, status, supplier, search, "money does not add up", customer refunds in progress, supplier refunds due / late, supplier still to pay), totals and **Download CSV**.
 - **Supplier dues:** refunds still owed by each supplier, late ones flagged, last reminder date.
@@ -37,6 +49,8 @@ When cancelling from My bookings (website and app), a booking paid by card / UPI
 ## How it works (for developers)
 
 - `app/Domains/BookingAccounts`: `SupplierCallRecorder` (wraps every `SupplierOrchestrator` hold / confirm / cancel / retrieve), `SupplierSettlementService` (cost on ticketing, expected refund on cancel / refund, settle), `BookingAccountsService` (statements from payments, wallet ledger, refunds, commission and supplier lines), `BookingActivityService` (timeline and milestones), `BookingMoneyNotifier` (emails).
+- Levels: `BookingActivityService::levelFor()` picks accounts / team / partner / customer; `build()` leaves out what that level may not see, so nothing hidden ever reaches the browser. Travellers get their steps through `GET /my-bookings/{id}/manage` (`activity`), never the back-office route.
+- Direct links: `/booking-activity` and `/booking-accounts` are listed in `frontend/seo/pages.json` (routes and private); without that, `seo.php` answers "page not found" on a reload or a pasted link.
 - Tables: `supplier_call_logs`, `supplier_settlements` (migration `2024_02_01_000190`). Nothing in them moves money.
 - Hooks: `BookingLifecycle::supplierMoney()` on every status change, `RefundService` (refund started / completed emails), `MyBookingCancellationController` (`refund_to`: `wallet` | `source`, and `refund_options` in the quote).
 - API: `BookingAccountsController` (routes under `/api/admin/bookings/{id}/activity`, `/api/admin/booking-accounts*`, `/api/admin/supplier-lines/{id}/settle`).
