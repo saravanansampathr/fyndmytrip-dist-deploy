@@ -24,6 +24,24 @@ class SettingsService
         $services = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'insurance', 'visa', 'cruise', 'activity'];
 
         return [
+            // Booking accounts (Dec 26): supplier contacts for cancellation
+            // and refund emails, gateway charges for the profit figures,
+            // and when a supplier refund counts as late.
+            'booking_accounts' => [
+                // Supplier code => email of the supplier's operations / refunds desk.
+                'supplier_emails' => [],
+                // Gateway => charge in % of the amount taken (MDR). Empty = not set, shown as "not set".
+                'gateway_charge_percent' => [],
+                // GST on the gateway's charge, in %.
+                'gateway_charge_gst' => 18,
+                // Days after a cancellation by which the supplier's refund is expected.
+                'supplier_refund_days' => 7,
+                // Email the supplier when a booking is cancelled with them, and again when their refund is late.
+                'email_supplier_on_cancel' => true,
+                'remind_supplier_when_late' => true,
+                // Email the staff alert list when money moves on a booking (refund started / done, supplier refund in).
+                'email_staff_on_money_steps' => true,
+            ],
             // Partner finance: alert levels for the balances screen.
             'finance' => [
                 'low_supplier_balance' => 50000,

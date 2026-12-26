@@ -13,6 +13,8 @@ Disallow: /admin/visa-fees
 Disallow: /admin/visa-products
 Disallow: /ai-automation
 Disallow: /analytics
+Disallow: /booking-accounts
+Disallow: /booking-activity
 Disallow: /bookings-desk
 Disallow: /buses/checkout
 Disallow: /business-verification

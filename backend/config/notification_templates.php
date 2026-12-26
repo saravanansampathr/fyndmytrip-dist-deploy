@@ -40,6 +40,13 @@ return [
         'personal_note' => 'Customer journeys: the personal "can we help?" paragraph (AI or rules)',
         'offers_list' => 'Customer journeys: live coupon codes and new holidays (digest)',
         'site_url' => 'Customer journeys: the brand\'s website',
+        'refund_to' => 'Refunds: where the money goes (your wallet, the card / UPI you paid with, your bank account)',
+        'supplier_name' => 'Supplier emails: the supplier\'s name',
+        'supplier_ref' => 'Supplier emails: the supplier\'s booking reference / PNR',
+        'expected_amount' => 'Supplier emails: amount expected back from the supplier',
+        'due_date' => 'Supplier emails: date the supplier refund was due',
+        'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',
+        'handled_by' => 'Staff alerts: who did it',
     ],
 
     'events' => [
@@ -97,6 +104,40 @@ return [
             ],
             'sms' => ['body' => '{{brand_name}}: refund of {{refund_amount}} for booking {{booking_code}} has been processed.'],
             'whatsapp' => ['body' => 'Hi {{customer_name}}, we have refunded *{{refund_amount}}* for booking {{booking_code}}. Bank and card refunds can take 5-7 working days. – {{brand_name}}'],
+        ],
+        'refund_initiated' => [
+            'label' => 'Refund started',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Refund started: {{booking_code}}',
+                'body' => "Dear {{customer_name}},\n\nWe have started a refund of {{refund_amount}} for booking {{booking_code}} ({{trip}}) to {{refund_to}}. We will email you again when it is done. Wallet refunds are instant; bank and card refunds can take 5 to 7 working days after that.\n\nTrack it any time in My Trips: {{manage_url}}\n\n{{brand_name}}",
+            ],
+            'sms' => ['body' => '{{brand_name}}: refund of {{refund_amount}} for booking {{booking_code}} has been started to {{refund_to}}.'],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have started a refund of *{{refund_amount}}* for booking {{booking_code}} to {{refund_to}}. We will message you when it is done. – {{brand_name}}'],
+        ],
+        'supplier_cancellation' => [
+            'label' => 'Supplier: booking cancelled, please refund',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Cancellation and refund request: {{supplier_ref}} ({{booking_code}})',
+                'body' => "Dear {{supplier_name}} team,\n\nPlease note the cancellation of the booking below and refund the amount due to our account.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nService: {{service}}, {{trip}}\nTravel date: {{travel_date}}\nRefund we expect: {{expected_amount}} (before your cancellation charges)\n\nPlease reply with your refund amount and credit note or reference number.\n\nThank you,\n{{brand_name}} accounts\n{{support_email}}",
+            ],
+        ],
+        'supplier_refund_reminder' => [
+            'label' => 'Supplier: refund is late (reminder)',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Reminder: refund pending for {{supplier_ref}} ({{booking_code}})',
+                'body' => "Dear {{supplier_name}} team,\n\nWe have not yet received the refund for the cancelled booking below, which was due by {{due_date}}.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nRefund we expect: {{expected_amount}}\n\nPlease process it or reply with its status and reference number.\n\nThank you,\n{{brand_name}} accounts\n{{support_email}}",
+            ],
+        ],
+        'staff_money_step' => [
+            'label' => 'Staff alert: money moved on a booking',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => '{{step}}: {{booking_code}}',
+                'body' => "{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\n\nAmount: {{refund_amount}}\nTo / from: {{refund_to}}\nDone by: {{handled_by}}\nSupplier: {{supplier_name}} {{supplier_ref}}\n\nOpen Booking accounts in the portal for the full activity and money record.",
+            ],
         ],
         'booking_failed' => [
             'label' => 'Booking could not be completed',

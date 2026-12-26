@@ -1,0 +1,37 @@
+[
+ {
+  "file": "app/Http/Controllers/Api/BusinessReportsController.php",
+  "marker": "abort_unless($user->isSuperAdmin() || $user->hasPermission('accounts.view') || $user->hasPermission('pricing.view_margin'), 403, 'The profit report shows supplier cost and profit, so it needs the accounts right. A super admin can give it in Users → Rights.');",
+  "anchor": "    {\n        $user = $request->user();\n        abort_unless($user->isPlatformStaff() || $user->hasPermission('pricing.view_margin'), 403, 'Only staff who may see margins can open the profit report.');\n        $f = $this->filters($request);\n        $group = $request->validate(['group_by' => ['nullable', 'in:booking,agent,partner,supplier,service,month']])['group_by'] ?? 'booking';\n",
+  "how": "replace",
+  "text": "    {\n        $user = $request->user();\n        // Supplier cost, selling price and profit: super admins and the accounts team only (Dec 26).\n        abort_unless($user->isSuperAdmin() || $user->hasPermission('accounts.view') || $user->hasPermission('pricing.view_margin'), 403, 'The profit report shows supplier cost and profit, so it needs the accounts right. A super admin can give it in Users → Rights.');\n        $f = $this->filters($request);\n        $group = $request->validate(['group_by' => ['nullable', 'in:booking,agent,partner,supplier,service,month']])['group_by'] ?? 'booking';\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "marker": "->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])",
+  "anchor": "            ])->values(),\n            'history' => $b->statusHistory->sortBy('id')->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at, 'reason' => $h->reason])->values(),\n            'requests' => $this->requests($b),\n            'change_types' => $this->changeTypesFor($b),\n",
+  "how": "replace",
+  "text": "            ])->values(),\n            'history' => $b->statusHistory->sortBy('id')->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at, 'reason' => $h->reason])->values(),\n            // What happened on this trip, as the traveller (or their agent) may see it:\n            // no supplier, no internal notes, no supplier cost or margin.\n            'activity' => collect(app(\\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::class)\n                ->build($b, (int) $b->created_by_user_id === (int) $user->id && $user->role === User::ROLE_CUSTOMER\n                    ? \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_CUSTOMER\n                    : \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_PARTNER)['timeline'])\n                ->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])\n                ->values(),\n            'requests' => $this->requests($b),\n            'change_types' => $this->changeTypesFor($b),\n"
+ },
+ {
+  "file": "config/notification_templates.php",
+  "marker": "'expected_amount' => 'Supplier emails: amount expected back from the supplier',",
+  "anchor": "        'supplier_name' => 'Supplier emails: the supplier\\'s name',\n        'supplier_ref' => 'Supplier emails: the supplier\\'s booking reference / PNR',\n        'expected_amount' => 'Supplier emails and staff alerts: amount expected back from the supplier',\n        'due_date' => 'Supplier emails: date the supplier refund was due',\n        'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',\n",
+  "how": "replace",
+  "text": "        'supplier_name' => 'Supplier emails: the supplier\\'s name',\n        'supplier_ref' => 'Supplier emails: the supplier\\'s booking reference / PNR',\n        'expected_amount' => 'Supplier emails: amount expected back from the supplier',\n        'due_date' => 'Supplier emails: date the supplier refund was due',\n        'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',\n"
+ },
+ {
+  "file": "config/notification_templates.php",
+  "marker": "'body' => \"{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\\n\\nAmount: {{refund_amount}}\\nTo / from: {{refund_to}}\\nDone by: {{handled_by}}\\nSupplier: {{supplier_name}} {{supplier_ref}}\\n\\nOpen Booking accounts in the portal for the full activity and money record.\",",
+  "anchor": "            'email' => [\n                'subject' => '{{step}}: {{booking_code}}',\n                'body' => \"{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\\n\\nAmount: {{refund_amount}}\\nTo / from: {{refund_to}}\\nDone by: {{handled_by}}\\nSupplier: {{supplier_name}} {{supplier_ref}}\\nExpected from supplier: {{expected_amount}}\\n\\nOpen Booking accounts in the portal for the full activity and money record.\",\n            ],\n        ],\n",
+  "how": "replace",
+  "text": "            'email' => [\n                'subject' => '{{step}}: {{booking_code}}',\n                'body' => \"{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\\n\\nAmount: {{refund_amount}}\\nTo / from: {{refund_to}}\\nDone by: {{handled_by}}\\nSupplier: {{supplier_name}} {{supplier_ref}}\\n\\nOpen Booking accounts in the portal for the full activity and money record.\",\n            ],\n        ],\n"
+ },
+ {
+  "file": "config/permissions.php",
+  "marker": "'accounts.view' => 'Booking accounts: supplier cost, selling price and profit on every booking (accounts team)',",
+  "anchor": "        'pricing.view_margin' => 'See margins and supplier cost',\n        'money.check' => 'Check money requests (accountant / manager): first of the two approvals',\n    ],\n    'Pricing and rules' => [\n",
+  "how": "replace",
+  "text": "        'pricing.view_margin' => 'See margins and supplier cost',\n        'money.check' => 'Check money requests (accountant / manager): first of the two approvals',\n        'accounts.view' => 'Booking accounts: supplier cost, selling price and profit on every booking (accounts team)',\n    ],\n    'Pricing and rules' => [\n"
+ }
+]

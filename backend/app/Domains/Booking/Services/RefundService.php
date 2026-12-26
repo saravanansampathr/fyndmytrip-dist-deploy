@@ -122,6 +122,9 @@ class RefundService
                 $actingUser,
             );
 
+            // Customer email "refund started" and the staff line (after the page answers).
+            app(\App\Domains\BookingAccounts\Services\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);
+
             if ($method === RefundTransaction::METHOD_WALLET) {
                 $this->completeWalletRefund($refund, $booking, $actingUser);
             }
@@ -263,5 +266,7 @@ class RefundService
             "Refund of {$refund->currency} {$refund->requested_amount} completed via {$refund->method}.",
             $actingUser,
         );
+
+        app(\App\Domains\BookingAccounts\Services\BookingMoneyNotifier::class)->refundCompleted($refund, $actingUser);
     }
 }
