@@ -18,7 +18,7 @@ return [
     'adapters' => [
         'MOCKAIR' => \App\Domains\Suppliers\Adapters\MockFlightSupplierAdapter::class,
         'TBO' => \App\Domains\Suppliers\Adapters\TBOFlightSupplierAdapter::class,
-        'TRIPJACK' => \App\Domains\Suppliers\Adapters\TripJackFlightSupplierAdapter::class,
+        'TRIPJACK' => \App\Domains\Suppliers\Adapters\TripJackSupplierAdapter::class,
         'AKBAR' => \App\Domains\Suppliers\Adapters\AkbarTravelsFlightSupplierAdapter::class,
         // Phase 3 (New Verticals & Real Booking Flows) — Bus, started first
         // since it already had the most groundwork. A deterministic fake
@@ -57,7 +57,11 @@ return [
     'integrated_modules' => [
         'AKBAR' => [],
         'TBO' => ['flight'],
-        'TRIPJACK' => ['flight'],
+        // Built from TripJack's published API reference (Dec 26): Flights v2,
+        // Hotels v3, TripSafe insurance v2, Bus v1 and Cabs v2. Each service
+        // still needs TripJack to enable it on the API key. Never add
+        // 'holiday': holidays are FyndMyTrip's own packages only.
+        'TRIPJACK' => ['flight', 'hotel', 'insurance', 'bus', 'cab'],
         'OYO' => [],
         'FAB' => [],
         'RIYA' => [],
@@ -77,7 +81,18 @@ return [
         ],
         'TRIPJACK' => [
             ['key' => 'api_key', 'label' => 'API key', 'secret' => true],
-            ['key' => 'base_url', 'label' => 'API base URL (optional override)', 'secret' => false],
+            ['key' => 'environment', 'label' => 'Environment: test (UAT) or live', 'secret' => false, 'placeholder' => 'test'],
+            ['key' => 'booking_email', 'label' => 'Booking email sent to TripJack', 'secret' => false],
+            ['key' => 'booking_phone', 'label' => 'Booking mobile sent to TripJack (+91...)', 'secret' => false],
+            ['key' => 'pay_user_id', 'label' => 'TripJack user id (for wallet payments; optional)', 'secret' => false],
+            ['key' => 'booking_pincode', 'label' => 'Office pin code (sent with TripSafe insurance)', 'secret' => false],
+            ['key' => 'hotel_api_key', 'label' => 'Hotel API key (only if TripJack gave a separate one)', 'secret' => true],
+            ['key' => 'insurance_api_key', 'label' => 'TripSafe API key (only if separate)', 'secret' => true],
+            ['key' => 'bus_api_key', 'label' => 'Bus API key (only if separate)', 'secret' => true],
+            ['key' => 'cab_api_key', 'label' => 'Cabs API key (only if separate)', 'secret' => true],
+            ['key' => 'gst_number', 'label' => 'GST number for airline GST invoices (optional)', 'secret' => false],
+            ['key' => 'gst_name', 'label' => 'GST registered name (optional)', 'secret' => false],
+            ['key' => 'base_url', 'label' => 'Flights API address (optional override)', 'secret' => false],
         ],
         'AKBAR' => [
             ['key' => 'api_key', 'label' => 'API key', 'secret' => true],
@@ -136,13 +151,48 @@ return [
         'password' => env('TBO_PASSWORD'),
     ],
 
-    // TripJack Flight API — see backend/docs/supplier-integration-notes.md.
-    // TripJack does run a dedicated test host (apitest.tripjack.com,
-    // confirmed by browsing their live Postman workspace), but reaching it
-    // still needs an `apikey` issued via TripJack's partner onboarding —
-    // there's no public self-serve signup for one.
+    // TripJack — built from TripJack's published API reference
+    // (https://tripjack.com/page/api-doc, read Dec 26). One partner `apikey`
+    // header per call; UAT ("test") and production ("live") keys and hosts
+    // are separate, and TripJack only answers from IP addresses whitelisted
+    // on the key. See docs/suppliers/tripjack.md for switching it on.
     'tripjack' => [
-        'base_url' => env('TRIPJACK_API_BASE_URL', 'https://apitest.tripjack.com'),
+        'environment' => env('TRIPJACK_ENV', 'test'),
         'api_key' => env('TRIPJACK_API_KEY'),
+        // Kept for older .env files: overrides the flights host only.
+        'base_url' => env('TRIPJACK_API_BASE_URL'),
+        'hosts' => [
+            'test' => [
+                'flight' => 'https://apitest.tripjack.com',
+                'hotel_search' => 'https://apitest-hms.tripjack.com',
+                'hotel_book' => 'https://apitest-hotel-booker.tripjack.com',
+                'hotel_static' => 'https://apitest.tripjack.com',
+                'insurance' => 'https://apitest.tripjack.com',
+                'bus' => 'https://apitest-bus-backend.tripjack.com',
+                'cab' => 'https://apitest-cabs.tripjack.com',
+            ],
+            'live' => [
+                'flight' => 'https://tripjack.com',
+                'hotel_search' => 'https://hms-search.tripjack.com',
+                'hotel_book' => 'https://hms-booker.tripjack.com',
+                'hotel_static' => 'https://hms-search.tripjack.com',
+                'insurance' => 'https://tripjack.com',
+                'bus' => 'https://bus-backend.tripjack.com',
+                'cab' => 'https://cabs-backend.tripjack.com',
+            ],
+        ],
+        // TripJack's bus reference marks /api/v1 as "to be confirmed".
+        'bus_base_path' => env('TRIPJACK_BUS_BASE_PATH', '/api/v1'),
+        // Seconds between booking-detail checks after a booking call
+        // (TripJack asks for a 5 second wait), and how many checks.
+        'poll_seconds' => (int) env('TRIPJACK_POLL_SECONDS', 5),
+        'poll_attempts' => (int) env('TRIPJACK_POLL_ATTEMPTS', 3),
+        // Guest nationality id for hotel search (TripJack country id; 106 = India).
+        'hotel_nationality' => env('TRIPJACK_HOTEL_NATIONALITY', '106'),
+        // At most this many hotels of a city are priced per search (100 per call).
+        'hotel_max_per_search' => (int) env('TRIPJACK_HOTELS_PER_SEARCH', 300),
+        // Countries whose hotel cities are downloaded by
+        // `php artisan tripjack:hotel-cities` (TripJack country names).
+        'hotel_countries' => array_filter(array_map('trim', explode(',', (string) env('TRIPJACK_HOTEL_COUNTRIES', 'INDIA,UNITED ARAB EMIRATES,THAILAND,SINGAPORE,MALAYSIA,INDONESIA,SRI LANKA,MALDIVES,NEPAL,VIETNAM,UNITED KINGDOM,FRANCE,SWITZERLAND,ITALY,TURKEY,SAUDI ARABIA,QATAR,OMAN,UNITED STATES')))),
     ],
 ];

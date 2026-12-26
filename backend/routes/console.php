@@ -59,3 +59,7 @@ Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dai
 
 // Booking accounts: remind suppliers about refunds past their due date (and tell staff).
 Schedule::command('accounts:supplier-refund-reminders')->dailyAt('10:00');
+
+// TripJack hotels: refresh TripJack's city list weekly (does nothing until a
+// TripJack key is saved). Reads TripJack's content API only.
+Schedule::command(\App\Console\Commands\SyncTripJackHotelCities::class)->weeklyOn(1, '04:10')->withoutOverlapping();
