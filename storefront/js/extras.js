@@ -23,6 +23,10 @@
   // ---- analytics and ads tags (IDs validated by the API)
   function loadTags(t) {
     tags = t || {};
+    // Same consent as the main website (frontend/fmt-tracking.js): with "Ask visitors first"
+    // on, tags load only once the visitor has pressed Accept in the cookie banner there.
+    var ok = false; try { ok = window.localStorage.getItem('fmt_cookie_consent') === 'all'; } catch (e) { ok = false; }
+    if (tags.ask_consent !== false && !ok) { tags = {}; return; }
     var gid = tags.ga4_id || tags.google_ads_id;
     if (gid && /^(G|AW)-[A-Z0-9-]+$/.test(gid)) {
       addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gid));
