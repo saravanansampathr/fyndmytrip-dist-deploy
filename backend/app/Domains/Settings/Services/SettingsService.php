@@ -264,6 +264,8 @@ class SettingsService
                 ],
                 'steps' => \App\Domains\Engagement\Services\EngagementService::defaultSteps(),
             ],
+            // WhatsApp inbox → Automations: messages each business switched off (App\Domains\WhatsApp\Services\Automations).
+            'whatsapp_automations' => [],
             // Travel assistant (website chat, phone app, WhatsApp, voice calls).
             // See docs/assistant/README.md. Secrets are stored encrypted.
             'assistant' => [

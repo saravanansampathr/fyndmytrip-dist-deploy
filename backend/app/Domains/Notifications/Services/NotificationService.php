@@ -187,6 +187,9 @@ class NotificationService
         if (! $template) {
             return null;
         }
+        if ($channel === 'whatsapp' && ! $this->whatsappAutomationOn($event, $tenant)) {
+            return null; // switched off in the inbox's Automations tab
+        }
 
         return $this->deliver($event, $template, $channel, $to, $vars, $tenant, $bookingId);
     }
@@ -270,6 +273,13 @@ class NotificationService
      * to people who opted in on WhatsApp and have not replied STOP. Booking
      * messages always go.
      */
+    protected function whatsappAutomationOn(string $event, ?Tenant $tenant): bool
+    {
+        $gateway = $this->gatewayFor('whatsapp', $tenant);
+
+        return ! $gateway || app(\App\Domains\WhatsApp\Services\Automations::class)->isOn(Conversations::tenantIdFor($gateway), $event);
+    }
+
     protected function whatsappAllowed(?array $def, ?NotificationGatewayConfig $gateway, string $to): bool
     {
         if (($def['category'] ?? 'UTILITY') !== 'MARKETING') {

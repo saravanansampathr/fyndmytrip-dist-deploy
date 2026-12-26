@@ -422,6 +422,39 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
 
         // Everything else in the API still refuses to be framed.
         $this->assertSame('DENY', $this->getJson('/api/whatsapp/connect')->headers->get('X-Frame-Options'));
+
+        // One address and one login: the old WhatsApp address goes to the CRM's WhatsApp page.
+        $this->get('/api/whatsapp/open')->assertRedirect('https://demo.example.com/whatsapp');
+        $this->assertStringContainsString('/api/whatsapp/open', (string) file_get_contents(public_path('wa/index.html')));
+    }
+
+    public function test_managers_switch_automatic_messages_and_the_bot_and_a_switched_off_message_is_not_sent(): void
+    {
+        $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
+        Sanctum::actingAs($staff, ['*']);
+        $list = $this->getJson('/api/whatsapp/automations')->assertOk()->assertJsonPath('bot_on', true);
+        $events = collect($list->json('data'))->pluck('event');
+        $this->assertTrue($events->contains('booking_confirmed'));
+        $this->assertFalse($events->contains('login_otp')); // sign-in codes always go
+        $this->assertFalse($events->contains('promotion'));  // offers are broadcasts, sent by a person
+
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+        $this->putJson('/api/whatsapp/automations', ['event' => 'booking_confirmed', 'on' => false])->assertOk()
+            ->assertJsonPath('can_change', true);
+        $this->putJson('/api/whatsapp/automations', ['event' => 'no_such_message', 'on' => false])->assertStatus(422);
+        $this->putJson('/api/whatsapp/automations', ['bot' => false])->assertOk()->assertJsonPath('bot_on', false);
+
+        $before = count($this->calls);
+        app(\App\Domains\Notifications\Services\NotificationService::class)->send('booking_confirmed', 'whatsapp', '+91 90000 22222', ['customer_name' => 'Asha'], null);
+        $this->assertCount($before, $this->calls); // switched off: nothing went to Meta
+        $this->putJson('/api/whatsapp/automations', ['event' => 'booking_confirmed', 'on' => true])->assertOk();
+        app(\App\Domains\Notifications\Services\NotificationService::class)->send('booking_confirmed', 'whatsapp', '+91 90000 22222', ['customer_name' => 'Asha'], null);
+        $this->assertGreaterThan($before, count($this->calls)); // on again: it goes
+
+        $agentUser = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($agentUser, ['*']);
+        $this->putJson('/api/whatsapp/automations', ['bot' => true])->assertForbidden();
     }
 
     /* ---------- helpers ---------- */

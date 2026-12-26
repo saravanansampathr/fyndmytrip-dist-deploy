@@ -190,6 +190,36 @@
       .catch(function (e) { f.pin.value = ''; $('connect-msg').textContent = firstError(e); });
   });
 
+  /* ---------- Automations ---------- */
+  WA.views.automations = function () {
+    api('GET', '/whatsapp/automations').then(renderAutomations).catch(function (e) { $('auto-msg').textContent = e.message; });
+  };
+  function setAutomation(body) {
+    $('auto-msg').textContent = 'Saving…';
+    api('PUT', '/whatsapp/automations', body)
+      .then(function (r) { $('auto-msg').textContent = 'Saved.'; renderAutomations(r); })
+      .catch(function (e) { $('auto-msg').textContent = firstError(e); WA.views.automations(); });
+  }
+  function renderAutomations(r) {
+    var bot = $('auto-bot');
+    bot.checked = !!r.bot_on; bot.disabled = !r.can_change;
+    bot.onchange = function () { setAutomation({ bot: bot.checked }); };
+    var ul = $('auto-list'); ul.textContent = '';
+    var stage = null;
+    (r.data || []).forEach(function (a) {
+      if (a.stage !== stage) { stage = a.stage; ul.appendChild(el('li', 'muted small', stage)); }
+      var li = el('li', 'card');
+      var label = el('label', 'check');
+      var box = document.createElement('input'); box.type = 'checkbox'; box.checked = !!a.on; box.disabled = !r.can_change;
+      box.addEventListener('change', function () { setAutomation({ event: a.event, on: box.checked }); });
+      label.appendChild(box);
+      label.appendChild(el('span', '', a.when));
+      li.appendChild(label);
+      ul.appendChild(li);
+    });
+    if (!r.can_change) $('auto-msg').textContent = 'Only a manager can switch these.';
+  }
+
   function loadSdk(cb) {
     if (signup.sdk && window.FB) return cb();
     window.fbAsyncInit = function () {

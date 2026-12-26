@@ -426,7 +426,9 @@ class SecurityHardeningTest extends TestCase
             'api/security/csp-report',
             // The WhatsApp inbox page for the CRM's own frame: the same static page as /wa/,
             // holding no data; it signs in with the CRM's token (throttled, framable by CRM sites only).
-            'api/whatsapp/embed'];
+            'api/whatsapp/embed',
+            // Sends the old WhatsApp address to the CRM's WhatsApp page (a redirect only).
+            'api/whatsapp/open'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

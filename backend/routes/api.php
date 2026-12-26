@@ -106,6 +106,7 @@ Route::get('/payments/hosted/{transaction}/start', [\App\Http\Controllers\Api\Ho
 Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Controllers\Api\HostedPaymentController::class, 'return'])->whereIn('gateway', ['payu', 'cashfree', 'ccavenue'])->middleware('throttle:60,1,payments-hosted-return')->name('payments.hosted.return');
 // WhatsApp (Meta Cloud API) webhook: Meta's verify check and signed customer messages / delivery ticks.
 Route::get('/whatsapp/embed', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'show'])->middleware('throttle:60,1,get-whatsapp-embed');
+Route::get('/whatsapp/open', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'open'])->middleware('throttle:60,1,get-whatsapp-open');
 Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1,get-whatsapp-webhook');
 Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:1200,1,post-whatsapp-webhook');
 
@@ -551,6 +552,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'store'])->middleware('throttle:10,1,post-whatsapp-connect');
         Route::post('/whatsapp/connect/key', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'storeKey'])->middleware('throttle:5,1,post-whatsapp-connect-key');
         Route::post('/whatsapp/connect/{connection}/sync', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'sync'])->whereNumber('connection')->middleware('throttle:5,1,post-whatsapp-connect-sync');
+        Route::get('/whatsapp/automations', [\App\Http\Controllers\Api\WhatsAppAutomationController::class, 'index']);
+        Route::put('/whatsapp/automations', [\App\Http\Controllers\Api\WhatsAppAutomationController::class, 'update'])->middleware('throttle:30,1,put-whatsapp-automations');
         Route::get('/whatsapp/templates', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'index']);
         Route::post('/whatsapp/templates/submit', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'submit'])->middleware('throttle:5,1,post-whatsapp-templates-submit');
         Route::post('/whatsapp/templates/sync', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'sync'])->middleware('throttle:10,1,post-whatsapp-templates-sync');

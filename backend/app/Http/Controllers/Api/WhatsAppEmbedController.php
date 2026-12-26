@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Tenancy\Models\Tenant;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 
 /**
  * The WhatsApp inbox inside the CRM (one login).
  *
- * GET /api/whatsapp/embed serves the same page as /wa/, marked as embedded and
+ * There is no separate WhatsApp sign-in: /wa/ and GET /api/whatsapp/open send
+ * everyone to the CRM's WhatsApp page (FRONTEND_URL/whatsapp), where the CRM
+ * login is the only login.
+ *
+ * GET /api/whatsapp/embed serves the inbox page (public/wa/inbox.html), marked as embedded and
  * allowed to be shown only by the CRM websites: FRONTEND_URL, the companies'
  * own domains and WHATSAPP_EMBED_PARENTS. The CRM page (fmt-whatsapp.js) shows
  * it in a frame and hands over the CRM sign-in by postMessage; the page
@@ -21,7 +26,7 @@ class WhatsAppEmbedController extends Controller
     public function show(): Response
     {
         $parents = self::parents();
-        $html = (string) file_get_contents(public_path('wa/index.html'));
+        $html = (string) file_get_contents(public_path('wa/inbox.html'));
         $html = preg_replace('/<html lang="en">/', '<html lang="en" data-embed="1" data-parents="'.e(implode(' ', $parents)).'">', $html, 1);
 
         return response($html, 200, [
@@ -31,6 +36,12 @@ class WhatsAppEmbedController extends Controller
             'Content-Security-Policy' => 'frame-ancestors '.implode(' ', $parents),
             'Referrer-Policy' => 'no-referrer',
         ]);
+    }
+
+    /** The one address for WhatsApp: the CRM's own WhatsApp page. */
+    public function open(): RedirectResponse
+    {
+        return redirect()->away(rtrim((string) config('app.frontend_url'), '/').'/whatsapp');
     }
 
     /** https origins of the CRM websites allowed to show the inbox. */

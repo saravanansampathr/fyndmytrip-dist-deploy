@@ -42,7 +42,9 @@
   window.WA = { api: api, el: el, $: $, when: when, state: state, views: views, refreshTeams: function () { return loadTeams(); } };
 
   // ---------- sign in ----------
+  // One login: outside the CRM frame this page sends people to the CRM's WhatsApp page.
   function showLogin() {
+    if (!EMBED) { location.replace('/api/whatsapp/open'); return; }
     $('main').hidden = true; $('login').hidden = false;
     api('GET', '/bot-check').then(setupCaptcha).catch(function () {});
   }
@@ -165,7 +167,7 @@
   }
 
   // ---------- tabs ----------
-  var VIEWS = ['chats', 'broadcasts', 'teams', 'connect', 'templates'];
+  var VIEWS = ['chats', 'broadcasts', 'teams', 'automations', 'connect', 'templates'];
   views.templates = function () { loadTemplates(); };
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () {
@@ -464,5 +466,5 @@
 
   // ---------- go ----------
   if (EMBED) askParentForLogin();
-  else if (state.token) start(); else showLogin();
+  else showLogin();
 })();

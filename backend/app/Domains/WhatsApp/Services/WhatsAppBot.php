@@ -414,8 +414,8 @@ class WhatsAppBot
     /** Loop guard: at most a few bot replies a minute per chat. */
     protected function allowed(WhatsAppConversation $conv): bool
     {
-        if (! config('whatsapp.bot.enabled')) {
-            return false;
+        if (! config('whatsapp.bot.enabled') || ! app(Automations::class)->botOn($conv->tenant_id)) {
+            return false; // off on the server, or switched off in the inbox's Automations tab
         }
         $key = 'wa-bot:'.$conv->id.':'.now()->format('YmdHi');
         $count = Cache::increment($key);

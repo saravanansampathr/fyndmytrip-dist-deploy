@@ -107,3 +107,5 @@ input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid va
 /* Inside the CRM's WhatsApp menu (/api/whatsapp/embed): the CRM has its own sign-out. */
 .embed-wait { padding: 2rem; text-align: center; }
 html.embedded #logout { display: none; }
+label.check { display: flex !important; align-items: flex-start; justify-content: flex-start; gap: 10px; font-size: 14px; text-align: left; }
+label.check input { width: auto !important; flex: 0 0 auto; margin: 3px 0 0; }
