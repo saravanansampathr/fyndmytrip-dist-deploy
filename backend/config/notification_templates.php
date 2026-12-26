@@ -52,6 +52,22 @@ return [
             ],
             'sms' => ['body' => '{{otp}} is your {{brand_name}} sign-in code. Valid {{minutes}} min. Do not share it with anyone.'],
         ],
+        'manage_booking_link' => [
+            'label' => 'Find my booking: link for a guest booking',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Manage your booking {{booking_code}}',
+                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\n\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\n{{manage_url}}\n\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+            ],
+        ],
+        'manage_booking_sign_in' => [
+            'label' => 'Find my booking: booking made from an account',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Manage your booking {{booking_code}} in My Trips',
+                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}). It was booked from a {{brand_name}} account, so you can see, download or cancel it in My Trips after you sign in:\n{{manage_url}}\n\nForgot your password? Use Email OTP on the sign-in page.\n\nIf you did not ask for this, you can ignore this email.\n\n{{brand_name}}",
+            ],
+        ],
         'booking_confirmed' => [
             'label' => 'Booking confirmed (paid)',
             'audience' => 'customer',

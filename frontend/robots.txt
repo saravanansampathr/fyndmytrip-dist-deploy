@@ -37,6 +37,7 @@ Disallow: /id-cards
 Disallow: /insurance/checkout
 Disallow: /launch-readiness
 Disallow: /loyalty-programme
+Disallow: /manage-booking
 Disallow: /manage-trip
 Disallow: /marketing-kit
 Disallow: /markup-rules

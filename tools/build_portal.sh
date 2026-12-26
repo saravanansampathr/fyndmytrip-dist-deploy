@@ -120,6 +120,8 @@ python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
 python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 # My bookings on one row: Manage, Invoice, Download as icon buttons with tooltips (Dec 26).
 python3 "$ROOT/tools/booking-list/patch_booking_list.py" "$TMP/out"
+# Find my booking: guests open, download and cancel their booking from an emailed one-time link.
+python3 "$ROOT/tools/manage-booking/patch_manage_booking.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
