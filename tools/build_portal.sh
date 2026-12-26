@@ -121,6 +121,8 @@ python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
+# Legal pages (Dec 25, needs seo/shell.html from build_seo): Pages screen with company details and visual editor, each published page at its own address, footer links.
+php "$ROOT/tools/legal-pages/patch_legal_pages.php" "$TMP/out" "$ROOT/tools/legal-pages/legal_pages.src.js" apply
 # Site + API addresses for this build (docs/deploy/DOMAINS.md); also moves
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
