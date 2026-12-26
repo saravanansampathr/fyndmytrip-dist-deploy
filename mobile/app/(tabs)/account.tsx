@@ -106,9 +106,11 @@ export default function Account() {
           <ListItem icon="chatbubbles-outline" title="Chat with us" detail="Bookings, searches, visas, or our team" onPress={() => router.push('/assistant')} testID="acct-assistant" />
           <ListItem icon="headset-outline" title="Contact us" onPress={() => open('/contact-us')} />
           <ListItem icon="business-outline" title="Partner with us" detail="For travel agents and businesses" onPress={() => open('/partners')} />
-          <ListItem icon="document-text-outline" title="Terms & conditions" onPress={() => open('/terms-and-conditions')} />
+          <ListItem icon="document-text-outline" title="Terms of use" onPress={() => open('/terms-and-conditions')} />
           <ListItem icon="shield-checkmark-outline" title="Privacy policy" onPress={() => open('/privacy-policy')} />
-          <ListItem icon="return-down-back-outline" title="Cancellation policy" onPress={() => open('/cancellation-policy')} last />
+          <ListItem icon="return-down-back-outline" title="Cancellation policy" onPress={() => open('/cancellation-policy')} />
+          <ListItem icon="cash-outline" title="Refund policy" onPress={() => open('/refund-policy')} />
+          <ListItem icon="chatbox-ellipses-outline" title="Grievance redressal" onPress={() => open('/grievance-redressal')} last />
         </Group>
 
         {user ? (

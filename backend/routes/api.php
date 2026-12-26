@@ -313,6 +313,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/system-status', [\App\Http\Controllers\Api\AdminSettingsController::class, 'systemStatus']);
         Route::get('/admin/launch-readiness', [\App\Http\Controllers\Api\AdminSettingsController::class, 'launchReadiness']);
         Route::get('/admin/pages', [\App\Http\Controllers\Api\CmsPageController::class, 'index']);
+        Route::get('/admin/page-legal-details', [\App\Http\Controllers\Api\CmsPageController::class, 'legalDetails']);
+        Route::put('/admin/page-legal-details', [\App\Http\Controllers\Api\CmsPageController::class, 'saveLegalDetails']);
         Route::put('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'upsert']);
         Route::delete('/admin/pages/{slug}', [\App\Http\Controllers\Api\CmsPageController::class, 'destroy']);
         // Customer journeys: sign-up emails, quiet-account follow-ups, announcements, results.
