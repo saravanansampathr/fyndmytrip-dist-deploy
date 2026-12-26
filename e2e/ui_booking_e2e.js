@@ -303,9 +303,13 @@ async function run(browser, email, svc, opts = {}) {
     const { ctx, page, st } = await session(browser, 'customer@fyndmytrip.com');
     await page.goto(FE + '/my-bookings'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
     const rows = await page.locator('tbody tr').allInnerTexts();
-    const paidRows = rows.filter(r => /\tticketed\t|\tconfirmed\t/.test(r));
+    // Actions are icons since Dec 26: a paid row has the invoice icon button (aria-label "GST invoice …").
+    const rowInfo = await page.locator('tbody tr').evaluateAll(trs => trs.map(tr => ({ text: tr.innerText, inv: !!tr.querySelector('[data-testid=booking-invoice]'), h: tr.getBoundingClientRect().height })));
+    const paidRows = rowInfo.filter(r => /\tticketed\t|\tconfirmed\t/.test(r.text));
     check(`my trips lists bookings (${rows.length})`, rows.length > 10);
-    check('my trips: every paid booking has an invoice', paidRows.length > 0 && paidRows.every(r => /Invoice/.test(r)), paidRows.filter(r => !/Invoice/.test(r)).join(' || '));
+    check('my trips: every paid booking has an invoice', paidRows.length > 0 && paidRows.every(r => r.inv), paidRows.filter(r => !r.inv).map(r => r.text).join(' || '));
+    check('my trips: each booking on one line (row under 64px)', rowInfo.every(r => r.h < 64), rowInfo.map(r => Math.round(r.h)).join(','));
+    check('my trips: action icons have names', await page.locator('[data-testid=booking-actions] button:not([aria-label])').count() === 0);
     check('my trips: no JS errors', st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }

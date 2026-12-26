@@ -212,27 +212,25 @@ class Booking extends Model
         });
 
         // booking_code needs the auto-increment id, so it's assigned right
-        // after insert rather than in creating() — "need proper booking ID
-        // for each product along with PNR or ticket num", distinct from
-        // both the internal booking_reference UUID and the supplier's PNR.
+        // after insert rather than in creating(): a proper booking ID per
+        // product, distinct from the internal booking_reference UUID and the
+        // supplier's PNR.
         //
-        // Format: FMT + product code + YYMMDD (the date this booking was
-        // made) + a per-product sequence that resets every day and starts
-        // over at 1 — "FMTFL26092201 then 02... with same sequence on same
-        // day". Padded to a minimum of 2 digits (01, 02, ...) but never
-        // truncated as the count grows — "goes 100 then show 100 ... don't
-        // add the zero before that": str_pad only pads UP TO a width, it
-        // never cuts anything longer, so the 100th booking that day reads
-        // "100", not "00100", and it keeps growing digits from there with
-        // no upper cap ("1 to infinity").
+        // Format: FMT + product code (MODULE_CODES: FL flights, HO hotels,
+        // BU buses, CA cabs, HD holidays, IN insurance, VI visa, CR cruises,
+        // AC activities) + YYMMDD (the day the booking was made) + a running
+        // number per product that never starts over (Dec 26 2026: "this num
+        // need to be sequenced continually"; before, it reset every day).
+        // So flight bookings read FMTFL26122657, FMTFL26122758, ... and hotel
+        // bookings keep their own count. Padded to at least 2 digits, never
+        // cut: the 100th reads 100 and it keeps growing.
         //
-        // The count is derived from existing rows (this module, today,
-        // id <= this booking's own id) rather than a separate counter
-        // table — every insert gets its own strictly-increasing id from
-        // the database itself, so two bookings created at the same instant
-        // still land on different, gap-free sequence numbers. withTrashed()
-        // because a booking's position in the day shouldn't shift if an
-        // earlier one is later cancelled/soft-deleted.
+        // The number is this booking's position among all bookings of its
+        // product (id <= its own id), so two bookings made at the same
+        // instant still get different numbers with no separate counter.
+        // withTrashed(): a deleted booking keeps its place. Bookings brought
+        // over from the old portal (imported_from) keep their old codes and
+        // are not counted. Codes already given out never change.
         static::created(function (self $booking) {
             if (empty($booking->booking_code)) {
                 $moduleCode = self::MODULE_CODES[$booking->module] ?? strtoupper(substr($booking->module, 0, 2));
@@ -241,14 +239,13 @@ class Booking extends Model
                 $sequence = self::withoutTenantScope()
                     ->withTrashed()
                     ->where('module', $booking->module)
-                    ->whereDate('created_at', now())
+                    ->whereNull('imported_from')
                     ->where('id', '<=', $booking->id)
                     ->count();
 
-                // A same-day booking whose created_at was later moved (an
-                // import, a back-dated offline booking) drops out of the count
-                // above, so the next number can already be taken: step past
-                // any code in use instead of failing the booking.
+                // A number can already be taken (a booking given a code by
+                // hand, an import that reused a code): step past any code in
+                // use instead of failing the booking.
                 do {
                     $code = "FMT{$moduleCode}{$datePart}".str_pad((string) $sequence, 2, '0', STR_PAD_LEFT);
                     $taken = self::withoutTenantScope()->withTrashed()->where('booking_code', $code)->where('id', '!=', $booking->id)->exists();
