@@ -412,7 +412,7 @@ class SecurityHardeningTest extends TestCase
         // Each route in the signed-in area must use auth:sanctum, the partner
         // API guard, or be on the short public list below. A new route that
         // forgets its guard fails here.
-        $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
+        $public = ['api/health', 'api/up', 'up', 'api/payments/webhooks/{gateway}', 'api/whatsapp/webhook', 'api/partner/v1/token', 'api/sanctum/csrf-cookie', 'sanctum/csrf-cookie', 'storage/{path}',
             'api/partner/v1/openapi.json', 'api/partner/v1/docs', 'api/bot-check', 'api/bot-check/widget',
             // Public read-only SEO data for the website (throttled; guest prices only).
             'api/seo/page', 'api/seo/sitemap',
@@ -421,7 +421,17 @@ class SecurityHardeningTest extends TestCase
             'api/staff-cards/verify/{token}',
             // Hosted payment pages (PayU, Cashfree, CCAvenue): the start link is signed for one payment;
             // the return only records a reply the gateway's hash, key or API confirms (throttled).
-            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return'];
+            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return',
+            // Browsers' Content-Security-Policy reports (security log only, throttled 60/min).
+            'api/security/csp-report',
+            // The WhatsApp inbox page for the CRM's own frame: the same static page as /wa/,
+            // holding no data; it signs in with the CRM's token (throttled, framable by CRM sites only).
+            'api/whatsapp/embed',
+            // Sends the old WhatsApp address to the CRM's WhatsApp page (a redirect only).
+            'api/whatsapp/open',
+            // Paying a held booking from a WhatsApp chat: the link is signed for one booking for 24 hours
+            // and only opens the gateway's page; the page after paying shows no booking data (both throttled).
+            'api/whatsapp/pay/{booking}', 'api/whatsapp/paid'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

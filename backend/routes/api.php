@@ -89,6 +89,9 @@ Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 
 Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1,get-seo-page');
 Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1,get-seo-sitemap');
 
+// What the website's report-only Content-Security-Policy would block (security log only).
+Route::post('/security/csp-report', [\App\Http\Controllers\Api\CspReportController::class, 'store'])->middleware('throttle:60,1,post-security-csp-report');
+
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 // Travel assistant on phone calls (docs/assistant/VOICE.md). Signature or
@@ -101,6 +104,14 @@ Route::post('/assistant/voice/plivo/input', [\App\Http\Controllers\Api\Assistant
 // link for one payment), and where the gateway sends them back (the reply is checked before use).
 Route::get('/payments/hosted/{transaction}/start', [\App\Http\Controllers\Api\HostedPaymentController::class, 'start'])->whereNumber('transaction')->middleware('throttle:30,1,payments-hosted-start')->name('payments.hosted.start');
 Route::match(['get', 'post'], '/payments/hosted/{gateway}/return', [\App\Http\Controllers\Api\HostedPaymentController::class, 'return'])->whereIn('gateway', ['payu', 'cashfree', 'ccavenue'])->middleware('throttle:60,1,payments-hosted-return')->name('payments.hosted.return');
+// WhatsApp (Meta Cloud API) webhook: Meta's verify check and signed customer messages / delivery ticks.
+Route::get('/whatsapp/embed', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'show'])->middleware('throttle:60,1,get-whatsapp-embed');
+Route::get('/whatsapp/open', [\App\Http\Controllers\Api\WhatsAppEmbedController::class, 'open'])->middleware('throttle:60,1,get-whatsapp-open');
+// Pay a held booking from a WhatsApp chat: signed 24-hour link to the gateway's own page, and the page after paying.
+Route::get('/whatsapp/pay/{booking}', [\App\Http\Controllers\Api\WhatsAppPayController::class, 'pay'])->whereNumber('booking')->middleware(['signed', 'throttle:20,1,get-whatsapp-pay'])->name('whatsapp.pay');
+Route::get('/whatsapp/paid', [\App\Http\Controllers\Api\WhatsAppPayController::class, 'paid'])->middleware('throttle:30,1,get-whatsapp-paid')->name('whatsapp.paid');
+Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1,get-whatsapp-webhook');
+Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:1200,1,post-whatsapp-webhook');
 
 Route::middleware('tenant')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1,post-auth-register')->name('auth.register')->middleware('captcha');
@@ -521,6 +532,49 @@ Route::middleware('tenant')->group(function () {
 
         // Two-step money approval: staff ask, a money.check login checks, a
         // super admin approves. See MoneyApprovalService.
+        // WhatsApp inbox (wa.fyndmytrip.com) and templates.
+        Route::get('/whatsapp/conversations', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'index']);
+        Route::get('/whatsapp/conversations/{conversation}', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'show'])->whereNumber('conversation');
+        Route::patch('/whatsapp/conversations/{conversation}', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'update'])->whereNumber('conversation');
+        Route::post('/whatsapp/conversations/{conversation}/messages', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:60,1,post-whatsapp-reply');
+        Route::post('/whatsapp/conversations/{conversation}/follow-up', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'followUp'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-follow-up');
+        Route::post('/whatsapp/conversations/{conversation}/stage', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'stage'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-stage');
+        Route::post('/whatsapp/conversations/{conversation}/read', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'read'])->whereNumber('conversation');
+        Route::get('/whatsapp/conversations/{conversation}/messages/{message}/media', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'media'])->whereNumber('conversation')->whereNumber('message')->middleware('throttle:30,1,get-whatsapp-media');
+        Route::get('/whatsapp/agents', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'agents']);
+        Route::get('/whatsapp/conversations/{conversation}/timeline', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'timeline'])->whereNumber('conversation');
+        Route::post('/whatsapp/conversations/{conversation}/ticket', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'ticket'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-ticket');
+        Route::post('/whatsapp/conversations/{conversation}/pay-link', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'payLink'])->whereNumber('conversation')->middleware('throttle:20,1,post-whatsapp-pay-link');
+        Route::post('/whatsapp/conversations/{conversation}/attachments', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'attach'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-attach');
+        Route::get('/whatsapp/quick-replies', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'quickReplies']);
+        Route::put('/whatsapp/quick-replies', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'saveQuickReplies'])->middleware('throttle:20,1,put-whatsapp-quick-replies');
+        Route::get('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'show']);
+        Route::put('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'update'])->middleware('throttle:10,1,put-whatsapp-settings');
+        Route::put('/whatsapp/settings/profile', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'profile'])->middleware('throttle:10,1,put-whatsapp-profile');
+        Route::post('/whatsapp/settings/photo', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'photo'])->middleware('throttle:5,1,post-whatsapp-photo');
+        Route::post('/whatsapp/broadcasts/brochure', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'brochure'])->middleware('throttle:20,1,post-whatsapp-broadcast-brochure');
+        Route::post('/whatsapp/conversations/{conversation}/suggest', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'suggest'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-suggest');
+        Route::get('/whatsapp/teams', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'index']);
+        Route::post('/whatsapp/teams', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'store']);
+        Route::patch('/whatsapp/teams/{team}', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'update'])->whereNumber('team');
+        Route::delete('/whatsapp/teams/{team}', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'destroy'])->whereNumber('team');
+        Route::get('/whatsapp/broadcasts', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'index']);
+        Route::post('/whatsapp/broadcasts/count', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'count'])->middleware('throttle:60,1,post-whatsapp-broadcast-count');
+        Route::post('/whatsapp/broadcasts', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'store'])->middleware('throttle:20,1,post-whatsapp-broadcast');
+        Route::post('/whatsapp/broadcasts/flyer', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'flyer'])->middleware('throttle:20,1,post-whatsapp-broadcast-flyer');
+        Route::get('/whatsapp/broadcasts/vouchers', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'vouchers']);
+        Route::post('/whatsapp/broadcasts/{broadcast}/start', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'start'])->whereNumber('broadcast')->middleware('throttle:10,1,post-whatsapp-broadcast-start');
+        Route::post('/whatsapp/broadcasts/{broadcast}/cancel', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'cancel'])->whereNumber('broadcast');
+        Route::get('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'show']);
+        Route::post('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'store'])->middleware('throttle:10,1,post-whatsapp-connect');
+        Route::post('/whatsapp/connect/key', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'storeKey'])->middleware('throttle:5,1,post-whatsapp-connect-key');
+        Route::post('/whatsapp/connect/{connection}/sync', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'sync'])->whereNumber('connection')->middleware('throttle:5,1,post-whatsapp-connect-sync');
+        Route::get('/whatsapp/automations', [\App\Http\Controllers\Api\WhatsAppAutomationController::class, 'index']);
+        Route::put('/whatsapp/automations', [\App\Http\Controllers\Api\WhatsAppAutomationController::class, 'update'])->middleware('throttle:30,1,put-whatsapp-automations');
+        Route::get('/whatsapp/templates', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'index']);
+        Route::post('/whatsapp/templates/submit', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'submit'])->middleware('throttle:5,1,post-whatsapp-templates-submit');
+        Route::post('/whatsapp/templates/sync', [\App\Http\Controllers\Api\WhatsAppTemplateController::class, 'sync'])->middleware('throttle:10,1,post-whatsapp-templates-sync');
+
         Route::get('/money-approvals', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'index']);
         Route::get('/money-approvals/checkers', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'checkers']);
         Route::put('/money-approvals/checkers/{user}', [\App\Http\Controllers\Api\MoneyApprovalController::class, 'setChecker']);

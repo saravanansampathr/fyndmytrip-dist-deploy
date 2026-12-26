@@ -105,7 +105,7 @@ class CustomerJourneysTest extends TestCase
         return [
             'company_name' => 'Sky Tours', 'contact_name' => 'Ravi Kumar', 'email' => $email, 'phone' => '9876543210', 'password' => 'secret123',
             'pan' => 'ABCDE1234F', 'address' => '1 Main Rd', 'city' => 'Chennai', 'state' => 'Tamil Nadu', 'consent' => '1', 'marketing_consent' => '1',
-        ] + ($docs ? ['documents' => ['pan' => UploadedFile::fake()->create('pan.pdf', 50, 'application/pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg')]] : []);
+        ] + ($docs ? ['documents' => ['pan' => $this->fakePdf('pan.pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg')]] : []);
     }
 
     public function test_customer_sign_up_gets_the_welcome_email_with_a_tracked_button(): void
@@ -370,7 +370,7 @@ class CustomerJourneysTest extends TestCase
 
         Sanctum::actingAs($agent);
         $this->getJson('/api/agent/verification')->assertOk()->assertJsonPath('data.status', 'awaiting_documents')->assertJsonPath('data.can_book', false);
-        $this->post('/api/agent/verification', ['documents' => ['pan' => UploadedFile::fake()->create('pan.pdf', 40, 'application/pdf')]], ['Accept' => 'application/json'])
+        $this->post('/api/agent/verification', ['documents' => ['pan' => $this->fakePdf('pan.pdf')]], ['Accept' => 'application/json'])
             ->assertOk()->assertJsonPath('data.status', 'awaiting_documents');
         $this->post('/api/agent/verification', ['documents' => ['id_proof' => UploadedFile::fake()->image('id.jpg')]], ['Accept' => 'application/json'])
             ->assertOk()->assertJsonPath('data.status', 'pending');
@@ -383,7 +383,7 @@ class CustomerJourneysTest extends TestCase
         $this->assertSame('rejected', data_get($agent->tenant->fresh()->config, 'signup.kyc'));
         Sanctum::actingAs($agent);
         $this->getJson('/api/agent/verification')->assertJsonPath('data.rejection_reason', 'PAN is blurred');
-        $this->post('/api/agent/verification', ['documents' => ['pan' => UploadedFile::fake()->create('pan2.pdf', 40, 'application/pdf')]], ['Accept' => 'application/json'])
+        $this->post('/api/agent/verification', ['documents' => ['pan' => $this->fakePdf('pan2.pdf')]], ['Accept' => 'application/json'])
             ->assertOk()->assertJsonPath('data.status', 'pending');
         Sanctum::actingAs($staff);
         $this->postJson("/api/admin/agent-applications/{$appId}/approve")->assertOk();

@@ -146,7 +146,20 @@ class HostedGatewaysTest extends TestCase
         $this->post('/api/payments/hosted/ccavenue/return', ['encResp' => $forged, 'orderNo' => $txn->gateway_order_id]);
         $this->assertFalse($this->getJson("/api/payments/checkout/{$open['transaction_id']}/status")->json('data.paid'), 'a reply made with another key is ignored');
 
+        // CCAvenue's order status API is the judge: the encrypted reply is not signed,
+        // so a reply saying "Success" for an order CCAvenue reports unpaid is refused.
+        $ccStatus = 'Aborted';
+        Http::fake(['apitest.ccavenue.com/*' => function () use (&$ccStatus, $txn, $amount, $key) {
+            $json = json_encode(['order_no' => $txn->gateway_order_id, 'order_status' => $ccStatus, 'order_amt' => $amount, 'order_currncy' => 'INR', 'reference_no' => '310008']);
+
+            return Http::response('status=0&enc_response='.CcAvenue::encrypt($json, $key));
+        }]);
         $real = CcAvenue::encrypt(http_build_query(['order_id' => $txn->gateway_order_id, 'order_status' => 'Success', 'amount' => $amount, 'currency' => 'INR', 'tracking_id' => '310008']), $key);
+        $this->post('/api/payments/hosted/ccavenue/return', ['encResp' => $real, 'orderNo' => $txn->gateway_order_id])->assertRedirect();
+        $this->assertFalse($this->getJson("/api/payments/checkout/{$open['transaction_id']}/status")->json('data.paid'), 'a Success reply for an order CCAvenue says is unpaid is refused');
+        $this->postJson("/api/hotels/bookings/{$b->id}/pay", ['method' => 'upi'])->assertStatus(402);
+
+        $ccStatus = 'Successful';
         $this->post('/api/payments/hosted/ccavenue/return', ['encResp' => $real, 'orderNo' => $txn->gateway_order_id])->assertRedirect();
         $this->postJson("/api/hotels/bookings/{$b->id}/pay", ['method' => 'upi'])->assertOk();
         $this->assertSame('310008', $this->txn($b)->gateway_payment_id);

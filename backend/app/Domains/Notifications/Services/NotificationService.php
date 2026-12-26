@@ -8,6 +8,11 @@ use App\Domains\Notifications\Models\NotificationLog;
 use App\Domains\Notifications\Models\NotificationTemplate;
 use App\Domains\Settings\Services\SettingsService;
 use App\Domains\Tenancy\Models\Tenant;
+use App\Domains\WhatsApp\Models\WhatsAppConversation;
+use App\Domains\WhatsApp\Services\Conversations;
+use App\Domains\WhatsApp\Services\MetaCloudClient;
+use App\Domains\WhatsApp\Services\PhoneNumber;
+use App\Domains\WhatsApp\Services\TemplateCatalogue;
 use App\Support\TenantMailBranding;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -68,6 +73,28 @@ class NotificationService
         return $default ? ['subject' => $default['subject'] ?? null, 'body' => $default['body'], 'provider_template_id' => null, 'source' => 'default'] : null;
     }
 
+    /**
+     * Values people type (names, remarks, company names) can reach other
+     * people's inboxes and phones through our templates. Those values (names,
+     * phones, a traveller's message) lose line breaks and web links, so nobody
+     * can put a phishing link or a fake second line into an email or SMS that
+     * carries our brand. Links we build (manage_url, pay_url...) are untouched.
+     */
+    public static function defang(array $vars): array
+    {
+        foreach ($vars as $k => $v) {
+            // Values typed by travellers, agents or visitors: names, phones, their messages.
+            if (! is_string($v) || ! preg_match('/^(customer_.*|.*_name|name|company.*|.*_message|message|.*_phone|phone|item|trip)$/', (string) $k) || $k === 'brand_name') {
+                continue;
+            }
+            $v = preg_replace('/[\r\n\t]+/', ' ', $v);
+            $v = preg_replace('~\b(?:https?|ftp)://\S+|\bwww\.\S+~i', '[link removed]', (string) $v);
+            $vars[$k] = $v;
+        }
+
+        return $vars;
+    }
+
     public static function render(?string $text, array $vars): string
     {
         return (string) preg_replace_callback('/\{\{\s*([a-z_]+)\s*\}\}/', fn ($m) => (string) ($vars[$m[1]] ?? ''), (string) $text);
@@ -100,7 +127,29 @@ class NotificationService
             'support_phone' => $brand['support_phone'] ?? '',
             'manage_url' => rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/')
                 .($booking->createdBy?->is_guest ? '/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference)) : '/my-trips'),
+            'policy_number' => is_array($tickets) && $tickets ? implode(', ', $tickets) : ($booking->supplier_booking_ref ?? $booking->booking_code ?? ''),
+            'cover_dates' => trim(($booking->travel_date_start?->format('d M Y') ?? '').($booking->travel_date_end ? ' to '.$booking->travel_date_end->format('d M Y') : '')),
+            'visa_country' => $meta['country_name'] ?? $meta['destination_country'] ?? $meta['country'] ?? $trip,
+            'new_travel_date' => $booking->travel_date_start?->format('d M Y') ?? '',
+            'refund_days' => '5 to 7 working days',
         ], $extra);
+    }
+
+    /**
+     * WhatsApp has its own message for some events (Meta approves one text
+     * per template): an insurance booking's confirmation is the policy.
+     */
+    protected function channelEvent(string $event, string $channel, Booking $booking): string
+    {
+        if ($channel === 'whatsapp' && $event === 'booking_confirmed' && $booking->module === Booking::MODULE_INSURANCE) {
+            return 'insurance_policy_issued';
+        }
+        // Flyers get one message the day before: web check-in is open.
+        if ($channel === 'whatsapp' && $event === 'trip_reminder' && $booking->module === Booking::MODULE_FLIGHT) {
+            return 'web_checkin_reminder';
+        }
+
+        return $event;
     }
 
     /** Sends one booking event on every channel that has a template and a recipient. */
@@ -115,7 +164,7 @@ class NotificationService
 
             foreach (['email' => $email, 'sms' => $phone, 'whatsapp' => $phone] as $channel => $to) {
                 if ($to) {
-                    $this->send($event, $channel, $to, $channel === 'email' && $pdf ? [...$vars, '__attachments' => [$pdf]] : $vars, $booking->tenant, $booking->id);
+                    $this->send($this->channelEvent($event, $channel, $booking), $channel, $to, $channel === 'email' && $pdf ? [...$vars, '__attachments' => [$pdf]] : $vars, $booking->tenant, $booking->id);
                 }
             }
         } catch (Throwable $e) {
@@ -139,6 +188,9 @@ class NotificationService
         if (! $template) {
             return null;
         }
+        if ($channel === 'whatsapp' && ! $this->whatsappAutomationOn($event, $tenant)) {
+            return null; // switched off in the inbox's Automations tab
+        }
 
         return $this->deliver($event, $template, $channel, $to, $vars, $tenant, $bookingId);
     }
@@ -156,6 +208,16 @@ class NotificationService
             return null; // no SMS/WhatsApp provider connected yet
         }
 
+        $whatsappDef = $channel === 'whatsapp' ? app(TemplateCatalogue::class)->forEvent($event) : null;
+        if ($channel === 'whatsapp' && ! $this->whatsappAllowed($whatsappDef, $gateway, $to)) {
+            return null; // offers only to people who opted in on WhatsApp
+        }
+        if ($whatsappDef && $gateway?->provider === MetaCloudClient::PROVIDER) {
+            // Meta delivers only the exact text it approved.
+            $template['body'] = $whatsappDef['body'];
+        }
+        $vars['__event'] = $event;
+
         $log = NotificationLog::query()->create([
             'tenant_id' => $tenant?->id ?? Tenant::query()->where('type', Tenant::TYPE_MASTER)->value('id'),
             'booking_id' => $bookingId,
@@ -165,6 +227,8 @@ class NotificationService
             'template_key' => $event,
             'status' => 'queued',
         ]);
+
+        $vars = self::defang($vars);
 
         // Provider templates (WhatsApp/DLT) take values by position: the
         // order the placeholders appear in the text.
@@ -192,12 +256,42 @@ class NotificationService
                 $brand,
             );
             $log->forceFill(['status' => 'sent', 'provider_message_id' => $messageId ? substr($messageId, 0, 100) : null, 'sent_at' => now()])->save();
+            if ($channel === 'whatsapp') {
+                // The WhatsApp inbox shows every booking message with the chat.
+                app(Conversations::class)->recordNotification($gateway, $to, $event, self::render($template['body'], $vars),
+                    $whatsappDef ? app(TemplateCatalogue::class)->name($whatsappDef['key']) : ($template['provider_template_id'] ?? null), $messageId, $bookingId);
+                // Then the ticket, voucher or policy PDF, to download from the chat.
+                app(\App\Domains\WhatsApp\Services\DocumentMessages::class)->queueAfter($event, $bookingId, $gateway, $to);
+            }
         } catch (Throwable $e) {
             $log->forceFill(['status' => 'failed', 'error' => substr($e->getMessage(), 0, 2000)])->save();
             Log::warning("Notification {$event}/{$channel} failed: ".$e->getMessage());
         }
 
         return $log;
+    }
+
+    /**
+     * Marketing on WhatsApp (offers, fare drops, abandoned searches) only goes
+     * to people who opted in on WhatsApp and have not replied STOP. Booking
+     * messages always go.
+     */
+    protected function whatsappAutomationOn(string $event, ?Tenant $tenant): bool
+    {
+        $gateway = $this->gatewayFor('whatsapp', $tenant);
+
+        return ! $gateway || app(\App\Domains\WhatsApp\Services\Automations::class)->isOn(Conversations::tenantIdFor($gateway), $event);
+    }
+
+    protected function whatsappAllowed(?array $def, ?NotificationGatewayConfig $gateway, string $to): bool
+    {
+        if (($def['category'] ?? 'UTILITY') !== 'MARKETING') {
+            return true;
+        }
+        $conv = WhatsAppConversation::query()->where('tenant_id', Conversations::tenantIdFor($gateway))
+            ->where('wa_id', PhoneNumber::digits($to))->first();
+
+        return (bool) $conv?->canReceiveMarketing();
     }
 
     protected function gatewayFor(string $channel, ?Tenant $tenant): ?NotificationGatewayConfig

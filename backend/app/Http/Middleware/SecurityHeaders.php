@@ -19,7 +19,11 @@ class SecurityHeaders
         $h = $response->headers;
 
         $h->set('X-Content-Type-Options', 'nosniff');
-        $h->set('X-Frame-Options', 'DENY');
+        // A page that names who may frame it (the WhatsApp inbox inside the CRM) keeps that.
+        $csp = (string) $h->get('Content-Security-Policy');
+        if (! (str_contains($csp, 'frame-ancestors') && ! str_contains($csp, "frame-ancestors 'none'"))) {
+            $h->set('X-Frame-Options', 'DENY');
+        }
         $h->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $h->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');

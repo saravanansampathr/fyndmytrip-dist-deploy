@@ -120,6 +120,7 @@
   "/visa/:fmtSlug",
   "/wallet",
   "/webhooks",
+  "/whatsapp",
   "/wishlist"
  ],
  "private": [
@@ -194,6 +195,7 @@
   "/verify-card",
   "/wallet",
   "/webhooks",
+  "/whatsapp",
   "/wishlist"
  ],
  "noindex_follow": [

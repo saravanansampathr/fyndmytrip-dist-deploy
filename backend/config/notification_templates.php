@@ -7,7 +7,7 @@
 | {{placeholders}} are filled from the booking.
 */
 
-return [
+$config = [
     'placeholders' => [
         'customer_name' => 'Lead traveller or account name',
         'booking_code' => 'Booking ID, e.g. FMT-FL-000123',
@@ -296,3 +296,54 @@ return [
         ],
     ],
 ];
+
+/*
+| WhatsApp: events that only go out on WhatsApp, and the WhatsApp text of
+| every event, come from config/whatsapp_templates.php, because Meta only
+| delivers the exact text it approved. Change the text there (and raise the
+| version), not here.
+*/
+$whatsapp = require __DIR__.'/whatsapp_templates.php';
+$labels = [
+    'enquiry_received' => 'Enquiry received (holiday, visa, custom quote)',
+    'payment_received' => 'Payment received, booking being confirmed',
+    'payment_failed' => 'Payment did not go through',
+    'insurance_policy_issued' => 'Travel insurance policy issued',
+    'web_checkin_reminder' => 'Flight web check-in is open',
+    'booking_change_requested' => 'Change request received',
+    'booking_changed' => 'Booking changed (new date or ticket)',
+    'refund_initiated' => 'Refund started',
+    'visa_documents_needed' => 'Visa: documents needed',
+    'visa_submitted' => 'Visa: application submitted',
+    'visa_approved' => 'Visa: approved',
+    'visa_rejected' => 'Visa: not granted',
+    'agent_followup' => 'WhatsApp: agent follow-up after 24 hours',
+    'document_ready' => 'WhatsApp: ticket, voucher or policy PDF',
+    'wallet_credited' => 'Wallet: money added',
+    'offer_brochure' => 'WhatsApp: offer with a PDF brochure',
+];
+foreach ($whatsapp['templates'] as $def) {
+    $event = $def['event'];
+    if (! isset($config['events'][$event])) {
+        $config['events'][$event] = ['label' => $labels[$event] ?? $event, 'audience' => 'customer'];
+    }
+    $config['events'][$event]['whatsapp'] = ['body' => $def['body']];
+}
+$config['placeholders'] += [
+    'new_travel_date' => 'Changes: the new travel date',
+    'fee_amount' => 'Changes: the change fee',
+    'refund_days' => 'Refunds: how long the refund usually takes',
+    'visa_country' => 'Visa: the country',
+    'expected_date' => 'Visa: when the decision is expected',
+    'policy_number' => 'Insurance: policy number',
+    'cover_dates' => 'Insurance: cover start and end dates',
+    'enquiry_ref' => 'Enquiries: the enquiry reference',
+    'document_name' => 'WhatsApp: what the attached PDF is (e-ticket, hotel voucher...)',
+    'wallet_amount' => 'Wallet: the amount added',
+    'wallet_balance' => 'Wallet: the balance after it',
+    'wallet_reason' => 'Wallet: what the money is for',
+    'wallet_url' => 'Wallet: the wallet page',
+    'brochure_title' => 'Brochure: its title',
+];
+
+return $config;

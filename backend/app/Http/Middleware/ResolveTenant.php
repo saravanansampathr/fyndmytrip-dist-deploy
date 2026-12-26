@@ -121,7 +121,12 @@ class ResolveTenant
         // Master tenant below, same as today.
         $host = self::storefrontHost($request);
 
-        $tenant = Tenant::query()->where('custom_domain', $host)->first();
+        // A partner's own domain wins, but never for FyndMyTrip's own addresses
+        // (an old row saved before PartnerDomain checks existed cannot take
+        // fyndmytrip.com or another partner's subdomain).
+        $tenant = \App\Support\Security\PartnerDomain::canResolve($host)
+            ? Tenant::query()->where('custom_domain', $host)->first()
+            : null;
 
         if ($tenant) {
             return $tenant;

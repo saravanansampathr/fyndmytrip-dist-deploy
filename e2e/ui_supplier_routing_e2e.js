@@ -41,7 +41,8 @@ const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 800
   for (const n of [12, 13, 14, 15, 16, 17]) await flights(cust, n);
   let offers = await flights(cust);
   const codes = [...new Set(offers.map(o => o.supplier_code))].sort();
-  check('both demo flight suppliers in one result list', JSON.stringify(codes) === '["MOCKAIR","MOCKAIR2"]', codes);
+  // Customers see stand-in supplier codes (which suppliers we use stays private).
+  check('both demo flight suppliers in one result list', codes.length === 2 && codes.every(c => /^sp_[0-9a-f]{10}$/.test(c)), codes);
   const keys = offers.map(fkey);
   check('each flight listed once', new Set(keys).size === keys.length, `${keys.length} offers, ${new Set(keys).size} unique`);
   const merged = offers.filter(o => o.compared_suppliers === 2);

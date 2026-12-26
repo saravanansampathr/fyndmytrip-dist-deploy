@@ -74,6 +74,8 @@ python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 # Money approvals (/money-approvals): staff money actions wait for a check and a super admin approval.
 python3 "$ROOT/tools/money-approvals/patch_money_approvals.py" "$TMP/out"
+# WhatsApp (/whatsapp): the inbox inside the CRM login, signed in with the CRM token (no second login).
+python3 "$ROOT/tools/whatsapp-inbox/patch_whatsapp_inbox.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
 python3 "$ROOT/tools/premium-ui/patch_premium_ui.py" "$TMP/out"
 # Search UX: one way / round trip, "+ Add return", our calendar for travel dates, sticky service bar.
@@ -118,6 +120,8 @@ python3 "$ROOT/tools/brand/version_logo.py" "$TMP/out"
 python3 "$ROOT/tools/manage-booking/patch_manage_booking.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
+# Security layer: safe ?redirect= after sign-in, payment windows only to our API or Stripe.
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
@@ -125,6 +129,11 @@ python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fynd
 # every @fyndmytrip.in email to @fyndmytrip.com. For a release, rather run
 # tools/domains/retarget.py --profile live|demo on a copy of frontend/.
 python3 "$ROOT/tools/domains/retarget.py" "$TMP/out" --site "${SITE_URL:-https://demo.fyndmytrip.com}" --api "${API_BASE:-https://api-demo.fyndmytrip.com/api}"
+# Security headers in .htaccess (needs the API address the steps above wrote).
+python3 "$ROOT/tools/security-hardening/patch_web_security.py" "$TMP/out"
+# Copy and clone deterrents: AI crawlers and scrapers refused, no-AI headers, picture guard (docs/security/ANTI_COPY.md).
+cp "$ROOT/tools/security-hardening/fmt-guard.js" "$TMP/out/fmt-guard.js"
+python3 "$ROOT/tools/security-hardening/patch_anticopy.py" "$TMP/out"
 for f in "$TMP/out/assets/"index-*.js; do cp "$f" "$TMP/check.mjs"; node --check "$TMP/check.mjs"; done
 rm -rf "${OUT_DIR:-$ROOT/frontend}"
 cp -a "$TMP/out" "${OUT_DIR:-$ROOT/frontend}"

@@ -14,6 +14,7 @@ import { prefs } from './storage';
 import { APP_NAME, WHITE_LABEL } from './config';
 import { Button, Muted } from './components/ui';
 import { C } from './theme';
+import { openStore } from './safeOpen';
 
 /** This install's build number: Android versionCode / iOS CFBundleVersion. */
 export function installedBuild(): number {
@@ -95,7 +96,7 @@ export function UpdateGate({ children }: { children: React.ReactNode }) {
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <Button title="Later" kind="ghost" small onPress={() => { prefs.set(LATER_KEY, String(offer.build)); setOffer(null); }} testID="update-later" style={{ flex: 1 }} />
-            <Button title="Update" icon="arrow-up-circle-outline" small onPress={() => Linking.openURL(url)} testID="update-open" style={{ flex: 1 }} />
+            <Button title="Update" icon="arrow-up-circle-outline" small onPress={() => openStore(url)} testID="update-open" style={{ flex: 1 }} />
           </View>
         </View>
       ) : null}
@@ -108,7 +109,7 @@ export function UpdateGate({ children }: { children: React.ReactNode }) {
       </View>
       <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center' }} accessibilityRole="header">Update {APP_NAME}</Text>
       <Muted style={{ textAlign: 'center', marginTop: 8, marginBottom: 22 }}>This version is no longer supported. Get the latest version from the {Platform.OS === 'ios' ? 'App Store' : 'Play Store'} to keep booking. Your account and trips stay as they are.</Muted>
-      {url ? <Button title="Update now" icon="arrow-up-circle-outline" onPress={() => Linking.openURL(url)} testID="update-now" style={{ alignSelf: 'stretch' }} /> : null}
+      {url ? <Button title="Update now" icon="arrow-up-circle-outline" onPress={() => openStore(url)} testID="update-now" style={{ alignSelf: 'stretch' }} /> : null}
     </View>
   );
 }

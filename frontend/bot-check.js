@@ -61,6 +61,8 @@
   }
 
   function token(cfg) {
+    // Only the bot-check providers' own script addresses.
+    if (!/^https:\/\/(challenges\.cloudflare\.com|js\.hcaptcha\.com|www\.google\.com\/recaptcha|www\.recaptcha\.net\/recaptcha)\//.test(String(cfg.script || ''))) return Promise.reject(new Error('bot check script not allowed'));
     var scriptP = window.__fmtBotScript || (window.__fmtBotScript = loadScript(cfg.script));
     return scriptP.then(function () { return ready(cfg.provider); }).then(function (l) {
       return new Promise(function (ok, fail) {

@@ -274,7 +274,7 @@ class CruiseBookingFlowTest extends TestCase
 
         $offer = collect($this->postJson('/api/cruises/search', [
             'destination' => 'Chennai', 'sail_month' => now()->addMonth()->format('Y-m'), 'travellers' => 2,
-        ])->assertOk()->json('data.offers'))->firstWhere('supplier_code', 'MOCKCRUISE');
+        ])->assertOk()->json('data.offers'))->firstWhere('supplier_code', \App\Support\Security\SupplierAlias::encode('MOCKCRUISE'));
         $this->assertNotNull($offer);
 
         $hold = [

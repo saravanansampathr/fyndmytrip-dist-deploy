@@ -117,4 +117,26 @@ return [
     'ssrf' => [
         'allow_private' => (bool) env('SSRF_ALLOW_PRIVATE', false),
     ],
+
+    // Uploaded files (App\Support\Security\UploadGuard). Every upload is
+    // checked by its real content, pictures are redrawn (strips hidden code
+    // and GPS data), PDFs with scripts, launch actions or attached files are
+    // refused. 'virus_scanner' = path of clamdscan/clamscan if the host has
+    // one (cPanel: /usr/local/cpanel/3rdparty/bin/clamscan); empty = off.
+    // AI training crawlers and scrapers refused by the API (BlockAiCrawlers). AI search
+    // agents (ChatGPT search, Claude, Perplexity...) are allowed: the owner's choice, Dec 25.
+    // Matched anywhere in the User-Agent, case-insensitive. Empty SECURITY_AI_CRAWLERS="" turns it off.
+    'ai_crawlers' => array_values(array_filter(array_map('trim', explode(',', env('SECURITY_AI_CRAWLERS',
+        'GPTBot,ClaudeBot,Claude-Web,anthropic-ai,'
+        .'CCBot,Bytespider,Amazonbot,meta-externalagent,FacebookBot,Diffbot,cohere-ai,AI2Bot,'
+        .'ImagesiftBot,Timpibot,omgili,PanguBot,Webzio-Extended,img2dataset,GoogleOther,Scrapy'))))),
+
+    'uploads' => [
+        'virus_scanner' => (string) env('UPLOADS_VIRUS_SCANNER', ''),
+        // When the virus scanner is set but cannot run: true = refuse the upload.
+        'scan_fail_closed' => (bool) env('UPLOADS_SCAN_FAIL_CLOSED', true),
+        'max_pixels' => (int) env('UPLOADS_MAX_PIXELS', 40_000_000),
+        // Bytes one visitor address may upload without signing in, per day.
+        'guest_bytes_per_day' => (int) env('UPLOADS_GUEST_BYTES_PER_DAY', 60 * 1024 * 1024),
+    ],
 ];

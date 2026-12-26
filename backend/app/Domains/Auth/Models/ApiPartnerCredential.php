@@ -48,4 +48,19 @@ class ApiPartnerCredential extends Model
             }
         });
     }
+
+    /**
+     * Ends every partner API token issued with this key. Called when the key
+     * is switched off, deleted, its secret replaced or its limits changed, so
+     * a token issued before does not keep working until it expires.
+     */
+    public function revokeTokens(): int
+    {
+        return \Laravel\Sanctum\PersonalAccessToken::query()
+            ->where('name', 'like', 'partner-api:%')
+            ->get(['id', 'abilities'])
+            ->filter(fn ($t) => in_array('partner-credential:'.$this->id, (array) $t->abilities, true))
+            ->each->delete()
+            ->count();
+    }
 }

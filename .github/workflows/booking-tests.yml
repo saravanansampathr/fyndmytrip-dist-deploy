@@ -71,6 +71,7 @@ jobs:
           run manage-trip-cancel-refund node e2e/ui_trip_tools_e2e.js
           run wallet-topup-statements-refunds node e2e/money_flows_e2e.js
           run two-step-money-approval node e2e/money_approvals_e2e.js
+          run two-factor-required node e2e/two_factor_required_e2e.js
           run storefront-bookings node e2e/storefront_e2e.js
           run service-pages node e2e/service_pages_e2e.js
           run phone-journey-and-layout node e2e/ux/quality.js
