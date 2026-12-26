@@ -50,6 +50,7 @@ API_FILES="app/Domains/Booking/Models/Booking.php app/Http/Controllers/Api/MyBoo
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 base() { grep "  $1\$" "$U/base-fixes1.sha256" | cut -d' ' -f1; }
 main_bundle() { grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1; }
+SEO_PAGES="/manage-booking"   # new app pages seo.php must know (else it answers 404); kept out of search
 POLISH_DONE='!fmtGuest()&&(0,U.jsx)(J,{variant:`secondary`,onClick:()=>e(`/wallet`)'
 
 # Checkout polish on one bundle file (the polish script itself works on a folder and is not safe twice).
@@ -59,6 +60,23 @@ polish() {  # polish <bundle path> check|apply
   python3 "$U/site/patch_checkout_polish.py" "$T" || { rm -rf "$T"; return 1; }
   [ "$2" = apply ] && cp "$T/assets/$(basename "$1")" "$1"
   rm -rf "$T"
+}
+
+# seo/pages.json: seo.php answers 404 for a path it does not list. New pages go in "routes" and "private".
+seo_pages() {
+  python3 - "$S/seo/pages.json" $SEO_PAGES <<'PY'
+import json, sys
+p, paths = sys.argv[1], sys.argv[2:]
+d = json.load(open(p, encoding='utf-8'))
+added = [x for x in paths if x not in d['routes'] or x not in d['private']]
+for x in paths:
+    for k in ('routes', 'private'):
+        if x not in d[k]:
+            d[k].append(x)
+if added:
+    open(p, 'w', encoding='utf-8').write(json.dumps(d, ensure_ascii=False, indent=4))
+print('seo pages:', ('added ' + ' '.join(added)) if added else 'already listed')
+PY
 }
 
 # Find my booking on the bundle: patched in a temp copy (the patcher renames files), then the
@@ -120,7 +138,7 @@ case "${2:-}" in
   backup)
     mkdir -p "$B" && chmod 700 "$B"; cd "$S"
     EXTRA=""; [ -f fmt-manage-booking.js ] && EXTRA=fmt-manage-booking.js
-    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html assets $SITE_FILES $EXTRA; gzip -t "$B/site.tgz"; }
+    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html seo/pages.json assets $SITE_FILES $EXTRA; gzip -t "$B/site.tgz"; }
     for f in $STORE_FILES; do [ -f "$S/store/js/$f" ] && { [ -f "$B/store-$f" ] || cp -p "$S/store/js/$f" "$B/store-$f"; }; done
     if [ ! -f "$B/api.tgz" ]; then
       : > "$B/new-files.txt"; OLD=""
@@ -151,6 +169,7 @@ case "${2:-}" in
     python3 "$U/site/patch_booking_list.py" "$S"
     manage_booking apply
     python3 "$U/site/name_bundle.py" "$S"
+    seo_pages
     MAIN=$(main_bundle)
     if command -v node >/dev/null && ! node --check "$S/assets/$MAIN" 2>/dev/null; then
       echo "NEW BUNDLE DOES NOT PARSE: restoring site.tgz"; (cd "$S" && tar xzf "$B/site.tgz"); exit 1
@@ -166,6 +185,7 @@ case "${2:-}" in
     (cd "$API" && "$PHP" artisan route:list --path=manage-booking 2>/dev/null | grep -c 'manage-booking' | xargs -I{} echo "api routes for manage-booking: {}")
     grep -q 'FmtManageBookingPage' "$S/assets/$MAIN" && echo "find my booking: in $MAIN" || { echo "find my booking: MISSING"; ok=0; }
     for h in index.html seo/shell.html; do grep -q 'fmt-manage-booking.js' "$S/$h" || { echo "$h: no find my booking script"; ok=0; }; done
+    for x in $SEO_PAGES; do python3 -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if sys.argv[2] in d['routes'] and sys.argv[2] in d['private'] else 1)" "$S/seo/pages.json" "$x" && echo "seo pages: $x listed" || { echo "seo pages: $x MISSING"; ok=0; }; done
     MAIN=$(main_bundle)
     grep -q 'fyndmytrip booking list layer' "$S/assets/$MAIN" && echo "booking list layer: in $MAIN" || { echo "booking list layer: MISSING"; ok=0; }
     grep -qF "$POLISH_DONE" "$S/assets/$MAIN" && echo "checkout polish: in $MAIN" || { echo "checkout polish: MISSING"; ok=0; }
