@@ -26,9 +26,9 @@ class LeadController extends Controller
         $user = $this->staff($request);
         $rows = $this->query($request, $user)->orderByDesc('id')->limit(20000)->get();
         $out = fopen('php://temp', 'r+');
-        fputcsv($out, ['Date', 'Source', 'For', 'Name', 'Email', 'Phone', 'Offers consent', 'Account']);
+        \App\Support\Security\CsvSafe::put($out, ['Date', 'Source', 'For', 'Name', 'Email', 'Phone', 'Offers consent', 'Account']);
         foreach ($rows as $r) {
-            fputcsv($out, [$r->created_at?->format('Y-m-d H:i'), $r->source, $r->subject, $r->name, $r->email, $r->phone, $r->marketing_consent ? 'yes' : 'no', $r->user_id ? 'yes' : 'no']);
+            \App\Support\Security\CsvSafe::put($out, [$r->created_at?->format('Y-m-d H:i'), $r->source, $r->subject, $r->name, $r->email, $r->phone, $r->marketing_consent ? 'yes' : 'no', $r->user_id ? 'yes' : 'no']);
         }
         rewind($out);
         $csv = stream_get_contents($out);

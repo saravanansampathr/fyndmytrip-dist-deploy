@@ -9,7 +9,7 @@ import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults, isMulti, isRound } from '../src/services';
+import { SERVICES, serviceFor, defaults, isMulti, isRound } from '../src/services';
 import { flow } from '../src/store';
 import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
@@ -57,7 +57,7 @@ function groupHotels(r: any, list: any[]) {
 
 export default function Results() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const groups = groupsFor(svc.key);
   const [q, setQ] = useState<Record<string, any>>(() => flow.query[svc.key] || defaults(svc));
   const [offers, setOffers] = useState<any[] | null>(null);

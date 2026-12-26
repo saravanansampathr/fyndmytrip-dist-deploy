@@ -142,6 +142,7 @@ class BotProtectionTest extends TestCase
             'api/partner/v1/token',              // partner API keys
             'api/bot-check',                     // where the check is solved
             'api/passport-scans/{uuid}',         // secret per-scan link from a checked upload
+            'api/security/csp-report',           // browsers' policy reports (no person behind them; log only, throttled)
         ];
         $missing = [];
         foreach (Route::getRoutes() as $route) {

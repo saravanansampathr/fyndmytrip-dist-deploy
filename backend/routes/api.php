@@ -89,6 +89,9 @@ Route::post('/bot-check', [\App\Http\Controllers\Api\BotCheckController::class, 
 Route::get('/seo/page', [\App\Http\Controllers\Api\SeoController::class, 'page'])->middleware('throttle:600,1,get-seo-page');
 Route::get('/seo/sitemap', [\App\Http\Controllers\Api\SeoController::class, 'sitemap'])->middleware('throttle:120,1,get-seo-sitemap');
 
+// What the website's report-only Content-Security-Policy would block (security log only).
+Route::post('/security/csp-report', [\App\Http\Controllers\Api\CspReportController::class, 'store'])->middleware('throttle:60,1,post-security-csp-report');
+
 // Razorpay / Stripe server-to-server notifications (signature-checked).
 Route::post('/payments/webhooks/{gateway}', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'webhook']);
 // Hosted gateways (PayU, Cashfree, CCAvenue): our page that hands the customer to the gateway (signed

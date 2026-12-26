@@ -879,10 +879,10 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($rows, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             foreach ($rows as $r) {
-                fputcsv($handle, [
+                \App\Support\Security\CsvSafe::put($handle, [
                     $r['created_at'],
                     $r['wallet_owner_type'],
                     $r['wallet_owner_name'],
@@ -1118,10 +1118,10 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($rows, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             foreach ($rows as $r) {
-                fputcsv($handle, [
+                \App\Support\Security\CsvSafe::put($handle, [
                     $r['created_at'], $r['booking_code'], $r['module'], $r['channel'], $r['tenant_name'],
                     $r['gross_amount'], $r['rule_name'], $r['rule_type'], $r['amount'], $r['reversed_amount'] ?? '',
                 ]);
@@ -1173,11 +1173,11 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($query, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {
                 foreach ($chunk as $booking) {
-                    fputcsv($handle, [
+                    \App\Support\Security\CsvSafe::put($handle, [
                         $booking->booking_code,
                         $booking->booking_reference,
                         $booking->tenant?->name,
@@ -1212,11 +1212,11 @@ class ReportsController extends Controller
 
         return response()->streamDownload(function () use ($query, $columns) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, $columns);
+            \App\Support\Security\CsvSafe::put($handle, $columns);
 
             $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {
                 foreach ($chunk as $txn) {
-                    fputcsv($handle, [
+                    \App\Support\Security\CsvSafe::put($handle, [
                         $txn->booking?->booking_code,
                         $txn->tenant?->name,
                         $txn->gateway,

@@ -314,12 +314,12 @@ class BusinessReportsController extends Controller
         $out = fopen('php://temp', 'r+');
         $first = $rows->first();
         if ($first) {
-            fputcsv($out, array_map(fn ($k) => ucfirst(str_replace('_', ' ', $k)), array_keys($first)));
+            \App\Support\Security\CsvSafe::put($out, array_map(fn ($k) => ucfirst(str_replace('_', ' ', $k)), array_keys($first)));
             foreach ($rows as $r) {
-                fputcsv($out, array_map(fn ($v) => is_array($v) ? json_encode($v) : $v, array_values($r)));
+                \App\Support\Security\CsvSafe::put($out, array_map(fn ($v) => is_array($v) ? json_encode($v) : $v, array_values($r)));
             }
             if ($totals) {
-                fputcsv($out, array_map(fn ($k) => $k === array_key_first($first) ? 'Total' : ($totals[$k] ?? ''), array_keys($first)));
+                \App\Support\Security\CsvSafe::put($out, array_map(fn ($k) => $k === array_key_first($first) ? 'Total' : ($totals[$k] ?? ''), array_keys($first)));
             }
         }
         rewind($out);

@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // White-label custom domains pass CORS (must run before HandleCors),
         // and every response carries the browser-security headers.
         $middleware->prepend(\App\Http\Middleware\AllowTenantOrigins::class);
+        // Each request starts with no tenant (see ResetTenantContext).
+        $middleware->prepend(\App\Http\Middleware\ResetTenantContext::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->api(prepend: [
@@ -32,10 +34,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             // per_page 1..500 and page >= 1 on every list.
             \App\Http\Middleware\NormalizeListPaging::class,
+            // AI crawlers and AI page fetchers may not read the API (config security.ai_crawlers).
+            \App\Http\Middleware\BlockAiCrawlers::class,
+            // Guests, travellers and agents see stand-in supplier codes (which suppliers we use stays private).
+            \App\Http\Middleware\HideSupplierCodes::class,
             // Every 403 for a signed-in user goes to the security audit trail.
             \App\Http\Middleware\AuditForbiddenResponses::class,
             // Guest checkout tokens only work on their own booking's pages.
             \App\Http\Middleware\RestrictGuestCheckoutSessions::class,
+            // Partner API tokens only work on /api/partner/v1 (their key's limits apply there).
+            \App\Http\Middleware\RestrictPartnerApiTokens::class,
             // Customers only ever see and pay for their own bookings.
             \App\Http\Middleware\ProtectCustomerBookings::class,
             // Traveller logins only reach traveller pages (deny by default).
@@ -53,10 +61,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // back-office page answers 403 whether the record exists or not.
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\AuditForbiddenResponses::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictGuestCheckoutSessions::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictPartnerApiTokens::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictCustomerSessions::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\EnforceTwoFactorSetup::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\RestrictStaffNetwork::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\ApplySuperAdminOnlySwitches::class);
+        // The tenant must be known before {booking}, {tenant}... ids are loaded
+        // from the URL, so the tenant filter applies to those lookups too.
+        // Without this, route-model binding ran first with no tenant set and
+        // any back-office login could open another account's booking by id.
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolveTenant::class);
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,

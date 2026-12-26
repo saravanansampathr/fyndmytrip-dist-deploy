@@ -30,7 +30,7 @@ class SupplierConnectionCrmTest extends TestCase
 
         $saved = $this->postJson('/api/supplier-connections', [
             'supplier_id' => $akbar->id,
-            'credentials' => ['api_key' => 'KEY-123', 'api_secret' => 'SECRET-456', 'base_url' => 'https://api.example.test'],
+            'credentials' => ['api_key' => 'KEY-123', 'api_secret' => 'SECRET-456', 'base_url' => 'https://api.akbartravels.com'],
         ])->assertCreated();
         $this->assertStringNotContainsString('SECRET-456', $saved->getContent());
         $this->assertStringNotContainsString('KEY-123', $saved->getContent());

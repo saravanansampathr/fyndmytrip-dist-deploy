@@ -279,7 +279,13 @@ class TripJackFlightSupplierAdapter implements SupplierAdapterInterface
 
     protected function baseUrl(array $credentials): string
     {
-        return rtrim($credentials['base_url'] ?? config('suppliers.tripjack.base_url'), '/');
+        $url = rtrim($credentials['base_url'] ?? config('suppliers.tripjack.base_url'), '/');
+        // A partner-typed address may only reach this supplier's own servers (SSRF guard).
+        if (isset($credentials['base_url']) && ($problem = \App\Support\Security\SupplierEndpoint::problem($url, 'TRIPJACK'))) {
+            throw new SupplierException($this->code(), 'API base URL refused: '.$problem);
+        }
+
+        return $url;
     }
 
     protected function post(array $credentials, string $path, array $payload): array
@@ -293,6 +299,7 @@ class TripJackFlightSupplierAdapter implements SupplierAdapterInterface
 
         try {
             $response = Http::timeout(15)
+                ->withOptions(['allow_redirects' => false])
                 ->withHeaders(['apikey' => $apiKey])
                 ->acceptJson()
                 ->asJson()
@@ -302,7 +309,7 @@ class TripJackFlightSupplierAdapter implements SupplierAdapterInterface
         }
 
         if ($response->failed()) {
-            throw new SupplierException($this->code(), "TripJack request to {$url} returned HTTP {$response->status()}: {$response->body()}");
+            throw new SupplierException($this->code(), "TripJack request to {$url} returned HTTP {$response->status()}: ".mb_substr(strip_tags((string) $response->body()), 0, 300)."");
         }
 
         return $response->json() ?? [];

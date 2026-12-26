@@ -232,13 +232,12 @@ class HolidayPackagePdfController extends Controller
             $embedded = null;
 
             try {
-                if (! \App\Support\Security\UrlGuard::isPublic($url)) {
-                    throw new \RuntimeException('image address is not on the public internet');
-                }
-                $response = Http::timeout(4)->connectTimeout(2)->withOptions(['allow_redirects' => false])->get($url);
+                // Connects only to the checked public address (UrlGuard), no redirects.
+                $response = Http::timeout(4)->connectTimeout(2)->withOptions(\App\Support\Security\UrlGuard::pinnedOptions($url))->get($url);
                 if ($response->successful()) {
                     $body = $response->body();
-                    $contentType = $response->header('Content-Type') ?: 'image/jpeg';
+                    // Type from the bytes; only JPEG/PNG/WEBP/GIF (never SVG, which can carry script).
+                    $contentType = \App\Support\Security\UploadGuard::sniffBytes($body) ?? 'none';
                     if (strlen($body) <= 4 * 1024 * 1024 && str_starts_with($contentType, 'image/')) {
                         $embedded = 'data:'.$contentType.';base64,'.base64_encode($body);
                     }

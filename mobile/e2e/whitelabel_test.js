@@ -56,7 +56,10 @@ async function main() {
   assert.strictEqual(c.extra.whiteLabel, false, 'our own app on the live domain is not a white-label app');
   assert.strictEqual(c.extra.storefrontHost, 'fyndmytrip.com');
   ok('FyndMyTrip app on the live domain keeps its logo');
-  c = config({ APP_PARTNER: 'demo-acme', APP_NAME: 'Wrong Name', APP_BUILD_NUMBER: '42', EXPO_PUBLIC_API_BASE: 'https://api.example.com/api' });
+  assert.throws(() => config({ EXPO_PUBLIC_API_BASE: 'http://api.fyndmytrip.com/api' }), /not allowed/, 'plain http API refused');
+  assert.throws(() => config({ EXPO_PUBLIC_API_BASE: 'https://api.evil.example/api' }), /not allowed/, 'another server refused');
+  ok('the app is only built against our own https API');
+  c = config({ APP_PARTNER: 'demo-acme', APP_NAME: 'Wrong Name', APP_BUILD_NUMBER: '42', EXPO_PUBLIC_API_BASE: 'https://api.example.com/api', APP_EXTRA_API_HOSTS: 'api.example.com' });
   assert.strictEqual(c.name, 'Acme Travel', 'brand.json wins over APP_NAME');
   assert.strictEqual(c.ios.bundleIdentifier, 'com.acmetravel.demo'); assert.strictEqual(c.android.package, 'com.acmetravel.demo');
   assert.strictEqual(c.icon, './partners/demo-acme/icon.png'); assert.strictEqual(c.android.adaptiveIcon.foregroundImage, './partners/demo-acme/icon.png');
