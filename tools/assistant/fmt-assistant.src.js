@@ -337,6 +337,8 @@
     '@media (max-width:639px){.fmt-ai-open .fmt-ai-panel{z-index:2147483000;left:0;right:0;bottom:0;top:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0}.fmt-ai-open .fmt-ai-fab{display:none}.fmt-ai-fab{bottom:84px;left:14px}}',
     // Phone pages with the full-width Filters bar or the pay bar: sit above them.
     '@media (max-width:639px){body:has(.fmt-filter-fab) .fmt-ai .fmt-ai-fab,html.fmt-has-paybar .fmt-ai .fmt-ai-fab{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}}',
+    // Desktop: room under the footer, so the chat button never sits on the copyright line.
+    '@media (min-width:640px){body:has(.fmt-ai-fab) footer{padding-bottom:84px!important}}',
     '@media print{.fmt-ai{display:none}}'
   ].join('');
 

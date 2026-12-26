@@ -2,21 +2,29 @@
 # FyndMyTrip fixes 1 (Dec 26 2026). No database migration.
 #  Website
 #   - My bookings / agent Bookings: one line per booking; Manage, Invoice, Download
-#     (and Cancel) are icon buttons with tooltips (site/patch_booking_list.py patches
-#     the bundle already on the server, then site/name_bundle.py renames it).
+#     (and Cancel) are icon buttons with tooltips; travel date on one line; the icons
+#     stay in view when the table scrolls (site/patch_booking_list.py, run on the
+#     bundle already on the server, then site/name_bundle.py renames it).
+#   - Checkout polish (page-audit task): Review & pay opens at the top; guests get no
+#     "View wallet" button and no wallet cashback line (site/patch_checkout_polish.py).
 #   - fmt-data-transfer.js: no list "Export" bar on public pages written in
 #     Admin settings > Website pages (the cookie policy table showed it to admins).
 #   - bot-check.js: the security-check box sits bottom-left on wide screens (it covered
-#     Save and Pay bars) and leaves once passed. store/js/bot-check.js too when it matches.
+#     Save and Pay bars) and leaves once passed.
+#   - fmt-assistant.js: room under the footer on desktop so the chat button does not
+#     cover the copyright line.
+#   store/js copies of bot-check.js and fmt-assistant.js are updated when they match.
 #  API
 #   - Booking ids: FMT + product code + YYMMDD + a running number per product that
 #     never starts over (was: started over every day). Ids already given out stay.
+#   - My bookings rows name what was booked: airline(s) on every flight, bus operator,
+#     cab type, insurer, ship, visa country.
 # Every other layer on the server (legal pages, assistant, WhatsApp, security) stays.
 #   bash deploy-fixes1.sh demo|live check|backup|apply|verify
 # Upload deploy-fixes1.sh, SHA256SUMS-fixes1, base-fixes1.sha256, site/ and api/ to ~/deploy-uploads/fixes1/.
-# Rollback: cd ~/<site folder> && tar xzf ~/deploy-backups/fixes1-<env>/site.tgz
-#           cp ~/deploy-backups/fixes1-<env>/Booking.php <api folder>/app/Domains/Booking/Models/Booking.php
-#           (and store-bot-check.js -> store/js/bot-check.js if it is in the backup)
+# Rollback: cd ~/<site folder> && tar xzf ~/deploy-backups/fixes1b-<env>/site.tgz
+#           cd <api folder> && tar xzf ~/deploy-backups/fixes1b-<env>/api.tgz && php artisan optimize:clear
+#           (store-*.js in the backup go back to store/js/)
 set -euo pipefail
 U=$HOME/deploy-uploads/fixes1
 PHP=/opt/cpanel/ea-php85/root/usr/bin/php; [ -x "$PHP" ] || PHP=$(command -v php)
@@ -26,73 +34,96 @@ case "${1:-}" in
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
 esac
 S=$HOME/$SITE
-B=$HOME/deploy-backups/fixes1-$1
-BOOKING=app/Domains/Booking/Models/Booking.php
-STORE_BASE=a6fe13d0b6aba499769bff48372678b77ce819f881ebf30e437c46ffb0052cdc
+B=$HOME/deploy-backups/fixes1b-$1
+SITE_FILES="bot-check.js fmt-data-transfer.js fmt-assistant.js"
+STORE_FILES="bot-check.js fmt-assistant.js"
+API_FILES="app/Domains/Booking/Models/Booking.php app/Http/Controllers/Api/MyBookingsController.php"
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 base() { grep "  $1\$" "$U/base-fixes1.sha256" | cut -d' ' -f1; }
+main_bundle() { grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1; }
+POLISH_DONE='!fmtGuest()&&(0,U.jsx)(J,{variant:`secondary`,onClick:()=>e(`/wallet`)'
+
+# Checkout polish on one bundle file (the polish script itself works on a folder and is not safe twice).
+polish() {  # polish <bundle path> check|apply
+  if grep -qF "$POLISH_DONE" "$1"; then echo "checkout polish: already in $(basename "$1")"; return 0; fi
+  local T; T=$(mktemp -d); mkdir -p "$T/assets"; cp "$1" "$T/assets/$(basename "$1")"
+  python3 "$U/site/patch_checkout_polish.py" "$T" || { rm -rf "$T"; return 1; }
+  [ "$2" = apply ] && cp "$T/assets/$(basename "$1")" "$1"
+  rm -rf "$T"
+}
 
 case "${2:-}" in
   check)
     cd "$U" && sha256sum -c --quiet SHA256SUMS-fixes1 && echo "upload: OK"
-    for f in bot-check.js fmt-data-transfer.js; do
+    for f in $SITE_FILES; do
       now=$(sha "$S/$f")
       if [ "$now" = "$(base "site:$f")" ]; then echo "site $f: OK"
       elif [ "$now" = "$(sha "$U/site/$f")" ]; then echo "site $f: already this version"
       else echo "site $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
     done
-    now=$(sha "$API/$BOOKING")
-    if [ "$now" = "$(base "api:$BOOKING")" ]; then echo "api Booking.php: OK"
-    elif [ "$now" = "$(sha "$U/api/$BOOKING")" ]; then echo "api Booking.php: already this version"
-    else echo "api Booking.php DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
-    if [ -f "$S/store/js/bot-check.js" ]; then
-      case "$(sha "$S/store/js/bot-check.js")" in $STORE_BASE) echo "store bot-check.js: OK";; "$(sha "$U/site/bot-check.js")") echo "store bot-check.js: already this version";; *) echo "store bot-check.js: other version, left as it is";; esac
-    fi
-    grep -q 'fmt-data-transfer\.js' "$S/index.html" && grep -q 'bot-check\.js' "$S/index.html" || { echo "index.html has no script tags for these files: stop and check"; exit 1; }
-    # Booking list: try the patch on a copy of the server's own bundle.
-    T=$(mktemp -d); mkdir -p "$T/assets" "$T/seo"
-    MAIN=$(grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1)
+    for f in $API_FILES; do
+      now=$(sha "$API/$f")
+      if [ "$now" = "$(base "api:$f")" ]; then echo "api $f: OK"
+      elif [ "$now" = "$(sha "$U/api/$f")" ]; then echo "api $f: already this version"
+      else echo "api $f DIFFERS FROM THE EXPECTED VERSION: stop and check"; exit 1; fi
+    done
+    for f in $STORE_FILES; do
+      [ -f "$S/store/js/$f" ] || continue
+      now=$(sha "$S/store/js/$f")
+      if [ "$now" = "$(base "site:$f")" ]; then echo "store $f: OK"; elif [ "$now" = "$(sha "$U/site/$f")" ]; then echo "store $f: already this version"; else echo "store $f: other version, left as it is"; fi
+    done
+    for f in $SITE_FILES; do grep -q "$f" "$S/index.html" || { echo "index.html has no script tag for $f: stop and check"; exit 1; }; done
+    T=$(mktemp -d); mkdir -p "$T/assets"; MAIN=$(main_bundle)
     cp "$S/index.html" "$T/"; cp "$S/assets/$MAIN" "$T/assets/"
     python3 "$U/site/patch_booking_list.py" "$T" check || { rm -rf "$T"; echo "booking list: the bundle changed, stop and check"; exit 1; }
+    polish "$T/assets/$MAIN" check || { rm -rf "$T"; echo "checkout polish: the bundle changed, stop and check"; exit 1; }
     rm -rf "$T"
     echo "site bundle now: $MAIN"
     echo CHECK-OK;;
   backup)
     mkdir -p "$B" && chmod 700 "$B"; cd "$S"
-    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html assets bot-check.js fmt-data-transfer.js; gzip -t "$B/site.tgz"; }
-    [ -f "$S/store/js/bot-check.js" ] && { [ -f "$B/store-bot-check.js" ] || cp -p "$S/store/js/bot-check.js" "$B/store-bot-check.js"; }
-    [ -f "$B/Booking.php" ] || cp -p "$API/$BOOKING" "$B/Booking.php"
+    [ -f "$B/site.tgz" ] || { tar czf "$B/site.tgz" index.html seo/shell.html assets $SITE_FILES; gzip -t "$B/site.tgz"; }
+    for f in $STORE_FILES; do [ -f "$S/store/js/$f" ] && { [ -f "$B/store-$f" ] || cp -p "$S/store/js/$f" "$B/store-$f"; }; done
+    [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $API_FILES; gzip -t "$B/api.tgz"; }
     ls -la "$B"; echo BACKUP-OK;;
   apply)
-    [ -f "$B/site.tgz" ] && [ -f "$B/Booking.php" ] || { echo "RUN backup FIRST"; exit 1; }
+    [ -f "$B/site.tgz" ] && [ -f "$B/api.tgz" ] || { echo "RUN backup FIRST"; exit 1; }
     # API
-    "$PHP" -l "$U/api/$BOOKING" >/dev/null
-    cp "$U/api/$BOOKING" "$API/$BOOKING"
-    (cd "$API" && "$PHP" artisan optimize:clear >/dev/null && echo "api: Booking.php updated, caches cleared")
-    # Website files
-    for f in bot-check.js fmt-data-transfer.js; do cp "$U/site/$f" "$S/$f"; done
-    if [ -f "$S/store/js/bot-check.js" ] && [ "$(sha "$S/store/js/bot-check.js")" = "$STORE_BASE" ]; then cp "$U/site/bot-check.js" "$S/store/js/bot-check.js"; echo "store bot-check.js: updated"; fi
-    BC=$(sha "$S/bot-check.js" | cut -c1-8); DT=$(sha "$S/fmt-data-transfer.js" | cut -c1-8)
-    sed -i -E "s#src=\"/bot-check\.js(\?v=[0-9a-f]+)?\"#src=\"/bot-check.js?v=$BC\"#; s#src=\"/fmt-data-transfer\.js(\?v=[0-9a-f]+)?\"#src=\"/fmt-data-transfer.js?v=$DT\"#" "$S/index.html" "$S/seo/shell.html"
-    # Booking list layer, then the bundle is named after its new content.
+    for f in $API_FILES; do "$PHP" -l "$U/api/$f" >/dev/null; done
+    for f in $API_FILES; do cp "$U/api/$f" "$API/$f"; done
+    (cd "$API" && "$PHP" artisan optimize:clear >/dev/null && echo "api: files updated, caches cleared")
+    # Website files and their ?v= numbers
+    for f in $SITE_FILES; do cp "$U/site/$f" "$S/$f"; done
+    for f in $STORE_FILES; do
+      if [ -f "$S/store/js/$f" ] && [ "$(sha "$S/store/js/$f")" = "$(base "site:$f")" ]; then cp "$U/site/$f" "$S/store/js/$f"; echo "store $f: updated"; fi
+    done
+    for f in $SITE_FILES; do
+      V=$(sha "$S/$f" | cut -c1-8); E=${f//./\\.}
+      sed -i -E "s#src=\"/$E(\?v=[0-9a-f]+)?\"#src=\"/$f?v=$V\"#" "$S/index.html" "$S/seo/shell.html"
+    done
+    # Bundle: checkout polish + booking list layer, then the bundle is named after its new content.
+    MAIN=$(main_bundle)
+    polish "$S/assets/$MAIN" apply
     python3 "$U/site/patch_booking_list.py" "$S"
     python3 "$U/site/name_bundle.py" "$S"
-    MAIN=$(grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1)
-    node_ok=1; command -v node >/dev/null && { node --check "$S/assets/$MAIN" 2>/dev/null || node_ok=0; }
-    [ $node_ok = 1 ] || { echo "NEW BUNDLE DOES NOT PARSE: restoring site.tgz"; (cd "$S" && tar xzf "$B/site.tgz"); exit 1; }
+    MAIN=$(main_bundle)
+    if command -v node >/dev/null && ! node --check "$S/assets/$MAIN" 2>/dev/null; then
+      echo "NEW BUNDLE DOES NOT PARSE: restoring site.tgz"; (cd "$S" && tar xzf "$B/site.tgz"); exit 1
+    fi
     echo "site bundle: $MAIN"
     echo APPLY-OK;;
   verify)
     ok=1
-    for f in bot-check.js fmt-data-transfer.js; do [ "$(sha "$S/$f")" = "$(sha "$U/site/$f")" ] && echo "site $f: new version" || { echo "site $f: NOT the new version"; ok=0; }; done
-    [ "$(sha "$API/$BOOKING")" = "$(sha "$U/api/$BOOKING")" ] && echo "api Booking.php: new version" || { echo "api Booking.php: NOT the new version"; ok=0; }
-    MAIN=$(grep -o 'index-[0-9a-f]*\.js' "$S/index.html" | head -1)
+    for f in $SITE_FILES; do [ "$(sha "$S/$f")" = "$(sha "$U/site/$f")" ] && echo "site $f: new version" || { echo "site $f: NOT the new version"; ok=0; }; done
+    for f in $API_FILES; do [ "$(sha "$API/$f")" = "$(sha "$U/api/$f")" ] && echo "api $(basename "$f"): new version" || { echo "api $f: NOT the new version"; ok=0; }; done
+    MAIN=$(main_bundle)
     grep -q 'fyndmytrip booking list layer' "$S/assets/$MAIN" && echo "booking list layer: in $MAIN" || { echo "booking list layer: MISSING"; ok=0; }
+    grep -qF "$POLISH_DONE" "$S/assets/$MAIN" && echo "checkout polish: in $MAIN" || { echo "checkout polish: MISSING"; ok=0; }
     grep -q "$MAIN" "$S/seo/shell.html" && echo "seo/shell.html: same bundle" || { echo "seo/shell.html: other bundle"; ok=0; }
     for h in index.html seo/shell.html; do
-      grep -q "bot-check.js?v=$(sha "$S/bot-check.js" | cut -c1-8)" "$S/$h" && grep -q "fmt-data-transfer.js?v=$(sha "$S/fmt-data-transfer.js" | cut -c1-8)" "$S/$h" && echo "$h: script versions OK" || { echo "$h: script versions NOT updated"; ok=0; }
+      for f in $SITE_FILES; do grep -q "$f?v=$(sha "$S/$f" | cut -c1-8)" "$S/$h" || { echo "$h: $f version NOT updated"; ok=0; }; done
     done
-    for tag in fmt-assistant fmt-guard wa-crm fmt-money-approvals; do grep -q "$tag" "$S/index.html" && echo "index.html keeps $tag"; done
+    for tag in fmt-assistant fmt-guard fmt-money-approvals; do grep -q "$tag" "$S/index.html" && echo "index.html keeps $tag"; done
     grep -q 'fyndmytrip legal pages layer' "$S/assets/$MAIN" && echo "legal pages layer: kept"
     [ $ok = 1 ] && echo VERIFY-OK || { echo VERIFY-FAILED; exit 1; };;
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
