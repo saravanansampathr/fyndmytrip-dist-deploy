@@ -161,7 +161,7 @@
     }
     return document.scrollingElement || document.documentElement;
   }
-  var MIN_COL = 320; // below this (very short windows) the page scrolls as well
+  var MIN_COL = 240; // below this (very short windows) the page scrolls as well
   function fitColumns(el) {
     var g = el.querySelector('.ba-grid');
     if (!g) return;
