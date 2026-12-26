@@ -35,6 +35,8 @@ export default function Trip() {
   const [loading, setLoading] = useState(true);
   const [quote, setQuote] = useState<any>(null);
   const [reason, setReason] = useState('');
+  // Where a cancellation refund goes: the wallet (instant) or back to the card / UPI paid with.
+  const [refundTo, setRefundTo] = useState<'wallet' | 'source'>('wallet');
   const [busy, setBusy] = useState('');
   const [chg, setChg] = useState<{ type: string; details: string; new_date: string; traveller: string; corrected_name: string } | null>(null);
 
@@ -74,7 +76,7 @@ export default function Trip() {
   const cancel = async () => {
     setBusy('cancel');
     try {
-      const res = await api('POST', `/my-bookings/${r.id}/cancel`, { reason: reason || undefined });
+      const res = await api('POST', `/my-bookings/${r.id}/cancel`, { reason: reason || undefined, refund_to: refundTo });
       toast(res.message || 'Your booking has been cancelled.');
       const next = { ...r, status: res.data?.status || 'cancelled', can_cancel: false, pay_path: null };
       flow.trips[r.id] = next; setR(next); setQuote(null);
@@ -179,7 +181,11 @@ export default function Trip() {
               <Row label="Cancellation rule" value={String(quote.band_label || '')} />
               <Row label="Cancellation charge" value={money(quote.fee_amount, quote.currency)} />
               {Number(quote.cashback_deducted) ? <Row label="Cashback taken back" value={money(quote.cashback_deducted, quote.currency)} /> : null}
-              <Row label="Refund to your wallet" value={money(quote.refund_amount, quote.currency)} bold testID="refund-amt" />
+              <Row label={refundTo === 'source' ? 'Refund to the card / UPI you paid with' : 'Refund to your wallet'} value={money(quote.refund_amount, quote.currency)} bold testID="refund-amt" />
+              {(quote.refund_options || []).includes('source') && Number(quote.refund_amount) > 0 ? (
+                <Choice label="Where should the refund go?" value={refundTo} onChange={(v) => setRefundTo(v as 'wallet' | 'source')} testID="refund-to"
+                  options={[['wallet', 'My wallet (instant)'], ['source', 'Card / UPI I paid with (5–7 working days)']]} />
+              ) : null}
             </>
           ) : <Muted>Nothing was charged for this hold, so nothing is refunded.</Muted>}
           {quote.cancellable === false ? <Text style={{ color: C.err, marginTop: 8 }}>{quote.reason || 'This booking can no longer be cancelled here. Please contact support.'}</Text> : (

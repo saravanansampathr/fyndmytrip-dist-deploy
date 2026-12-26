@@ -73,7 +73,11 @@ class MyBookingCancellationController extends Controller
 
     public function cancel(Request $request, int $booking)
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+            // wallet (default, instant) or source (back to the card / UPI paid with).
+            'refund_to' => ['nullable', 'string', 'in:wallet,source'],
+        ]);
         $user = $request->user();
         $model = $this->ownBooking($request, $booking);
 
@@ -89,26 +93,34 @@ class MyBookingCancellationController extends Controller
         }
 
         $quote = $this->quoteFor($model);
+        $toSource = ($data['refund_to'] ?? 'wallet') === 'source';
+        if ($toSource && ! in_array('source', $quote['refund_options'] ?? [], true)) {
+            return response()->json(['message' => 'This refund can only go to your wallet, because part of the booking was paid from the wallet or the card payment is not available to refund.'], 422);
+        }
 
         if (! $this->releaseWithSupplier($model, $user)) {
             return response()->json(['message' => 'We could not cancel this booking with the supplier right now. Please raise a support ticket and our team will cancel it for you.'], 422);
         }
 
-        DB::transaction(function () use ($model, $user, $reason, $quote) {
+        $refundRow = null;
+        DB::transaction(function () use ($model, $user, $reason, $quote, $toSource, &$refundRow) {
             $this->statusService->transition($model, Booking::STATUS_CANCELLED, $user, $reason);
             $this->reverseCommission($model, $user);
 
             if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {
-                $this->refundService->initiate($model->fresh(), $user, RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [
+                $refundRow = $this->refundService->initiate($model->fresh(), $user, $toSource ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [
                     'notes' => "Self-service cancellation refund ({$quote['band_label']}).",
                 ]);
             }
         });
 
         $refund = $quote['refund_amount'];
-        $message = BigDecimal::of($refund)->isGreaterThan(0)
-            ? "Booking cancelled. ₹{$refund} has been refunded to your wallet."
-            : 'Booking cancelled. No refund is due under the cancellation policy.';
+        $message = ! BigDecimal::of($refund)->isGreaterThan(0)
+            ? 'Booking cancelled. No refund is due under the cancellation policy.'
+            : (! $toSource ? "Booking cancelled. ₹{$refund} has been refunded to your wallet."
+                : ($refundRow?->status === RefundTransaction::STATUS_COMPLETED
+                    ? "Booking cancelled. ₹{$refund} is on its way back to the card / UPI you paid with. Banks take 5 to 7 working days to show it."
+                    : "Booking cancelled. We have started a refund of ₹{$refund} to the card / UPI you paid with. We will email you when it is done."));
 
         return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);
     }
@@ -148,7 +160,22 @@ class MyBookingCancellationController extends Controller
             'refund_amount' => (string) $refund->toScale(2, RoundingMode::HALF_UP),
             'fee_amount' => (string) $total->minus($refund)->toScale(2, RoundingMode::HALF_UP),
             'reason' => self::canCancel($booking, request()->user()) ? null : $this->whyNot($booking),
+            // Where the refund can go: always the wallet; back to the card / UPI
+            // too when that payment alone covers the refund.
+            'refund_options' => $this->sourceCovers($booking, $refund) ? ['wallet', 'source'] : ['wallet'],
         ]);
+    }
+
+    /** The card / UPI payment on the gateway is enough to refund this amount back to it. */
+    protected function sourceCovers(Booking $booking, BigDecimal $refund): bool
+    {
+        if ($refund->isLessThanOrEqualTo(0)) {
+            return false;
+        }
+        $txn = \App\Domains\Payments\Models\PaymentTransaction::withoutTenantScope()->where('booking_id', $booking->id)
+            ->where('status', \App\Domains\Payments\Models\PaymentTransaction::STATUS_SUCCESS)->whereNotNull('gateway_payment_id')->latest('id')->first();
+
+        return $txn !== null && BigDecimal::of((string) $txn->amount)->isGreaterThanOrEqualTo($refund);
     }
 
     protected function ownBooking(Request $request, int $id): Booking

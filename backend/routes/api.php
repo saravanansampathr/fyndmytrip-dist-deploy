@@ -487,6 +487,15 @@ Route::middleware('tenant')->group(function () {
         Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);
         Route::get('/reports/payments', [ReportsController::class, 'payments']);
         Route::get('/reports/ledger', [ReportsController::class, 'ledger']);
+        // Booking activity and accounts (Dec 26): full timeline per booking, money statement, supplier refunds.
+        Route::get('/admin/bookings/lookup', [\App\Http\Controllers\Api\BookingAccountsController::class, 'lookup']);
+        Route::get('/admin/bookings/{booking}/activity', [\App\Http\Controllers\Api\BookingAccountsController::class, 'activity'])->whereNumber('booking');
+        Route::post('/admin/bookings/{booking}/supplier-lines', [\App\Http\Controllers\Api\BookingAccountsController::class, 'addLine'])->whereNumber('booking');
+        Route::post('/admin/supplier-lines/{line}/settle', [\App\Http\Controllers\Api\BookingAccountsController::class, 'settle'])->whereNumber('line');
+        Route::get('/admin/booking-accounts', [\App\Http\Controllers\Api\BookingAccountsController::class, 'index']);
+        Route::get('/admin/booking-accounts/supplier-dues', [\App\Http\Controllers\Api\BookingAccountsController::class, 'supplierDues']);
+        Route::get('/admin/booking-accounts/settings', [\App\Http\Controllers\Api\BookingAccountsController::class, 'settingsShow']);
+        Route::put('/admin/booking-accounts/settings', [\App\Http\Controllers\Api\BookingAccountsController::class, 'settingsUpdate']);
         Route::get('/reports/commission-statement', [ReportsController::class, 'commissionStatement']);
 
         Route::get('/report-schedules', [ReportScheduleController::class, 'index']);

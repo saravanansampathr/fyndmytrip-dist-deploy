@@ -29,6 +29,15 @@ class BookingLifecycle
             Log::error("Invoice/credit note for booking {$booking->id} failed: ".$e->getMessage());
         }
 
+        // Booking accounts: the supplier's cost when the booking is
+        // confirmed, and the refund we expect from the supplier when a
+        // confirmed booking is cancelled or refunded.
+        try {
+            $this->supplierMoney($booking, $to);
+        } catch (Throwable $e) {
+            Log::warning("Supplier money record for booking {$booking->id} failed: ".$e->getMessage());
+        }
+
         // Loyalty points: earned after the trip (daily job) or on
         // confirmation, as admin chose; points used at checkout come back
         // and earned ones are taken back when a booking is cancelled,
@@ -86,6 +95,19 @@ class BookingLifecycle
             $send();
         } else {
             app()->terminating($send);
+        }
+    }
+
+    protected function supplierMoney(Booking $booking, string $to): void
+    {
+        $settlements = app(\App\Domains\BookingAccounts\Services\SupplierSettlementService::class);
+        $by = auth()->user();
+        if ($to === Booking::STATUS_TICKETED || ($to === Booking::STATUS_CONFIRMED && in_array($booking->module, self::CONFIRM_ONLY_MODULES, true))) {
+            $settlements->recordCost($booking, $by instanceof \App\Models\User ? $by : null);
+        } elseif (in_array($to, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true)) {
+            $refund = RefundTransaction::query()->withoutGlobalScopes()->where('booking_id', $booking->id)
+                ->where('status', '!=', RefundTransaction::STATUS_FAILED)->latest('id')->first();
+            $settlements->expectRefund($booking, $refund ? (string) $refund->requested_amount : null, $by instanceof \App\Models\User ? $by : null);
         }
     }
 
