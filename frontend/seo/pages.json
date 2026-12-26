@@ -15,7 +15,7 @@
   "cruise",
   "activity"
  ],
- "built": "2026-12-25",
+ "built": "2026-12-26",
  "routes": [
   "/",
   "/about-us",
@@ -73,6 +73,7 @@
   "/launch-readiness",
   "/login",
   "/loyalty-programme",
+  "/manage-booking",
   "/manage-trip/:fmtTripId",
   "/marketing-kit",
   "/markup-rules",
@@ -159,6 +160,7 @@
   "/insurance/checkout",
   "/launch-readiness",
   "/loyalty-programme",
+  "/manage-booking",
   "/manage-trip",
   "/marketing-kit",
   "/markup-rules",
