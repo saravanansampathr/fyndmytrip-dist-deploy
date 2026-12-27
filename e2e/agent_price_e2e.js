@@ -72,7 +72,10 @@ async function toReview(page) {
     await toReview(p);
     const card = p.locator('[data-testid=agent-price]');
     await card.waitFor({ timeout: 10000 }).catch(() => {});
-    check(`${view.label}: agent sees "Your price to your customer" above the pay button`, await card.count() === 1 && /Your price to your customer/.test(await card.innerText()), await p.locator('body').innerText().then(t => t.slice(0, 300)));
+    const seen = await card.count() === 1 && /Your price to your customer/.test(await card.innerText());
+    const why = seen ? '' : JSON.stringify({ url: p.url(), errors: s.st.errors, hold: await p.evaluate(() => sessionStorage.getItem('fmt_agent_hold')), role: await p.evaluate(() => { try { return window.FMTStore.getState().auth.user.role; } catch (e) { return String(e); } }), layer: await p.evaluate(() => !!window.FMTAgentPrice), buttons: await p.locator('button').filter({ visible: true }).allInnerTexts().then(b => b.slice(0, 25)), text: (await p.locator('body').innerText()).slice(0, 300) });
+    check(`${view.label}: agent sees "Your price to your customer" on the pay step`, seen, why);
+    if (!seen) { await p.screenshot({ path: `${OUT}/shots/agent-price-${view.label}-missing.png`, fullPage: true }).catch(() => {}); await s.ctx.close(); continue; }
     await p.waitForTimeout(800);
     const before = await card.innerText();
     check(`${view.label}: markup starts at the agent's ₹100 rule`, (await p.locator('[data-testid=agent-markup]').inputValue()) === '100', before);

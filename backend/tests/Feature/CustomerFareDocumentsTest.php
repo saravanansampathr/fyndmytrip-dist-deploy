@@ -91,13 +91,12 @@ class CustomerFareDocumentsTest extends TestCase
         $this->assertStringNotContainsString('Fare Details', $html);
         $this->assertStringNotContainsString('1,150.00', $html);
 
-        // The agent's copy with the fare shows the convenience fee and the
-        // 18% GST on it, so the partner can claim the GST.
+        // The agent's copy with the fare is the traveller's: our convenience fee
+        // and its GST are folded into the fare (his choice, Dec 27 2026); the
+        // GST breakup for input tax credit is on the partner invoice.
         [$data] = $this->capture('pdf.flight-eticket', fn () => $this->get("/api/flights/bookings/{$booking->id}/ticket.pdf")->assertOk());
-        $this->assertSame(['Base Fare', 'Convenience fee', 'CGST (9%) on convenience fee', 'SGST (9%) on convenience fee', 'Add-on Services (meals / seats / baggage)', 'Discount'], array_column($data['priceRows'], 'label'));
-        $this->assertSame(1000.0, $data['priceRows'][0]['amount']);
-        $this->assertSame(127.12, $data['priceRows'][1]['amount']); // 150 / 1.18
-        $this->assertEqualsWithDelta(22.88, $data['priceRows'][2]['amount'] + $data['priceRows'][3]['amount'], 0.001);
+        $this->assertSame(['Base Fare', 'Add-on Services (meals / seats / baggage)', 'Discount'], array_column($data['priceRows'], 'label'));
+        $this->assertSame(1150.0, $data['priceRows'][0]['amount']);
         $this->assertEqualsWithDelta((float) $booking->total_amount, array_sum(array_column($data['priceRows'], 'amount')), 0.001);
     }
 
@@ -124,23 +123,22 @@ class CustomerFareDocumentsTest extends TestCase
         $this->assertSame(['Base Fare', 'Airline GST (K3)', 'Fuel surcharge (YQ/YR)', 'Airport & other taxes', 'Add-on Services (meals / seats / baggage)', 'Discount'], array_column($inv['lineItems'], 'label'));
     }
 
-    public function test_b2b_ticket_shows_airline_taxes_and_our_fee_with_gst(): void
+    public function test_b2b_ticket_folds_our_fee_into_the_fare_and_keeps_airline_taxes(): void
     {
         $agency = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['business_registration_no' => '27AAACX9999L1Z2']);
         $agent = $this->createUserForTenant($agency, User::ROLE_AGENT);
         $booking = $this->ticketedBooking($agency, $agent, Booking::MODULE_FLIGHT, Booking::CHANNEL_AGENT, markup: 118.0, metadata: ['airline_taxes' => ['K3' => '40.00', 'OT' => '160.00']]);
         Sanctum::actingAs($agent, ['*']);
 
-        [$data] = $this->capture('pdf.flight-eticket', fn () => $this->get("/api/flights/bookings/{$booking->id}/ticket.pdf")->assertOk());
+        [$data, $html] = $this->capture('pdf.flight-eticket', fn () => $this->get("/api/flights/bookings/{$booking->id}/ticket.pdf")->assertOk());
         $this->assertSame([
-            ['label' => 'Base Fare', 'amount' => 800.0],
+            ['label' => 'Base Fare', 'amount' => 918.0], // airline base 800 + our fee 100 + its GST 18
             ['label' => 'Airline GST (K3)', 'amount' => 40.0],
             ['label' => 'Airport & other taxes', 'amount' => 160.0],
-            ['label' => 'Convenience fee', 'amount' => 100.0],
-            ['label' => 'IGST (18%) on convenience fee', 'amount' => 18.0], // Maharashtra partner, Tamil Nadu seller
             ['label' => 'Add-on Services (meals / seats / baggage)', 'amount' => 200.0],
             ['label' => 'Discount', 'amount' => -50.0],
         ], $data['priceRows']);
+        $this->assertStringNotContainsString('Convenience', $html);
     }
 
     public function test_flight_booking_keeps_the_suppliers_tax_breakup(): void
@@ -236,7 +234,7 @@ class CustomerFareDocumentsTest extends TestCase
 
             [$data, $html] = $this->capture($view, fn () => $this->get("/api/{$prefix}/bookings/{$booking->id}/{$doc}")->assertOk());
             $this->assertTrue($data['includeFare'], $module);
-            $this->assertSame(1500.0, $data['priceRows'][0]['amount'], $module); // supplier 1000 + partner 500
+            $this->assertSame(1650.0, $data['priceRows'][0]['amount'], $module); // supplier 1000 + our 150 + partner 500
             $this->assertSame(-300.0, collect($data['priceRows'])->firstWhere('label', 'Discount')['amount'], $module); // 50 + 250
             $this->assertEqualsWithDelta(1550.0, array_sum(array_column($data['priceRows'], 'amount')), 0.001, $module);
             $this->assertSame(1550.0, $data['total'], $module);
