@@ -235,6 +235,7 @@
         *No-show or early check-out will attract full cancellation charges unless otherwise specified. Any amount already retained under the cancellation policy is non-refundable.
     </p>
 
+    @if($includeFare ?? true)
     <h2 class="section">Price Information</h2>
     <div class="fare-box">
         <table>
@@ -250,6 +251,7 @@
             </tr>
         </table>
     </div>
+    @endif
 
     <h2 class="section">General Terms &amp; Conditions</h2>
     <ol class="terms">

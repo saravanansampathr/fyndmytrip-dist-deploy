@@ -88,7 +88,7 @@ class CabBookingController extends Controller
 
         // Markup / service charge is folded into the fare line, never shown
         // on its own (see App\Support\CustomerFare).
-        $priceRows = \App\Support\CustomerFare::rows($booking, 'Trip Fare');
+        $fare = \App\Support\TicketFare::for($request, $booking, 'Trip Fare');
 
         $pdf = Pdf::loadView('pdf.cab-voucher', [
             'booking' => $booking,
@@ -100,11 +100,12 @@ class CabBookingController extends Controller
             'playStoreUrl' => \App\Support\PdfBranding::appLinks($tenant)['play_store_url'],
             'appStoreUrl' => \App\Support\PdfBranding::appLinks($tenant)['app_store_url'],
             'generatedAt' => now()->format('d M Y, h:i A'),
-            'priceRows' => $priceRows,
-            'total' => (float) $booking->total_amount,
+            'includeFare' => $fare['includeFare'],
+            'priceRows' => $fare['priceRows'],
+            'total' => $fare['total'],
         ])->setPaper('a4');
 
-        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cab-voucher.pdf';
+        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cab-voucher'.$fare['suffix'].'.pdf';
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }

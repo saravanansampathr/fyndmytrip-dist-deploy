@@ -212,6 +212,61 @@ class CustomerFareDocumentsTest extends TestCase
         $this->assertEqualsWithDelta((float) $booking->total_amount, $items->sum(), 0.001);
     }
 
+    public function test_partner_markup_and_discount_on_every_ticket_with_or_without_fare(): void
+    {
+        // Dec 27 2026: the partner's markup is folded into the fare line, their
+        // discount (from that markup only) joins the Discount line, and every
+        // service's ticket can be downloaded without the fare by the agent.
+        $agency = $this->createChildTenant($this->master, Tenant::TYPE_AGENT);
+        $agent = $this->createUserForTenant($agency, User::ROLE_AGENT);
+        \App\Domains\Pricing\Models\OwnMarkupRule::withoutTenantScope()->create(['tenant_id' => $agency->id, 'rule_type' => 'fixed_per_booking', 'value' => 100]);
+        Sanctum::actingAs($agent, ['*']);
+
+        foreach (self::DOCUMENTS as $module => [$prefix, $doc, $view, $fareLabel]) {
+            $booking = $this->ticketedBooking($agency, $agent, $module, Booking::CHANNEL_AGENT);
+
+            // The discount can't be more than the markup (₹100 from the rule).
+            $this->putJson("/api/bookings/{$booking->id}/customer-markup", ['discount' => 150])->assertStatus(422);
+            $this->putJson("/api/bookings/{$booking->id}/customer-markup", ['amount' => 500, 'discount' => 200])->assertOk()
+                ->assertJsonPath('data.own_markup', '500.00')->assertJsonPath('data.customer_discount', '200.00')
+                ->assertJsonPath('data.customer_price', '1600.00'); // 1300 + 500 - 200
+            // Discount alone keeps the markup that was set.
+            $this->putJson("/api/bookings/{$booking->id}/customer-markup", ['discount' => 250])->assertOk()
+                ->assertJsonPath('data.own_markup', '500.00')->assertJsonPath('data.customer_price', '1550.00');
+
+            [$data, $html] = $this->capture($view, fn () => $this->get("/api/{$prefix}/bookings/{$booking->id}/{$doc}")->assertOk());
+            $this->assertTrue($data['includeFare'], $module);
+            $this->assertSame(1500.0, $data['priceRows'][0]['amount'], $module); // supplier 1000 + partner 500
+            $this->assertSame(-300.0, collect($data['priceRows'])->firstWhere('label', 'Discount')['amount'], $module); // 50 + 250
+            $this->assertEqualsWithDelta(1550.0, array_sum(array_column($data['priceRows'], 'amount')), 0.001, $module);
+            $this->assertSame(1550.0, $data['total'], $module);
+            $this->assertStringNotContainsString('Markup', $html, $module);
+            $this->assertSame([], array_values(array_filter(array_column($data['priceRows'], 'label'), fn ($l) => preg_match('/markup|margin|earning/i', $l))), $module);
+
+            [$data, $html] = $this->capture($view, fn () => $this->get("/api/{$prefix}/bookings/{$booking->id}/{$doc}?fare=0")->assertOk());
+            $this->assertFalse($data['includeFare'], $module);
+            $this->assertStringNotContainsString('1,550.00', $html, $module);
+            $this->assertStringNotContainsString('Price Information', $html, $module);
+        }
+
+        // The traveller's invoice: one fare, the discount on its own line.
+        [$inv] = $this->capture('pdf.invoice', fn () => $this->get("/api/bookings/{$booking->id}/invoice.pdf?copy=customer")->assertOk());
+        $this->assertSame(1550.0, $inv['total']);
+        $this->assertSame(-300.0, collect($inv['lineItems'])->firstWhere('label', 'Discount')['amount']);
+    }
+
+    public function test_a_direct_customer_always_gets_the_fare_on_every_service(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        Sanctum::actingAs($customer, ['*']);
+        foreach (self::DOCUMENTS as $module => [$prefix, $doc, $view]) {
+            $booking = $this->ticketedBooking($this->master, $customer, $module, Booking::CHANNEL_DIRECT);
+            [$data] = $this->capture($view, fn () => $this->get("/api/{$prefix}/bookings/{$booking->id}/{$doc}?fare=0")->assertOk());
+            $this->assertTrue($data['includeFare'], $module);
+        }
+        $this->putJson("/api/bookings/{$booking->id}/customer-markup", ['discount' => 10])->assertStatus(403);
+    }
+
     private function ticketedBooking(Tenant $tenant, User $user, string $module, string $channel, float $markup = 150.0, array $metadata = []): Booking
     {
         $net = 1000.0;

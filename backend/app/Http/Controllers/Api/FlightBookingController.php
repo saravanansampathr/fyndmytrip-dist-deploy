@@ -1283,13 +1283,10 @@ class FlightBookingController extends Controller
         ]);
 
         // The fare-less copy is for B2B agents only; a direct customer (or a
-        // guest) always gets the ticket with the price, whatever they ask for.
-        $includeFare = $request->boolean('fare', true)
-            || ! \App\Support\CustomerFare::canHideFare($request->user(), $booking);
-
-        // Markup / service charge / convenience fee is never its own line:
-        // it is folded into Base Fare so the lines still add up to the total.
-        $priceRows = $includeFare ? \App\Support\CustomerFare::rows($booking, 'Base Fare') : [];
+        // guest) always gets the ticket with the price. With the price, the
+        // lines are the traveller's (App\Support\TicketFare).
+        $fare = \App\Support\TicketFare::for($request, $booking, 'Base Fare');
+        $includeFare = $fare['includeFare'];
 
         $tenant = $booking->tenant;
 
@@ -1304,8 +1301,8 @@ class FlightBookingController extends Controller
             'appStoreUrl' => \App\Support\PdfBranding::appLinks($tenant)['app_store_url'],
             'generatedAt' => now()->format('d M Y, h:i A'),
             'includeFare' => $includeFare,
-            'priceRows' => $priceRows,
-            'total' => (float) $booking->total_amount,
+            'priceRows' => $fare['priceRows'],
+            'total' => $fare['total'],
         ])->setPaper('a4');
 
         $suffix = $includeFare ? '-eticket' : '-eticket-no-fare';
