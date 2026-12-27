@@ -1,0 +1,25 @@
+{"q":"i lost my ticket can you send again","id":"download_ticket"}
+{"q":"payment successful but no confirmation","id":"booking_pending"}
+{"q":"how can i cancel bus ticket","id":"cancel_how"}
+{"q":"refund not credited yet","id":"refund_how"}
+{"q":"postpone my trip to next week","id":"date_change"}
+{"q":"infant fare rules","id":"children_infants"}
+{"q":"discount code for flights","id":"coupon"}
+{"q":"sign up problem","id":"login_otp"}
+{"q":"check out time of hotel","id":"hotel_checkin"}
+{"q":"visa got rejected will i get money back","id":"visa_refund"}
+{"q":"what papers needed for thailand visa","id":"visa_docs"}
+{"q":"medical emergency abroad insurance","id":"insurance_claim"}
+{"q":"6 months passport rule","id":"passport_intl"}
+{"q":"what items are not allowed in flight","id":"liquids"}
+{"q":"flight got cancelled by indigo","id":"flight_delay"}
+{"q":"pregnant lady flight help","id":"special_assist"}
+{"q":"seat selection charges","id":"meals_seats"}
+{"q":"corporate booking with gst","id":"gst_business"}
+{"q":"b2b account for my agency","id":"partner_agent"}
+{"q":"your helpline email","id":"contact"}
+{"q":"is this a robot","id":"who_are_you"}
+{"q":"family package customise","id":"holiday_custom"}
+{"q":"my trips page","id":"find_booking"}
+{"q":"wallet money how to use","id":"wallet"}
+{"q":"same day return flight booking","id":"round_trip"}

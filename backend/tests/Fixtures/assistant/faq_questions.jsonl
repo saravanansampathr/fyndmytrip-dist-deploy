@@ -1,0 +1,60 @@
+{"q":"where can i see my booking","id":"find_booking"}
+{"q":"i booked without login how to find my ticket","id":"guest_booking"}
+{"q":"how do i download my e ticket","id":"download_ticket"}
+{"q":"ticket email not received","id":"download_ticket"}
+{"q":"need hotel voucher copy","id":"download_ticket"}
+{"q":"money debited but booking not confirmed","id":"booking_pending"}
+{"q":"my booking is still pending","id":"booking_pending"}
+{"q":"how to cancel my flight ticket online","id":"cancel_how"}
+{"q":"cancellation process for hotel","id":"cancel_how"}
+{"q":"when will i get my refund","id":"refund_how"}
+{"q":"refund will come to which account","id":"refund_how"}
+{"q":"i want to reschedule my flight","id":"date_change"}
+{"q":"can i change my travel date","id":"date_change"}
+{"q":"spelling mistake in passenger name","id":"name_change"}
+{"q":"wrong name on ticket what to do","id":"name_change"}
+{"q":"what is the age for child ticket","id":"children_infants"}
+{"q":"baby below 2 years ticket","id":"children_infants"}
+{"q":"booking for 15 people group","id":"max_travellers"}
+{"q":"how many passengers can i book at once","id":"max_travellers"}
+{"q":"how to book return ticket","id":"round_trip"}
+{"q":"can i book multi city trip","id":"multi_city"}
+{"q":"why did the price increase at checkout","id":"fare_changed"}
+{"q":"how to get cheapest flight","id":"cheapest"}
+{"q":"where to apply coupon code","id":"coupon"}
+{"q":"promo code not working","id":"coupon"}
+{"q":"how to use wallet balance","id":"wallet"}
+{"q":"otp not received for login","id":"login_otp"}
+{"q":"forgot password","id":"login_otp"}
+{"q":"can i book without creating account","id":"guest_booking"}
+{"q":"what is hotel check in time","id":"hotel_checkin"}
+{"q":"early check in possible?","id":"hotel_checkin"}
+{"q":"is local id accepted in hotel","id":"hotel_id"}
+{"q":"unmarried couple allowed in hotel","id":"hotel_id"}
+{"q":"how to change bus boarding point","id":"bus_boarding"}
+{"q":"customise honeymoon package","id":"holiday_custom"}
+{"q":"documents needed for visa","id":"visa_docs"}
+{"q":"how long does visa processing take","id":"visa_time"}
+{"q":"is visa fee refundable if rejected","id":"visa_refund"}
+{"q":"how to claim travel insurance","id":"insurance_claim"}
+{"q":"lost baggage insurance claim","id":"insurance_claim"}
+{"q":"passport validity required for international travel","id":"passport_intl"}
+{"q":"how early should i reach airport","id":"airport_time"}
+{"q":"can i carry power bank in flight","id":"liquids"}
+{"q":"liquids allowed in cabin bag","id":"liquids"}
+{"q":"airline cancelled my flight","id":"flight_delay"}
+{"q":"my flight is delayed","id":"flight_delay"}
+{"q":"need wheelchair at airport","id":"special_assist"}
+{"q":"can i select seat","id":"meals_seats"}
+{"q":"buy extra luggage","id":"meals_seats"}
+{"q":"gst invoice for my company","id":"gst_business"}
+{"q":"how to become travel agent with you","id":"partner_agent"}
+{"q":"customer care number please","id":"contact"}
+{"q":"can you speak tamil","id":"languages"}
+{"q":"are you a bot or real person","id":"who_are_you"}
+{"q":"print my ticket","id":"download_ticket"}
+{"q":"booking details of my trip","id":"find_booking"}
+{"q":"add meal to my booking","id":"meals_seats"}
+{"q":"travel agent registration","id":"partner_agent"}
+{"q":"what to do if flight cancelled","id":"flight_delay"}
+{"q":"special assistance for senior citizen","id":"special_assist"}

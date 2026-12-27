@@ -7,6 +7,7 @@ use App\Domains\Assistant\Services\AssistantEngine;
 use App\Domains\Assistant\Services\AssistantSettings;
 use App\Domains\Assistant\Services\Replies;
 use App\Domains\Assistant\Voice\VoiceGateway;
+use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Support\Security\SecurityEvents;
@@ -66,7 +67,7 @@ class AssistantVoiceController extends Controller
         $probe = new AssistantConversation(['tenant_id' => $this->site($request)?->id, 'channel' => 'voice']);
 
         return response()->json(['data' => [
-            'reply' => $this->voice->speakable($this->replies->say('voice_greeting', $lang, ['brand' => app(AssistantEngine::class)->brand($probe)])),
+            'reply' => $this->voice->speakable($this->hello($probe, $lang)),
             'locale' => VoiceGateway::LOCALES[$lang] ?? 'en-IN',
         ]]);
     }
@@ -99,7 +100,7 @@ class AssistantVoiceController extends Controller
         $lang = $this->startLang();
         $site = $this->site($request);
         $c = $this->voice->conversation((string) $request->input('CallUUID', 'unknown'), $site, $lang);
-        $text = $this->replies->say('voice_greeting', $lang, ['brand' => app(AssistantEngine::class)->brand($c)]);
+        $text = $this->hello($c, $lang);
 
         return $this->xml($this->gather($this->voice->speakable($text), VoiceGateway::LOCALES[$lang] ?? 'en-IN', 0));
     }
@@ -206,11 +207,11 @@ class AssistantVoiceController extends Controller
      * answer URL (Plivo can't send headers). Unknown domains fall back to
      * the main site.
      */
-    protected function site(Request $request): ?\App\Domains\Tenancy\Models\Tenant
+    protected function site(Request $request): ?Tenant
     {
         $domain = strtolower(trim((string) $request->query('site', '')));
         if ($domain !== '' && preg_match('/^[a-z0-9.-]{3,190}$/', $domain)) {
-            $t = \App\Domains\Tenancy\Models\Tenant::query()->where('custom_domain', $domain)->first();
+            $t = Tenant::query()->where('custom_domain', $domain)->first();
             if ($t) {
                 return $t;
             }
@@ -224,5 +225,15 @@ class AssistantVoiceController extends Controller
         $locale = $this->settings->voice('language') ?: 'en-IN';
 
         return array_search($locale, VoiceGateway::LOCALES, true) ?: 'en';
+    }
+
+    /** The call's first words, with the assistant's name when one is set. */
+    protected function hello(AssistantConversation $c, string $lang): string
+    {
+        $engine = app(AssistantEngine::class);
+        $name = $engine->assistantName($c);
+        $vars = ['brand' => $engine->brand($c), 'name' => $name];
+
+        return $this->replies->say(str_ends_with($name, ' assistant') ? 'voice_greeting' : 'voice_greeting_named', $lang, $vars);
     }
 }

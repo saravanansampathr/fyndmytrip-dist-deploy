@@ -16,6 +16,7 @@ class Replies
     public const TEXT = [
         'en' => [
             'greeting' => "Hi, I'm the {brand} travel assistant. I can search flights, hotels, buses, holidays and more, check a booking, or answer visa and insurance questions. How can I help?",
+            'greeting_named' => "Hi, I'm {name}, the {brand} travel assistant. I can search flights, hotels, buses, holidays and more, check a booking, or answer any travel question. How can I help?",
             'blocked_secret' => "For your safety, please don't share card numbers, CVV, OTPs, PINs or passwords here. I removed it and didn't save it. Our team will never ask for these in chat or on a call.",
             'id_masked' => "I hid the ID number you typed. You won't need it here.",
             'ask_route' => 'Which cities are you travelling from and to? For example: Delhi to Mumbai on 20 Jan.',
@@ -59,6 +60,7 @@ class Replies
             'voice_search' => 'I can tell you more on our website or app, where you can search and book {service}. Shall I connect you to an agent instead?',
             'ai_busy' => "Sorry, I didn't get that. Could you say it another way?",
             'voice_greeting' => 'Hello, this is the {brand} travel assistant. I can check your booking, answer visa questions, or connect you to our team. How can I help?',
+            'voice_greeting_named' => 'Hello, this is {name} from {brand}. I can check your booking, answer travel and visa questions, or connect you to our team. How can I help?',
             'voice_no_input' => "Sorry, I didn't hear anything. Please tell me how I can help.",
             'voice_transfer' => 'Please hold while I connect you to our team.',
             'voice_bye' => 'Thank you for calling. Goodbye.',
@@ -66,6 +68,7 @@ class Replies
         ],
         'hi' => [
             'greeting' => 'नमस्ते, मैं {brand} का ट्रैवल असिस्टेंट हूँ। मैं फ़्लाइट, होटल, बस, हॉलिडे और बहुत कुछ खोज सकता हूँ, बुकिंग की जानकारी दे सकता हूँ, और वीज़ा व इंश्योरेंस के सवालों के जवाब दे सकता हूँ। बताइए, कैसे मदद करूँ?',
+            'greeting_named' => 'नमस्ते, मैं {name} हूँ, {brand} से। फ़्लाइट, होटल, बस, हॉलिडे खोजने, बुकिंग की जानकारी देने और यात्रा के हर सवाल में मदद के लिए यहाँ हूँ। बताइए, कैसे मदद करूँ?',
             'blocked_secret' => 'आपकी सुरक्षा के लिए कृपया यहाँ कार्ड नंबर, CVV, OTP, PIN या पासवर्ड न लिखें। मैंने उसे हटा दिया है और सेव नहीं किया। हमारी टीम चैट या कॉल पर ये कभी नहीं माँगेगी।',
             'id_masked' => 'आपने जो ID नंबर लिखा था, मैंने उसे छिपा दिया है। यहाँ उसकी ज़रूरत नहीं है।',
             'ask_route' => 'आप किस शहर से किस शहर जा रहे हैं? जैसे: दिल्ली से मुंबई, 20 जनवरी।',
@@ -103,6 +106,7 @@ class Replies
             'voice_search' => '{service} की खोज और बुकिंग हमारी वेबसाइट या ऐप पर हो सकती है। क्या मैं आपको किसी एजेंट से जोड़ दूँ?',
             'ai_busy' => 'माफ़ कीजिए, मैं समझ नहीं पाया। क्या आप दूसरे तरीके से बता सकते हैं?',
             'voice_greeting' => 'नमस्ते, मैं {brand} का ट्रैवल असिस्टेंट हूँ। मैं आपकी बुकिंग की जानकारी दे सकता हूँ, वीज़ा के सवालों के जवाब दे सकता हूँ, या आपको हमारी टीम से जोड़ सकता हूँ। बताइए, कैसे मदद करूँ?',
+            'voice_greeting_named' => 'नमस्ते, मैं {name} हूँ, {brand} से। बुकिंग की जानकारी, यात्रा और वीज़ा के सवालों, या हमारी टीम से बात करने में मदद के लिए यहाँ हूँ। बताइए, कैसे मदद करूँ?',
             'voice_no_input' => 'माफ़ कीजिए, मुझे कुछ सुनाई नहीं दिया। कृपया बताइए, कैसे मदद करूँ?',
             'voice_transfer' => 'कृपया लाइन पर बने रहें, मैं आपको हमारी टीम से जोड़ रहा हूँ।',
             'voice_bye' => 'कॉल करने के लिए धन्यवाद।',
@@ -110,6 +114,7 @@ class Replies
         ],
         'ta' => [
             'greeting' => 'வணக்கம், நான் {brand} பயண உதவியாளர். விமானம், ஹோட்டல், பேருந்து, சுற்றுலா போன்றவற்றைத் தேடவும், உங்கள் முன்பதிவு நிலையைச் சொல்லவும், விசா மற்றும் காப்பீடு கேள்விகளுக்குப் பதில் சொல்லவும் முடியும். எப்படி உதவலாம்?',
+            'greeting_named' => 'வணக்கம், நான் {name}, {brand} பயண உதவியாளர். விமானம், ஹோட்டல், பேருந்து, சுற்றுலா போன்றவற்றைத் தேடவும், உங்கள் முன்பதிவு நிலையைச் சொல்லவும், பயணக் கேள்விகளுக்குப் பதில் சொல்லவும் முடியும். எப்படி உதவலாம்?',
             'blocked_secret' => 'உங்கள் பாதுகாப்புக்காக, கார்டு எண், CVV, OTP, PIN அல்லது கடவுச்சொல்லை இங்கே பகிர வேண்டாம். அதை நீக்கிவிட்டேன், சேமிக்கவில்லை. எங்கள் குழு இவற்றைச் சாட்டிலோ அழைப்பிலோ ஒருபோதும் கேட்காது.',
             'id_masked' => 'நீங்கள் எழுதிய அடையாள எண்ணை மறைத்துவிட்டேன். இங்கே அது தேவையில்லை.',
             'ask_route' => 'எந்த ஊரிலிருந்து எந்த ஊருக்குப் பயணம்? உதாரணம்: சென்னை முதல் மும்பை, ஜனவரி 20.',
@@ -147,6 +152,7 @@ class Replies
             'voice_search' => '{service} தேடலும் முன்பதிவும் எங்கள் இணையதளம் அல்லது செயலியில் செய்யலாம். ஒரு முகவருடன் இணைக்கட்டுமா?',
             'ai_busy' => 'மன்னிக்கவும், புரியவில்லை. வேறு விதமாகச் சொல்ல முடியுமா?',
             'voice_greeting' => 'வணக்கம், நான் {brand} பயண உதவியாளர். உங்கள் முன்பதிவு நிலையைச் சொல்லவும், விசா கேள்விகளுக்குப் பதில் சொல்லவும், எங்கள் குழுவுடன் இணைக்கவும் முடியும். எப்படி உதவலாம்?',
+            'voice_greeting_named' => 'வணக்கம், நான் {name}, {brand} பயண உதவியாளர். உங்கள் முன்பதிவு நிலையைச் சொல்லவும், பயணம் மற்றும் விசா கேள்விகளுக்குப் பதில் சொல்லவும், எங்கள் குழுவுடன் இணைக்கவும் முடியும். எப்படி உதவலாம்?',
             'voice_no_input' => 'மன்னிக்கவும், எதுவும் கேட்கவில்லை. எப்படி உதவலாம் என்று சொல்லுங்கள்.',
             'voice_transfer' => 'காத்திருங்கள், எங்கள் குழுவுடன் இணைக்கிறேன்.',
             'voice_bye' => 'அழைத்ததற்கு நன்றி.',

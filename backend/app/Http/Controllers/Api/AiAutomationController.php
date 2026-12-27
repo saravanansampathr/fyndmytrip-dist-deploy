@@ -63,35 +63,64 @@ class AiAutomationController extends Controller
         return response()->json(['data' => $this->settings->put('automation', $data, $user->id)]);
     }
 
+    /**
+     * Saves the AI services, in the order they are tried. Older screens send a
+     * single provider (provider, model, base_url, api_key); that still works.
+     */
     public function updateProvider(Request $request, AiProvider $ai)
     {
         $user = $this->staff($request->user(), true);
         $data = $request->validate([
-            'provider' => ['required', Rule::in(AiProvider::PROVIDERS)],
+            'connections' => ['sometimes', 'array', 'max:'.AiProvider::MAX_CONNECTIONS],
+            'connections.*.id' => ['nullable', 'string', 'max:16'],
+            'connections.*.preset' => ['required', Rule::in(array_keys(AiProvider::PRESETS))],
+            'connections.*.model' => ['nullable', 'string', 'max:100'],
+            'connections.*.base_url' => ['nullable', 'url:http,https', 'max:255'],
+            'connections.*.api_key' => ['nullable', 'string', 'max:500'],
+            'connections.*.on' => ['sometimes', 'boolean'],
+            'provider' => ['required_without:connections', Rule::in(AiProvider::PROVIDERS)],
             'model' => ['nullable', 'string', 'max:100'],
             'base_url' => ['nullable', 'url:http,https', 'max:255'],
             'api_key' => ['nullable', 'string', 'max:500'],
             'use_for_chat' => ['sometimes', 'boolean'],
             'use_for_insights' => ['sometimes', 'boolean'],
         ]);
-        $data['model'] = (string) ($data['model'] ?? '');
-        $data['base_url'] = (string) ($data['base_url'] ?? '');
-        if (! array_key_exists('api_key', $request->all())) {
-            unset($data['api_key']);
+        foreach ((array) $request->input('connections', []) as $i => $row) {
+            // An absent api_key keeps the saved key; validation turns '' into null, so read the raw input.
+            if (is_array($row) && array_key_exists('api_key', $row)) {
+                $data['connections'][$i]['api_key'] = (string) ($row['api_key'] ?? '');
+            } else {
+                unset($data['connections'][$i]['api_key']);
+            }
+            if (($data['connections'][$i]['preset'] ?? '') === 'custom' && empty($data['connections'][$i]['base_url'])) {
+                abort(422, 'Add the API address for "Other OpenAI-style service".');
+            }
+        }
+        if (! array_key_exists('connections', $data)) {
+            $data['model'] = (string) ($data['model'] ?? '');
+            $data['base_url'] = (string) ($data['base_url'] ?? '');
+            if (! array_key_exists('api_key', $request->all())) {
+                unset($data['api_key']);
+            }
         }
 
         return response()->json(['data' => $ai->save($data, $user->id)]);
     }
 
+    /** Tries each AI service once and says which ones answer. */
     public function testProvider(Request $request, AiProvider $ai)
     {
         $user = $this->staff($request->user(), true);
         if (! $ai->enabled()) {
-            return response()->json(['ok' => false, 'message' => 'No AI connection is set up. Everything keeps working with the built-in rules.'], 422);
+            return response()->json(['ok' => false, 'message' => 'No AI connection is set up. Everything keeps working with the built-in rules.', 'results' => []], 422);
         }
-        $reply = $ai->complete('Reply with exactly: Connected.', [['role' => 'user', 'text' => 'Test']], 20, 'test', $user->id);
+        $results = $ai->testAll($user->id);
+        $ok = collect($results)->where('ok', true)->count();
+        $message = count($results) === 1
+            ? $results[0]['message']
+            : "{$ok} of ".count($results).' AI services answered. '.collect($results)->map(fn ($r) => $r['label'].': '.($r['ok'] ? 'connected' : $r['message']))->implode(' ');
 
-        return response()->json(['ok' => (bool) $reply, 'message' => $reply ? 'Connected. The model replied: '.mb_substr($reply, 0, 80) : 'No reply. Check the key, model name and address.'], $reply ? 200 : 422);
+        return response()->json(['ok' => $ok > 0, 'message' => $message, 'results' => $results], $ok > 0 ? 200 : 422);
     }
 
     public function ask(Request $request, AskDataService $ask)

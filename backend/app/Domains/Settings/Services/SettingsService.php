@@ -267,6 +267,10 @@ class SettingsService
             // Travel assistant (website chat, phone app, WhatsApp, voice calls).
             // See docs/assistant/README.md. Secrets are stored encrypted.
             'assistant' => [
+                // The assistant's name on the main site (website, app, WhatsApp, calls).
+                // A partner site can set its own (Tenant config 'assistant_name');
+                // one without shows "<brand> assistant".
+                'name' => 'Samira',
                 'enabled' => true,
                 'channels' => ['web' => true, 'app' => true, 'whatsapp' => false, 'voice' => false],
                 'keep_days' => 180,           // conversations are deleted after this many days

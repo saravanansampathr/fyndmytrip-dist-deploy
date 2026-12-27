@@ -119,7 +119,7 @@ export default function Assistant() {
     (async () => {
       try {
         const c = (await api<any>('GET', '/assistant/config', { channel: 'app' })).data || {};
-        if (c.brand) setTitle(`${c.brand} assistant`);
+        if (c.name || c.brand) setTitle(c.name || `${c.brand} assistant`);
         if (c.enabled === false) { push({ role: 'assistant', text: 'The assistant is not available right now. Please use Contact us in Account.' }); return; }
         const saved = JSON.parse((await prefs.get(KEY)) || 'null');
         if (saved?.id && Date.now() - saved.at < 86400000) {

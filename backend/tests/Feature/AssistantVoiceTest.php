@@ -131,7 +131,7 @@ class AssistantVoiceTest extends TestCase
         $xml = $this->post($url, $params, $sign($url, $params))->assertOk()->getContent();
         $this->assertStringContainsString('<GetInput', $xml);
         $this->assertStringContainsString('inputType="speech"', $xml);
-        $this->assertStringContainsString('travel assistant', $xml);
+        $this->assertStringContainsString('this is Samira from FyndMyTrip', $xml);
 
         $p2 = $params + ['Speech' => 'connect me to a human'];
         $url2 = url('/api/assistant/voice/plivo/input');
