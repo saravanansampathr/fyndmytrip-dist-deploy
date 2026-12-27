@@ -166,6 +166,7 @@ class InvoiceController extends Controller
             abort_if($user->role === User::ROLE_CUSTOMER, 403, 'Only the partner can download this copy.');
             $own = app(\App\Domains\Pricing\Services\OwnMarkupService::class)->forBooking($bookingModel);
             $ownAmount = (float) $own['amount'];
+            $ownDiscount = (float) app(\App\Domains\Pricing\Services\OwnMarkupService::class)->discountFor($bookingModel);
             $credit = \App\Domains\Commission\Models\CommissionCredit::query()->where('booking_id', $bookingModel->id)->first();
             $commissionGross = (float) ($credit?->gross_amount ?? $credit?->amount ?? 0);
             $tdsAmount = (float) ($credit?->tds_amount ?? 0);
@@ -175,11 +176,9 @@ class InvoiceController extends Controller
                 // The traveller's invoice: B2C display rule — one Base Fare with
                 // every markup (ours and the partner's) and our GST inside it,
                 // plus the airline's own taxes. Issued by the partner.
-                $asDirect = $bookingModel->replicate();
-                $asDirect->channel = Booking::CHANNEL_DIRECT;
-                $lineItems = \App\Support\CustomerFare::rows($asDirect, 'Base Fare');
-                $lineItems[0]['amount'] = round($lineItems[0]['amount'] + $ownAmount, 2);
-                $total = round((float) $bookingModel->total_amount + $ownAmount, 2);
+                // The partner's discount to their customer shows on the Discount line.
+                $lineItems = \App\Support\CustomerFare::travellerRows($bookingModel, 'Base Fare', true);
+                $total = \App\Support\CustomerFare::travellerTotal($bookingModel);
                 $lead = $bookingModel->passengers()->orderBy('id')->first();
                 $billTo = [
                     'name' => $lead ? trim(($lead->name ?: trim(($lead->first_name ?? '').' '.($lead->last_name ?? '')))) : 'Traveller',
@@ -212,8 +211,9 @@ class InvoiceController extends Controller
                     ['label' => 'Net commission credited to your wallet', 'amount' => $commissionNet],
                     ['label' => 'Your net cost for this booking', 'amount' => round((float) $bookingModel->total_amount - $commissionNet, 2), 'strong' => true],
                     ['label' => 'Your markup to the customer', 'amount' => $ownAmount],
-                    ['label' => 'Customer invoice total', 'amount' => round((float) $bookingModel->total_amount + $ownAmount, 2)],
-                    ['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount + $commissionNet, 2), 'strong' => true],
+                    ...($ownDiscount > 0 ? [['label' => 'Less your discount to the customer', 'amount' => -$ownDiscount]] : []),
+                    ['label' => 'Customer invoice total', 'amount' => \App\Support\CustomerFare::travellerTotal($bookingModel)],
+                    ['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount - $ownDiscount + $commissionNet, 2), 'strong' => true],
                 ];
                 $footNote = $credit ? null : 'No commission has been credited for this booking yet (it is credited when the booking is ticketed and a commission rule applies).';
             }

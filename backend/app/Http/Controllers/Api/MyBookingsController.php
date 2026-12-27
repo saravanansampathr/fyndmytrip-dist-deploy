@@ -144,6 +144,8 @@ class MyBookingsController extends Controller
                 'lead_traveller' => $this->leadTravellerFor($booking),
                 'travellers_count' => $booking->passengers->count(),
                 'pdf_url' => $this->pdfUrlFor($booking),
+                // B2B partners may also download the ticket without the fare.
+                'can_hide_fare' => \App\Support\CustomerFare::canHideFare($user, $booking),
                 'invoice_url' => $this->invoiceUrlFor($booking),
                 'from_old_portal' => $booking->isImported(),
                 'old_invoice_number' => $booking->isImported() ? ($booking->metadata['legacy']['invoice_number'] ?? null) : null,

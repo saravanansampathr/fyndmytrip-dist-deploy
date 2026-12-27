@@ -95,7 +95,7 @@ class InsuranceBookingController extends Controller
 
         // Markup / service charge is folded into the fare line, never shown
         // on its own (see App\Support\CustomerFare).
-        $priceRows = \App\Support\CustomerFare::rows($booking, 'Premium');
+        $fare = \App\Support\TicketFare::for($request, $booking, 'Premium');
 
         $pdf = Pdf::loadView('pdf.insurance-policy', [
             'booking' => $booking,
@@ -107,11 +107,12 @@ class InsuranceBookingController extends Controller
             'playStoreUrl' => \App\Support\PdfBranding::appLinks($tenant)['play_store_url'],
             'appStoreUrl' => \App\Support\PdfBranding::appLinks($tenant)['app_store_url'],
             'generatedAt' => now()->format('d M Y, h:i A'),
-            'priceRows' => $priceRows,
-            'total' => (float) $booking->total_amount,
+            'includeFare' => $fare['includeFare'],
+            'priceRows' => $fare['priceRows'],
+            'total' => $fare['total'],
         ])->setPaper('a4');
 
-        $filename = ($booking->booking_code ?? $booking->booking_reference).'-insurance-policy.pdf';
+        $filename = ($booking->booking_code ?? $booking->booking_reference).'-insurance-policy'.$fare['suffix'].'.pdf';
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }
