@@ -15,6 +15,7 @@ use App\Domains\Suppliers\Exceptions\SupplierException;
  *   search   POST /fms/v1/air-search-all      priceIds, valid 15 minutes
  *   rules    POST /fms/v2/farerule            {flowType: SEARCH|REVIEW|BOOKING_DETAIL, id}
  *   review   POST /fms/v1/review              {priceIds} -> bookingId + conditions
+ *   check    POST /oms/v1/air/book/fare-validate  instant fares: still there before paying?
  *   book     POST /oms/v1/air/book            with paymentInfos = ticket now; without = hold
  *   validate POST /oms/v1/air/fare-validate   held fare still there?
  *   confirm  POST /oms/v1/air/confirm-book    ticket a held booking
@@ -119,7 +120,20 @@ class TripJackFlights extends TripJackService
                 $this->failOnFareAlert($check);
                 $paid = $this->client->post('flight', '/oms/v1/air/confirm-book', ['bookingId' => $bookingId, 'paymentInfos' => [['amount' => $amount]]], 120);
             } elseif (($state['mode'] ?? null) === 'instant' && ! empty($state['payload'])) {
-                $paid = $this->client->post('flight', '/oms/v1/air/book', $state['payload'] + ['paymentInfos' => [['amount' => $amount]]], 120);
+                // TripJack's Fare Validate (instant flow): when payment comes
+                // between Review and Book, check the fare and booking class
+                // are still there before paying. It takes the Book request
+                // without paymentInfos and answers like Review.
+                $check = $this->client->post('flight', '/oms/v1/air/book/fare-validate', $state['payload'], 60);
+                TripJackClient::expectOk($check, 'flight fare check before booking', SupplierException::PRICE_CHANGED);
+                $this->failOnFareAlert($check);
+                $validated = $this->reviewTotal($check);
+                if ($validated > 0 && round($validated, 2) > round($amount, 2)) {
+                    throw new SupplierException(TripJackClient::CODE, "TripJack fare went up from {$amount} to {$validated} before booking; nothing was paid.", SupplierException::PRICE_CHANGED);
+                }
+                // cdb: TripJack refuses a second booking of the same travellers
+                // and flights, a guard against paying twice on a retry.
+                $paid = $this->client->post('flight', '/oms/v1/air/book', $state['payload'] + ['cdb' => true, 'paymentInfos' => [['amount' => $amount]]], 120);
             } else {
                 throw new SupplierException(TripJackClient::CODE, "TripJack flight {$bookingId}: the review session ended before payment, so nothing was booked. Search again.");
             }
@@ -412,7 +426,13 @@ class TripJackFlights extends TripJackService
         $payload = [
             'bookingId' => $bookingId,
             'travellerInfo' => $travellers,
-            'deliveryInfo' => ['emails' => [$contact['email']], 'contacts' => [$contact['phone']], 'code' => [$contact['code'] ?: '+91']],
+            // Flights want the number with its country code ("+919500112233");
+            // `code` is optional and must match it.
+            'deliveryInfo' => array_filter([
+                'emails' => [$contact['email']],
+                'contacts' => [$contact['code'].$contact['phone']],
+                'code' => $contact['code'] !== '' ? [$contact['code']] : null,
+            ]),
         ];
 
         $gst = $this->client->credential('gst_number');
@@ -422,7 +442,19 @@ class TripJackFlights extends TripJackService
                 'registeredName' => mb_substr((string) $this->client->credential('gst_name', ''), 0, 35),
                 'email' => $contact['email'],
                 'mobile' => $contact['phone'],
+                // Address parts: compulsory on fares whose Review sets igcm / igpcm / igsnm.
+                'address' => mb_substr((string) $this->client->credential('gst_address', ''), 0, 70),
+                'cityName' => $this->client->credential('gst_city'),
+                'pincode' => $this->client->credential('gst_pincode'),
+                'state' => $this->client->credential('gst_state'),
+                'country' => $this->client->credential('gst_country', 'India'),
             ]);
+            $needs = fn (string $flag) => ! empty($conditions['gst'][$flag] ?? $conditions[$flag] ?? null);
+            foreach (['igcm' => 'cityName', 'igpcm' => 'pincode', 'igsnm' => 'state'] as $flag => $field) {
+                if ($needs($flag) && empty($payload['gstInfo'][$field])) {
+                    throw new SupplierException(TripJackClient::CODE, "TripJack needs the GST {$field} for this fare. Add it with the TripJack credentials.");
+                }
+            }
         } elseif (! empty($conditions['gst']['igm'] ?? $conditions['igm'] ?? null)) {
             throw new SupplierException(TripJackClient::CODE, 'TripJack needs GST details for this fare. Add the GST number with the TripJack credentials.');
         }
