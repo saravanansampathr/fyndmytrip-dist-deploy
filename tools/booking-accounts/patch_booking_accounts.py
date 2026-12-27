@@ -7,6 +7,8 @@ Run by tools/build_portal.sh right after the money-approvals patch.
   - menu: "Booking activity" for FyndMyTrip, partner and agent logins (the API
     hides supplier money and margin from partners and agents), "Booking
     accounts" for FyndMyTrip super admins and staff.
+  - booking IDs that open the booking, gateway charges in the payments list
+    (booking_links.py, shared with the server update)
 Usage: python3 tools/booking-accounts/patch_booking_accounts.py <frontend_dir>
 """
 import hashlib
@@ -23,6 +25,8 @@ dt = importlib.util.module_from_spec(spec)
 sys.argv, _argv = [sys.argv[0], str(ROOT)], sys.argv
 spec.loader.exec_module(dt)
 sys.argv = _argv
+sys.path.insert(0, str(HERE))
+import booking_links  # noqa: E402
 
 COMPONENT = (
     '/* ===== Booking activity / accounts (fmt-booking-accounts.js) ===== */'
@@ -55,6 +59,7 @@ def main():
                     "{to:`/booking-accounts`,label:`Booking accounts`,icon:`📒`,roles:[`super_admin`,`staff`]},"
                     "{to:`/booking-activity`,label:`Booking activity`,icon:`🧾`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]},"
                     + MA_MENU)
+    s = booking_links.apply(s)
 
     js = (HERE / 'fmt-booking-accounts.src.js').read_text(encoding='utf-8')
     (ROOT / 'fmt-booking-accounts.js').write_text(js, encoding='utf-8')

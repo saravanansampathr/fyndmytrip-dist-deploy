@@ -256,6 +256,21 @@ export default function Trip() {
         </Card>
       ) : loading ? <Skeleton h={90} r={16} /> : null}
 
+      {(m?.payments || []).length > 0 ? (
+        <Card>
+          <H2>Payments</H2>
+          {m.payments.map((p: any, i: number) => (
+            <View key={i} style={{ marginBottom: 8 }} testID={`trip-payment-${i}`}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: C.ink, flex: 1 }}>{p.gateway === 'wallet' ? p.mode : [p.gateway ? p.gateway.charAt(0).toUpperCase() + p.gateway.slice(1) : 'Gateway', p.mode].filter(Boolean).join(' · ')}</Text>
+                <Text style={{ color: C.ink }}>{money(p.amount, p.currency || m.currency)}</Text>
+              </View>
+              <Muted style={{ fontSize: 12 }}>{[when(p.at), statusText(p.status), p.reference ? `ref ${p.reference}` : null].filter(Boolean).join(' · ')}</Muted>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
       {(m?.activity || []).length > 0 ? (
         <Card>
           <H2>Booking timeline</H2>

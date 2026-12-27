@@ -12,7 +12,7 @@
 #     refunds) end with the screen and scroll on their own. Phones keep one page.
 #   - /booking-activity and /booking-accounts open from a direct link (listed in seo/pages.json).
 #   bash deploy-ba2.sh demo|live check|backup|apply|verify
-# Upload deploy-ba2.sh, SHA256SUMS-ba2, ba1-files.sha256, edits.json, apply_edits.php, api/ and site/
+# Upload deploy-ba2.sh, SHA256SUMS-ba2, previous-files.sha256, edits.json, apply_edits.php, api/ and site/
 # to ~/deploy-uploads/ba2/. Live: deploy-ba1.sh first (check, backup, apply, verify), then this.
 # Rollback: cd ~/<site folder> && tar xzf ~/deploy-backups/ba2-<env>/site.tgz && cp ~/deploy-backups/ba2-<env>/pages.json seo/
 #           cd <api folder> && tar xzf ~/deploy-backups/ba2-<env>/api.tgz && php artisan optimize:clear
@@ -51,7 +51,7 @@ PY
 own_state() {  # prints "ba1", "ba2" or "OTHER" for $1
   local f=$1 h; h=$(sha256sum "$API/$f" 2>/dev/null | cut -d' ' -f1)
   if cmp -s "$API/$f" "$U/api/$f"; then echo ba2
-  elif grep -q "^$h  $f\$" "$U/ba1-files.sha256"; then echo ba1
+  elif grep -q "^$h  $f\$" "$U/previous-files.sha256"; then echo ba1
   else echo OTHER; fi
 }
 

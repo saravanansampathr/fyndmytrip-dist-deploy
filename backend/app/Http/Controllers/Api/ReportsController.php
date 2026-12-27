@@ -666,8 +666,12 @@ class ReportsController extends Controller
 
         $format = $request->string('format')->toString();
 
+        // Gateway charges (MDR) and GST on them are our costs: super admins and the accounts team only.
+        $withCharges = \App\Domains\BookingAccounts\Services\BookingActivityService::levelFor($user) === \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_ACCOUNTS;
+        $charges = app(\App\Domains\BookingAccounts\Services\PaymentCharges::class);
+
         if ($format === 'csv') {
-            return $this->streamPaymentsCsv((clone $query)->with(['booking:id,booking_code,module', 'tenant:id,name']));
+            return $this->streamPaymentsCsv((clone $query)->with(['booking:id,booking_code,module', 'tenant:id,name']), $withCharges ? $charges : null);
         }
 
         if ($format === 'xlsx') {
@@ -693,7 +697,11 @@ class ReportsController extends Controller
                 'currency' => $t->currency,
                 'status' => $t->status,
                 'created_at' => $t->created_at,
-            ]),
+                'mode' => \App\Domains\BookingAccounts\Services\PaymentCharges::modeLabel($t->method),
+                'convenience_fee' => (string) $t->card_fee,
+                'gateway_payment_id' => $t->gateway_payment_id,
+                'test_mode' => ! $t->is_live,
+            ] + ($withCharges ? $charges->charges($t) : [])),
             'meta' => [
                 'current_page' => $transactions->currentPage(),
                 'last_page' => $transactions->lastPage(),
@@ -1203,20 +1211,23 @@ class ReportsController extends Controller
         }, 'bookings-report.csv', ['Content-Type' => 'text/csv']);
     }
 
-    protected function streamPaymentsCsv($query): StreamedResponse
+    protected function streamPaymentsCsv($query, ?\App\Domains\BookingAccounts\Services\PaymentCharges $charges = null): StreamedResponse
     {
         $columns = [
             'Booking code', 'Tenant', 'Gateway', 'Gateway txn id', 'Method',
-            'Amount', 'Wallet amount', 'Currency', 'Status', 'Created at',
+            'Amount', 'Wallet amount', 'Currency', 'Status', 'Created at', 'Convenience fee', 'Gateway payment id',
         ];
+        if ($charges) {
+            array_push($columns, 'Gateway charge (MDR)', 'GST on MDR', 'Net after charges');
+        }
 
-        return response()->streamDownload(function () use ($query, $columns) {
+        return response()->streamDownload(function () use ($query, $columns, $charges) {
             $handle = fopen('php://output', 'w');
             \App\Support\Security\CsvSafe::put($handle, $columns);
 
-            $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {
+            $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle, $charges) {
                 foreach ($chunk as $txn) {
-                    \App\Support\Security\CsvSafe::put($handle, [
+                    $line = [
                         $txn->booking?->booking_code,
                         $txn->tenant?->name,
                         $txn->gateway,
@@ -1227,7 +1238,14 @@ class ReportsController extends Controller
                         $txn->currency,
                         $txn->status,
                         $txn->created_at,
-                    ]);
+                        $txn->card_fee,
+                        $txn->gateway_payment_id,
+                    ];
+                    if ($charges) {
+                        $c = $charges->charges($txn);
+                        array_push($line, $c['mdr'] ?? 'not set', $c['mdr_gst'] ?? 'not set', $c['net'] ?? 'not set');
+                    }
+                    \App\Support\Security\CsvSafe::put($handle, $line);
                 }
             });
 

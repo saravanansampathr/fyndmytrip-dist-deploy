@@ -229,6 +229,8 @@ class BookingActivityService
             'milestones' => $this->milestones($booking, $calls, $payments, ! $outside),
             'timeline' => $timeline,
             'accounts' => $full ? $this->accounts->statement($booking) : null,
+            // Each payment: gateway, mode, amount, status, reference; MDR and GST on it for the accounts level.
+            'payments' => app(PaymentCharges::class)->forBooking($booking, $full),
             'supplier_lines' => $full ? SupplierSettlement::query()->where('booking_id', $booking->id)->orderBy('id')->get()->map(fn ($s) => [
                 'id' => $s->id, 'kind' => $s->kind, 'status' => $s->status, 'supplier_code' => $s->supplier_code, 'currency' => $s->currency,
                 'expected_amount' => (string) $s->expected_amount, 'settled_amount' => $s->settled_amount !== null ? (string) $s->settled_amount : null,

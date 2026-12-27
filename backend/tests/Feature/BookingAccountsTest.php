@@ -219,6 +219,56 @@ class BookingAccountsTest extends TestCase
         $this->assertSame(1, $this->getJson('/api/admin/booking-accounts?issue=supplier_refund_due')->assertOk()->json('meta.total'));
     }
 
+    public function test_payment_history_with_mode_and_gateway_charge_for_the_accounts_team_only(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $booking = $this->ticketedFlight($customer);
+        \App\Domains\Wallet\Models\WalletLedgerEntry::query()->where('reference_id', $booking->id)->where('reference_type', 'booking_payment')->delete();
+        PaymentTransaction::withoutTenantScope()->create(['booking_id' => $booking->id, 'tenant_id' => $booking->tenant_id, 'gateway' => 'cashfree', 'method' => 'upi',
+            'amount' => 1000, 'card_fee' => 0, 'status' => PaymentTransaction::STATUS_SUCCESS, 'gateway_payment_id' => 'cf_pay_77', 'is_live' => false]);
+        PaymentTransaction::withoutTenantScope()->create(['booking_id' => $booking->id, 'tenant_id' => $booking->tenant_id, 'gateway' => 'cashfree', 'method' => 'card',
+            'amount' => 1000, 'status' => PaymentTransaction::STATUS_FAILED, 'is_live' => false]);
+
+        // Traveller: history with gateway, mode, amount, status and reference; no MDR.
+        Sanctum::actingAs($customer, ['*']);
+        $p = $this->getJson("/api/my-bookings/{$booking->id}/manage")->assertOk()->json('data');
+        $this->assertNull($p['activity_url']);
+        $this->assertCount(2, $p['payments']);
+        $this->assertSame('UPI', $p['payments'][0]['mode']);
+        $this->assertSame('cf_pay_77', $p['payments'][0]['reference']);
+        $this->assertArrayNotHasKey('mdr', $p['payments'][0]);
+
+        // Super admin with Cashfree at 2% and GST 18%: MDR 20, GST 3.60, net 976.40; failed payment costs nothing.
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        Sanctum::actingAs($admin, ['*']);
+        $this->putJson('/api/admin/booking-accounts/settings', ['gateway_charge_percent' => ['cashfree' => 2], 'gateway_charge_gst' => 18])->assertOk();
+        $a = $this->getJson("/api/my-bookings/{$booking->id}/manage")->assertOk()->json('data');
+        $this->assertSame('/booking-activity/'.$booking->id, $a['activity_url']);
+        $this->assertEquals(20, $a['payments'][0]['mdr']);
+        $this->assertEquals(3.6, $a['payments'][0]['mdr_gst']);
+        $this->assertEquals(976.4, $a['payments'][0]['net']);
+        $this->assertEquals(0, $a['payments'][1]['mdr_total']);
+        $act = $this->getJson("/api/admin/bookings/{$booking->id}/activity")->assertOk()->json('data.payments');
+        $this->assertEquals(23.6, $act[0]['mdr_total']);
+        $rep = $this->getJson('/api/reports/payments')->assertOk()->json('data');
+        $row = collect($rep)->firstWhere('gateway_payment_id', 'cf_pay_77');
+        $this->assertEquals(23.6, $row['mdr_total']);
+        $this->assertSame('UPI', $row['mode']);
+        $csv = $this->get('/api/reports/payments?format=csv');
+        $csv->assertOk();
+        $text = $csv->streamedContent();
+        $this->assertStringContainsString('Gateway charge (MDR)', $text);
+        $this->assertStringContainsString('976.4', $text);
+
+        // Staff without the accounts right: same history, no MDR.
+        $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
+        Sanctum::actingAs($staff, ['*']);
+        $sp = $this->getJson("/api/admin/bookings/{$booking->id}/activity")->assertOk()->json('data.payments');
+        $this->assertArrayNotHasKey('mdr_total', $sp[0]);
+        $srep = $this->getJson('/api/reports/payments')->assertOk()->json('data');
+        $this->assertArrayNotHasKey('mdr_total', collect($srep)->firstWhere('gateway_payment_id', 'cf_pay_77') ?? []);
+    }
+
     public function test_late_supplier_refund_reminder_and_settings(): void
     {
         $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);

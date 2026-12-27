@@ -140,6 +140,7 @@
       }).join('') + '</ul></div></div><div>';
 
     if (d.accounts) h += statementCard(d.accounts);
+    h += paymentsCard(d);
     h += refundsCard(d, st);
     if (d.accounts) h += supplierCard(d, st);
     if (!d.accounts && d.level === 'team') h += '<div class="ba-card ba-small ba-muted">Supplier cost, selling price and profit are shown only to the accounts team. A super admin can give the accounts right in Users → Rights.</div>';
@@ -225,6 +226,29 @@
       kv('Our margin on this booking', money(a.margin, cur), 'total') +
       (s.refund_due ? '<div class="ba-small ba-muted" style="margin-top:4px">Counts the ' + money(s.refund_due, cur) + ' still due from the supplier. Today, before it arrives: ' + money(a.margin_now, cur) + '.</div>' : '') + '</div>';
     return h;
+  }
+
+  // Every payment: gateway, mode, amount, fee, status, reference; MDR + GST and net for the accounts level.
+  var GATEWAYS = { razorpay: 'Razorpay', cashfree: 'Cashfree', payu: 'PayU', ccavenue: 'CCAvenue', phonepe: 'PhonePe', stripe: 'Stripe', wallet: 'Wallet' };
+  function paymentsCard(d) {
+    var cur = d.booking.currency, list = d.payments || [];
+    var h = '<div class="ba-card" data-ba-card="payments"><h2>Payments</h2>';
+    if (!list.length) return h + '<p class="ba-muted ba-small" style="margin:0">No payment on this booking yet.</p></div>';
+    h += list.map(function (p) {
+      var tone = { success: 'good', failed: 'bad', initiated: 'warn', refunded: 'info' }[p.status] || 'info';
+      var name = GATEWAYS[String(p.gateway || '').toLowerCase()] || label(p.gateway || 'gateway');
+      var r = '<div style="border-top:1px solid #f1f5f9;padding:8px 0"><div class="ba-row" style="gap:6px"><b class="ba-grow">' + esc(name) + (p.mode && p.gateway !== 'wallet' ? ' · ' + esc(p.mode) : '') + '</b>' +
+        pill(label(p.status), tone) + '<b>' + money(p.amount, p.currency || cur) + '</b></div>' +
+        '<div class="ba-small ba-muted">' + esc(when(p.at)) + (Number(p.convenience_fee) > 0 ? ' · fee ' + money(p.convenience_fee, p.currency || cur) : '') +
+        (p.reference ? ' · ref ' + esc(p.reference) : '') + (p.test_mode && p.gateway !== 'wallet' ? ' · test mode' : '') + '</div>';
+      if (p.mdr_total !== undefined && p.gateway !== 'wallet') {
+        r += p.mdr_total == null
+          ? '<div class="ba-small" style="margin-top:2px">Gateway charge (MDR): <span class="ba-pill ba-warn">not set</span> <span class="ba-muted">' + esc(p.mdr_note || '') + '</span></div>'
+          : '<div class="ba-small" style="margin-top:2px" title="' + esc(p.mdr_note || '') + '">Gateway charge (MDR) ' + money(p.mdr, p.currency || cur) + ' + GST ' + money(p.mdr_gst, p.currency || cur) + ' · net ' + money(p.net, p.currency || cur) + '</div>';
+      }
+      return r + '</div>';
+    }).join('');
+    return h + '</div>';
   }
 
   function refundsCard(d, st) {

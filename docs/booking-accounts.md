@@ -16,6 +16,12 @@ The **accounts team** is any login with the right "Booking accounts: supplier co
 
 On wide screens the activity page fits the window: the left column (milestones and timeline) and the right column (money and refunds) end where the screen ends and each scrolls on its own. Phones get one page.
 
+## Booking IDs and payment history (Dec 27)
+
+- Clicking a booking ID opens the booking: the dashboard's "Recent flight bookings" (ID and View) and the support tickets list open the trip page (ticket, payments, refunds, timeline); the payment transactions lists open the booking's activity page.
+- **Payments** on the trip page (website and app) and on the activity page: gateway, mode (card, UPI, net banking...), amount, convenience fee, status, gateway reference, test or live, and money paid from the wallet.
+- **Gateway charge (MDR)** + GST and the net amount, per payment, for super admins and the accounts team only: from each gateway's % in Booking accounts > Settings ("not set" when a gateway has none). Also a column in the payment transactions list and three columns in its CSV. Code: `PaymentCharges`.
+
 ## What staff see
 
 **Booking activity** (`/booking-activity?id=<booking id>`, or search by booking ID / supplier PNR)

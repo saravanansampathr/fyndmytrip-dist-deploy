@@ -92,6 +92,9 @@ class ManageTripController extends Controller
                     : \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_PARTNER)['timeline'])
                 ->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])
                 ->values(),
+            'payments' => $this->payments($b, $user),
+            // Staff and partners can open the booking's full activity page from here.
+            'activity_url' => $user->role === User::ROLE_CUSTOMER ? null : '/booking-activity/'.$b->id,
             'requests' => $this->requests($b),
             'change_types' => $this->changeTypesFor($b),
             'change_blocked_reason' => $this->changeBlockedReason($b),
@@ -143,6 +146,15 @@ class ManageTripController extends Controller
     }
 
     /* ---------------------------------------------------------------- */
+
+    /** Every payment on the trip; the gateway's own charge (MDR) only for super admins and the accounts team. */
+    protected function payments(Booking $b, User $user): array
+    {
+        $level = \App\Domains\BookingAccounts\Services\BookingActivityService::levelFor($user);
+
+        return app(\App\Domains\BookingAccounts\Services\PaymentCharges::class)
+            ->forBooking($b, $level === \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_ACCOUNTS);
+    }
 
     protected function accessibleBooking(User $user, int $id): Booking
     {

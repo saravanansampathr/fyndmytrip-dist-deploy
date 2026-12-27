@@ -67,7 +67,7 @@ async function bookFlight(tok, days) {
   check('admin and customer can sign in', !!adminTok && !!custTok);
 
   // ---- 1. settings ----
-  const set = await api(adminTok, 'PUT', '/admin/booking-accounts/settings', { supplier_emails: { MOCKAIR: 'refunds@mockair.example' }, gateway_charge_percent: { cashfree: 1.9 }, supplier_refund_days: 7 });
+  const set = await api(adminTok, 'PUT', '/admin/booking-accounts/settings', { supplier_emails: { MOCKAIR: 'refunds@mockair.example', MOCKAIR2: 'refunds@mockair.example' }, gateway_charge_percent: { cashfree: 1.9 }, supplier_refund_days: 7 });
   check('super admin saves Booking accounts settings', set.status === 200, set.status + JSON.stringify(set.json).slice(0, 200));
 
   // The staff alert list gets a line at every money step.
@@ -128,7 +128,7 @@ async function bookFlight(tok, days) {
   await go(ad.page, `/booking-activity?id=${A.id}`);
   const txtA = await ad.page.locator('.ba').innerText().catch(() => '');
   check('A activity: refund credited to the wallet, supplier refund due', /Refund completed to the customer's wallet/.test(txtA) && /Refund from supplier/.test(txtA), txtA.slice(0, 300));
-  check('A activity: supplier emailed and staff told', /Supplier: booking cancelled|supplier cancellation/i.test(txtA) && /money step/i.test(txtA), txtA.slice(0, 300));
+  check('A activity: supplier emailed and staff told', /Supplier: booking cancelled|supplier cancellation/i.test(txtA) && /money step/i.test(txtA), (txtA.match(/Email[^\n]*/g) || []).join(' | ').slice(0, 400));
   await shot(ad.page, '05-activity-refund-to-wallet');
   await ad.page.getByRole('button', { name: 'Record refund received' }).click();
   const amt = ad.page.locator('form[data-ba=settle] input[name=amount]');
@@ -185,6 +185,34 @@ async function bookFlight(tok, days) {
   await cu.page.locator('[data-testid=mt-activity]').scrollIntoViewIfNeeded().catch(() => {});
   await cu.page.screenshot({ path: `${OUT}/shots/ba-06e-traveller-manage-trip.png` }).catch(() => {});
 
+  // ---- 5e. booking ID opens the booking; payment history with mode and gateway charge ----
+  // The dashboard's "Recent flight bookings" (the list in his screenshot), as the traveller sees it on a computer.
+  const cd = await session(browser, CUSTOMER);
+  await go(cd.page, '/dashboard');
+  const idLink = cd.page.locator('[data-x=fmt-booking-links] a').first();
+  const idHref = await idLink.getAttribute('href').catch(() => null);
+  check('Recent flight bookings: booking ID is a link to the booking', /^\/manage-trip\/\d+$/.test(idHref || ''), idHref);
+  if (idHref) {
+    await cd.page.screenshot({ path: `${OUT}/shots/ba-06f-dashboard-booking-id-link.png` }).catch(() => {});
+    await idLink.click(); await cd.page.waitForTimeout(1800);
+    const txtMt = await cd.page.locator('[data-testid=manage-trip-page]').innerText().catch(() => '');
+    check('clicking the booking ID opens the trip with its ticket and payments', /Payments/.test(txtMt) && await cd.page.locator('[data-testid=mt-payments]').count() === 1, txtMt.slice(0, 200));
+    check('traveller: no gateway charge and no staff link on the trip page', !/Gateway charge/.test(txtMt) && await cd.page.locator('[data-testid=mt-activity-link]').count() === 0, txtMt.slice(0, 200));
+    await cd.page.locator('[data-testid=mt-payments]').scrollIntoViewIfNeeded().catch(() => {});
+    await cd.page.screenshot({ path: `${OUT}/shots/ba-06g-trip-payments-traveller.png` }).catch(() => {});
+  }
+  await go(ad.page, `/manage-trip/${B.id}`);
+  check('staff trip page: payments with gateway charge and a link to the activity page', /Gateway charge \(MDR\)/.test(await ad.page.locator('[data-testid=mt-payments]').innerText().catch(() => '')) && await ad.page.locator('[data-testid=mt-activity-link]').count() === 1);
+  await ad.page.locator('[data-testid=mt-payments]').scrollIntoViewIfNeeded().catch(() => {});
+  await ad.page.screenshot({ path: `${OUT}/shots/ba-06h-trip-payments-admin.png` }).catch(() => {});
+  await go(ad.page, `/booking-activity?id=${B.id}`);
+  const payTxt = await ad.page.locator('[data-ba-card=payments]').innerText().catch(() => '');
+  check('activity: payments card with gateway, mode and gateway charge (MDR + GST)', /Cashfree/i.test(payTxt) && /Gateway charge \(MDR\)/.test(payTxt), payTxt.slice(0, 300));
+  const stPay = await api(staffTok, 'GET', `/admin/bookings/${B.id}/activity`);
+  check('staff: payments without gateway charge', Array.isArray(stPay.json?.data?.payments) && stPay.json.data.payments.length > 0 && !JSON.stringify(stPay.json.data.payments).includes('mdr'), JSON.stringify(stPay.json?.data?.payments || []).slice(0, 200));
+  const rep = await api(adminTok, 'GET', '/reports/payments');
+  check('payments report: mode and gateway charge for super admin', (rep.json?.data || []).some(r => r.mdr_total !== undefined && 'mode' in r), JSON.stringify(rep.json?.data?.[0] || {}).slice(0, 200));
+
   // ---- 6. Booking accounts ----
   await go(ad.page, '/booking-accounts');
   const txtL = await ad.page.locator('.ba').innerText().catch(() => '');
@@ -204,7 +232,7 @@ async function bookFlight(tok, days) {
   check('activity page fits a phone (no sideways scroll)', wide <= 2, wide);
   await shot(ph.page, '10-phone-activity');
 
-  const errs = [...cu.st.errors, ...ad.st.errors, ...ph.st.errors, ...st.st.errors];
+  const errs = [...cu.st.errors, ...ad.st.errors, ...ph.st.errors, ...st.st.errors, ...cd.st.errors];
   check('no page errors', errs.length === 0, errs.join(' | '));
   await browser.close();
   require('fs').writeFileSync(OUT + '/booking_accounts_e2e.json', JSON.stringify(results, null, 1));
