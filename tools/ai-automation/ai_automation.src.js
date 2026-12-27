@@ -179,7 +179,7 @@ function FaiProvider({d,setD,isSuper}){
     isSuper&&fmtH(`span`,{className:`fai-svc-a`},fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>move(i,-1),disabled:i===0,"aria-label":`Try earlier`},`↑`),fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>move(i,1),disabled:i===rows.length-1,"aria-label":`Try later`},`↓`),fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>setRows(x2=>x2.filter((_,j)=>j!==i))},`Remove`))),
    fmtH(`small`,{className:`fai-sub`},p.free||``),
    fmtH(`div`,{className:`fai-form`},
-    p.needs_address&&fmtH(`label`,null,`API address`,fmtH(`input`,{value:r.base_url||``,onChange:e=>set(i,`base_url`,e.target.value),placeholder:`http://your-server:11434/v1`,disabled:!isSuper})),
+    p.needs_address&&fmtH(`label`,null,`API address`,fmtH(`input`,{value:r.base_url||``,onChange:e=>set(i,`base_url`,e.target.value),placeholder:`https://your-server/v1`,disabled:!isSuper})),
     fmtH(`label`,null,`Model`,fmtH(`input`,{value:r.model===p.model?``:r.model||``,onChange:e=>set(i,`model`,e.target.value),placeholder:p.model||`model name from the service`,disabled:!isSuper})),
     fmtH(`label`,null,`API key ${r.has_key?`(saved ${r.key_hint||``}; leave blank to keep)`:``}`,fmtH(`input`,{type:`password`,autoComplete:`off`,value:r.key,onChange:e=>set(i,`key`,e.target.value),disabled:!isSuper})),
     fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!r.on,onChange:e=>set(i,`on`,e.target.checked),disabled:!isSuper}),`Use this service`)))})):fmtH(`p`,{className:`fmt-muted`},`No AI service yet: the built-in rules answer everything.`),

@@ -411,6 +411,15 @@ class AiProvider
         return null;
     }
 
+    /**
+     * A typed or preset address must be on the public internet and is connected
+     * to as checked (security pass 2's UrlGuard, where the server has it).
+     */
+    protected function pinned(string $url): array
+    {
+        return method_exists(\App\Support\Security\UrlGuard::class, 'pinnedOptions') ? \App\Support\Security\UrlGuard::pinnedOptions($url, true) : [];
+    }
+
     protected function gemini(array $c, string $system, array $messages, int $max): ?string
     {
         $contents = array_map(fn ($m) => ['role' => $m['role'] === 'assistant' ? 'model' : 'user', 'parts' => [['text' => $m['text']]]], $messages);
@@ -427,11 +436,7 @@ class AiProvider
     protected function openai(array $c, string $system, array $messages, int $max): ?string
     {
         $base = $c['base_url'] ?: self::PRESETS['openai']['base_url'];
-        $req = Http::timeout(15);
-        if ($c['base_url'] !== '') {
-            // A typed address must be on the public internet, connected to as checked.
-            $req = $req->withOptions(\App\Support\Security\UrlGuard::pinnedOptions($base, true));
-        }
+        $req = Http::timeout(15)->withOptions($this->pinned($base));
         if ($c['key'] !== '') {
             $req = $req->withToken($c['key']);
         }
@@ -447,7 +452,7 @@ class AiProvider
 
     protected function anthropic(array $c, string $system, array $messages, int $max): ?string
     {
-        $r = Http::timeout(15)->withOptions($c['base_url'] !== '' ? \App\Support\Security\UrlGuard::pinnedOptions($c['base_url'], true) : [])->withHeaders(['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'])
+        $r = Http::timeout(15)->withOptions($this->pinned($c['base_url'] ?: self::PRESETS['anthropic']['base_url']))->withHeaders(['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'])
             ->post(($c['base_url'] ?: self::PRESETS['anthropic']['base_url']).'/v1/messages', [
                 'model' => $c['model'],
                 'system' => $system,
