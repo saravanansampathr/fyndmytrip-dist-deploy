@@ -157,22 +157,63 @@ function FaiAsk({examples}){
    fmtH(`p`,{className:`fai-sub`},`Understood as: ${res.metric_label}${res.plan.group?` by `+res.plan.group:``}${res.plan.modules?.length?` · `+res.plan.modules.map(k=>faiSvc[k]||k).join(`, `):``} · ${res.plan.from} to ${res.plan.to}${res.plan.by_ai?` (with your AI model)`:``}`),
    res.rows?.length?(res.chart===`line`?fmtH(FaiForecastChart,{hist:res.rows.map(r=>({date:r.label,v:r.value})),fc:{v:[],days:[res.rows[res.rows.length-1].label]},metric:`v`,money:res.money}):fmtH(FaiBars,{rows:res.rows,money:res.money})):null))}
 
+/* fyndmytrip assistant admin layer: several AI services in turn, the assistant's name, questions to answer */
 function FaiProvider({d,setD,isSuper}){
- let[p,setP]=(0,x.useState)(()=>({provider:d.ai.provider||`none`,model:d.ai.model||``,base_url:d.ai.base_url||``,api_key:``,use_for_chat:d.ai.use_for_chat,use_for_insights:d.ai.use_for_insights})),[m,setM]=(0,x.useState)(null);
- let save=async()=>{setM(null);try{let body={...p};if(!body.api_key)delete body.api_key;let r=await K.put(`/admin/ai/provider`,body);setD(x2=>({...x2,ai:r.data.data}));setP(x2=>({...x2,api_key:``}));setM({ok:!0,text:r.data.data.active?`Saved. Your model is used for the chat and the briefing.`:`Saved. Built-in rules only (free).`})}catch(e){setM({ok:!1,text:faiErr(e)})}};
- let test=async()=>{setM(null);try{let r=await K.post(`/admin/ai/provider/test`);setM({ok:!0,text:r.data.message})}catch(e){setM({ok:!1,text:e?.response?.data?.message||faiErr(e)})}};
- let opts=[[`none`,`No AI service (free, built-in rules)`,`Everything on this page works without one.`],[`openai`,`OpenAI-style API or your own server`,`OpenAI, Groq, OpenRouter, Together, or a free self-hosted Ollama / LM Studio (e.g. http://your-server:11434/v1, no key).`],[`gemini`,`Google Gemini`,`A Google AI Studio key; it has a free tier.`],[`anthropic`,`Anthropic Claude`,`A Claude API key, paid per use.`]];
- return faiCard(`Your own AI (optional)`,`Nothing here is required. No subscription is ever needed.`,
-  fmtH(`p`,{className:`fai-sub`},`Auto-ticketing, workflows, forecasts, anomalies, ranking and Ask your data all run on your server for free. Connecting a model only makes the website chat answer free-form questions and lets the briefing read more naturally. You pay the AI company directly, only for what you use, or nothing with a self-hosted model.`),
-  d.ai.env_fallback&&fmtH(`p`,{className:`fai-msg ok`},`A Gemini key is set in the server .env file and is in use until you choose something here.`),
-  fmtH(`div`,{className:`fai-radios`},...opts.map(([k,l,h])=>fmtH(`label`,{key:k,className:p.provider===k?`on`:``},fmtH(`input`,{type:`radio`,name:`fai-prov`,checked:p.provider===k,onChange:()=>setP(x2=>({...x2,provider:k})),disabled:!isSuper}),fmtH(`span`,null,fmtH(`b`,null,l),fmtH(`small`,null,h))))),
-  p.provider!==`none`&&fmtH(`div`,{className:`fai-form`},
-   p.provider!==`gemini`&&fmtH(`label`,null,p.provider===`openai`?`API address (blank = OpenAI)`:`API address (blank = default)`,fmtH(`input`,{value:p.base_url,onChange:e=>setP(x2=>({...x2,base_url:e.target.value})),placeholder:p.provider===`openai`?`https://api.groq.com/openai/v1`:`https://api.anthropic.com`,disabled:!isSuper})),
-   fmtH(`label`,null,`Model`,fmtH(`input`,{value:p.model,onChange:e=>setP(x2=>({...x2,model:e.target.value})),placeholder:d.ai.default_models?.[p.provider]||``,disabled:!isSuper})),
-   fmtH(`label`,null,`API key ${d.ai.has_key?`(saved ${d.ai.key_hint||``}; leave blank to keep)`:``}`,fmtH(`input`,{type:`password`,autoComplete:`off`,value:p.api_key,onChange:e=>setP(x2=>({...x2,api_key:e.target.value})),disabled:!isSuper})),
-   fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!p.use_for_chat,onChange:e=>setP(x2=>({...x2,use_for_chat:e.target.checked})),disabled:!isSuper}),`Website chat`),
-   fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!p.use_for_insights,onChange:e=>setP(x2=>({...x2,use_for_insights:e.target.checked})),disabled:!isSuper}),`Briefing and Ask your data`)),
-  isSuper?fmtH(`div`,{className:`fai-row`},fmtH(`button`,{type:`button`,className:`fai-btn`,onClick:save,"data-testid":`fai-provider-save`},`Save`),d.ai.active&&fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:test},`Test connection`)):fmtH(`p`,{className:`fmt-muted`},`Only a super admin can change this.`),
+ let presets=d.ai.presets||{},keys=Object.keys(presets);
+ let toRows=ai=>(ai.connections||[]).map(c=>({...c,key:``}));
+ let[rows,setRows]=(0,x.useState)(()=>toRows(d.ai)),[use,setUse]=(0,x.useState)(()=>({use_for_chat:d.ai.use_for_chat,use_for_insights:d.ai.use_for_insights})),[m,setM]=(0,x.useState)(null),[busy,setBusy]=(0,x.useState)(!1);
+ let set=(i,k,v)=>setRows(r=>r.map((x2,j)=>j===i?{...x2,[k]:v}:x2));
+ let move=(i,by)=>setRows(r=>{let n=[...r],j=i+by;if(j<0||j>=n.length)return r;[n[i],n[j]]=[n[j],n[i]];return n});
+ let add=()=>setRows(r=>{let used=r.map(x2=>x2.preset),k=[`cerebras`,`groq`,`gemini`,`openrouter`].find(k2=>!used.includes(k2))||`custom`;return[...r,{id:``,preset:k,model:``,base_url:``,key:``,on:!0,has_key:!1}]});
+ let state=r=>!r.on?[`Off`,``]:r.resting_until?[`Resting until `+faiWhen(r.resting_until),`warn`]:(!r.has_key&&!r.key&&r.preset!==`custom`)?[`Needs a key`,`warn`]:(!r.model&&!presets[r.preset]?.model)?[`Needs a model name`,`warn`]:[`Ready`,`done`];
+ let save=async()=>{setM(null);setBusy(!0);try{let body={...use,connections:rows.map(r=>({...(r.id?{id:r.id}:{}),preset:r.preset,model:r.model||``,base_url:presets[r.preset]?.needs_address?r.base_url||``:``,on:!!r.on,...(r.key?{api_key:r.key}:{})}))};let res=await K.put(`/admin/ai/provider`,body);setD(x2=>({...x2,ai:res.data.data}));setRows(toRows(res.data.data));setM({ok:!0,text:res.data.data.active?`Saved. Messages go to the first ready service; when its free limit runs out, the next one answers.`:`Saved. Built-in rules only (free).`})}catch(e){setM({ok:!1,text:faiErr(e)})}setBusy(!1)};
+ let test=async()=>{setM(null);setBusy(!0);try{let r=await K.post(`/admin/ai/provider/test`);setM({ok:!0,text:r.data.message})}catch(e){setM({ok:!1,text:e?.response?.data?.message||faiErr(e)})}setBusy(!1)};
+ return faiCard(`Your AI services (optional)`,`Nothing here is required. No subscription is ever needed.`,
+  fmtH(`p`,{className:`fai-sub`},`Add one or more AI services, in the order to try them. Each message goes to the first one that is ready; when its free limit runs out or it is busy, the next one answers, and if all are resting the built-in rules answer. You create each key yourself on the service's own website.`),
+  fmtH(`p`,{className:`fai-sub`},`Before anything is sent to an AI service, email addresses, phone numbers and booking codes are hidden. Prices, fees, refunds and bookings always come from your own data, never from the AI.`),
+  d.ai.env_fallback&&fmtH(`p`,{className:`fai-msg ok`},`A Gemini key is set in the server .env file and is in use until you add services here.`),
+  rows.length?fmtH(`ol`,{className:`fai-svc`,"data-testid":`fai-services`},...rows.map((r,i)=>{let p=presets[r.preset]||{},[st,tone]=state(r);return fmtH(`li`,{key:(r.id||`new`)+i},
+   fmtH(`div`,{className:`fai-row`},fmtH(`b`,null,`${i+1}.`),
+    fmtH(`select`,{value:r.preset,onChange:e=>set(i,`preset`,e.target.value),disabled:!isSuper,"aria-label":`AI service ${i+1}`},...keys.map(k=>fmtH(`option`,{key:k,value:k},presets[k].label))),
+    faiPill(st,tone),
+    isSuper&&fmtH(`span`,{className:`fai-svc-a`},fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>move(i,-1),disabled:i===0,"aria-label":`Try earlier`},`↑`),fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>move(i,1),disabled:i===rows.length-1,"aria-label":`Try later`},`↓`),fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>setRows(x2=>x2.filter((_,j)=>j!==i))},`Remove`))),
+   fmtH(`small`,{className:`fai-sub`},p.free||``),
+   fmtH(`div`,{className:`fai-form`},
+    p.needs_address&&fmtH(`label`,null,`API address`,fmtH(`input`,{value:r.base_url||``,onChange:e=>set(i,`base_url`,e.target.value),placeholder:`https://your-server/v1`,disabled:!isSuper})),
+    fmtH(`label`,null,`Model`,fmtH(`input`,{value:r.model===p.model?``:r.model||``,onChange:e=>set(i,`model`,e.target.value),placeholder:p.model||`model name from the service`,disabled:!isSuper})),
+    fmtH(`label`,null,`API key ${r.has_key?`(saved ${r.key_hint||``}; leave blank to keep)`:``}`,fmtH(`input`,{type:`password`,autoComplete:`off`,value:r.key,onChange:e=>set(i,`key`,e.target.value),disabled:!isSuper})),
+    fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!r.on,onChange:e=>set(i,`on`,e.target.checked),disabled:!isSuper}),`Use this service`)))})):fmtH(`p`,{className:`fmt-muted`},`No AI service yet: the built-in rules answer everything.`),
+  isSuper&&rows.length<8&&fmtH(`div`,{className:`fai-row`},fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:add,"data-testid":`fai-add-service`},`+ Add an AI service`)),
+  fmtH(`div`,{className:`fai-row`},
+   fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!use.use_for_chat,onChange:e=>setUse(u=>({...u,use_for_chat:e.target.checked})),disabled:!isSuper}),`Travel assistant (website, app, WhatsApp, calls)`),
+   fmtH(`label`,{className:`fai-check`},fmtH(`input`,{type:`checkbox`,checked:!!use.use_for_insights,onChange:e=>setUse(u=>({...u,use_for_insights:e.target.checked})),disabled:!isSuper}),`Briefing and Ask your data`)),
+  isSuper?fmtH(`div`,{className:`fai-row`},fmtH(`button`,{type:`button`,className:`fai-btn`,onClick:save,disabled:busy,"data-testid":`fai-provider-save`},`Save`),d.ai.active&&fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:test,disabled:busy},`Test each service`)):fmtH(`p`,{className:`fmt-muted`},`Only a super admin can change this.`),
+  fmtH(FaiMsg,{m}))}
+
+function FaiAssistant({isSuper}){
+ let[s,setS]=(0,x.useState)(null),[q,setQ]=(0,x.useState)(null),[name,setName]=(0,x.useState)(``),[m,setM]=(0,x.useState)(null),[open,setOpen]=(0,x.useState)(null),[ans,setAns]=(0,x.useState)(``),[err,setErr]=(0,x.useState)(null);
+ let load=async()=>{try{let[a,b]=await Promise.all([K.get(`/admin/assistant/settings`),K.get(`/admin/assistant/unanswered`)]);setS(a.data.data);setName(a.data.data.name||``);setQ(b.data.data)}catch(e){setErr(faiErr(e))}};
+ (0,x.useEffect)(()=>{load()},[]);
+ let saveName=async()=>{setM(null);try{let r=await K.put(`/admin/assistant/settings`,{name:name.trim()||null});setS(r.data.data);setM({ok:!0,text:name.trim()?`Saved. The assistant is called ${name.trim()} on the website, in the app, on WhatsApp and on calls.`:`Saved. The assistant is called by your brand name.`})}catch(e){setM({ok:!1,text:faiErr(e)})}};
+ let addAnswer=async(question,list)=>{setM(null);try{await K.post(`/admin/assistant/answers`,{question,answer:ans});setQ(x2=>({...x2,[list]:x2[list].filter(r=>r.question!==question)}));setOpen(null);setAns(``);setM({ok:!0,text:`Added to your FAQ. The assistant uses this answer from now on.`})}catch(e){setM({ok:!1,text:faiErr(e)})}};
+ let list=(rows,key,empty,label)=>rows.length?fmtH(`ul`,{className:`fai-qs`,"data-testid":`fai-${key}`},...rows.map(r=>fmtH(`li`,{key:r.question},
+  fmtH(`div`,{className:`fai-row`},fmtH(`span`,{className:`fai-q`},`“${r.question}”`),faiPill(r.times>1?`${r.times} times`:`once`,``),fmtH(`small`,{className:`fmt-muted`},faiWhen(r.last_at)),
+   fmtH(`button`,{type:`button`,className:`fmt-btn fmt-btn-ghost`,onClick:()=>{setOpen(open===key+r.question?null:key+r.question);setAns(``)}},label)),
+  open===key+r.question&&fmtH(`div`,{className:`fai-form`},fmtH(`label`,{className:`wide`},`Your answer`,fmtH(`textarea`,{rows:3,value:ans,onChange:e=>setAns(e.target.value),maxLength:2000})),
+   fmtH(`div`,{className:`fai-row`},fmtH(`button`,{type:`button`,className:`fai-btn`,onClick:()=>addAnswer(r.question,key),disabled:ans.trim().length<2},`Add to FAQ`)))))):fmtH(`p`,{className:`fmt-muted`},empty);
+ if(err)return fmtH(`p`,{className:`fai-msg err`},err);
+ if(!s||!q)return fmtH(`p`,{className:`fmt-muted`},`Loading…`);
+ return fmtH(`div`,{className:`fai-stack`},
+  faiCard(`Assistant name`,`One name everywhere`,
+   fmtH(`p`,{className:`fai-sub`},`Shown in the website chat and the app, and used when it greets customers on WhatsApp and calls. Partner sites can set their own name; a partner without one shows its brand name.`),
+   fmtH(`div`,{className:`fai-form`},fmtH(`label`,null,`Name`,fmtH(`input`,{value:name,onChange:e=>setName(e.target.value),maxLength:30,disabled:!isSuper,"data-testid":`fai-assistant-name`}))),
+   isSuper?fmtH(`div`,{className:`fai-row`},fmtH(`button`,{type:`button`,className:`fai-btn`,onClick:saveName},`Save name`)):fmtH(`p`,{className:`fmt-muted`},`Only a super admin can change this.`)),
+  faiCard(`Questions to answer`,`Last 30 days, most asked first`,
+   fmtH(`p`,{className:`fai-sub`},`What customers asked that the assistant could not answer. Write an answer once and it goes into your FAQ (Admin settings → Banners, offers & FAQ), and the assistant uses it from then on.`),
+   list(q.unanswered||[],`unanswered`,`Nothing unanswered in the last 30 days.`,`Answer`)),
+  faiCard(`Answers the AI wrote`,`Check these from time to time`,
+   fmtH(`p`,{className:`fai-sub`},`Questions your connected AI answered on its own. If one needs your official answer, add it here.`),
+   list(q.ai_answered||[],`ai_answered`,`None yet.`,`Write our answer`)),
   fmtH(FaiMsg,{m}))}
 
 function FmtAiAutomationPage(){
@@ -180,9 +221,9 @@ function FmtAiAutomationPage(){
  let load=async()=>{setErr(null);try{let r=await K.get(`/admin/ai/overview`);setD(r.data.data)}catch(e){setErr(faiErr(e))}};
  (0,x.useEffect)(()=>{load()},[]);
  let go=t=>{setTab(t);try{sessionStorage.setItem(`fai-tab`,t)}catch(_){}};
- let tabs=[[`overview`,`Insights`],[`ticketing`,`Auto-ticketing`],[`workflows`,`Workflows`],[`ask`,`Ask your data`],[`ai`,`Your AI (optional)`]];
+ let tabs=[[`overview`,`Insights`],[`ticketing`,`Auto-ticketing`],[`workflows`,`Workflows`],[`ask`,`Ask your data`],[`assistant`,`Travel assistant`],[`ai`,`Your AI (optional)`]];
  return fmtH(`div`,{className:`fai-page`,"data-testid":`fai-page`},
   fmtH(`header`,{className:`fai-head`},fmtH(`div`,null,fmtH(`h1`,null,`AI & automation`),fmtH(`p`,null,`Bookings that fix themselves, forecasts and ideas from your own data. Runs on your server: no subscription.`)),faiPill(d?.ai?.active?`Your AI model connected`:`Free built-in AI`,d?.ai?.active?`done`:`free`)),
   fmtH(`nav`,{className:`fai-tabs`,role:`tablist`},...tabs.map(([k,l])=>fmtH(`button`,{key:k,type:`button`,role:`tab`,"aria-selected":tab===k,className:tab===k?`on`:``,onClick:()=>go(k),"data-testid":`fai-tab-${k}`},l))),
   err?fmtH(`p`,{className:`fai-msg err`},err):!d?fmtH(`p`,{className:`fmt-muted`},`Working out today's numbers…`):
-  tab===`overview`?fmtH(FaiOverview,{d,reload:load}):tab===`ticketing`?fmtH(FaiTicketing,{d,setD}):tab===`workflows`?fmtH(FaiWorkflows,null):tab===`ask`?fmtH(FaiAsk,{examples:d.examples}):fmtH(FaiProvider,{d,setD,isSuper:user?.role===`super_admin`}))}
+  tab===`overview`?fmtH(FaiOverview,{d,reload:load}):tab===`ticketing`?fmtH(FaiTicketing,{d,setD}):tab===`workflows`?fmtH(FaiWorkflows,null):tab===`ask`?fmtH(FaiAsk,{examples:d.examples}):tab===`assistant`?fmtH(FaiAssistant,{isSuper:user?.role===`super_admin`}):fmtH(FaiProvider,{d,setD,isSuper:user?.role===`super_admin`}))}
