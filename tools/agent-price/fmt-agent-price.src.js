@@ -21,7 +21,7 @@
   if (window.FMTAgentPrice) return;
   var PARTNER = ['partner_admin', 'agent', 'sub_agent', 'api_user'];
   var HOLD = /\/(flights|bus|hotels|cabs|insurance|cruises|activities)\/bookings\/?(\?|$)|\/(holiday|visa)-bookings\/?(\?|$)/;
-  var PAY = /^\s*(pay\s*₹|pay now|pay from wallet|proceed to payment|confirm\s*(and|&)\s*pay|confirm booking)/i;
+  var PAY = /^\s*(pay\b|proceed to payment|confirm\s*(and|&)\s*pay|confirm booking)/i;  // "Pay ₹…", "Pay with wallet & confirm", "Pay now"…
   var KEY = 'fmt_agent_hold';
   var state = { id: null, price: null, busy: false, msg: null, markup: '', discount: '', min: false };
 
