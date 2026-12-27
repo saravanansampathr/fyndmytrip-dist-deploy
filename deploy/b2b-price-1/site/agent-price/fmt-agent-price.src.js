@@ -2,8 +2,8 @@
  * FyndMyTrip: B2B partner's price to their customer, at checkout (Dec 27 2026).
  *
  * For partner logins only (partner admin, agent, sub-agent, API user). After a
- * booking is held, and while the page shows its pay button, a card above the
- * button shows:
+ * booking is held, and while the page shows its pay button, a card fixed at the
+ * bottom left of the screen (it folds to one line with Hide) shows:
  *   FyndMyTrip price (what the partner pays) + the partner's markup (from their
  *   rules, editable for this booking) - a discount to their customer (taken
  *   from the markup only) = what the customer pays.
@@ -23,7 +23,7 @@
   var HOLD = /\/(flights|bus|hotels|cabs|insurance|cruises|activities)\/bookings\/?(\?|$)|\/(holiday|visa)-bookings\/?(\?|$)/;
   var PAY = /^\s*(pay\s*₹|pay now|pay from wallet|proceed to payment|confirm\s*(and|&)\s*pay|confirm booking)/i;
   var KEY = 'fmt_agent_hold';
-  var state = { id: null, price: null, busy: false, msg: null, markup: '', discount: '' };
+  var state = { id: null, price: null, busy: false, msg: null, markup: '', discount: '', min: false };
 
   function user() { try { return window.FMTStore.getState().auth.user || null; } catch (e) { return null; } }
   function isPartner() { var u = user(); return !!(u && PARTNER.indexOf(u.role) >= 0); }
@@ -67,13 +67,16 @@
     if (document.getElementById('fmt-agent-price-css')) return;
     var s = document.createElement('style');
     s.id = 'fmt-agent-price-css';
-    s.textContent = '#fmt-agent-price{border:1px solid #cbd5e1;border-radius:12px;padding:14px 16px;margin:12px 0;background:#f8fafc;font-size:14px;color:#0f172a}'
-      + '#fmt-agent-price h4{margin:0 0 4px;font-size:15px;font-weight:600}'
-      + '#fmt-agent-price .fap-note{margin:0 0 10px;color:#475569;font-size:12.5px}'
+    s.textContent = '#fmt-agent-price{position:fixed;left:16px;bottom:16px;z-index:2147483000;width:360px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;background:#f8fafc;font-size:14px;color:#0f172a;box-shadow:0 10px 30px rgba(15,23,42,.18)}'
+      + '@media (max-width:640px){#fmt-agent-price{left:8px;right:8px;bottom:88px;width:auto;max-width:none;max-height:60vh}}'
+      + '#fmt-agent-price.fap-min{padding:8px 12px;cursor:pointer}#fmt-agent-price.fap-min>*:not(.fap-head){display:none}'
+      + '#fmt-agent-price .fap-head{display:flex;justify-content:space-between;align-items:center;gap:8px}'
+      + '#fmt-agent-price h4{margin:0;font-size:15px;font-weight:600}'
+      + '#fmt-agent-price .fap-tog{background:none!important;color:#0f766e!important;padding:2px 6px!important;font-weight:600}'
+      + '#fmt-agent-price .fap-note{margin:6px 0 8px;color:#475569;font-size:12.5px}'
       + '#fmt-agent-price .fap-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px dashed #e2e8f0}'
-      + '#fmt-agent-price .fap-row:last-of-type{border-bottom:0}'
       + '#fmt-agent-price .fap-total{font-weight:600}'
-      + '#fmt-agent-price input{width:130px;max-width:45vw;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;text-align:right;font-size:14px;background:#fff}'
+      + '#fmt-agent-price input{width:120px;max-width:40vw;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;text-align:right;font-size:14px;background:#fff}'
       + '#fmt-agent-price .fap-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}'
       + '#fmt-agent-price button{padding:7px 14px;border-radius:8px;border:0;background:#0f766e;color:#fff;font-weight:600;cursor:pointer}'
       + '#fmt-agent-price button[disabled]{opacity:.6;cursor:default}'
@@ -101,7 +104,10 @@
   function render(card) {
     var p = state.price, v = preview();
     card.innerHTML = '';
-    card.appendChild(el('h4', { text: 'Your price to your customer' }));
+    var tog = el('button', { type: 'button', class: 'fap-tog', 'data-testid': 'agent-price-toggle', 'aria-expanded': String(!state.min), text: state.min ? (p ? money(preview().customer) + ' ▸' : 'Show') : 'Hide' });
+    tog.onclick = function (e) { e.stopPropagation(); state.min = !state.min; card.classList.toggle('fap-min', state.min); render(card); };
+    card.appendChild(el('div', { class: 'fap-head' }, [el('h4', { text: 'Your price to your customer' }), tog]));
+    card.classList.toggle('fap-min', !!state.min);
     card.appendChild(el('p', { class: 'fap-note', text: 'Change your markup for this booking, or give your customer a discount from your markup. You still pay FyndMyTrip the same. Your customer\'s ticket shows the discount, never your markup.' }));
     if (!p) { card.appendChild(el('p', { class: 'fap-note', text: state.msg ? state.msg.text : 'Loading your price…' })); return; }
     var mi = el('input', { type: 'number', min: '0', step: '1', inputmode: 'decimal', 'aria-label': 'Your markup for this booking', 'data-testid': 'agent-markup' });
@@ -143,7 +149,7 @@
     body.discount = state.discount === '' ? 0 : Number(state.discount);
     state.busy = true; render(card);
     window.FMTApi.put('/bookings/' + state.id + '/customer-markup', body).then(function (r) {
-      state.price = r.data.data; state.markup = ''; state.discount = Number(state.price.customer_discount) > 0 ? String(Number(state.price.customer_discount)) : '';
+      state.price = r.data.data; state.markup = ''; state.min = state.min || false; state.discount = Number(state.price.customer_discount) > 0 ? String(Number(state.price.customer_discount)) : '';
       state.msg = { ok: true, text: 'Saved. Your customer pays ' + money(state.price.customer_price) + '.' };
     }).catch(function (e) {
       var d = e && e.response && e.response.data;
@@ -152,7 +158,7 @@
   }
 
   function load(card, id) {
-    state = { id: id, price: null, busy: false, msg: null, markup: '', discount: '' };
+    state = { id: id, price: null, busy: false, msg: null, markup: '', discount: '', min: false };
     render(card);
     window.FMTApi.get('/bookings/' + id + '/customer-price').then(function (r) {
       if (state.id !== id) return;
@@ -162,20 +168,20 @@
     }).catch(function () { if (state.id === id) { state.msg = { ok: false, text: 'Your customer price could not be loaded for this booking.' }; render(card); } });
   }
 
+  // The card is fixed on screen and lives directly in <body>: it never goes
+  // inside the page's own layout, which the app redraws on its own.
   function tick() {
     hook();
     var card = document.getElementById('fmt-agent-price');
     var h = isPartner() ? held() : null;
     var btn = h ? payButton() : null;
     if (!btn) { if (card) card.remove(); return; }
-    var anchor = btn.parentElement && btn.parentElement.children.length > 1 ? btn.parentElement : btn;
     if (!card) {
       css();
-      card = el('div', { id: 'fmt-agent-price', 'data-testid': 'agent-price' });
-      anchor.insertAdjacentElement('beforebegin', card);
+      card = el('div', { id: 'fmt-agent-price', 'data-testid': 'agent-price', role: 'region', 'aria-label': 'Your price to your customer' });
+      card.addEventListener('click', function () { if (state.min) { state.min = false; render(card); } });
+      document.body.appendChild(card);
       if (state.id === h.id && state.price) render(card); else load(card, h.id);
-    } else if (card.nextElementSibling !== anchor) {
-      anchor.insertAdjacentElement('beforebegin', card);
     }
     if (state.id !== h.id) load(card, h.id);
   }
