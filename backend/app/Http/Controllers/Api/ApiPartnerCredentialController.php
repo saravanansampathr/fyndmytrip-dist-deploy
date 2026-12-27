@@ -23,13 +23,10 @@ use Illuminate\Support\Str;
  *
  * This manages credentials only — issuing/listing/revoking a client_id +
  * client_secret pair bound to one domain, a set of allowed Product
- * Modules, and a requests-per-minute cap. It does NOT wire up the actual
- * inbound API gateway that would authenticate a real external call against
- * these (checking the Authorization header's client_id/secret, matching
- * the request's Origin against allowed_domain, enforcing the rate limit)
- * — that's the separate, larger "B2B/API-Partner booking API for outside
- * clients" build still on the roadmap. Until that exists, these
- * credentials are provisioned and ready but nothing yet accepts them.
+ * Modules, and a requests-per-minute cap. The partner API that accepts
+ * them is PartnerApiController (/api/partner/v1), guarded by
+ * AuthenticatePartnerApi; what is still to build is in
+ * docs/partner-api/ROADMAP.md.
  */
 class ApiPartnerCredentialController extends Controller
 {
