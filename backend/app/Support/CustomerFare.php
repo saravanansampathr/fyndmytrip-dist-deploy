@@ -93,9 +93,10 @@ class CustomerFare
      * partner's own markup is folded into the fare line and the partner's
      * discount to their customer joins the Discount line, so the partner's
      * markup or margin is never a line of its own. Rows add up to
-     * travellerTotal(). Tickets keep the B2B lines (our convenience fee and
-     * its GST); the partner's customer invoice passes $asDirect = true to
-     * fold our fee into the fare as well, as for a direct customer.
+     * travellerTotal(). Tickets and the partner's customer invoice pass
+     * $asDirect = true to fold our convenience fee and its GST into the fare
+     * as well, as for a direct customer (Dec 27 2026); the partner invoice
+     * keeps the GST lines for input tax credit.
      *
      * @return array<int, array{label: string, amount: float}>
      */
