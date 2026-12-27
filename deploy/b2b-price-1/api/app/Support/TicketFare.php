@@ -12,9 +12,12 @@ use Illuminate\Http\Request;
  * - ?fare=0 leaves the fare out. Only the business side of a B2B booking
  *   may ask for that (CustomerFare::canHideFare); everyone else always gets
  *   the fare.
- * - With the fare, the lines are the traveller's: for a B2B booking the
- *   partner's markup is folded into the fare line and their discount shows
- *   on the Discount line (CustomerFare::travellerRows).
+ * - With the fare, the lines are the traveller's: for a B2B booking every
+ *   markup (the partner's, and FyndMyTrip's convenience fee with its GST,
+ *   his choice on Dec 27 2026) is folded into the fare line and the
+ *   partner's discount shows on the Discount line
+ *   (CustomerFare::travellerRows). The GST breakup for input tax credit is
+ *   on the partner invoice (invoice.pdf?copy=partner).
  */
 class TicketFare
 {
@@ -25,7 +28,7 @@ class TicketFare
 
         return [
             'includeFare' => $includeFare,
-            'priceRows' => $includeFare ? CustomerFare::travellerRows($booking, $fareLabel) : [],
+            'priceRows' => $includeFare ? CustomerFare::travellerRows($booking, $fareLabel, true) : [],
             'total' => $includeFare ? CustomerFare::travellerTotal($booking) : 0.0,
             'suffix' => $includeFare ? '' : '-no-fare',
         ];
