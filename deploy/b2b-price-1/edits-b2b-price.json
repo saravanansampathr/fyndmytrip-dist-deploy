@@ -1,0 +1,266 @@
+[
+ {
+  "file": "app/Domains/Pricing/Services/OwnMarkupService.php",
+  "anchor": "    /** What the partner's customer pays: the platform price plus the partner's own markup. */\n",
+  "text": "    /**\n     * A discount the partner gives their customer on one booking (metadata\n     * customer_discount). It comes out of the partner's own markup only, so\n     * it is never more than that markup; FyndMyTrip's price is untouched.\n     */\n    public function discountFor(Booking $booking): string\n    {\n        $d = $booking->metadata['customer_discount']['amount'] ?? null;\n        if ($d === null || $booking->channel === null || $booking->channel === Booking::CHANNEL_DIRECT) {\n            return '0.00';\n        }\n\n        return (string) BigDecimal::min(BigDecimal::of((string) $d), BigDecimal::of($this->forBooking($booking)['amount']))->toScale(2, RoundingMode::HALF_UP);\n    }\n\n    /** What the partner's customer pays: the platform price plus the partner's own markup, less their discount. */\n",
+  "marker": "return (string) BigDecimal::min(BigDecimal::of((string) $d), BigDecimal::of($this->forBooking($booking)['amount']))->toScale(2, RoundingMode::HALF_UP);"
+ },
+ {
+  "file": "app/Domains/Pricing/Services/OwnMarkupService.php",
+  "anchor": "        return (string) BigDecimal::of((string) $booking->total_amount)->plus($this->forBooking($booking)['amount'])->toScale(2, RoundingMode::HALF_UP);\n",
+  "text": "        return (string) BigDecimal::of((string) $booking->total_amount)\n            ->plus($this->forBooking($booking)['amount'])\n            ->minus($this->discountFor($booking))\n            ->toScale(2, RoundingMode::HALF_UP);\n",
+  "marker": "        return (string) BigDecimal::of((string) $booking->total_amount)\n            ->plus($this->forBooking($booking)['amount'])\n            ->minus($this->discountFor($booking))\n            ->toScale(2, RoundingMode::HALF_UP);"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ActivityBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Activity Fare');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Activity Fare');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Activity Fare');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ActivityBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ActivityBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-activity-voucher.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-activity-voucher'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-activity-voucher'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/BusBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Base Fare');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Base Fare');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Base Fare');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/BusBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/BusBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-bus-ticket.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-bus-ticket'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-bus-ticket'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CabBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Trip Fare');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Trip Fare');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Trip Fare');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CabBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CabBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cab-voucher.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cab-voucher'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-cab-voucher'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CruiseBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Cruise Fare');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Cruise Fare');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Cruise Fare');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CruiseBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CruiseBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cruise-ticket.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-cruise-ticket'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-cruise-ticket'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "        // guest) always gets the ticket with the price, whatever they ask for.\n        $includeFare = $request->boolean('fare', true)\n            || ! \\App\\Support\\CustomerFare::canHideFare($request->user(), $booking);\n\n        // Markup / service charge / convenience fee is never its own line:\n        // it is folded into Base Fare so the lines still add up to the total.\n        $priceRows = $includeFare ? \\App\\Support\\CustomerFare::rows($booking, 'Base Fare') : [];\n",
+  "text": "        // guest) always gets the ticket with the price. With the price, the\n        // lines are the traveller's (App\\Support\\TicketFare).\n        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Base Fare');\n        $includeFare = $fare['includeFare'];\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Base Fare');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'priceRows' => $fare['priceRows'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HotelBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Room Charges');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Room Charges');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Room Charges');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HotelBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HotelBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-hotel-voucher.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-hotel-voucher'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-hotel-voucher'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InsuranceBookingController.php",
+  "anchor": "        $priceRows = \\App\\Support\\CustomerFare::rows($booking, 'Premium');\n",
+  "text": "        $fare = \\App\\Support\\TicketFare::for($request, $booking, 'Premium');\n",
+  "marker": "$fare = \\App\\Support\\TicketFare::for($request, $booking, 'Premium');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InsuranceBookingController.php",
+  "anchor": "            'priceRows' => $priceRows,\n            'total' => (float) $booking->total_amount,\n",
+  "text": "            'includeFare' => $fare['includeFare'],\n            'priceRows' => $fare['priceRows'],\n            'total' => $fare['total'],\n",
+  "marker": "'includeFare' => $fare['includeFare'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InsuranceBookingController.php",
+  "anchor": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-insurance-policy.pdf';\n",
+  "text": "        $filename = ($booking->booking_code ?? $booking->booking_reference).'-insurance-policy'.$fare['suffix'].'.pdf';\n",
+  "marker": "$filename = ($booking->booking_code ?? $booking->booking_reference).'-insurance-policy'.$fare['suffix'].'.pdf';"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InvoiceController.php",
+  "anchor": "            $ownAmount = (float) $own['amount'];\n            $credit = \\App\\Domains\\Commission\\Models\\CommissionCredit::query()->where('booking_id', $bookingModel->id)->first();\n",
+  "text": "            $ownAmount = (float) $own['amount'];\n            $ownDiscount = (float) app(\\App\\Domains\\Pricing\\Services\\OwnMarkupService::class)->discountFor($bookingModel);\n            $credit = \\App\\Domains\\Commission\\Models\\CommissionCredit::query()->where('booking_id', $bookingModel->id)->first();\n",
+  "marker": "$ownDiscount = (float) app(\\App\\Domains\\Pricing\\Services\\OwnMarkupService::class)->discountFor($bookingModel);"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InvoiceController.php",
+  "anchor": "                $asDirect = $bookingModel->replicate();\n                $asDirect->channel = Booking::CHANNEL_DIRECT;\n                $lineItems = \\App\\Support\\CustomerFare::rows($asDirect, 'Base Fare');\n                $lineItems[0]['amount'] = round($lineItems[0]['amount'] + $ownAmount, 2);\n                $total = round((float) $bookingModel->total_amount + $ownAmount, 2);\n",
+  "text": "                // The partner's discount to their customer shows on the Discount line.\n                $lineItems = \\App\\Support\\CustomerFare::travellerRows($bookingModel, 'Base Fare', true);\n                $total = \\App\\Support\\CustomerFare::travellerTotal($bookingModel);\n",
+  "marker": "$lineItems = \\App\\Support\\CustomerFare::travellerRows($bookingModel, 'Base Fare', true);"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InvoiceController.php",
+  "anchor": "                    ['label' => 'Customer invoice total', 'amount' => round((float) $bookingModel->total_amount + $ownAmount, 2)],\n                    ['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount + $commissionNet, 2), 'strong' => true],\n",
+  "text": "                    ...($ownDiscount > 0 ? [['label' => 'Less your discount to the customer', 'amount' => -$ownDiscount]] : []),\n                    ['label' => 'Customer invoice total', 'amount' => \\App\\Support\\CustomerFare::travellerTotal($bookingModel)],\n                    ['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount - $ownDiscount + $commissionNet, 2), 'strong' => true],\n",
+  "marker": "['label' => 'Your earning on this booking (markup + net commission)', 'amount' => round($ownAmount - $ownDiscount + $commissionNet, 2), 'strong' => true],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingsController.php",
+  "anchor": "                'pdf_url' => $this->pdfUrlFor($booking),\n                'invoice_url' => $this->invoiceUrlFor($booking),\n",
+  "text": "                'pdf_url' => $this->pdfUrlFor($booking),\n                // B2B partners may also download the ticket without the fare.\n                'can_hide_fare' => \\App\\Support\\CustomerFare::canHideFare($user, $booking),\n                'invoice_url' => $this->invoiceUrlFor($booking),\n",
+  "marker": "'can_hide_fare' => \\App\\Support\\CustomerFare::canHideFare($user, $booking),"
+ },
+ {
+  "file": "app/Http/Controllers/Api/OwnMarkupController.php",
+  "anchor": "    /** Type in (or clear, with amount null) the own markup for one booking. */\n",
+  "text": "    /**\n     * Type in (or clear, with null) the own markup and the customer discount\n     * of one booking. Either key may be left out to keep what is there. The\n     * discount comes out of the markup, so it can't be more than the markup.\n     */\n",
+  "marker": "* Type in (or clear, with null) the own markup and the customer discount"
+ },
+ {
+  "file": "app/Http/Controllers/Api/OwnMarkupController.php",
+  "anchor": "        $data = $request->validate(['amount' => ['present', 'nullable', 'numeric', 'min:0', 'max:10000000']]);\n",
+  "text": "        $data = $request->validate([\n            'amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],\n            'discount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],\n        ]);\n        abort_unless($request->exists('amount') || $request->exists('discount'), 422, 'Send a markup amount, a discount, or both.');\n",
+  "marker": "abort_unless($request->exists('amount') || $request->exists('discount'), 422, 'Send a markup amount, a discount, or both.');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/OwnMarkupController.php",
+  "anchor": "        if ($data['amount'] === null) {\n            unset($meta['customer_markup']);\n        } else {\n            $meta['customer_markup'] = ['amount' => OwnMarkupService::money($data['amount']), 'set_by' => $user->id, 'set_at' => now()->toIso8601String()];\n",
+  "text": "        $stamp = ['set_by' => $user->id, 'set_at' => now()->toIso8601String()];\n        if ($request->exists('amount')) {\n            if ($data['amount'] === null) {\n                unset($meta['customer_markup']);\n            } else {\n                $meta['customer_markup'] = ['amount' => OwnMarkupService::money($data['amount'])] + $stamp;\n            }\n",
+  "marker": "$meta['customer_markup'] = ['amount' => OwnMarkupService::money($data['amount'])] + $stamp;"
+ },
+ {
+  "file": "app/Http/Controllers/Api/OwnMarkupController.php",
+  "anchor": "        $b->update(['metadata' => $meta]);\n",
+  "text": "        if ($request->exists('discount')) {\n            if ($data['discount'] === null || (float) $data['discount'] == 0.0) {\n                unset($meta['customer_discount']);\n            } else {\n                $meta['customer_discount'] = ['amount' => OwnMarkupService::money($data['discount'])] + $stamp;\n            }\n        }\n        $b->metadata = $meta;\n        if (isset($meta['customer_discount'])) {\n            $markup = (float) $this->service->forBooking($b)['amount'];\n            abort_if((float) $meta['customer_discount']['amount'] > $markup + 0.004, 422,\n                'The discount comes out of your markup, so it can be at most \u20b9'.number_format($markup, 2).' on this booking.');\n        }\n        $b->save();\n",
+  "marker": "'The discount comes out of your markup, so it can be at most \u20b9'.number_format($markup, 2).' on this booking.');"
+ },
+ {
+  "file": "app/Http/Controllers/Api/OwnMarkupController.php",
+  "anchor": "            'own_markup_rule' => $own['rule_name'],\n            'customer_price' => $this->service->customerTotal($b),\n",
+  "text": "            'own_markup_rule' => $own['rule_name'],\n            'customer_discount' => $this->service->discountFor($b),\n            'customer_price' => $this->service->customerTotal($b),\n",
+  "marker": "'customer_discount' => $this->service->discountFor($b),"
+ },
+ {
+  "file": "app/Support/CustomerFare.php",
+  "anchor": "        return array_merge($rows, self::extraRows($booking));\n    }\n",
+  "text": "        return array_merge($rows, self::extraRows($booking));\n    }\n\n    /**\n     * The price lines the traveller of a B2B booking sees (Dec 27 2026): the\n     * partner's own markup is folded into the fare line and the partner's\n     * discount to their customer joins the Discount line, so the partner's\n     * markup or margin is never a line of its own. Rows add up to\n     * travellerTotal(). Tickets keep the B2B lines (our convenience fee and\n     * its GST); the partner's customer invoice passes $asDirect = true to\n     * fold our fee into the fare as well, as for a direct customer.\n     *\n     * @return array<int, array{label: string, amount: float}>\n     */\n    public static function travellerRows(Booking $booking, string $fareLabel = 'Base Fare', bool $asDirect = false): array\n    {\n        if (! self::isB2B($booking)) {\n            return self::rows($booking, $fareLabel);\n        }\n        $own = app(\\App\\Domains\\Pricing\\Services\\OwnMarkupService::class);\n        $copy = $booking->replicate();\n        if ($asDirect) {\n            $copy->channel = Booking::CHANNEL_DIRECT;\n        }\n        $copy->discount_amount = round((float) $booking->discount_amount + (float) $own->discountFor($booking), 2);\n        $rows = self::rows($copy, $fareLabel);\n        $rows[0]['amount'] = round($rows[0]['amount'] + (float) $own->forBooking($booking)['amount'], 2);\n\n        return $rows;\n    }\n\n    /** What the traveller of this booking pays (see travellerRows()). */\n    public static function travellerTotal(Booking $booking): float\n    {\n        if (! self::isB2B($booking)) {\n            return round((float) $booking->total_amount, 2);\n        }\n\n        return (float) app(\\App\\Domains\\Pricing\\Services\\OwnMarkupService::class)->customerTotal($booking);\n    }\n",
+  "marker": "public static function travellerRows(Booking $booking, string $fareLabel = 'Base Fare', bool $asDirect = false): array"
+ },
+ {
+  "file": "resources/views/pdf/activity-voucher.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/activity-voucher.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>"
+ },
+ {
+  "file": "resources/views/pdf/bus-ticket.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/bus-ticket.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">Boarding &amp; Dropping</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Boarding &amp; Dropping</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Boarding &amp; Dropping</h2>"
+ },
+ {
+  "file": "resources/views/pdf/cab-voucher.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/cab-voucher.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>"
+ },
+ {
+  "file": "resources/views/pdf/cruise-ticket.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/cruise-ticket.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>"
+ },
+ {
+  "file": "resources/views/pdf/hotel-voucher.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/hotel-voucher.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">General Terms &amp; Conditions</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">General Terms &amp; Conditions</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">General Terms &amp; Conditions</h2>"
+ },
+ {
+  "file": "resources/views/pdf/insurance-policy.blade.php",
+  "anchor": "\n    <h2 class=\"section\">Price Information</h2>\n",
+  "text": "\n    @if($includeFare ?? true)\n    <h2 class=\"section\">Price Information</h2>\n",
+  "marker": "@if($includeFare ?? true)"
+ },
+ {
+  "file": "resources/views/pdf/insurance-policy.blade.php",
+  "anchor": "        </table>\n    </div>\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "text": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>\n",
+  "marker": "        </table>\n    </div>\n    @endif\n\n    <h2 class=\"section\">Terms &amp; Conditions</h2>"
+ }
+]
