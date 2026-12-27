@@ -262,7 +262,8 @@
     if (els.list.childElementCount) { poll(); return; }
     (cfg ? Promise.resolve(cfg) : request('GET', '/assistant/config?channel=web').then(function (r) { cfg = r.data || {}; return cfg; }))
       .then(function (c) {
-        if (c.brand) els.title.textContent = c.brand + ' assistant';
+        if (c.name || c.brand) els.title.textContent = c.name || (c.brand + ' assistant');
+        if (c.name) els.button.setAttribute('aria-label', 'Chat with ' + c.name);
         if (state.id) return restore().catch(function () { state.id = null; save(); greet(c); });
         greet(c);
       })

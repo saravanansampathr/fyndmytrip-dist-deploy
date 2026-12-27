@@ -119,3 +119,15 @@ label.fai-check{flex-direction:row!important;align-items:center;gap:8px!importan
 .fai-radios b{font-size:14px;color:var(--ota-ink,#1e1c66)}
 .fai-radios small{font-size:12.5px;color:var(--ota-text-3,#64748b);font-weight:400}
 @media (max-width:640px){.fai-grid2{grid-template-columns:1fr}.fai-ask{flex-direction:column}.fai-kpi b{font-size:22px}.fai-card{padding:14px}.fai-bar{grid-template-columns:90px 1fr auto}}
+
+/* several AI services, questions to answer */
+.fai-svc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.fai-svc>li{border:1px solid var(--ota-line,#e2e8f0);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fai-svc select{min-height:36px;border:1px solid var(--ota-line,#e2e8f0);border-radius:8px;padding:0 8px;font:inherit}
+.fai-svc-a{margin-left:auto;display:flex;gap:6px}
+.fai-pill.warn{background:#fff7ed;color:#9a3412}
+.fai-qs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.fai-qs>li{border-bottom:1px solid var(--ota-line,#e2e8f0);padding-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.fai-q{flex:1 1 240px;font-weight:500;color:var(--ota-ink,#1e1c66);overflow-wrap:anywhere}
+.fai-qs textarea{border:1px solid var(--ota-line,#e2e8f0);border-radius:8px;padding:8px;font:inherit}
+@media (max-width:639px){.fai-svc-a{margin-left:0}}

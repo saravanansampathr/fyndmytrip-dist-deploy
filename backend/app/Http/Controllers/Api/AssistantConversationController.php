@@ -36,6 +36,7 @@ class AssistantConversationController extends Controller
         return response()->json(['data' => [
             'enabled' => $settings->channelOn($channel),
             'brand' => app(AssistantEngine::class)->brand($probe),
+            'name' => app(AssistantEngine::class)->assistantName($probe),
             'ai' => $planner->enabled(),
             'languages' => LanguageDetector::SUPPORTED,
             'chips' => app(AssistantEngine::class)->starterChips(),

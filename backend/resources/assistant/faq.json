@@ -1,0 +1,449 @@
+{
+ "note": "Built-in answers the travel assistant gives when the site's own FAQ (Admin settings > Banners, offers & FAQ) has none. Only facts about how the product works; prices, fees, refund amounts and timings come from the site's published policy pages and live data, never from here. Each entry: q = ways customers ask, a = answer, link = optional page on the site.",
+ "entries": [
+  {
+   "id": "find_booking",
+   "q": [
+    "where is my booking",
+    "how to see my booking",
+    "find my booking",
+    "view my ticket",
+    "my trips",
+    "booking details"
+   ],
+   "a": "Signed-in customers see every booking under My bookings. If you booked as a guest, use Find my booking with the email or mobile number you booked with, and we'll send you a one-time link to open it.",
+   "link": {
+    "label": "Find my booking",
+    "url": "/manage-booking"
+   }
+  },
+  {
+   "id": "download_ticket",
+   "q": [
+    "download ticket",
+    "download e-ticket",
+    "print ticket",
+    "get my ticket pdf",
+    "send ticket again",
+    "hotel voucher download",
+    "did not get ticket email",
+    "ticket not received"
+   ],
+   "a": "Open the booking in My bookings (or Find my booking if you booked as a guest) and tap the download button for your ticket or voucher. If the booking is still pending, the ticket appears there once the supplier confirms it.",
+   "link": {
+    "label": "My bookings",
+    "url": "/my-bookings"
+   }
+  },
+  {
+   "id": "booking_pending",
+   "q": [
+    "booking pending",
+    "payment done but booking not confirmed",
+    "money deducted but no ticket",
+    "booking failed but amount debited",
+    "status processing"
+   ],
+   "a": "If your payment went through but the booking is not confirmed yet, the supplier is still processing it. Send me your booking code and I'll check its status. If a paid booking can't be completed, the full amount is refunded, and our team can help.",
+   "link": null
+  },
+  {
+   "id": "cancel_how",
+   "q": [
+    "how to cancel",
+    "how do i cancel my ticket",
+    "cancel online",
+    "cancellation process",
+    "cancel hotel booking"
+   ],
+   "a": "You can cancel from My bookings: open the booking and choose Cancel. You'll see the cancellation charge and the refund before you confirm. Charges follow the airline, hotel or operator rules and our cancellation policy.",
+   "link": {
+    "label": "Cancellation policy",
+    "url": "/cancellation-policy"
+   }
+  },
+  {
+   "id": "refund_how",
+   "q": [
+    "when will i get refund",
+    "refund status",
+    "how refund works",
+    "refund time",
+    "where is my refund",
+    "refund to which account"
+   ],
+   "a": "Refunds go back to the way you paid, or to your wallet, after the supplier releases them. The refund policy explains the timings. For a specific booking, tell me the booking code and our team will check it.",
+   "link": {
+    "label": "Refund policy",
+    "url": "/refund-policy"
+   }
+  },
+  {
+   "id": "date_change",
+   "q": [
+    "change date",
+    "reschedule flight",
+    "change travel date",
+    "modify booking",
+    "postpone trip",
+    "prepone"
+   ],
+   "a": "Date changes depend on the airline or hotel rules for your fare. Our team handles changes so nothing goes wrong with your money. Tap Talk to a person and share your booking code.",
+   "link": null
+  },
+  {
+   "id": "name_change",
+   "q": [
+    "name change",
+    "spelling mistake in name",
+    "wrong name on ticket",
+    "correct passenger name"
+   ],
+   "a": "Airlines usually allow only small spelling corrections, and some charge for it. Our team will check what your airline allows. Tap Talk to a person and share your booking code.",
+   "link": null
+  },
+  {
+   "id": "children_infants",
+   "q": [
+    "child age",
+    "infant ticket",
+    "baby ticket",
+    "kids fare",
+    "age of child for flight",
+    "lap infant"
+   ],
+   "a": "For flights, adults are 12 years and above, children are 2 to 11 years, and infants are under 2 years and travel on an adult's lap. Add them under Travellers when you search, and each fare shows the price for everyone.",
+   "link": null
+  },
+  {
+   "id": "max_travellers",
+   "q": [
+    "how many passengers",
+    "book for 10 people",
+    "group booking",
+    "group travel",
+    "big group",
+    "travellers in one booking"
+   ],
+   "a": "You can book up to 9 travellers in one flight booking. For larger groups, our team can arrange a group booking: tap Talk to a person and tell us the route, dates and number of people.",
+   "link": null
+  },
+  {
+   "id": "round_trip",
+   "q": [
+    "return ticket",
+    "round trip",
+    "book both ways",
+    "two way ticket"
+   ],
+   "a": "Choose Round trip on the flight search, or tell me something like \"Chennai to Delhi on 10 Jan, back on 15 Jan\" and I'll open the search for both ways.",
+   "link": null
+  },
+  {
+   "id": "multi_city",
+   "q": [
+    "multi city",
+    "multiple cities",
+    "more than one destination",
+    "different return city"
+   ],
+   "a": "Choose Multi city on the flight search and add each leg with its own date.",
+   "link": null
+  },
+  {
+   "id": "fare_changed",
+   "q": [
+    "price changed",
+    "fare increased",
+    "why price different",
+    "price went up at checkout"
+   ],
+   "a": "Airline and hotel prices change with demand and seats left, so the price is final only once payment succeeds and the supplier confirms. The checkout always shows the latest total before you pay.",
+   "link": null
+  },
+  {
+   "id": "cheapest",
+   "q": [
+    "cheapest flight",
+    "lowest fare",
+    "best price",
+    "cheap tickets"
+   ],
+   "a": "Search your route and sort by price, or use the date strip above the results to compare nearby days. Current offers and coupon codes show on the results and at checkout.",
+   "link": null
+  },
+  {
+   "id": "coupon",
+   "q": [
+    "coupon code",
+    "promo code",
+    "offer code",
+    "apply coupon",
+    "coupon not working"
+   ],
+   "a": "Enter the coupon at checkout before you pay. Each offer has its own conditions, such as a minimum booking amount or a service it applies to, and the checkout tells you if a code doesn't apply.",
+   "link": null
+  },
+  {
+   "id": "wallet",
+   "q": [
+    "wallet",
+    "wallet balance",
+    "use wallet money",
+    "wallet refund",
+    "add money to wallet"
+   ],
+   "a": "Your wallet shows under your account. Refunds credited to your wallet can be used for your next booking at checkout.",
+   "link": null
+  },
+  {
+   "id": "login_otp",
+   "q": [
+    "login",
+    "sign in",
+    "forgot password",
+    "otp not received",
+    "create account",
+    "register"
+   ],
+   "a": "You can sign in with a one-time code sent to your email or mobile, so you don't need a password. If the code doesn't arrive, wait a minute and ask for a new one, and check that the number or email is right.",
+   "link": null
+  },
+  {
+   "id": "guest_booking",
+   "q": [
+    "book without account",
+    "guest booking",
+    "do i need to register"
+   ],
+   "a": "Yes, you can book as a guest. Use the same email or mobile later with Find my booking to open your trip.",
+   "link": {
+    "label": "Find my booking",
+    "url": "/manage-booking"
+   }
+  },
+  {
+   "id": "hotel_checkin",
+   "q": [
+    "hotel check in time",
+    "early check in",
+    "late check out",
+    "hotel timing"
+   ],
+   "a": "Each hotel shows its check-in and check-out times on its page and on your voucher. Early check-in or late check-out depends on the hotel and is not guaranteed; you can ask the hotel directly on arrival.",
+   "link": null
+  },
+  {
+   "id": "hotel_id",
+   "q": [
+    "id proof for hotel",
+    "couple friendly hotel",
+    "local id hotel",
+    "unmarried couple hotel"
+   ],
+   "a": "Hotels ask every adult guest for a government photo ID at check-in. Some hotels have their own rules about local IDs or couples; these are shown on the hotel's page where the hotel provides them.",
+   "link": null
+  },
+  {
+   "id": "bus_boarding",
+   "q": [
+    "bus boarding point",
+    "bus pickup point",
+    "change boarding point",
+    "bus live tracking"
+   ],
+   "a": "You pick the boarding and dropping points when you book, and they're on your ticket. For a change of boarding point, contact the operator or tap Talk to a person.",
+   "link": null
+  },
+  {
+   "id": "cab",
+   "q": [
+    "book cab",
+    "airport taxi",
+    "outstation cab",
+    "one way cab"
+   ],
+   "a": "Tell me the pickup city and where you want to go, or open Cabs to see options for airport, local and outstation trips.",
+   "link": null
+  },
+  {
+   "id": "holiday_custom",
+   "q": [
+    "custom holiday",
+    "customise package",
+    "honeymoon package",
+    "family trip plan",
+    "tour package quote"
+   ],
+   "a": "Open any holiday package and ask for a custom quote, or tell me where you'd like to go. Our holiday team then plans the trip with you and sends the price.",
+   "link": null
+  },
+  {
+   "id": "visa_docs",
+   "q": [
+    "visa documents",
+    "documents for visa",
+    "visa checklist",
+    "visa requirements"
+   ],
+   "a": "Tell me the country and I'll give you the visa type, fees and the document checklist we have for it.",
+   "link": null
+  },
+  {
+   "id": "visa_time",
+   "q": [
+    "visa processing time",
+    "how long visa takes",
+    "visa approval time"
+   ],
+   "a": "Processing time depends on the country and the embassy. Tell me the country and I'll share what we have for it; the embassy makes the final decision.",
+   "link": null
+  },
+  {
+   "id": "visa_refund",
+   "q": [
+    "visa refund",
+    "visa rejected refund",
+    "visa fee refundable"
+   ],
+   "a": "Visa fees are non-refundable: both the embassy fee and our service charge, even if the visa is refused.",
+   "link": null
+  },
+  {
+   "id": "insurance_claim",
+   "q": [
+    "insurance claim",
+    "claim travel insurance",
+    "lost baggage insurance",
+    "medical emergency abroad"
+   ],
+   "a": "Claims and policy changes are handled by our team with the insurer. Tap Talk to a person and share your policy or booking code. In a medical emergency abroad, call the insurer's emergency number on your policy document first.",
+   "link": null
+  },
+  {
+   "id": "passport_intl",
+   "q": [
+    "passport validity",
+    "passport expiry for travel",
+    "how many months passport valid"
+   ],
+   "a": "Most countries ask for a passport valid for at least 6 months beyond your travel dates, with blank pages for stamps. Check the rule for your destination before you book.",
+   "link": null
+  },
+  {
+   "id": "airport_time",
+   "q": [
+    "what time reach airport",
+    "how early airport",
+    "when to reach airport"
+   ],
+   "a": "Plan to reach the airport about 2 hours before a domestic flight and 3 hours before an international one. Airlines close check-in and boarding earlier than departure time.",
+   "link": null
+  },
+  {
+   "id": "liquids",
+   "q": [
+    "liquids in cabin bag",
+    "power bank flight",
+    "what not to carry",
+    "prohibited items flight"
+   ],
+   "a": "In cabin bags, liquids usually must be in containers of 100 ml or less in one clear bag, and power banks must go in the cabin bag, not checked baggage. Your airline's website has its full list.",
+   "link": null
+  },
+  {
+   "id": "flight_delay",
+   "q": [
+    "flight delayed",
+    "flight cancelled by airline",
+    "airline cancelled my flight",
+    "missed connection"
+   ],
+   "a": "If the airline delays or cancels your flight, the airline offers a new flight or a refund under its rules. Tell me your booking code, or tap Talk to a person, and our team will help you with the airline.",
+   "link": null
+  },
+  {
+   "id": "special_assist",
+   "q": [
+    "wheelchair",
+    "special assistance",
+    "senior citizen help",
+    "pregnant travel"
+   ],
+   "a": "Airlines provide wheelchairs and special assistance when asked in advance. Tap Talk to a person with your booking code and we'll request it with the airline.",
+   "link": null
+  },
+  {
+   "id": "meals_seats",
+   "q": [
+    "select seat",
+    "seat selection",
+    "add meal",
+    "extra baggage",
+    "buy extra luggage"
+   ],
+   "a": "Seats, meals and extra baggage depend on the airline and your fare. Tap Talk to a person with your booking code and our team will check what your airline allows.",
+   "link": null
+  },
+  {
+   "id": "gst_business",
+   "q": [
+    "gst number on ticket",
+    "company gst",
+    "business travel invoice",
+    "corporate booking"
+   ],
+   "a": "For a GST invoice in your company's name, tap Talk to a person and share your booking code and your company's GST details.",
+   "link": null
+  },
+  {
+   "id": "partner_agent",
+   "q": [
+    "become agent",
+    "travel agent registration",
+    "b2b account",
+    "white label",
+    "partner with you"
+   ],
+   "a": "We work with travel agents and business partners. Tap Talk to a person and leave your name, phone and city, and our partner team will contact you.",
+   "link": null
+  },
+  {
+   "id": "contact",
+   "q": [
+    "customer care number",
+    "contact number",
+    "support email",
+    "how to contact you",
+    "talk to someone"
+   ],
+   "a": "Our contact details are on the Contact us page, or tap Talk to a person and I'll pass your message to the team.",
+   "link": {
+    "label": "Contact us",
+    "url": "/contact-us"
+   }
+  },
+  {
+   "id": "languages",
+   "q": [
+    "speak hindi",
+    "tamil la pesalama",
+    "do you understand tamil",
+    "language change"
+   ],
+   "a": "I can chat in English, Hindi and Tamil, and in more Indian languages when needed. Just write in your language.",
+   "link": null
+  },
+  {
+   "id": "who_are_you",
+   "q": [
+    "are you a bot",
+    "are you human",
+    "who are you",
+    "real person"
+   ],
+   "a": "I'm the virtual travel assistant. I can search trips, check bookings and answer travel questions, and I'll connect you to a person from our team whenever you like.",
+   "link": null
+  }
+ ]
+}

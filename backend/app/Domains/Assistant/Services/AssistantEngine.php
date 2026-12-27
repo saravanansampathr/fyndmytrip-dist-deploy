@@ -9,6 +9,7 @@ use App\Domains\Assistant\Models\AssistantMessage;
 use App\Domains\Assistant\Tools\BookingLookup;
 use App\Domains\Assistant\Tools\FaqLookup;
 use App\Domains\Assistant\Tools\Handoff;
+use App\Domains\Assistant\Tools\KnowledgeBase;
 use App\Domains\Assistant\Tools\SearchLinks;
 use App\Domains\Assistant\Tools\VisaInfo;
 use App\Domains\Tenancy\Models\Tenant;
@@ -50,7 +51,10 @@ class AssistantEngine
         protected VisaInfo $visa,
         protected FaqLookup $faq,
         protected Handoff $handoff,
-    ) {}
+        protected ?KnowledgeBase $knowledge = null,
+    ) {
+        $this->knowledge ??= new KnowledgeBase;
+    }
 
     /**
      * @param  array{user?: ?User, site?: ?Tenant, language?: ?string, contact?: array}  $ctx
@@ -212,7 +216,11 @@ class AssistantEngine
 
         switch ($intent) {
             case 'greeting':
-                return $out($this->replies->say('greeting', $lang, ['brand' => $this->brand($c)]), ['quick_replies' => $this->starterChips()]);
+                $name = $this->assistantName($c);
+                $hello = str_ends_with($name, ' assistant') ? $this->replies->say('greeting', $lang, ['brand' => $this->brand($c)])
+                    : $this->replies->say('greeting_named', $lang, ['brand' => $this->brand($c), 'name' => $name]);
+
+                return $out($hello, ['quick_replies' => $this->starterChips()]);
 
             case 'thanks':
                 return $out($this->replies->say('thanks', $lang));
@@ -306,6 +314,11 @@ class AssistantEngine
                 return $out($this->replies->say('insurance_info', $lang), $voice ? [] : ['actions' => [$this->search->link($intent, [], $this->linkBase($c, $site))]]);
 
             case 'visa_info':
+                // A general visa question ("is the visa fee refundable?") with no country we know.
+                if (! $this->visa->countryCode($slots['country'] ?? null) && ! $this->visa->findIn($text) && count($this->knowledge->terms($text)) >= 3 && ($open = $this->openAnswer($c, $text, $lang, $site, $voice, 0.6))) {
+                    return $out($open['reply'], $open['extra']);
+                }
+
                 return $this->visaAnswer($c, $slots['country'] ?? null, $lang, $site, $voice, $text);
 
             case 'faq':
@@ -320,23 +333,27 @@ class AssistantEngine
                 if ($hit && $hit['answer']) {
                     return $out($voice ? strip_tags($hit['answer']) : $hit['answer']);
                 }
+                // Our own FAQ, policy pages and built-in answers, worded by the AI when one is connected.
+                if ($open = $this->openAnswer($c, $text, $lang, $site, $voice)) {
+                    return $out($open['reply'], $open['extra']);
+                }
                 if ($hit && $hit['link'] && ! $voice) {
                     $hit['link']['url'] = $this->linkBase($c, $site).$hit['link']['url'];
 
                     return $out($this->replies->say('service_link', $lang, ['service' => mb_strtolower($hit['link']['label'])]), ['actions' => [$hit['link']]]);
                 }
 
-                return $this->fallback($c, $text, $lang, $plan);
+                return $this->fallback($c, $text, $lang, $plan, $site, false);
 
             case 'smalltalk':
                 if (! empty($plan['reply'])) {
                     return $out($plan['reply']);
                 }
 
-                return $this->fallback($c, $text, $lang, $plan);
+                return $this->fallback($c, $text, $lang, $plan, $site);
 
             default:
-                return $this->fallback($c, $text, $lang, $plan);
+                return $this->fallback($c, $text, $lang, $plan, $site);
         }
     }
 
@@ -593,8 +610,56 @@ class AssistantEngine
         $c->update(['state' => $state]);
     }
 
-    protected function fallback(AssistantConversation $c, string $text, string $lang, array $plan): array
+    /**
+     * An answer to a question the tools don't cover: from the site's FAQ,
+     * policy pages and built-in answers; with an AI connected, any traveller
+     * question, using those as the only facts about the company.
+     *
+     * @return array{reply: string, extra: array}|null
+     */
+    protected function openAnswer(AssistantConversation $c, string $text, string $lang, ?Tenant $site, bool $voice, float $minScore = 0.0): ?array
     {
+        $facts = $this->knowledge->search($text, $site);
+        if ($minScore > 0 && ($facts[0]['score'] ?? 0) < $minScore) {
+            return null;
+        }
+        $link = null;
+        foreach ($facts as $f) {
+            if ($f['link'] && $f['score'] >= 0.45) {
+                $link = $f['link'];
+                break;
+            }
+        }
+        $extra = [];
+        if ($link && ! $voice) {
+            $link['url'] = $this->linkBase($c, $site).$link['url'];
+            $extra['actions'] = [$link];
+        }
+        if ($this->planner->enabled()) {
+            $reply = $this->planner->answer($text, $c->recentTurns(6), $this->brand($c), $this->assistantName($c), $c->channel, $facts, $lang);
+            if ($reply) {
+                return ['reply' => $reply, 'extra' => $extra + ['intent' => 'ai_answer']];
+            }
+        }
+        $ready = $this->knowledge->answer($text, $site);
+        if ($ready && in_array($lang, ['en', 'hi-Latn'], true)) {
+            if ($ready['link'] && ! $voice) {
+                $l = $ready['link'];
+                $l['url'] = $this->linkBase($c, $site).$l['url'];
+                $extra['actions'] = [$l];
+            }
+
+            return ['reply' => $ready['text'], 'extra' => $extra];
+        }
+
+        return null;
+    }
+
+    protected function fallback(AssistantConversation $c, string $text, string $lang, array $plan, ?Tenant $site = null, bool $tryOpen = true): array
+    {
+        if ($tryOpen && ($open = $this->openAnswer($c, $text, $lang, $site, $c->channel === 'voice'))) {
+            return ['intent' => $open['extra']['intent'] ?? 'faq', 'reply' => $open['reply']] + array_diff_key($open['extra'], ['intent' => 1]);
+        }
         $unclear = (int) ($c->state['unclear'] ?? 0) + 1;
         $chips = $this->starterChips();
         if ($unclear >= 3) {
@@ -649,6 +714,26 @@ class AssistantEngine
         }
 
         return $lang;
+    }
+
+    /**
+     * The assistant's own name: the site's own name where a partner set one,
+     * the platform's name (Admin → Travel assistant) on the main site, else
+     * "<brand> assistant".
+     */
+    public function assistantName(AssistantConversation $c): string
+    {
+        $tenant = $c->tenant_id ? Tenant::query()->find($c->tenant_id) : null;
+        $own = trim((string) ($tenant?->config['assistant_name'] ?? ''));
+        if ($own !== '') {
+            return $own;
+        }
+        $platform = trim((string) (app(AssistantSettings::class)->all()['name'] ?? ''));
+        if ($platform !== '' && (! $tenant || $tenant->type === Tenant::TYPE_MASTER)) {
+            return $platform;
+        }
+
+        return $this->brand($c).' assistant';
     }
 
     public function brand(AssistantConversation $c): string

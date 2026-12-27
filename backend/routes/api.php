@@ -347,6 +347,9 @@ Route::middleware('tenant')->group(function () {
         Route::post('/admin/assistant/conversations/{id}/close', [\App\Http\Controllers\Api\AssistantAdminController::class, 'close'])->whereNumber('id');
         Route::get('/admin/assistant/settings', [\App\Http\Controllers\Api\AssistantAdminController::class, 'settings']);
         Route::put('/admin/assistant/settings', [\App\Http\Controllers\Api\AssistantAdminController::class, 'updateSettings']);
+        Route::put('/admin/assistant/site-name', [\App\Http\Controllers\Api\AssistantAdminController::class, 'updateSiteName']);
+        Route::get('/admin/assistant/unanswered', [\App\Http\Controllers\Api\AssistantAdminController::class, 'unanswered']);
+        Route::post('/admin/assistant/answers', [\App\Http\Controllers\Api\AssistantAdminController::class, 'addAnswer'])->middleware('throttle:60,1,post-admin-assistant-answers');
         Route::get('/admin/ai/overview', [\App\Http\Controllers\Api\AiAutomationController::class, 'overview']);
         Route::put('/admin/ai/settings', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateSettings']);
         Route::put('/admin/ai/provider', [\App\Http\Controllers\Api\AiAutomationController::class, 'updateProvider']);
