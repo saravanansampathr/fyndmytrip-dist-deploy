@@ -30,7 +30,11 @@ export function useStickyAfter(at: number, cover = 64): Sticky {
   const onScroll = useRef(Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
     useNativeDriver: true,
     listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const v = e.nativeEvent.contentOffset.y > atRef.current - cover;
+      const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+      // At the very bottom of a short page (tall phones, few bookings) the
+      // tiles can stop part-way under the top bar: show the row there too.
+      const atEnd = !!layoutMeasurement && !!contentSize && contentOffset.y + layoutMeasurement.height >= contentSize.height - 4;
+      const v = contentOffset.y > atRef.current - cover || (atEnd && contentOffset.y > atRef.current - cover - 96);
       if (v !== was.current) { was.current = v; setOn(v); }
     },
   })).current as any;
