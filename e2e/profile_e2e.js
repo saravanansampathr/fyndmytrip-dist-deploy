@@ -137,7 +137,7 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
       const rows = (r.data && r.data.data) || [];
       return { layer: !!window.FMTProfile, rows: rows.length, first: rows[0] ? [rows[0].summary, rows[0].lead_traveller, rows[0].lead_passenger_id, rows[0].status] : null, det: (document.querySelector('td.fmt-bk-det') || {}).innerHTML, tables: document.querySelectorAll('table').length };
     }).catch(e => String(e));
-    console.log('agent bookings list: ' + JSON.stringify(why).slice(0, 600));
+    console.log('FAIL-INFO agent bookings list: ' + JSON.stringify(why).slice(0, 600));
     await visit(a.page, '/my-bookings');
     await pax.first().waitFor({ timeout: 8000 }).catch(() => {});
   }
