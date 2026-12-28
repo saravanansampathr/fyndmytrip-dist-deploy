@@ -105,7 +105,8 @@ async function toReview(page) {
       await p.getByText(/Booking confirmed|Total paid/).first().waitFor({ timeout: 15000 }).catch(() => {});
       const t = await p.locator('body').innerText();
       const paid = num((t.match(/Total paid\s*\n\s*(₹[\d,.]+)/) || [])[1]);
-      check('agent pays FyndMyTrip the same price after the markup and discount', Math.abs(paid - platform) < 0.01, `${paid} vs ${platform}`);
+      // The confirmation page shows whole rupees.
+      check('agent pays FyndMyTrip the same price after the markup and discount', Math.abs(paid - platform) < 1, `${paid} vs ${platform}`);
       // Tickets: with fare and without fare.
       const withFare = await fetch(`${API}/api/flights/bookings/${id}/ticket.pdf`, { headers: { authorization: 'Bearer ' + agentToken } });
       const noFare = await fetch(`${API}/api/flights/bookings/${id}/ticket.pdf?fare=0&download=1`, { headers: { authorization: 'Bearer ' + agentToken } });
