@@ -8,6 +8,11 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # WhatsApp inbox: on wa.fyndmytrip.com (or any wa.* host pointed at this
+    # folder) the home page is the inbox; /api/... stays the API.
+    RewriteCond %{HTTP_HOST} ^wa\. [NC]
+    RewriteRule ^$ wa/index.html [L]
+
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]

@@ -36,7 +36,7 @@ class QuickSignupController extends Controller
     public function request(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^\+?[0-9 ()-]{8,20}$/'],
             'marketing_consent' => ['nullable', 'boolean'],

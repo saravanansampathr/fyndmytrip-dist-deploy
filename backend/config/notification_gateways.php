@@ -7,7 +7,7 @@ return [
     // unlisted provider can still type it in.
     'providers' => [
         'sms' => ['msg91', 'gupshup', 'twilio'],
-        'whatsapp' => ['gupshup', 'twilio', 'interakt'],
+        'whatsapp' => ['meta_cloud', 'gupshup', 'twilio', 'interakt'],
         'email' => ['ses', 'sendgrid', 'smtp'],
     ],
 
@@ -28,6 +28,14 @@ return [
         ],
         'interakt' => [
             ['key' => 'api_key', 'label' => 'API key', 'secret' => true],
+        ],
+        // Meta WhatsApp Cloud API (direct, no reseller). See docs/whatsapp/README.md.
+        'meta_cloud' => [
+            ['key' => 'phone_number_id', 'label' => 'Phone number ID (WhatsApp Manager → API setup)', 'secret' => false],
+            ['key' => 'waba_id', 'label' => 'WhatsApp Business Account ID', 'secret' => false],
+            ['key' => 'access_token', 'label' => 'Permanent access token (System User)', 'secret' => true],
+            ['key' => 'app_secret', 'label' => 'Meta app secret (checks webhooks)', 'secret' => true],
+            ['key' => 'verify_token', 'label' => 'Webhook verify token (any long random text, also typed in Meta)', 'secret' => true],
         ],
         'ses' => [
             ['key' => 'access_key_id', 'label' => 'AWS access key ID', 'secret' => false],

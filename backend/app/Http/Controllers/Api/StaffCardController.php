@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
 use App\Domains\Cards\Models\StaffCard;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Http\Controllers\Controller;
@@ -140,12 +142,13 @@ class StaffCardController extends Controller
     {
         $actor = $this->backOffice($request);
         abort_unless($this->canManage($actor, $user), 403, 'You cannot edit this person\'s card.');
-        $request->validate(['photo' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:3072', 'dimensions:min_width=80,min_height=80,max_width=6000,max_height=6000']]);
+        $request->validate(['photo' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:3072', 'dimensions:min_width=80,min_height=80,max_width=6000,max_height=6000', UploadGuard::rule(UploadGuard::IMAGES)]]);
 
         $card = StaffCard::query()->firstOrCreate(['user_id' => $user->id], ['tenant_id' => $user->tenant_id]);
         $old = $card->photo_path;
-        $ext = strtolower($request->file('photo')->extension() ?: 'jpg');
-        $path = $request->file('photo')->storeAs('staff-cards', $user->id.'-'.Str::random(12).'.'.$ext, 'local');
+        $photo = UploadGuard::clean($request->file('photo'));
+        $ext = UploadGuard::extensionFor($photo->getRealPath());
+        $path = $photo->storeAs('staff-cards', $user->id.'-'.Str::random(12).'.'.$ext, 'local');
         $card->update(['photo_path' => $path, 'updated_by' => $actor->id]);
         if ($old && $old !== $path) {
             Storage::disk('local')->delete($old);

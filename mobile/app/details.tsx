@@ -6,7 +6,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults, dur } from '../src/services';
+import { SERVICES, serviceFor, defaults, dur } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
@@ -17,7 +17,7 @@ import { TravellerForm, TravellerFormHandle } from '../src/components/TravellerF
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const { toast } = useApp();
   const q = flow.query[svc.key] || defaults(svc);
   const [found, setO] = useState<any>(() => (flow.offers[svc.key] || []).find((x) => svc.id(x) === String(id)));

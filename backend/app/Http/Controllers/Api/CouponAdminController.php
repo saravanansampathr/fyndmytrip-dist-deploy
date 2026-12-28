@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
 use App\Domains\Cms\Models\ContentItem;
 use App\Domains\Coupons\Models\Coupon;
 use App\Domains\Coupons\Services\OfferBannerRenderer;
@@ -79,7 +81,7 @@ class CouponAdminController extends Controller
         $d = $request->validate([
             'style' => ['nullable', Rule::in(OfferBannerRenderer::STYLES)],
             'headline' => ['nullable', 'string', 'max:28'],
-            'photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'photo' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp', UploadGuard::rule(UploadGuard::IMAGES)],
         ]);
         $style = $d['style'] ?? 'pink';
         abort_if($style === 'photo' && ! $request->hasFile('photo'), 422, 'Choose a photo for this look.');
@@ -92,7 +94,7 @@ class CouponAdminController extends Controller
     {
         $tid = $this->own($request, $coupon);
         $d = $request->validate([
-            'image_url' => ['required', 'string', 'max:500', 'regex:#^(https?://|/)#'],
+            'image_url' => ['required', 'string', 'max:500', 'regex:#^(https?://|/(?![/\\\\]))#'],
             'title' => ['nullable', 'string', 'max:191'],
             'body' => ['nullable', 'string', 'max:500'],
         ]);

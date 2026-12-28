@@ -110,6 +110,19 @@ return [
         'MOCKHOTEL2' => [],
     ],
 
+    // Web addresses a supplier's "API base URL" may point at (that domain or a
+    // sub-domain of it). A partner admin can type a base URL, so without this
+    // list a URL could point our server at its own network (SSRF). Add hosts a
+    // supplier gives you with SUPPLIER_HOSTS_<CODE>=host1,host2 in .env.
+    'allowed_hosts' => [
+        'TBO' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_TBO', 'tektravels.com,travelboutiqueonline.com,tboholidays.com')))),
+        'TRIPJACK' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_TRIPJACK', 'tripjack.com')))),
+        'AKBAR' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_AKBAR', 'akbartravels.com,akbartravelsonline.com')))),
+        'OYO' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_OYO', 'oyorooms.com,oyo.com')))),
+        'FAB' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_FAB', 'fabhotels.com')))),
+        'RIYA' => array_filter(array_map('trim', explode(',', (string) env('SUPPLIER_HOSTS_RIYA', 'riya.travel,riyaconnect.com')))),
+    ],
+
     // TBO / Tek Travels Flight API — see backend/docs/supplier-integration-notes.md
     // for the full research writeup. No self-service sandbox exists: TBO issues
     // a UserName/Password pair (their "test environment credentials") only after

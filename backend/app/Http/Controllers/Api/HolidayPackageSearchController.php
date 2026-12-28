@@ -220,7 +220,7 @@ class HolidayPackageSearchController extends Controller
         $this->presentPrices($request, $package, withTiers: true, detail: true);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:20'],
             'message' => ['nullable', 'string', 'max:1000'],

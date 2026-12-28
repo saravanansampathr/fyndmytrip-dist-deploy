@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\SafeFile;
+use App\Support\Security\UploadGuard;
+use Illuminate\Support\Str;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Cms\Models\MediaFile;
 use App\Domains\Kyc\Models\AgentApplication;
@@ -38,8 +41,8 @@ class AgentApplicationController extends Controller
         $instant = app(\App\Domains\Settings\Services\SettingsService::class)->value('engagement', 'agent_signup.mode', 'instant') !== 'approval';
 
         $d = $request->validate([
-            'company_name' => ['required', 'string', 'max:191'],
-            'contact_name' => ['required', 'string', 'max:191'],
+            'company_name' => ['required', 'string', 'max:191', \App\Support\Security\SafeText::NAME],
+            'contact_name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['required', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'max:100'],
@@ -51,12 +54,15 @@ class AgentApplicationController extends Controller
             'consent' => ['accepted'],
             'marketing_consent' => ['nullable', 'boolean'],
             // Instant accounts may add documents later (Business verification).
-            'documents' => [$instant ? 'nullable' : 'required', 'array'],
-            'documents.pan' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
-            'documents.gst' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
-            'documents.id_proof' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
-            'documents.address_proof' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
-            'documents.iata' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
+            'documents' => [$instant ? 'nullable' : 'required', 'array', 'max:5'],
+            // Only the named document types below; any other key is refused (it used
+            // to be stored with whatever type the uploader chose).
+            'documents.*' => ['file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
+            'documents.pan' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
+            'documents.gst' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
+            'documents.id_proof' => [$instant ? 'nullable' : 'required', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
+            'documents.address_proof' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
+            'documents.iata' => ['nullable', 'file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
         ], ['consent.accepted' => 'Please agree to the terms and privacy policy.']);
 
         // Accounts are per brand (see BrandAccess): the same email may be a
@@ -72,8 +78,9 @@ class AgentApplicationController extends Controller
                 'email' => strtolower($d['email']), 'phone' => $d['phone'], 'pan' => strtoupper($d['pan']), 'gstin' => isset($d['gstin']) ? strtoupper($d['gstin']) : null,
                 'address' => $d['address'], 'city' => $d['city'], 'state' => $d['state'], 'password_hash' => Hash::make($d['password']), 'status' => 'pending',
             ]);
-            foreach ($request->file('documents', []) as $type => $file) {
-                $path = $file->store('kyc/'.$app->id, 'local');
+            foreach (collect($request->file('documents', []))->only(array_keys(KycDocument::TYPES)) as $type => $file) {
+                $file = UploadGuard::clean($file);
+                $path = $file->storeAs('kyc/'.$app->id, Str::uuid().'.'.UploadGuard::extensionFor($file->getRealPath()), 'local');
                 $m = MediaFile::query()->create(['tenant_id' => null, 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'is_public' => false]);
                 KycDocument::query()->create(['agent_application_id' => $app->id, 'type' => $type, 'media_file_id' => $m->id]);
             }
@@ -186,14 +193,15 @@ class AgentApplicationController extends Controller
         abort_unless(in_array($state, ['awaiting_documents', 'pending', 'rejected'], true), 422, 'Your business is already verified.');
         $request->validate([
             'documents' => ['required', 'array', 'min:1'],
-            'documents.*' => ['file', 'max:5120', 'mimes:pdf,jpg,jpeg,png'],
+            'documents.*' => ['file', 'max:5120', 'mimes:pdf,jpg,jpeg,png', UploadGuard::rule(UploadGuard::DOCUMENTS)],
         ]);
         $files = collect($request->file('documents', []))->only(array_keys(KycDocument::TYPES));
         abort_if($files->isEmpty(), 422, 'Choose at least one document.');
         $app = AgentApplication::query()->where('tenant_id', $user->tenant_id)->latest('id')->firstOrFail();
         DB::transaction(function () use ($files, $app, $user) {
             foreach ($files as $type => $file) {
-                $path = $file->store('kyc/'.$app->id, 'local');
+                $file = UploadGuard::clean($file);
+                $path = $file->storeAs('kyc/'.$app->id, Str::uuid().'.'.UploadGuard::extensionFor($file->getRealPath()), 'local');
                 $m = MediaFile::query()->create(['tenant_id' => null, 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType(), 'size' => $file->getSize(), 'is_public' => false]);
                 KycDocument::query()->create(['agent_application_id' => $app->id, 'tenant_id' => $user->tenant_id, 'type' => $type, 'media_file_id' => $m->id]);
             }
@@ -286,7 +294,8 @@ class AgentApplicationController extends Controller
             || ($d->tenant_id && $user->role === User::ROLE_PARTNER_ADMIN && in_array($d->tenant_id, app(TenantService::class)->getDescendantIdsRobust($user->tenant), true));
         abort_unless($allowed && $d->file && Storage::disk('local')->exists($d->file->path), 404);
 
-        return response()->file(Storage::disk('local')->path($d->file->path), ['Content-Type' => $d->file->mime ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+        // Type from the bytes; only pictures and PDFs open in the browser (SafeFile).
+        return SafeFile::response(Storage::disk('local')->path($d->file->path), $d->file->original_name);
     }
 
     protected function scoped(User $user)

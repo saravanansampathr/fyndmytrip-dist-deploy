@@ -17,10 +17,13 @@ export type PassportProps = {
 };
 
 export const OCR_BASE = API_BASE.replace(/\/api$/, '') + '/ocr/';
+/** The only site this WebView may show or hear from: our API (where the reader is served). */
+const API_ORIGIN = (API_BASE.match(/^https?:\/\/[^/]+/) || [''])[0];
+const inlineJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 
 /** The page the WebView shows; also used by the web build's tests. */
 export function passportHtml(module: string, travelDate?: string) {
-  const conf = JSON.stringify({ apiBase: API_BASE, assetBase: OCR_BASE, token: getToken(), host: STOREFRONT_HOST, bot: botHeaders(), module, travelDate: travelDate || null });
+  const conf = inlineJson({ apiBase: API_BASE, assetBase: OCR_BASE, token: getToken(), host: STOREFRONT_HOST, bot: botHeaders(), module, travelDate: travelDate || null });
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:14px;font-family:-apple-system,Roboto,sans-serif;background:#fff}</style></head><body><div id="pp"></div>
 <script>
   var c = ${conf};
@@ -61,9 +64,14 @@ export function PassportScan({ module, travelDate, onConfirm, onRemove, testID }
             <Text style={{ flex: 1, fontWeight: '700', fontSize: 16, color: C.ink }}>Passport</Text>
             <Pressable onPress={() => setOpen(false)} accessibilityLabel="Close"><Ionicons name="close" size={26} color={C.ink} /></Pressable>
           </View>
-          <WebView originWhitelist={['*']} source={{ html: passportHtml(module, travelDate), baseUrl: OCR_BASE }} javaScriptEnabled domStorageEnabled
-            allowFileAccess mediaCapturePermissionGrantType="grant" setSupportMultipleWindows={false}
+          {/* Locked to our API's own page: it holds the sign-in, so no other page may load
+              here, get the camera without asking, or send us messages. */}
+          <WebView originWhitelist={[API_ORIGIN]} source={{ html: passportHtml(module, travelDate), baseUrl: OCR_BASE }} javaScriptEnabled domStorageEnabled
+            allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
+            mediaCapturePermissionGrantType="grantIfSameHostElsePrompt" setSupportMultipleWindows={false}
+            onShouldStartLoadWithRequest={(r) => r.url.startsWith(API_ORIGIN + '/') || r.url === API_ORIGIN || /^(about:blank|data:|blob:)/.test(r.url)}
             onMessage={(e) => {
+              if (!String(e.nativeEvent.url || '').startsWith(API_ORIGIN)) return;
               try {
                 const m = JSON.parse(e.nativeEvent.data);
                 if (m.type === 'confirm') {

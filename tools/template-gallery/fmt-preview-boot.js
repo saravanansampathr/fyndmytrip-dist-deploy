@@ -17,6 +17,22 @@
     pv = JSON.parse(decodeURIComponent(escape(atob(b64))));
   } catch (e) { return; }
   if (!pv || typeof pv !== 'object' || !(+pv.t > 0)) return;
+  // Only inside the Template gallery's own preview frame (same site). A link
+  // with ?fmtpv= opened on its own must not re-brand the real site for a
+  // visitor (that would be phishing hosted on our own address).
+  try { if (window.top === window || window.top.location.origin !== location.origin) return; } catch (e) { return; }
+  // Only safe values: a plain name, an https or data:image logo, #rrggbb colours.
+  var hex = /^#[0-9a-fA-F]{6}$/;
+  pv.n = typeof pv.n === 'string' && pv.n.length <= 80 && !/[<>"`]/.test(pv.n) ? pv.n : '';
+  pv.l = typeof pv.l === 'string' && (/^https:\/\//.test(pv.l) || /^data:image\/(png|jpeg|webp|gif);/.test(pv.l)) ? pv.l : '';
+  if (pv.th && typeof pv.th === 'object') {
+    var th = {};
+    Object.keys(pv.th).forEach(function (k) {
+      var v = pv.th[k];
+      if (typeof v === 'string' && (hex.test(v) || /^[\w .,'-]{0,40}$/.test(v))) th[k] = v;
+    });
+    pv.th = th;
+  } else { pv.th = null; }
   window.FMT_PV = pv;
   document.documentElement.classList.add('fmt-pv');
 

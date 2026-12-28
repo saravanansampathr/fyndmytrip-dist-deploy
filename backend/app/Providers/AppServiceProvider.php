@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // WhatsApp (and email/SMS) messages for payment, change, refund-started and enquiry stages.
+        \App\Domains\WhatsApp\Services\StageMessages::register();
+
         // Behind AWS ALB/CloudFront in every deployed environment (see the
         // Security, Compliance & DevOps Plan) — force HTTPS URL generation
         // so Sanctum cookies and generated links are never emitted as http://.

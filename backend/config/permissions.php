@@ -36,7 +36,8 @@ return [
         'supplier.configure' => 'Supplier connections',
         'inventory.assign' => 'Share inventories with accounts below',
         'payment_gateway.configure' => 'Payment gateways',
-        'notification_gateway.configure' => 'SMS, WhatsApp and email providers',
+        'notification_gateway.configure' => 'SMS, WhatsApp and email providers (also WhatsApp templates)',
+        'whatsapp.inbox' => 'WhatsApp inbox: chat with customers and send booking updates',
     ],
     'Support' => [
         'ticket.view' => 'See support tickets',

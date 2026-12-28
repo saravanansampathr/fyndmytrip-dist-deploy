@@ -26,7 +26,7 @@ class HolidayEnquiryController extends Controller
         abort_unless(app(HolidayPackageSearchController::class)->isVisibleTo($package, $request->user()), 404);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['required', 'string', 'max:20'],
             'travel_date' => ['nullable', 'date', 'after_or_equal:today'],

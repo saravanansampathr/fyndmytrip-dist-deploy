@@ -187,7 +187,7 @@ class MobileAppService
 
     public function storeMedia(UploadedFile $file, Tenant $tenant, User $by): MediaFile
     {
-        $path = $file->store('media/mobile-apps/'.$tenant->id, 'local');
+        $path = $file->storeAs('media/mobile-apps/'.$tenant->id, \Illuminate\Support\Str::uuid().'.'.\App\Support\Security\UploadGuard::extensionFor($file->getRealPath()), 'local');
 
         return MediaFile::query()->create([
             'tenant_id' => $tenant->id, 'path' => $path, 'original_name' => $file->getClientOriginalName() ?: basename($path),

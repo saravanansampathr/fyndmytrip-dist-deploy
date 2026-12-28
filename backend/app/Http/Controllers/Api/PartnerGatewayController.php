@@ -385,9 +385,9 @@ class PartnerGatewayController extends Controller
 
         if (($data['format'] ?? 'json') === 'csv') {
             $fh = fopen('php://temp', 'r+');
-            fputcsv($fh, ['Date', 'Account', 'Booking', 'Collected by', 'Gateway', 'Currency', 'Amount', 'Fee %', 'Fee', 'Partner owes', 'Refunded', 'Settlement', 'Status', 'Notes']);
+            \App\Support\Security\CsvSafe::put($fh, ['Date', 'Account', 'Booking', 'Collected by', 'Gateway', 'Currency', 'Amount', 'Fee %', 'Fee', 'Partner owes', 'Refunded', 'Settlement', 'Status', 'Notes']);
             foreach ($out as $r) {
-                fputcsv($fh, [$r['date'], $r['account'], $r['booking_code'], $r['collected_by'], $r['gateway'], $r['currency'], $r['gross_amount'], $r['fee_percent'], $r['fee_amount'], $r['partner_owes'], $r['refunded_amount'], $r['settlement_method'], $r['status'], $r['notes']]);
+                \App\Support\Security\CsvSafe::put($fh, [$r['date'], $r['account'], $r['booking_code'], $r['collected_by'], $r['gateway'], $r['currency'], $r['gross_amount'], $r['fee_percent'], $r['fee_amount'], $r['partner_owes'], $r['refunded_amount'], $r['settlement_method'], $r['status'], $r['notes']]);
             }
             rewind($fh);
 

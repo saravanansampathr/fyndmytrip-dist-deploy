@@ -43,6 +43,8 @@ class RolePermissionSeeder extends Seeder
                 'ticket.view', 'ticket.create', 'ticket.manage',
                 'wallet.view', 'supplier.configure', 'inventory.assign',
                 'payment_gateway.configure', 'notification_gateway.configure',
+                // WhatsApp inbox (wa.fyndmytrip.com): reply to customers, send booking stage messages.
+                'whatsapp.inbox',
                 // Cancellation/refund policy (Phase 2) is money-sensitive
                 // enough that it's staff/partner-admin managed rather than
                 // tenant self-service like markup/cashback rules.
@@ -77,6 +79,8 @@ class RolePermissionSeeder extends Seeder
                 'coupon.manage', 'supplier.configure', 'inventory.assign',
                 'payment_gateway.configure', 'notification_gateway.configure',
                 'policy.manage',
+                // WhatsApp inbox for the partner's own WhatsApp number.
+                'whatsapp.inbox',
                 'payments.offline.submit',
                 // A White-Label's own Agents/Sub-Agents sit under ITS
                 // tenant hierarchy, so it may verify and approve/reject

@@ -41,6 +41,7 @@ class TenantResource extends JsonResource
             'icon_style' => $this->config['icon_style'] ?? null,
             'about_content' => $this->config['about_content'] ?? null,
             'contact_content' => $this->config['contact_content'] ?? null,
+            'whatsapp_addon' => app(\App\Domains\WhatsApp\Services\WhatsAppAddon::class)->info($this->resource),
             'created_at' => $this->created_at,
             // Only on the Tenants list (TenantController::index adds these columns).
             'stats' => $this->when(array_key_exists('stat_bookings', $this->resource->getAttributes()), fn () => [

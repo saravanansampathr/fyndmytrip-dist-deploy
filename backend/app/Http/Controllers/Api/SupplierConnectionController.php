@@ -86,6 +86,14 @@ class SupplierConnectionController extends Controller
             'priority_order' => ['nullable', 'integer', 'min:1', 'max:255'],
         ]);
 
+        // An API base URL may only point at that supplier's own servers (SSRF guard).
+        if (! empty($data['credentials']['base_url'])) {
+            $code = (string) \App\Domains\Suppliers\Models\Supplier::query()->whereKey($data['supplier_id'])->value('code');
+            if ($problem = \App\Support\Security\SupplierEndpoint::problem((string) $data['credentials']['base_url'], $code)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['credentials.base_url' => [$problem]]);
+            }
+        }
+
         $config = TenantSupplierConfig::query()->updateOrCreate(
             ['tenant_id' => $user->tenant_id, 'supplier_id' => $data['supplier_id']],
             [
@@ -119,6 +127,12 @@ class SupplierConnectionController extends Controller
             // Merge rather than replace so re-saving the "Active" toggle
             // alone (with masked/blank secret fields left untouched by the
             // frontend) never wipes previously-saved secrets.
+            if (! empty($data['credentials']['base_url'])) {
+                $code = (string) optional($tenantSupplierConfig->supplier)->code;
+                if ($problem = \App\Support\Security\SupplierEndpoint::problem((string) $data['credentials']['base_url'], $code)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['credentials.base_url' => [$problem]]);
+                }
+            }
             $existing = $tenantSupplierConfig->credentials_encrypted ?? [];
             $incoming = array_filter($data['credentials'], fn ($v) => $v !== null && $v !== '');
             $data['credentials_encrypted'] = array_merge($existing, $incoming);

@@ -9,7 +9,8 @@
   var HDR = { Accept: 'application/json', 'X-Storefront-Host': cfg.storefrontHost || location.host };
   function get(path) { return fetch(API + path, { headers: HDR }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function safeUrl(u) { u = String(u || ''); return /^(https?:\/\/|\/|#)/.test(u) ? u : ''; }
+  // A full https/http link, a path on this site (not "//other-site") or an anchor.
+  function safeUrl(u) { u = String(u || ''); return /^(https?:\/\/|\/(?![\/\\])|#)/.test(u) ? u : ''; }
   function addScript(src, text) { var s = document.createElement('script'); if (src) { s.async = true; s.src = src; } else { s.text = text; } document.head.appendChild(s); }
   var tags = {};
   var css = document.createElement('style');

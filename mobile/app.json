@@ -23,6 +23,7 @@
     "android": {
       "package": "in.fyndmytrip.app",
       "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1e1c66"

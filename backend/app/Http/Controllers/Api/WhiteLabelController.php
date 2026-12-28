@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
 use App\Support\WhiteLabelTemplates;
 use Illuminate\Http\Request;
+use App\Support\Security\PartnerDomain;
 use Illuminate\Validation\Rule;
 
 /**
@@ -158,9 +159,14 @@ class WhiteLabelController extends Controller
         // Partners choose from every template except FyndMyTrip's own (audience "admin").
         $templateIds = $tenant->type === Tenant::TYPE_MASTER ? WhiteLabelTemplates::masterIds() : WhiteLabelTemplates::partnerIds();
 
+        // Compare and store the address the same way it is looked up (lower-case host only).
+        if (is_string($request->input('custom_domain'))) {
+            $request->merge(['custom_domain' => PartnerDomain::normalise($request->input('custom_domain'))]);
+        }
+
         $data = $request->validate([
             'domain_type' => ['nullable', 'in:custom,subdomain'],
-            'custom_domain' => ['nullable', 'string', 'max:191', 'unique:tenants,custom_domain,'.$tenant->id],
+            'custom_domain' => ['nullable', 'string', 'max:191', PartnerDomain::rule(), 'unique:tenants,custom_domain,'.$tenant->id],
             'subdomain' => [
                 'nullable', 'string', 'max:63', 'min:3',
                 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/',
@@ -231,6 +237,13 @@ class WhiteLabelController extends Controller
             'contact_content.intro' => ['nullable', 'string', 'max:1000'],
             'contact_content.note' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        // Which services an account may sell is set by the account above it
+        // (Accounts & inventory). A partner editing its own website profile
+        // cannot switch back on a service the platform turned off.
+        if (! $request->user()->isPlatformStaff()) {
+            unset($data['enabled_modules']);
+        }
 
         $configPatch = [];
         if (array_key_exists('social_links', $data)) {

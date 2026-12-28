@@ -1,0 +1,10 @@
+app/Http/Controllers/Api/CspReportController.php
+app/Http/Middleware/ResetTenantContext.php
+app/Http/Middleware/RestrictPartnerApiTokens.php
+app/Support/Security/CsvSafe.php
+app/Support/Security/MailEndpoint.php
+app/Support/Security/PartnerDomain.php
+app/Support/Security/SafeFile.php
+app/Support/Security/SafeText.php
+app/Support/Security/SupplierEndpoint.php
+app/Support/Security/UploadGuard.php

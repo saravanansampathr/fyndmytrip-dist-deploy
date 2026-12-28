@@ -377,3 +377,8 @@ export const POPULAR: Record<string, string[][]> = {
 
 /** The PDF each service issues once confirmed (…/bookings/{id}/<file>). */
 export const DOCS: Record<string, string> = { flight: 'ticket.pdf', hotel: 'voucher.pdf', bus: 'ticket.pdf', cab: 'voucher.pdf', cruise: 'ticket.pdf', activity: 'voucher.pdf', insurance: 'policy.pdf' };
+
+/** The service for a key from a link or screen param; unknown keys (or "constructor") fall back to flights. */
+export function serviceFor(key: unknown): Service {
+  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(SERVICES, key) ? SERVICES[key] : SERVICES.flight;
+}

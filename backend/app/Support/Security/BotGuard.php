@@ -91,7 +91,9 @@ class BotGuard
     public function issuePass(Request $request): array
     {
         $exp = now()->addMinutes($this->passMinutes())->getTimestamp();
-        $body = $this->b64(json_encode(['j' => Str::random(16), 'e' => $exp]));
+        // The pass works only from the visitor's own network (see network()),
+        // so one solved check cannot be shared out to a bot farm.
+        $body = $this->b64(json_encode(['j' => Str::random(16), 'e' => $exp, 'n' => $this->network((string) $request->ip())]));
 
         return ['pass' => $body.'.'.$this->sign($body), 'expires_at' => $exp];
     }
@@ -108,6 +110,9 @@ class BotGuard
         }
         $data = json_decode((string) base64_decode(strtr($body, '-_', '+/')), true);
         if (! is_array($data) || ! is_int($data['e'] ?? null) || $data['e'] < time()) {
+            return null;
+        }
+        if (! hash_equals((string) ($data['n'] ?? ''), $this->network((string) $request->ip()))) {
             return null;
         }
 
@@ -128,6 +133,20 @@ class BotGuard
         RateLimiter::hit($key, $this->passMinutes() * 60);
 
         return true;
+    }
+
+    /** The visitor's network: IPv4 /16, IPv6 /48 (wide enough for a phone changing towers). */
+    protected function network(string $ip): string
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $net = implode('.', array_slice(explode('.', $ip), 0, 2));
+        } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $net = implode(':', array_slice(explode(':', inet_ntop(inet_pton($ip))), 0, 3));
+        } else {
+            $net = $ip;
+        }
+
+        return substr(hash_hmac('sha256', 'net|'.$net, (string) config('app.key')), 0, 16);
     }
 
     protected function sign(string $body): string

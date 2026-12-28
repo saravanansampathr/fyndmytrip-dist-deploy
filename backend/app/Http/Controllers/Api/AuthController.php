@@ -42,7 +42,7 @@ class AuthController extends Controller
         }
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'email' => [
                 'required', 'email', 'max:191',
                 Rule::unique('users')->where('tenant_id', $tenant->id),
@@ -410,7 +410,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:191'],
+            'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'phone' => [
                 'nullable', 'string', 'max:20',
                 Rule::unique('users')->where('tenant_id', $user->tenant_id)->ignore($user->id),

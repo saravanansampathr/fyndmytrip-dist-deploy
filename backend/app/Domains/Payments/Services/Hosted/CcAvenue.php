@@ -83,23 +83,70 @@ class CcAvenue implements HostedGateway
 
     public function readReturn(PaymentGatewayConfig $config, PaymentTransaction $txn, Request $request): array
     {
-        parse_str(self::decrypt((string) $request->input('encResp'), $this->creds($config)['working_key']), $r);
+        $c = $this->creds($config);
+        parse_str(self::decrypt((string) $request->input('encResp'), $c['working_key']), $r);
         if (($r['order_id'] ?? null) !== $txn->gateway_order_id) {
             return ['paid' => false, 'payment_id' => null, 'message' => 'The payment reply did not match. No booking was made.'];
         }
-        if (($r['order_status'] ?? '') !== 'Success' || (float) ($r['amount'] ?? 0) + 0.005 < (float) $this->rupees($txn) || ($r['currency'] ?? 'INR') !== 'INR') {
+        if (($r['order_status'] ?? '') !== 'Success') {
             return ['paid' => false, 'payment_id' => null, 'message' => 'The payment was not completed.'];
         }
 
-        return ['paid' => true, 'payment_id' => (string) ($r['tracking_id'] ?? ''), 'message' => 'Payment received.'];
+        // The reply is encrypted but not signed (AES-CBC can be altered without
+        // the key), so "Success" in it is only a hint. CCAvenue's own order
+        // status API decides, the same way PayU and Cashfree are checked.
+        $paymentId = $this->confirmedPayment($c, $txn, (string) ($r['tracking_id'] ?? ''));
+        if ($paymentId === null) {
+            return ['paid' => false, 'payment_id' => null, 'message' => 'We could not confirm this payment with CCAvenue yet. If money was taken, it will be confirmed or returned automatically.'];
+        }
+
+        return ['paid' => true, 'payment_id' => $paymentId, 'message' => 'Payment received.'];
     }
 
-    /** CCAvenue's reply is checked when it arrives (it is encrypted with our key); the poll reads what was recorded then. */
+    /** Asks CCAvenue again every time; a recorded reply alone never marks a booking paid. */
     public function paid(PaymentGatewayConfig $config, PaymentTransaction $txn): ?string
     {
         $w = $txn->raw_gateway_response['webhook'] ?? [];
+        $tracking = ($w['gateway'] ?? null) === 'ccavenue' ? (string) ($w['payment_id'] ?? '') : '';
 
-        return ($w['gateway'] ?? null) === 'ccavenue' && ! empty($w['payment_id']) ? (string) $w['payment_id'] : null;
+        return $this->confirmedPayment($this->creds($config), $txn, $tracking);
+    }
+
+    /**
+     * CCAvenue's orderStatusTracker: the order must be Successful (or Shipped),
+     * for at least the amount due, in rupees, and (when we have one) for the
+     * same tracking id. Returns the tracking id, or null when not confirmed.
+     */
+    protected function confirmedPayment(array $c, PaymentTransaction $txn, string $tracking): ?string
+    {
+        try {
+            $body = json_encode(array_filter(['order_no' => $txn->gateway_order_id, 'reference_no' => $tracking ?: null]));
+            $res = Http::timeout(20)->withOptions(['allow_redirects' => false])->asForm()->post($this->apiUrl($c), [
+                'enc_request' => self::encrypt((string) $body, $c['working_key']), 'access_code' => $c['access_code'],
+                'command' => 'orderStatusTracker', 'request_type' => 'JSON', 'response_type' => 'JSON', 'version' => '1.2',
+            ]);
+            parse_str((string) $res->body(), $out);
+            if ($res->failed() || (string) ($out['status'] ?? '1') !== '0') {
+                return null;
+            }
+            $reply = json_decode(self::decrypt((string) ($out['enc_response'] ?? ''), $c['working_key']), true) ?: [];
+            $o = $reply['Order_Status_Result'] ?? $reply;
+            $status = strtolower((string) ($o['order_status'] ?? ''));
+            $amount = (float) ($o['order_amt'] ?? $o['order_gross_amt'] ?? 0);
+            $currency = strtoupper((string) ($o['order_currncy'] ?? $o['order_currency'] ?? 'INR'));
+            $ref = (string) ($o['reference_no'] ?? '');
+            if ((string) ($o['order_no'] ?? '') !== (string) $txn->gateway_order_id
+                || ! in_array($status, ['successful', 'shipped'], true)
+                || $amount + 0.005 < (float) $this->rupees($txn)
+                || $currency !== 'INR'
+                || ($tracking !== '' && $ref !== '' && $ref !== $tracking)) {
+                return null;
+            }
+
+            return $ref !== '' ? $ref : ($tracking !== '' ? $tracking : null);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function refund(PaymentGatewayConfig $config, PaymentTransaction $txn, float $rupees): string

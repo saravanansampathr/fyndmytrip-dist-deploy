@@ -115,6 +115,8 @@ class BookingLifecycle
             $notify->sendForBooking('booking_confirmed', $booking);
         } elseif ($to === Booking::STATUS_CANCELLED) {
             $notify->sendForBooking('booking_cancelled', $booking, ['reason' => (string) $reason]);
+        } elseif ($to === Booking::STATUS_REFUND_PROCESSING) {
+            app(\App\Domains\WhatsApp\Services\StageMessages::class)->onRefundStarted($booking);
         } elseif ($to === Booking::STATUS_REFUNDED) {
             $refund = RefundTransaction::query()->where('booking_id', $booking->id)->latest('id')->first();
             $notify->sendForBooking('refund_completed', $booking, [

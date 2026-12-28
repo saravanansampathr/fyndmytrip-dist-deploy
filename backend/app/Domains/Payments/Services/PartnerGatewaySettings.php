@@ -41,7 +41,7 @@ class PartnerGatewaySettings
     /** Messaging providers ChannelSender can really send through. */
     public const OWN_PROVIDERS = [
         'sms' => ['msg91', 'twilio'],
-        'whatsapp' => ['gupshup', 'twilio', 'interakt'],
+        'whatsapp' => ['meta_cloud', 'gupshup', 'twilio', 'interakt'],
         'email' => ['ses', 'sendgrid', 'smtp'],
     ];
 
@@ -72,6 +72,11 @@ class PartnerGatewaySettings
             if (! $out[$kind]['allow_own']) {
                 $out[$kind]['mode'] = self::MODE_PLATFORM;
             }
+        }
+        // A tenant without the WhatsApp add-on uses the platform's number only.
+        if (! app(\App\Domains\WhatsApp\Services\WhatsAppAddon::class)->isOn($tenant)) {
+            $out['whatsapp']['allow_own'] = false;
+            $out['whatsapp']['mode'] = self::MODE_PLATFORM;
         }
         $out['payment']['platform_fee_percent'] = (float) $out['payment']['platform_fee_percent'];
 

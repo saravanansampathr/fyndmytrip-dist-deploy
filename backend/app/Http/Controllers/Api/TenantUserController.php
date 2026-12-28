@@ -106,6 +106,11 @@ class TenantUserController extends Controller
         ]);
         if (isset($data['role'])) {
             $this->guardPlatformRole($acting, $data['role']);
+            // No promoting someone to your own level or above.
+            abort_if(! $acting->isPlatformStaff() && $data['role'] !== $user->role && self::rank($data['role']) >= self::rank($acting->role), 403, 'You can only give roles lower than your own.');
+        }
+        if (array_key_exists('email', $data) && $data['email'] !== $user->email) {
+            $this->guardCredentials($acting, $user);
         }
         // Nobody changes their own role or status here: no promoting yourself,
         // and no locking yourself out by accident.
@@ -131,11 +136,15 @@ class TenantUserController extends Controller
         $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
         $this->guardTarget($acting, $user);
+        $this->guardCredentials($acting, $user);
 
         $temporaryPassword = Str::password(12);
         $user->forceFill(['password_hash' => Hash::make($temporaryPassword)])->save();
         $user->tokens()->delete();
         $this->recordChange($acting, $user, 'admin_reset_password');
+        if ($acting->id !== $user->id) {
+            $this->tellUser($user, 'Your password was reset', $acting);
+        }
 
         return response()->json([
             'message' => 'Password reset.',
@@ -176,10 +185,14 @@ class TenantUserController extends Controller
         $this->authorizeManage($acting, $tenant);
         abort_if($user->tenant_id !== $tenant->id, 404);
         $this->guardTarget($acting, $user);
+        $this->guardCredentials($acting, $user);
 
         $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null])->save();
         $user->tokens()->delete();
         $this->recordChange($acting, $user, 'admin_reset_2fa');
+        if ($acting->id !== $user->id) {
+            $this->tellUser($user, 'Two-factor login was turned off on your account', $acting);
+        }
 
         return response()->json(['message' => 'Two-factor login turned off. The user can set it up again after signing in.']);
     }
@@ -194,6 +207,46 @@ class TenantUserController extends Controller
     protected function guardTarget(User $acting, User $target): void
     {
         abort_if($target->isPlatformStaff() && ! $acting->isSuperAdmin(), 403, 'Only a super admin can change a super admin or staff login.');
+        // Inside one account, only a higher role changes another login: an agent
+        // cannot reset a fellow agent's password and sign in as them.
+        if (! $acting->isPlatformStaff() && $acting->id !== $target->id && $acting->tenant_id === $target->tenant_id) {
+            abort_unless(self::rank($acting->role) > self::rank($target->role), 403, 'You can only change logins with a lower role than yours. Ask your account\'s main admin.');
+        }
+    }
+
+    /**
+     * Passwords, two-factor and sign-in email of travellers (customer logins)
+     * belong to the traveller: a partner resetting them could sign in as the
+     * traveller and use their wallet, saved passports and bookings. Travellers
+     * use Forgot password; FyndMyTrip staff can still help.
+     */
+    protected function guardCredentials(User $acting, User $target): void
+    {
+        abort_if($target->role === User::ROLE_CUSTOMER && ! $acting->isPlatformStaff() && $acting->id !== $target->id, 403,
+            'Travellers reset their own password with Forgot password. FyndMyTrip support can help if they are locked out.');
+    }
+
+    protected static function rank(string $role): int
+    {
+        return [
+            User::ROLE_SUPER_ADMIN => 100, User::ROLE_STAFF => 90, User::ROLE_PARTNER_ADMIN => 50, User::ROLE_AGENT => 40,
+            User::ROLE_API_USER => 30, User::ROLE_SUB_AGENT => 20, User::ROLE_STAFF_USER => 20, User::ROLE_CUSTOMER => 10,
+        ][$role] ?? 0;
+    }
+
+    /** The login hears about an admin change to its password or two-factor (a takeover can't stay silent). */
+    protected function tellUser(User $target, string $what, User $acting): void
+    {
+        if (! $target->email) {
+            return;
+        }
+        try {
+            \Illuminate\Support\Facades\Mail::raw("Hello {$target->name},\n\n{$what} by an administrator of your account ({$acting->name}) on ".now()->format('j M Y, g:i A')." (server time).\n\nIf you did not ask for this, contact your account administrator or FyndMyTrip support straight away.", function ($m) use ($target) {
+                $m->to($target->email)->subject('Your login was changed');
+            });
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Could not email login change notice', ['user_id' => $target->id, 'error' => $e->getMessage()]);
+        }
     }
 
     protected function guardPlatformRole(User $acting, string $role): void

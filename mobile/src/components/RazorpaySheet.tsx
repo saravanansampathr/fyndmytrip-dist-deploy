@@ -2,14 +2,15 @@
 // WebView and posts the result back. Only used when the admin has saved
 // Razorpay keys (otherwise the API answers mode "simulated").
 import React from 'react';
-import { Modal, View } from 'react-native';
+import { Linking, Modal, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 export type RzpOptions = { key_id: string; order_id: string; amount: number; currency: string; name?: string; description?: string; prefill?: any };
 
 export function RazorpaySheet({ opts, onDone }: { opts: RzpOptions | null; onDone: (r: { ok: boolean; data?: any; error?: string }) => void }) {
   if (!opts) return null;
-  const cfg = JSON.stringify({ key: opts.key_id, order_id: opts.order_id, amount: opts.amount, currency: opts.currency, name: opts.name, description: opts.description, prefill: opts.prefill || {} });
+  // Escaped for an inline <script>: a name like "</script><script>…" stays text.
+  const cfg = JSON.stringify({ key: opts.key_id, order_id: opts.order_id, amount: opts.amount, currency: opts.currency, name: opts.name, description: opts.description, prefill: opts.prefill || {} }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#fff">
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
@@ -23,8 +24,20 @@ export function RazorpaySheet({ opts, onDone }: { opts: RzpOptions | null; onDon
   return (
     <Modal visible animationType="slide" onRequestClose={() => onDone({ ok: false, error: 'Payment was cancelled. Your booking is still on hold, so you can pay again.' })}>
       <View style={{ flex: 1, paddingTop: 40, backgroundColor: '#fff' }}>
-        <WebView originWhitelist={['*']} source={{ html, baseUrl: 'https://checkout.razorpay.com' }} javaScriptEnabled setSupportMultipleWindows={false}
-          onMessage={(e) => { try { onDone(JSON.parse(e.nativeEvent.data)); } catch { onDone({ ok: false, error: 'Payment failed.' }); } }} />
+        {/* Bank 3-D Secure pages open here too, so https pages may load; only Razorpay's own
+            page may report the result (the server checks Razorpay's signature anyway). UPI
+            app links go to the UPI app; nothing else leaves the payment window. */}
+        <WebView originWhitelist={['https://*']} source={{ html, baseUrl: 'https://checkout.razorpay.com' }} javaScriptEnabled setSupportMultipleWindows={false}
+          allowFileAccess={false}
+          onShouldStartLoadWithRequest={(r) => {
+            if (/^https:\/\//.test(r.url) || /^(about:blank|data:|blob:)/.test(r.url)) return true;
+            if (/^(upi|intent|tez|phonepe|paytmmp|gpay|credpay):/i.test(r.url)) { Linking.openURL(r.url).catch(() => {}); }
+            return false;
+          }}
+          onMessage={(e) => {
+            if (!/^https:\/\/(checkout|api)\.razorpay\.com(\/|$)/.test(String(e.nativeEvent.url || ''))) return;
+            try { onDone(JSON.parse(e.nativeEvent.data)); } catch { onDone({ ok: false, error: 'Payment failed.' }); }
+          }} />
       </View>
     </Modal>
   );

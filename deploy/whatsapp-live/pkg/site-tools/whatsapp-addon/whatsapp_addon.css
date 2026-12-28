@@ -1,0 +1,30 @@
+/* fyndmytrip WhatsApp add-on layer (tools/whatsapp-addon) */
+.fmt-wa-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; font-size: 13.5px; color: #334155; }
+.fmt-wa-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fmt-wa-check input { width: 16px; height: 16px; accent-color: #16a34a; }
+.fmt-wa-fee { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #475569; }
+.fmt-wa-fee select { height: 32px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font-size: 13px; background: #fff; }
+.fmt-wa-hint { color: #64748b; }
+.fmt-wa-fee input { width: 110px; height: 32px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font-size: 13px; background: #fff; }
+.fmt-wa-cell { position: relative; display: inline-block; }
+.fmt-wa-open { all: unset; cursor: pointer; }
+.fmt-wa-open:focus-visible { outline: 2px solid #16a34a; outline-offset: 2px; border-radius: 999px; }
+.fmt-wa-badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; }
+.fmt-wa-badge.on { background: #dcfce7; color: #15803d; }
+.fmt-wa-badge.off { background: #f1f5f9; color: #64748b; }
+.fmt-wa-badge small { font-weight: 500; }
+.fmt-wa-pop { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; display: flex; flex-direction: column; gap: 10px; width: 260px; padding: 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, .14); white-space: normal; font-size: 13px; color: #334155; text-align: left; }
+.fmt-wa-note { color: #92400e; }
+.fmt-wa-err { color: #b91c1c; }
+.fmt-wa-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.fmt-wa-acts button { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fmt-wa-cancel { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+.fmt-wa-save { border: 0; background: #16a34a; color: #fff; }
+.fmt-wa-save:disabled { opacity: .6; cursor: default; }
+.fmt-wa-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.fmt-wa-card-h { display: flex; align-items: center; gap: 10px; }
+.fmt-wa-card-h h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--color-brand-navy, #1e1c66); }
+.fmt-wa-card-s { margin: 0; font-size: 13.5px; color: #475569; }
+.fmt-wa-card-f { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font-size: 13.5px; color: #334155; }
+.fmt-wa-card-f .fmt-wa-save { height: 34px; padding: 0 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fmt-wa-ok { color: #15803d; }
