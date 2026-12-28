@@ -69,6 +69,7 @@ class ManageTripController extends Controller
             'invoice_url' => $lists->invoiceUrlFor($b),
             'can_cancel' => MyBookingCancellationController::canCancel($b, $user),
             'travellers' => $b->passengers->map(fn ($p) => [
+                'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)
                 'name' => trim(($p->title ? $p->title.' ' : '').($p->first_name ? $p->first_name.' '.$p->last_name : $p->name)),
                 'type' => $p->passenger_type,
                 'seat' => $p->seat_number,

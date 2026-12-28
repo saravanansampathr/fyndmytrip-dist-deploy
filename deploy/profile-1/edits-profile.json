@@ -10,5 +10,11 @@
   "anchor": "                'lead_traveller' => $this->leadTravellerFor($booking),\n",
   "text": "                'lead_traveller' => $this->leadTravellerFor($booking),\n                // Clicking the traveller's name opens their profile (Dec 28 2026).\n                'lead_passenger_id' => $booking->passengers->first()?->id,\n",
   "marker": "'lead_passenger_id'"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "anchor": "            'travellers' => $b->passengers->map(fn ($p) => [\n",
+  "text": "            'travellers' => $b->passengers->map(fn ($p) => [\n                'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)\n",
+  "marker": "'id' => $p->id,  // partners open"
  }
 ]
