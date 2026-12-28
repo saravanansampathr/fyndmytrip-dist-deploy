@@ -54,6 +54,14 @@ class PartnerApiController extends Controller
             \App\Support\Security\SecurityEvents::record('partner_key_bad', ['client_id' => mb_substr((string) $data['client_id'], 0, 80)], null, $credential?->tenant_id);
             return response()->json(['message' => 'Invalid client_id or client_secret.'], 401);
         }
+        if (! $credential->worksOnThisServer()) {
+            return response()->json(['message' => \App\Http\Middleware\AuthenticatePartnerApi::wrongServerMessage($credential)], 403);
+        }
+        if (! $credential->ipAllowed($request->ip())) {
+            \App\Support\Security\SecurityEvents::record('partner_key_ip', ['client_id' => $credential->client_id], null, $credential->tenant_id);
+
+            return response()->json(['message' => 'Requests from this server address are not allowed for this API credential.'], 403);
+        }
 
         $user = User::query()
             ->where('tenant_id', $credential->tenant_id)
@@ -85,6 +93,7 @@ class PartnerApiController extends Controller
         return response()->json(['data' => [
             'account' => $user->tenant?->name,
             'client_id' => $credential->client_id,
+            'environment' => $credential->environment ?: 'live',
             'allowed_services' => $credential->allowed_scopes,
             'rate_limit_per_min' => $credential->rate_limit_per_min,
             'wallet' => ['balance' => (string) $wallet->balance, 'currency' => $wallet->currency ?? 'INR'],

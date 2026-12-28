@@ -29,6 +29,31 @@ tests `backend/tests/Feature/PartnerApiTest.php`.
 The note at the top of `ApiPartnerCredentialController.php` still says the
 gateway is not built; that note is out of date (the gateway above exists).
 
+## Built on Dec 28, 2026 (items 1 to 3 below; not deployed yet)
+
+* **Test and live keys.** Each key has `environment` (`test` or `live`).
+  A server takes only its own kind (`PARTNER_API_ENVIRONMENT` in `.env`,
+  `config/partner_api.php`): set `test` on the demo API, keep `live` on the
+  live API. A key made with no choice gets the server's own kind. Checked at
+  `POST /token` and on every call; `GET /me` shows the key's environment.
+* **Safe retries.** `Idempotency-Key` header on every hold, confirm and
+  cancel (`app/Http/Middleware/EnsurePartnerIdempotency.php`, table
+  `partner_idempotency_keys`). A resend with the same key returns the first
+  answer with `Idempotent-Replayed: true`; a different request with a used
+  key gets 422; a resend while the first is still running gets 409. Short
+  wallet (402), busy (409/423), rate-limit (429) and server-error answers
+  are not kept, so the partner can retry after them. Keys are kept 24 hours
+  and pruned daily at 03:10.
+* **Server IP list.** `allowed_ips` on each key: single IPv4/IPv6 addresses
+  or CIDR ranges, up to 20. Empty means any address. Checked at
+  `POST /token` and on every call.
+* Admin sets `environment` and `allowed_ips` through the existing
+  `/tenants/{id}/api-credentials` calls. The admin screen does not show the
+  two fields yet.
+* Deploy: run `php artisan migrate --force` (migration 000196), and add
+  `PARTNER_API_ENVIRONMENT=test` to the demo API's `.env`.
+* Tests: `backend/tests/Feature/PartnerApiTest.php`.
+
 ## What is missing before the first real partner
 
 1. **Sandbox keys.** There is one kind of key. Partners need test keys that
