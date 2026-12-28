@@ -21,3 +21,10 @@
 .fmt-wa-cancel { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
 .fmt-wa-save { border: 0; background: #16a34a; color: #fff; }
 .fmt-wa-save:disabled { opacity: .6; cursor: default; }
+.fmt-wa-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.fmt-wa-card-h { display: flex; align-items: center; gap: 10px; }
+.fmt-wa-card-h h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--color-brand-navy, #1e1c66); }
+.fmt-wa-card-s { margin: 0; font-size: 13.5px; color: #475569; }
+.fmt-wa-card-f { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font-size: 13.5px; color: #334155; }
+.fmt-wa-card-f .fmt-wa-save { height: 34px; padding: 0 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fmt-wa-ok { color: #15803d; }

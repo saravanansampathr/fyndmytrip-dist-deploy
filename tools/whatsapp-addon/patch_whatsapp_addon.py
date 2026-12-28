@@ -7,6 +7,8 @@ a option to choose and use their numbers to config".
     both go to POST /tenants (whatsapp_addon, whatsapp_monthly_fee).
   - Tenants list (FmtTenantTable from tools/tenant-list): a WhatsApp column, On (price, number) or Off,
     which the super admin changes in place (PUT /tenants/{id}/whatsapp-addon).
+  - A tenant's Users page and White-label settings page: a WhatsApp add-on card to switch it on or off later
+    (super admin), or to see where it stands (the tenant's own admins).
 
 Works on any built portal that already has the tenant-list layer and window.FMTApi, so it can run in
 tools/build_portal.sh after tools/tenant-list, or on a server copy of the site:
@@ -31,6 +33,11 @@ EDITS = [
     ('th(`status`, `Status`, `tl-md`),', 'th(`status`, `Status`, `tl-md`), fmtH(`th`, {className: `tl-wa-h`}, `WhatsApp`),'),
     ('fmtH(`td`, {className: `tl-md`}, fmtH(`span`, {className: `tl-st tl-st-${e.status}`}, e.status)),',
      'fmtH(`td`, {className: `tl-md`}, fmtH(`span`, {className: `tl-st tl-st-${e.status}`}, e.status)), fmtH(`td`, {className: `tl-wa`}, fmtH(FmtWaAddonCell, {tenant: e})),'),
+    # A tenant's Users page and White-label settings page: switch it on or off there too (super admin).
+    ("share it with the person directly.`})]}),",
+     "share it with the person directly.`})]}),(0,U.jsx)(FmtWaAddonCard,{tenantId:t}),"),
+    ("`'s own agents, partners, API and B2C customers.`]})]}),(0,U.jsx)(Jp,{message:r}),",
+     "`'s own agents, partners, API and B2C customers.`]})]}),(0,U.jsx)(Jp,{message:r}),(0,U.jsx)(FmtWaAddonCard,{tenantId:t}),"),
 ]
 # The checkbox row goes after the Create button, across the whole form, for the super admin only.
 FORM_END = '(0,U.jsx)(J,{type:`submit`,disabled:u.isPending,children:u.isPending?`Creating…`:`Create`})'
