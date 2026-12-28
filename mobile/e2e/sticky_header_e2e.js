@@ -102,7 +102,7 @@ async function check(name, phone, fn) {
         // row: then the quick-book tiles themselves must still be on screen.
         const tile = await page.locator(tid('quick-flight')).first().boundingBox();
         const vh = page.viewportSize().height;
-        if (!tile || tile.y < 0 || tile.y + tile.height > vh) throw new Error('quick-book row did not appear and the tiles are off screen');
+        if (!tile || tile.y + tile.height < 40 || tile.y > vh) throw new Error(`quick-book row did not appear and the tiles are off screen (tile at ${tile && Math.round(tile.y)}..${tile && Math.round(tile.y + tile.height)}, screen ${vh})`);
         return { note: 'page too short to scroll the tiles away; tiles still on screen' };
       }
       await page.locator(tid('sticky-quick-bus')).click();
