@@ -27,7 +27,7 @@ class WhatsAppConversation extends Model
     protected $fillable = [
         'tenant_id', 'gateway_config_id', 'wa_id', 'profile_name', 'user_id', 'contact_type', 'agent_tenant_id', 'lead_id', 'booking_id',
         'status', 'bot_active', 'assigned_to_user_id', 'team_id', 'bot_state', 'last_inbound_at', 'last_message_at',
-        'last_message_preview', 'unread_count', 'opted_out_at', 'marketing_opt_in_at',
+        'last_message_preview', 'unread_count', 'opted_out_at', 'marketing_opt_in_at', 'marketing_opt_in_source',
     ];
 
     protected $casts = [

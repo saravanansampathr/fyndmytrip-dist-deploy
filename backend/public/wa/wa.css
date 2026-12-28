@@ -224,3 +224,10 @@ label.check input { width: auto !important; flex: 0 0 auto; margin: 3px 0 0; }
   .topbar nav::-webkit-scrollbar { display: none; }
   .topbar .tab { white-space: nowrap; padding: 6px 10px; flex: 0 0 auto; }
 }
+
+/* Broadcasts (Dec 28): number standing, contact import, results */
+.bc-health { background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.bc-health.warn { background: #fff4e5; color: #8a4b00; }
+#bc-import summary { cursor: pointer; }
+.row-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.st-paused { color: #b45309; font-weight: 600; }

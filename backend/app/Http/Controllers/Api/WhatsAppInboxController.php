@@ -62,6 +62,10 @@ class WhatsAppInboxController extends Controller
         if (! empty($data['contact_type'])) {
             $q->where('contact_type', $data['contact_type']);
         }
+        // Contacts added from a file have no chat yet: they show once a message goes or comes, or by search.
+        if (trim((string) ($data['q'] ?? '')) === '') {
+            $q->whereNotNull('last_message_at');
+        }
         if ($term = trim((string) ($data['q'] ?? ''))) {
             $digits = preg_replace('/\D/', '', $term);
             $q->where(function (Builder $w) use ($term, $digits) {

@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>WhatsApp inbox</title>
 <link rel="icon" href="/wa/favicon.png">
-<link rel="stylesheet" href="/wa/wa.css?v=8">
+<link rel="stylesheet" href="/wa/wa.css?v=9">
 </head>
 <body>
 <div id="app">
@@ -130,6 +130,16 @@
     <div id="broadcasts" class="panel" hidden>
       <h2>Broadcasts</h2>
       <p class="muted">Offers go only to people who agreed to get them on WhatsApp and have not sent STOP. Meta charges for each message.</p>
+      <p id="bc-health" class="bc-health" role="status"></p>
+      <details class="card wide" id="bc-import">
+        <summary><strong>Add contacts from a file</strong> (CSV, up to 5,000 at a time)</summary>
+        <p class="small">Columns: <b>name, phone, type</b> (traveller or agent), <b>consent</b> (yes or no) and <b>consent_source</b> (how they agreed, for example "website sign-up form"). Only people with consent = yes get offers. Nobody is messaged when you add them, and anyone who sent STOP stays opted out. <a href="/wa/contacts-sample.csv" download>Download a sample file</a>. In Excel, use Save As, then CSV.</p>
+        <form id="import-form" class="row-form">
+          <input type="file" name="file" accept=".csv,text/csv" required>
+          <button type="submit" class="secondary">Add contacts</button>
+        </form>
+        <p id="import-msg" class="muted" role="status"></p>
+      </details>
       <div class="bc-wrap">
       <form id="bc-form" class="card wide">
         <label>Name (for you) <input name="name" required maxlength="120" placeholder="New year Dubai offer"></label>
@@ -157,7 +167,7 @@
       </div>
       <p id="bc-msg" class="muted" role="status"></p>
       <table class="tpl-table">
-        <thead><tr><th>Broadcast</th><th>Status</th><th>Sent</th><th></th></tr></thead>
+        <thead><tr><th>Broadcast</th><th>Status</th><th>Results</th><th></th></tr></thead>
         <tbody id="bc-rows"></tbody>
       </table>
     </div>
@@ -282,6 +292,6 @@
   </section>
 </div>
 <script src="/wa/wa.js?v=12"></script>
-<script src="/wa/wa-crm.js?v=13"></script>
+<script src="/wa/wa-crm.js?v=14"></script>
 </body>
 </html>

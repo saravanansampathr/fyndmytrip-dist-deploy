@@ -7,6 +7,7 @@ use App\Domains\Notifications\Models\NotificationGatewayConfig;
 use App\Domains\WhatsApp\Models\WhatsAppBroadcast;
 use App\Domains\WhatsApp\Models\WhatsAppBroadcastRecipient;
 use App\Domains\WhatsApp\Models\WhatsAppConversation;
+use App\Domains\WhatsApp\Models\WhatsAppMessage;
 use App\Domains\WhatsApp\Models\WhatsAppTemplateApproval;
 use App\Models\User;
 use App\Support\TenantMailBranding;
@@ -27,13 +28,31 @@ use Throwable;
  *  - a broadcast is a draft until a manager starts it, and can be cancelled;
  *  - a regular offer (repeat weekly or monthly) schedules its next round when
  *    a round has gone out, for whoever matches the filters then. Cancelling
- *    the scheduled round stops the series.
+ *    the scheduled round stops the series;
+ *  - nobody gets more than one offer every few days (whatsapp.broadcasts.min_days_between_offers);
+ *  - a broadcast can send a small test batch first, then waits for Continue;
+ *  - it pauses itself when Meta's quality rating for the number is not green,
+ *    or when too many messages fail, and says why.
  */
 class Broadcasts
 {
     public const AUDIENCE_KEYS = ['contact_type', 'active_days', 'booked'];
 
-    public function __construct(protected TemplateCatalogue $catalogue, protected MetaCloudClient $meta, protected Conversations $conversations, protected WhatsAppSpend $spend)
+    /** Meta's error when a person has turned off offers from businesses in WhatsApp. */
+    public const META_USER_STOPPED_OFFERS = '131050';
+
+    public const FAILURE_LABELS = [
+        '131026' => 'Not on WhatsApp, or an old WhatsApp version',
+        '131049' => 'Meta held it back: this person got many offers lately',
+        '131050' => 'This person turned off offers from businesses',
+        '131047' => 'More than 24 hours since they last wrote',
+        '131042' => 'Payment problem on the Meta account',
+        '131056' => 'Too many messages to this person at once',
+        '130472' => 'Meta is testing: this person is in a test group',
+        '131000' => 'Meta error, try again later',
+    ];
+
+    public function __construct(protected TemplateCatalogue $catalogue, protected MetaCloudClient $meta, protected Conversations $conversations, protected WhatsAppSpend $spend, protected NumberHealth $health)
     {
     }
 
@@ -196,7 +215,7 @@ class Broadcasts
     }
 
     /** Fixes the list of people and lets the every-minute run send it. */
-    public function start(WhatsAppBroadcast $b, User $by, ?\Carbon\CarbonInterface $at = null, bool $checkSpend = true): WhatsAppBroadcast
+    public function start(WhatsAppBroadcast $b, User $by, ?\Carbon\CarbonInterface $at = null, bool $checkSpend = true, ?int $testSize = null): WhatsAppBroadcast
     {
         if ($b->status !== WhatsAppBroadcast::STATUS_DRAFT) {
             throw new RuntimeException('Only a draft can be started.');
@@ -213,7 +232,7 @@ class Broadcasts
 
         $at ??= $b->scheduled_at;
 
-        DB::transaction(function () use ($b, $by, $at) {
+        DB::transaction(function () use ($b, $by, $at, $testSize) {
             $rows = [];
             $this->audienceQuery($b->tenant_id, (array) $b->audience)->select(['id', 'wa_id'])->orderBy('id')
                 ->chunk(500, function ($chunk) use ($b, &$rows) {
@@ -224,6 +243,7 @@ class Broadcasts
                     $rows = [];
                 });
             $b->forceFill([
+                'test_size' => $testSize && $testSize > 0 ? $testSize : null,
                 'status' => WhatsAppBroadcast::STATUS_SCHEDULED,
                 'scheduled_at' => $at && $at->isFuture() ? $at : now(),
                 'total' => WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->count(),
@@ -232,6 +252,103 @@ class Broadcasts
         });
 
         return $b->fresh();
+    }
+
+    /** Goes on after a test batch or a pause, if the number's quality allows offers again. */
+    public function resume(WhatsAppBroadcast $b): WhatsAppBroadcast
+    {
+        if ($b->status !== WhatsAppBroadcast::STATUS_PAUSED) {
+            throw new RuntimeException('Only a paused broadcast can continue.');
+        }
+        $gateway = NotificationGatewayConfig::query()->find($b->gateway_config_id);
+        if (! $gateway || ! $this->health->allowsOffers($gateway)) {
+            throw new RuntimeException('Meta rates this number below High right now, so offers stay paused. Try again when the rating is High.');
+        }
+        $b->forceFill([
+            'status' => WhatsAppBroadcast::STATUS_SENDING,
+            'paused_reason' => null,
+            'test_passed_at' => $b->test_size ? ($b->test_passed_at ?? now()) : null,
+        ])->save();
+
+        return $b->fresh();
+    }
+
+    protected function pause(WhatsAppBroadcast $b, string $reason): void
+    {
+        $b->forceFill(['status' => WhatsAppBroadcast::STATUS_PAUSED, 'paused_reason' => Str::limit($reason, 245)])->save();
+        Log::info("WhatsApp broadcast {$b->id} paused: {$reason}");
+    }
+
+    /**
+     * What happened to a broadcast's messages. Meta reports sent, delivered,
+     * read and failed per message; replies and STOPs come from the chats.
+     * Meta does not say who blocked the number or reported it as spam: that
+     * only shows in the number's quality rating.
+     */
+    public function report(WhatsAppBroadcast $b): array
+    {
+        $rows = WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)
+            ->leftJoin('whatsapp_messages as m', 'm.wa_message_id', '=', 'whatsapp_broadcast_recipients.wa_message_id')
+            ->get(['whatsapp_broadcast_recipients.conversation_id', 'whatsapp_broadcast_recipients.status as r_status', 'whatsapp_broadcast_recipients.error as r_error',
+                'whatsapp_broadcast_recipients.sent_at', 'm.id as m_id', 'm.status as m_status', 'm.error as m_error']);
+        $out = ['sent' => 0, 'delivered' => 0, 'read' => 0, 'failed' => 0, 'skipped' => 0, 'pending' => 0, 'replied' => 0, 'stopped' => 0, 'reasons' => []];
+        $reasons = [];
+        $sentConvs = [];
+        foreach ($rows as $r) {
+            if ($r->r_status === 'pending' || $r->r_status === 'skipped') {
+                $out[$r->r_status]++;
+                if ($r->r_status === 'skipped' && $r->r_error) {
+                    $reasons[$r->r_error] = ($reasons[$r->r_error] ?? 0) + 1;
+                }
+
+                continue;
+            }
+            $state = $r->r_status === 'failed' ? 'failed' : ($r->m_status ?: 'sent');
+            if ($state === 'failed') {
+                $out['failed']++;
+                $why = $this->failureLabel((string) ($r->m_error ?: $r->r_error));
+                $reasons[$why] = ($reasons[$why] ?? 0) + 1;
+
+                continue;
+            }
+            $out['sent']++;
+            if (in_array($state, ['delivered', 'read'], true)) {
+                $out['delivered']++;
+            }
+            if ($state === 'read') {
+                $out['read']++;
+            }
+            $sentConvs[$r->conversation_id] = ['msg' => (int) $r->m_id, 'at' => $r->sent_at];
+        }
+        // A reply is a message the person wrote after the offer, within 3 days.
+        foreach (array_chunk(array_keys($sentConvs), 500) as $ids) {
+            $since = collect($ids)->map(fn ($id) => $sentConvs[$id]['at'])->filter()->min() ?? $b->started_at ?? now();
+            WhatsAppMessage::query()->whereIn('conversation_id', $ids)->where('direction', WhatsAppMessage::IN)
+                ->where('created_at', '>=', $since)->get(['id', 'conversation_id', 'created_at'])
+                ->groupBy('conversation_id')
+                ->each(function ($msgs, $convId) use ($sentConvs, &$out) {
+                    $sent = $sentConvs[$convId];
+                    $until = \Illuminate\Support\Carbon::parse($sent['at'] ?? now())->addDays(3);
+                    if ($msgs->contains(fn ($m) => $m->id > $sent['msg'] && $m->created_at <= $until)) {
+                        $out['replied']++;
+                    }
+                });
+            $out['stopped'] += WhatsAppConversation::query()->whereIn('id', $ids)
+                ->whereNotNull('opted_out_at')->where('opted_out_at', '>=', $since)->count();
+        }
+        arsort($reasons);
+        $out['reasons'] = collect($reasons)->take(5)->map(fn ($n, $why) => ['reason' => $why, 'count' => $n])->values()->all();
+
+        return $out;
+    }
+
+    public function failureLabel(string $error): string
+    {
+        if (preg_match('/\((\d{5,6})\)/', $error, $m) || preg_match('/\b(13\d{4})\b/', $error, $m)) {
+            return self::FAILURE_LABELS[$m[1]] ?? 'Meta error '.$m[1];
+        }
+
+        return $error !== '' ? Str::limit($error, 80) : 'Not delivered';
     }
 
     public function cancel(WhatsAppBroadcast $b): WhatsAppBroadcast
@@ -293,6 +410,15 @@ class Broadcasts
 
             return 0;
         }
+        if (! $this->health->allowsOffers($gateway)) {
+            $this->pause($b, 'Paused because Meta rates this number below High. Continue when the rating is High again.');
+
+            return 0;
+        }
+        if ($this->testBatchDone($b)) {
+            return 0;
+        }
+        $gapDays = (int) config('whatsapp.broadcasts.min_days_between_offers', 3);
 
         $brand = TenantMailBranding::resolve($b->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($b->tenant_id) : null)['brand_name'];
         $def = $this->catalogue->all()[$b->template_key] ?? null;
@@ -301,11 +427,20 @@ class Broadcasts
         $tenant = $b->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($b->tenant_id) : null;
         $site = rtrim((string) ($tenant?->custom_domain ? 'https://'.$tenant->custom_domain : config('app.frontend_url')), '/');
 
+        if ($b->test_size && ! $b->test_passed_at) {
+            $limit = max(0, min($limit, $b->test_size - $b->sent - $b->failed));
+        }
         $batch = WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->orderBy('id')->limit($limit)->get();
         foreach ($batch as $r) {
             $conv = WhatsAppConversation::query()->find($r->conversation_id);
             if (! $conv || ! $conv->canReceiveMarketing() || ! $def) {
                 $r->forceFill(['status' => 'skipped', 'error' => 'No longer agreed to offers'])->save();
+
+                continue;
+            }
+            if ($gapDays > 0 && WhatsAppBroadcastRecipient::query()->where('conversation_id', $conv->id)->where('broadcast_id', '!=', $b->id)
+                ->where('status', 'sent')->where('sent_at', '>=', now()->subDays($gapDays))->exists()) {
+                $r->forceFill(['status' => 'skipped', 'error' => "Got another offer in the last {$gapDays} days"])->save();
 
                 continue;
             }
@@ -328,6 +463,9 @@ class Broadcasts
             } catch (Throwable $e) {
                 $r->forceFill(['status' => 'failed', 'error' => Str::limit($e->getMessage(), 290)])->save();
                 $b->increment('failed');
+                if (str_contains($e->getMessage(), self::META_USER_STOPPED_OFFERS)) {
+                    $conv->forceFill(['opted_out_at' => now(), 'marketing_opt_in_at' => null])->save();
+                }
                 Log::info("WhatsApp broadcast {$b->id} to one chat failed: ".Str::limit($e->getMessage(), 200));
             }
             usleep((int) config('whatsapp.broadcasts.pause_microseconds', 100000)); // about 10 a second
@@ -336,6 +474,15 @@ class Broadcasts
 
                 return $count;
             }
+            $tried = $b->sent + $b->failed;
+            if ($tried >= 50 && $b->failed / $tried > 0.2) {
+                $this->pause($b, "Paused because {$b->failed} of {$tried} messages failed. Check the reasons below before you continue.");
+
+                return $count;
+            }
+        }
+        if ($this->testBatchDone($b->fresh())) {
+            return $count;
         }
 
         if (! WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->exists()) {
@@ -344,6 +491,18 @@ class Broadcasts
         }
 
         return $count;
+    }
+
+    /** After the test batch: pause and wait for a manager to press Continue. */
+    protected function testBatchDone(WhatsAppBroadcast $b): bool
+    {
+        if (! $b->test_size || $b->test_passed_at || ($b->sent + $b->failed) < $b->test_size
+            || ! WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->exists()) {
+            return false;
+        }
+        $this->pause($b, "Test batch of {$b->test_size} sent. Check that they were delivered and nobody sent STOP, then press Continue for the rest.");
+
+        return true;
     }
 
     /**

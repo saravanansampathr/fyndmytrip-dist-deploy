@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Domains\Notifications\Models\NotificationGatewayConfig;
 use App\Domains\WhatsApp\Models\WhatsAppBroadcast;
 use App\Domains\WhatsApp\Services\Broadcasts;
+use App\Domains\WhatsApp\Services\ContactImport;
 use App\Domains\WhatsApp\Services\MetaCloudClient;
+use App\Domains\WhatsApp\Services\NumberHealth;
 use App\Http\Controllers\Concerns\WhatsAppAccess;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ class WhatsAppBroadcastController extends Controller
 {
     use WhatsAppAccess;
 
-    public function __construct(protected Broadcasts $broadcasts)
+    public function __construct(protected Broadcasts $broadcasts, protected NumberHealth $health)
     {
     }
 
@@ -30,10 +32,32 @@ class WhatsAppBroadcastController extends Controller
         $user = $this->waManager($request);
         $list = WhatsAppBroadcast::query()->where('tenant_id', $this->waConversationTenantId($user))->orderByDesc('id')->limit(50)->get();
 
+        $gateway = $this->gateway($user);
+
         return response()->json([
-            'data' => $list->map(fn ($b) => $this->row($b))->values(),
+            'data' => $list->map(fn ($b) => $this->row($b, true))->values(),
             'templates' => $this->broadcasts->templates(),
+            'health' => $gateway ? $this->health->status($gateway) : null,
+            'opted_in' => $this->broadcasts->audienceQuery($this->waConversationTenantId($user), [])->count(),
+            'min_days_between_offers' => (int) config('whatsapp.broadcasts.min_days_between_offers', 3),
         ]);
+    }
+
+    /**
+     * Adds contacts from a CSV file (name, phone, type, consent, consent_source).
+     * Nobody is messaged; only rows with consent = yes can get offers.
+     */
+    public function import(Request $request, ContactImport $import)
+    {
+        $user = $this->waManager($request);
+        $request->validate(['file' => ['required', 'file', 'max:2048', 'mimetypes:text/csv,text/plain,application/csv,application/vnd.ms-excel']]);
+        $gateway = $this->gateway($user);
+        abort_unless($gateway, 422, 'Connect a WhatsApp number first.');
+        try {
+            return response()->json(['data' => $import->import($request->file('file'), $gateway, $this->waConversationTenantId($user))]);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     /** How many people a set of filters reaches, before saving anything. */
@@ -113,15 +137,28 @@ class WhatsAppBroadcastController extends Controller
         $data = $request->validate([
             'confirm' => ['accepted'], // "Send this offer to N people? Meta charges for each message."
             'scheduled_at' => ['nullable', 'date', 'after:now'],
+            'test_size' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
         $b = WhatsAppBroadcast::query()->where('tenant_id', $this->waConversationTenantId($user))->findOrFail($broadcast);
         try {
-            $b = $this->broadcasts->start($b, $user, isset($data['scheduled_at']) ? \Carbon\Carbon::parse($data['scheduled_at']) : null);
+            $b = $this->broadcasts->start($b, $user, isset($data['scheduled_at']) ? \Carbon\Carbon::parse($data['scheduled_at']) : null, true, (int) ($data['test_size'] ?? 0) ?: null);
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json(['data' => $this->row($b)]);
+    }
+
+    /** Goes on after a test batch or a pause. */
+    public function resume(Request $request, int $broadcast)
+    {
+        $user = $this->waManager($request);
+        $b = WhatsAppBroadcast::query()->where('tenant_id', $this->waConversationTenantId($user))->findOrFail($broadcast);
+        try {
+            return response()->json(['data' => $this->row($this->broadcasts->resume($b), true)]);
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function cancel(Request $request, int $broadcast)
@@ -148,9 +185,11 @@ class WhatsAppBroadcastController extends Controller
             ->where('is_active', true)->where('tenant_id', $this->waTenantId($user))->first();
     }
 
-    protected function row(WhatsAppBroadcast $b): array
+    protected function row(WhatsAppBroadcast $b, bool $report = false): array
     {
         return [
+            'report' => $report && $b->status !== WhatsAppBroadcast::STATUS_DRAFT ? $this->broadcasts->report($b) : null,
+            'test_size' => $b->test_size, 'paused_reason' => $b->paused_reason,
             'id' => $b->id, 'name' => $b->name, 'template_key' => $b->template_key, 'audience' => $b->audience, 'values' => $b->values,
             'repeat' => $b->repeat ?? 'none', 'repeat_of_id' => $b->repeat_of_id,
             'status' => $b->status, 'total' => $b->total, 'sent' => $b->sent, 'failed' => $b->failed,

@@ -176,6 +176,10 @@ class InboundHandler
         // Admin settings → Messages log shows failures that happen after sending.
         if ($state === 'failed') {
             NotificationLog::query()->where('provider_message_id', $id)->update(['status' => 'failed', 'error' => $error]);
+            // The person turned off offers from businesses in WhatsApp: stop offering.
+            if ($msg && (string) ($s['errors'][0]['code'] ?? '') === Broadcasts::META_USER_STOPPED_OFFERS) {
+                WhatsAppConversation::query()->whereKey($msg->conversation_id)->update(['opted_out_at' => now(), 'marketing_opt_in_at' => null]);
+            }
         } elseif (in_array($state, ['delivered', 'read'], true)) {
             NotificationLog::query()->where('provider_message_id', $id)->where('status', 'sent')->update(['status' => $state]);
         }

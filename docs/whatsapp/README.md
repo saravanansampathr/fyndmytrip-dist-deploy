@@ -285,3 +285,11 @@ lets its managers set a limit.
   131042). That choice can't be changed later.
 
 Tests: `tests/Feature/WhatsAppSpendTest.php`.
+
+## Contacts, safe broadcasts and results (Dec 28)
+
+- **Add contacts from a file** (Broadcasts tab): CSV with name, phone, type, consent, consent_source; up to 5,000 rows. Only consent = yes can get offers; STOP is never undone by a file; nobody is messaged. Added contacts stay out of the chat list until a message goes or comes (search finds them). Sample: `/wa/contacts-sample.csv`.
+- **Other ways contacts arrive**: anyone who writes to the number, booking and enquiry contacts when a message goes to them, and the phone's address book when a number is connected with coexistence. Offers need consent: the website/app opt-in box, START in the chat, an agent ticking "Agreed to get offers", or the import.
+- **Safety**: offers only to people who agreed and have not sent STOP; one offer per person every `whatsapp.broadcasts.min_days_between_offers` days (default 3); optional test batch, then Continue; a broadcast pauses itself when Meta's quality rating is not green or more than 20% of messages fail; Meta's 131050 ("turned off offers from businesses") marks the person opted out; quality or daily-limit changes email managers.
+- **Results per broadcast**: sent, delivered, read, failed (with reasons), skipped, replied (within 3 days) and sent STOP. Meta does not report who blocked the number or marked a message as spam; those only lower the quality rating shown on the tab.
+- Deploy package: `deploy/whatsapp-safety-1` (apply.sh checks every file's version first, backs up files and the database, runs one migration).

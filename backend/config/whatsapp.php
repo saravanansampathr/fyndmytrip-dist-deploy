@@ -66,6 +66,9 @@ return [
     'broadcasts' => [
         'per_minute' => (int) env('WHATSAPP_BROADCAST_PER_MINUTE', 300),
         'pause_microseconds' => 100000, // between two messages: about 10 a second
+        // Nobody gets a second offer within this many days (keeps people from
+        // blocking or reporting the number). 0 turns the check off.
+        'min_days_between_offers' => (int) env('WHATSAPP_MIN_DAYS_BETWEEN_OFFERS', 3),
     ],
 
     'bot' => [

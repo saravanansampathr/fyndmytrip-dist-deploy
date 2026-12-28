@@ -571,6 +571,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/whatsapp/broadcasts/vouchers', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'vouchers']);
         Route::post('/whatsapp/broadcasts/{broadcast}/start', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'start'])->whereNumber('broadcast')->middleware('throttle:10,1,post-whatsapp-broadcast-start');
         Route::post('/whatsapp/broadcasts/{broadcast}/cancel', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'cancel'])->whereNumber('broadcast');
+        Route::post('/whatsapp/broadcasts/{broadcast}/resume', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'resume'])->whereNumber('broadcast')->middleware('throttle:10,1,post-whatsapp-broadcast-resume');
+        Route::post('/whatsapp/contacts/import', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'import'])->middleware('throttle:10,1,post-whatsapp-contacts-import');
         Route::get('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'show']);
         Route::post('/whatsapp/connect', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'store'])->middleware('throttle:10,1,post-whatsapp-connect');
         Route::post('/whatsapp/connect/key', [\App\Http\Controllers\Api\WhatsAppConnectController::class, 'storeKey'])->middleware('throttle:5,1,post-whatsapp-connect-key');

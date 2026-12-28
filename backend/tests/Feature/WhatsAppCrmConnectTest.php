@@ -541,6 +541,109 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
 
     /* ---------- helpers ---------- */
 
+    /* ---------- contact import and safer broadcasts ---------- */
+
+    public function test_contacts_come_from_a_file_and_only_those_who_agreed_get_offers(): void
+    {
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        $this->postSignedText('919876500021', 'STOP', 'wamid.IM1'); // already here and sent STOP
+        $stopped = WhatsAppConversation::query()->sole();
+        $this->assertNotNull($stopped->opted_out_at);
+
+        $csv = "name,phone,type,consent,consent_source\nPriya,9876500011,traveller,yes,Website form\nRavi Travels,+91 98765 00012,agent,yes,Agent agreement\nArun,9876500013,,no,\nStopped,9876500021,traveller,yes,Old list\nBad,12345,,yes,\n";
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('contacts.csv', $csv);
+        $before = count($this->sentMessages());
+        Sanctum::actingAs($admin, ['*']);
+        $r = $this->post('/api/whatsapp/contacts/import', ['file' => $file], ['Accept' => 'application/json'])->assertOk()->json('data');
+
+        $this->assertSame(['rows' => 5, 'added' => 3, 'updated' => 1, 'opted_in' => 2, 'kept_opted_out' => 1, 'bad_numbers' => 1, 'bad_rows' => [6]], $r);
+        $priya = WhatsAppConversation::query()->where('wa_id', '919876500011')->sole();
+        $this->assertSame('Priya', $priya->profile_name);
+        $this->assertSame('Import: Website form', $priya->marketing_opt_in_source);
+        $this->assertSame(WhatsAppConversation::CONTACT_AGENT, WhatsAppConversation::query()->where('wa_id', '919876500012')->value('contact_type'));
+        $this->assertNull(WhatsAppConversation::query()->where('wa_id', '919876500013')->value('marketing_opt_in_at'));
+        $this->assertNotNull($stopped->fresh()->opted_out_at, 'a file never undoes STOP');
+        $this->assertCount($before, $this->sentMessages(), 'adding contacts messages nobody');
+
+        // Added contacts wait out of the chat list until a message goes or comes, but search finds them.
+        $this->getJson('/api/whatsapp/conversations')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/whatsapp/conversations?q=Priya')->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson('/api/whatsapp/broadcasts/count', ['audience' => []])->assertJsonPath('count', 2);
+    }
+
+    public function test_a_broadcast_sends_a_test_batch_waits_for_continue_and_reports_results(): void
+    {
+        config(['whatsapp.broadcasts.pause_microseconds' => 0]);
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        foreach (['919876500031', '919876500032', '919876500033'] as $i => $n) {
+            $this->postSignedText($n, 'Hi', 'wamid.TB'.$i);
+        }
+        WhatsAppConversation::query()->update(['marketing_opt_in_at' => now()]);
+        $convs = WhatsAppConversation::query()->orderBy('id')->get();
+        WhatsAppTemplateApproval::query()->create(['gateway_config_id' => $this->gateway->id, 'name' => 'promotion_v1', 'language' => 'en', 'category' => 'MARKETING', 'status' => 'approved']);
+        // The third person got another offer yesterday.
+        $old = WhatsAppBroadcast::query()->create(['tenant_id' => $this->master->id, 'gateway_config_id' => $this->gateway->id, 'name' => 'Old', 'template_key' => 'promotion', 'status' => 'done', 'total' => 1]);
+        \App\Domains\WhatsApp\Models\WhatsAppBroadcastRecipient::query()->create(['broadcast_id' => $old->id, 'conversation_id' => $convs[2]->id, 'wa_id' => $convs[2]->wa_id, 'status' => 'sent', 'sent_at' => now()->subDay()]);
+
+        Sanctum::actingAs($admin, ['*']);
+        $id = $this->postJson('/api/whatsapp/broadcasts', ['name' => 'New year', 'template_key' => 'promotion', 'values' => ['offer_title' => 'flat 10% off', 'offer_code' => 'NY10']])->assertCreated()->json('data.id');
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true, 'test_size' => 1])->assertOk();
+
+        $before = count($this->sentMessages());
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertCount(1, array_slice($this->sentMessages(), $before), 'only the test batch');
+        $b = WhatsAppBroadcast::query()->find($id);
+        $this->assertSame('paused', $b->status);
+        $this->assertStringContainsString('Test batch of 1 sent', $b->paused_reason);
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertCount(1, array_slice($this->sentMessages(), $before), 'nothing more until Continue');
+
+        // The test message was delivered and read, and the person replied.
+        $wamid = \App\Domains\WhatsApp\Models\WhatsAppBroadcastRecipient::query()->where('broadcast_id', $id)->where('status', 'sent')->value('wa_message_id');
+        WhatsAppMessage::query()->where('wa_message_id', $wamid)->update(['status' => 'read']);
+        $this->postSignedText($convs[0]->wa_id, 'Tell me more', 'wamid.TBR');
+
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/resume")->assertOk()->assertJsonPath('data.status', 'sending');
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $offers = array_filter(array_slice($this->sentMessages(), $before), fn ($m) => ($m['template']['name'] ?? '') === 'promotion_v1');
+        $this->assertCount(2, $offers, 'the second person; the third had an offer yesterday');
+
+        $row = collect($this->getJson('/api/whatsapp/broadcasts')->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertSame('done', $row['status']);
+        $this->assertSame(2, $row['report']['sent']);
+        $this->assertSame(1, $row['report']['read']);
+        $this->assertSame(1, $row['report']['replied']);
+        $this->assertSame(1, $row['report']['skipped']);
+        $this->assertSame('Got another offer in the last 3 days', $row['report']['reasons'][0]['reason']);
+    }
+
+    public function test_offers_pause_when_metas_quality_drops_and_a_person_who_turned_off_offers_is_dropped(): void
+    {
+        config(['whatsapp.broadcasts.pause_microseconds' => 0]);
+        $admin = $this->createUserForTenant($this->master, User::ROLE_SUPER_ADMIN);
+        $this->postSignedText('919876500041', 'Hi', 'wamid.Q1');
+        $conv = WhatsAppConversation::query()->sole();
+        $conv->forceFill(['marketing_opt_in_at' => now()])->save();
+        WhatsAppTemplateApproval::query()->create(['gateway_config_id' => $this->gateway->id, 'name' => 'promotion_v1', 'language' => 'en', 'category' => 'MARKETING', 'status' => 'approved']);
+        \Illuminate\Support\Facades\Cache::put('wa-health-'.$this->gateway->id, ['quality' => 'YELLOW', 'quality_label' => 'Medium', 'limit' => '1,000 new people a day', 'checked_at' => now()->toIso8601String()], 600);
+
+        Sanctum::actingAs($admin, ['*']);
+        $id = $this->postJson('/api/whatsapp/broadcasts', ['name' => 'Offer', 'template_key' => 'promotion', 'values' => ['offer_title' => 'x off', 'offer_code' => 'X1']])->json('data.id');
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/start", ['confirm' => true])->assertOk();
+        $before = count($this->sentMessages());
+        $this->artisan('whatsapp:broadcasts')->assertExitCode(0);
+        $this->assertCount(0, array_slice($this->sentMessages(), $before));
+        $this->assertSame('paused', WhatsAppBroadcast::query()->find($id)->status);
+        $this->postJson("/api/whatsapp/broadcasts/{$id}/resume")->assertStatus(422);
+        $this->getJson('/api/whatsapp/broadcasts')->assertJsonPath('health.quality_label', 'Medium');
+
+        // Meta says the person turned off offers from businesses: no more offers to them.
+        $out = $conv->messages()->create(['tenant_id' => $conv->tenant_id, 'direction' => 'out', 'origin' => 'cloud', 'wa_message_id' => 'wamid.OFF1', 'type' => 'template', 'status' => 'sent']);
+        $this->signed($this->change('messages', ['statuses' => [['id' => 'wamid.OFF1', 'status' => 'failed', 'recipient_id' => $conv->wa_id, 'errors' => [['code' => 131050, 'title' => 'User stopped marketing messages']]]]]));
+        $this->assertNotNull($conv->fresh()->opted_out_at);
+        $this->assertFalse($conv->fresh()->canReceiveMarketing());
+    }
+
     protected function postSignedText(string $from, string $body, string $id)
     {
         return $this->signed($this->change('messages', [

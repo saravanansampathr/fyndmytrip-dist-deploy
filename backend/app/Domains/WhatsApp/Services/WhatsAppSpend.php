@@ -245,7 +245,7 @@ class WhatsAppSpend
     }
 
     /** The platform's alert list and super admins, or a partner's admins for the partner's own number. */
-    protected function managerEmails(NotificationGatewayConfig $gateway): array
+    public function managerEmails(NotificationGatewayConfig $gateway): array
     {
         $q = User::query()->where('status', User::STATUS_ACTIVE)->whereNotNull('email');
         if ($gateway->tenant_id) {
