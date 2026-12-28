@@ -94,9 +94,14 @@ def hotel(t):
     return '/hotels/bookings', {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'segment': o['segments'][0], 'check_in_date': d(10), 'check_out_date': d(12), 'rooms': 1, 'guests': [{'name': 'Jane Doe', 'age': 30}]}
 def bus(t):
     c, j = call('POST', '/bus/search', t, {'origin': 'Chennai', 'destination': 'Bengaluru', 'departure_date': d(5)})
-    o = j['data']['offers'][0]
-    c, m = call('POST', '/bus/seatmap', t, {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'travel_date': d(5), 'bus_type': o['bus_type'], 'seats_available': o['seats_available']})
-    seat = next(s['seat_number'] for r in m['data']['rows'] for s in r['seats'] if s['state'] == 'available')
+    # The first bus with a free seat: each earlier user in this run holds a seat, and the mock
+    # supplier's own occupied seats depend on the travel date, so one bus can be full.
+    for o in j['data']['offers']:
+        c, m = call('POST', '/bus/seatmap', t, {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'travel_date': d(5), 'bus_type': o['bus_type'], 'seats_available': o['seats_available']})
+        seat = next((s['seat_number'] for r in m['data']['rows'] for s in r['seats'] if s['state'] == 'available'), None)
+        if seat: break
+    else:
+        raise RuntimeError('no bus on the route has a free seat')
     return '/bus/bookings', {'supplier_code': o['supplier_code'], 'external_id': o['external_id'], 'segment': o['segments'][0], 'travel_date': d(5), 'bus_type': o['bus_type'], 'seats_available': o['seats_available'],
         'boarding_point': (o.get('boarding_points') or [{}])[0].get('point', o.get('boarding_point')), 'dropping_point': (o.get('dropping_points') or [{}])[0].get('point', o.get('dropping_point')),
         'passengers': [{'name': 'John Doe', 'seat_number': seat, 'gender': 'male', 'title': 'Mr', 'age': 30}]}
