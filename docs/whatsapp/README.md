@@ -255,3 +255,33 @@ work without it.
   Settings > "WhatsApp add-on fees", FyndMyTrip super admin only). It is off by default; on live it stays off
   until Saravanan says yes. The same card lists this month's fees and has "Mark invoiced".
 - Portal layer: `tools/whatsapp-addon` (runs after `tools/tenant-list`). Demo package: `deploy/whatsapp-11/wa11.zip`.
+
+## Monthly spend limit with Meta (Dec 28)
+
+Meta bills each WhatsApp number per delivered message by category. Inbox → Settings →
+"Monthly spend limit with Meta" shows this month's estimate for the chosen number and
+lets its managers set a limit.
+
+- **Estimate** (`app/Domains/WhatsApp/Services/WhatsAppSpend.php`): outgoing messages the
+  CRM sent this calendar month (not failed, not typed on the phone app), by category:
+  template → its Meta category (Templates tab answer, else `config/whatsapp_templates.php`),
+  anything else → service (first 1,000 a month free). Times the rates in
+  `whatsapp_settings.rates`, plus GST. Meta's invoice is the final figure.
+- **Rates**: India INR list rates from 1 Oct 2026 are the defaults (marketing 0.8631,
+  utility / authentication / service 0.1150, GST 18%). Meta changes rates only on
+  1 Jan / 1 Apr / 1 Jul / 1 Oct; a FyndMyTrip super admin updates them in the same card.
+- **Limit** (`whatsapp_spend_caps.gw_<gateway id>`, `PUT /api/whatsapp/settings/spend-cap`):
+  0 means none. A partner manages its own number's limit; only platform staff see the
+  platform number.
+- **At the limit**: starting a broadcast is refused (also when the broadcast alone would
+  go past what is left); a broadcast already sending stops and skips the rest with the
+  reason; automatic offer messages (fare drop, unfinished search) are held. Booking
+  updates, codes and replies always go.
+- **Alerts**: the every-minute `whatsapp:broadcasts` run emails once a month at the alert
+  level (80% unless changed) and once at the limit: platform number → Monitoring alert
+  emails and super admins; partner number → the partner's admins.
+- **Meta's own guard**: choose prepaid (UPI top-up) when adding the payment method in
+  WhatsApp Manager and Meta itself stops sending at zero balance (failed status, error
+  131042). That choice can't be changed later.
+
+Tests: `tests/Feature/WhatsAppSpendTest.php`.

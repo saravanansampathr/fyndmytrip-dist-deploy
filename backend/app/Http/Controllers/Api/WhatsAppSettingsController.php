@@ -16,6 +16,7 @@ use App\Support\Security\UploadGuard;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\WhatsApp\Models\WhatsAppAddonCharge;
 use App\Domains\WhatsApp\Services\WhatsAppAddon;
+use App\Domains\WhatsApp\Services\WhatsAppSpend;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -24,7 +25,8 @@ use Throwable;
  * Inbox → Settings: how the WhatsApp number is set up with Meta (ids, the
  * name review, quality, messaging limit, webhook, keys present or missing),
  * the WhatsApp profile customers see (photo, description, address, email,
- * websites, category) and the "Call us" number on offer buttons.
+ * websites, category), the "Call us" number on offer buttons and the
+ * number's monthly spend limit with Meta (WhatsAppSpend).
  *
  * Keys are never shown: only whether each one is saved.
  */
@@ -87,6 +89,7 @@ class WhatsAppSettingsController extends Controller
                 'rejected' => $templates->where('status', 'rejected')->count(),
             ],
         ];
+        $out['spend'] = $this->spendInfo($user, $gateway);
         $out['status'] = $this->safely(fn () => $this->meta->numberStatus($gateway));
         $out['profile'] = $this->safely(fn () => $this->meta->businessProfile($gateway));
 
@@ -170,6 +173,49 @@ class WhatsAppSettingsController extends Controller
         $settings->put('whatsapp_settings', ['call_number' => (string) ($data['call_number'] ?? '')], $user->id);
 
         return response()->json(['call_number' => TemplateCatalogue::callNumber(), 'message' => 'Saved. Templates with a Call us button use it from the next one sent to Meta.']);
+    }
+
+    /**
+     * PUT /whatsapp/settings/spend-cap: the number's monthly spend limit (0 =
+     * no limit) and alert level. A FyndMyTrip super admin can also update
+     * Meta's rates the estimate uses, when Meta changes them.
+     */
+    public function spendCap(Request $request, WhatsAppSpend $spend, SettingsService $settings)
+    {
+        $user = $this->waManager($request);
+        $data = $request->validate([
+            'gateway_config_id' => ['required', 'integer'],
+            'monthly_limit' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'alert_percent' => ['sometimes', 'integer', 'min:10', 'max:99'],
+            'rates' => ['sometimes', 'array'],
+            'rates.marketing' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'rates.utility' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'rates.authentication' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'rates.service' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'rates.service_free' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'rates.gst_percent' => ['sometimes', 'numeric', 'min:0', 'max:50'],
+        ]);
+        $gateway = $this->gateway($user, (int) $data['gateway_config_id']);
+        if (isset($data['rates'])) {
+            abort_unless($user->isSuperAdmin() && $user->isPlatformStaff(), 403, 'Only a FyndMyTrip super admin can change the rates.');
+            $settings->put('whatsapp_settings', ['rates' => array_map(fn ($v) => (float) $v, array_intersect_key($data['rates'], WhatsAppSpend::DEFAULT_RATES))], $user->id);
+        }
+        $spend->setCap($gateway->id, (float) $data['monthly_limit'], (int) ($data['alert_percent'] ?? $spend->cap($gateway->id)['alert_percent']), $user->id);
+        $info = $this->spendInfo($user, $gateway);
+
+        return response()->json(['spend' => $info, 'message' => $info['monthly_limit'] > 0
+            ? 'Saved. Offers stop for the rest of the month once this number reaches the limit; booking updates, codes and replies keep going.'
+            : 'Saved. This number has no monthly limit now.']);
+    }
+
+    protected function spendInfo(User $user, NotificationGatewayConfig $gateway): array
+    {
+        $spend = app(WhatsAppSpend::class);
+
+        return $spend->month($gateway->id) + [
+            'rates' => $spend->rates(),
+            'can_change_rates' => $user->isSuperAdmin() && $user->isPlatformStaff(),
+        ];
     }
 
     /** POST /whatsapp/settings/addon-charges/{charge}/invoiced: staff billed this month's fee by hand. */

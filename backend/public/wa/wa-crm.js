@@ -384,6 +384,7 @@
       call.call_number.disabled = !d.can_change_call_number;
       call.querySelector('button').disabled = !d.can_change_call_number;
       renderAddon(d.addon_billing);
+      renderSpend(d.spend);
     }).catch(function (e) { $('set-msg').textContent = firstError(e); });
   }
   $('set-number').addEventListener('change', function () { setState.gateway = Number(this.value) || null; loadSettings(); });
@@ -461,6 +462,58 @@
     $('set-photo').src = URL.createObjectURL(file);
     api('POST', '/whatsapp/settings/photo', fd).then(function (r) { $('set-msg').textContent = r.message; }).catch(function (e) { $('set-msg').textContent = firstError(e); });
   });
+  // Monthly spend limit with Meta: this month's estimate, the limit and the alert level (WhatsAppSpend).
+  function rupees(v) { return '\u20b9' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+  function renderSpend(sp) {
+    var box = $('set-spend');
+    box.hidden = !sp;
+    if (!sp) return;
+    var body = $('spend-body'); body.textContent = '';
+    var month = new Date(sp.period + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    var head = el('p', sp.reached ? 'bad' : (sp.percent !== null && sp.percent >= sp.alert_percent ? 'warn' : ''),
+      sp.monthly_limit > 0
+        ? 'About ' + rupees(sp.total) + ' of ' + rupees(sp.monthly_limit) + ' used in ' + month + ' (' + sp.percent + '%).' + (sp.reached ? ' Offers are paused until next month.' : '')
+        : 'About ' + rupees(sp.total) + ' used in ' + month + '. No limit is set.');
+    body.appendChild(head);
+    if (sp.monthly_limit > 0) {
+      var bar = el('div'); bar.style.cssText = 'height:8px;border-radius:4px;background:#eee;overflow:hidden';
+      var fill = el('div'); fill.style.cssText = 'height:100%;width:' + Math.min(100, sp.percent) + '%;background:' + (sp.reached ? '#b00020' : (sp.percent >= sp.alert_percent ? '#a05a00' : '#0a7a2f'));
+      bar.appendChild(fill); body.appendChild(bar);
+    }
+    var names = { marketing: 'Offers', utility: 'Booking updates', authentication: 'Codes', service: 'Replies' };
+    var dl = el('dl', 'kv');
+    Object.keys(names).forEach(function (k) {
+      dl.appendChild(el('dt', '', names[k]));
+      var txt = sp.counts[k].toLocaleString('en-IN') + ' \u00b7 ' + rupees(sp.costs[k]) + ' (' + '\u20b9' + sp.rates[k] + ' each)';
+      if (k === 'service') txt += ' \u00b7 ' + sp.service_free_left.toLocaleString('en-IN') + ' free left';
+      dl.appendChild(el('dd', '', txt));
+    });
+    dl.appendChild(el('dt', '', 'GST (' + sp.rates.gst_percent + '%)')); dl.appendChild(el('dd', '', rupees(sp.gst)));
+    body.appendChild(dl);
+    body.appendChild(el('p', 'muted', 'An estimate from the messages the CRM sent. Meta\u2019s invoice in WhatsApp Manager is the final figure.'));
+    var f = $('spend-form');
+    f.monthly_limit.value = sp.monthly_limit || 0;
+    f.alert_percent.value = sp.alert_percent;
+    var r = $('spend-rates');
+    ['marketing', 'utility', 'authentication', 'service', 'service_free', 'gst_percent'].forEach(function (k) { r[k].value = sp.rates[k]; r[k].disabled = !sp.can_change_rates; });
+    r.querySelector('button').hidden = !sp.can_change_rates;
+  }
+  $('spend-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    api('PUT', '/whatsapp/settings/spend-cap', { gateway_config_id: setState.gateway, monthly_limit: Number(f.monthly_limit.value) || 0, alert_percent: Number(f.alert_percent.value) || 80 })
+      .then(function (res) { $('set-msg').textContent = res.message; renderSpend(res.spend); })
+      .catch(function (e) { $('set-msg').textContent = firstError(e); });
+  });
+  $('spend-rates').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var r = ev.target, f = $('spend-form'), rates = {};
+    ['marketing', 'utility', 'authentication', 'service', 'service_free', 'gst_percent'].forEach(function (k) { rates[k] = Number(r[k].value); });
+    api('PUT', '/whatsapp/settings/spend-cap', { gateway_config_id: setState.gateway, monthly_limit: Number(f.monthly_limit.value) || 0, alert_percent: Number(f.alert_percent.value) || 80, rates: rates })
+      .then(function (res) { $('set-msg').textContent = 'Rates saved.'; renderSpend(res.spend); })
+      .catch(function (e) { $('set-msg').textContent = firstError(e); });
+  });
+
   // WhatsApp add-on fees: the platform switch and this month's list (FyndMyTrip super admin only).
   var ADDON_STATUS = { charged: ['Paid from wallet', 'ok'], due: ['Due: wallet too low', 'bad'], to_invoice: ['To invoice', 'warn'], invoiced: ['Invoiced', 'ok'] };
   function renderAddon(b) {

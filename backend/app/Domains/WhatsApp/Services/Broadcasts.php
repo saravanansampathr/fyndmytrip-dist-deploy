@@ -33,7 +33,7 @@ class Broadcasts
 {
     public const AUDIENCE_KEYS = ['contact_type', 'active_days', 'booked'];
 
-    public function __construct(protected TemplateCatalogue $catalogue, protected MetaCloudClient $meta, protected Conversations $conversations)
+    public function __construct(protected TemplateCatalogue $catalogue, protected MetaCloudClient $meta, protected Conversations $conversations, protected WhatsAppSpend $spend)
     {
     }
 
@@ -196,7 +196,7 @@ class Broadcasts
     }
 
     /** Fixes the list of people and lets the every-minute run send it. */
-    public function start(WhatsAppBroadcast $b, User $by, ?\Carbon\CarbonInterface $at = null): WhatsAppBroadcast
+    public function start(WhatsAppBroadcast $b, User $by, ?\Carbon\CarbonInterface $at = null, bool $checkSpend = true): WhatsAppBroadcast
     {
         if ($b->status !== WhatsAppBroadcast::STATUS_DRAFT) {
             throw new RuntimeException('Only a draft can be started.');
@@ -205,6 +205,10 @@ class Broadcasts
         $approved = WhatsAppTemplateApproval::query()->where('gateway_config_id', $b->gateway_config_id)->where('name', $name)->where('status', 'approved')->exists();
         if (! $approved) {
             throw new RuntimeException("Meta has not approved \"{$name}\" for this number yet. Check the Templates tab.");
+        }
+        // The monthly spend limit (Settings). A regular offer's later round is checked when it sends instead.
+        if ($checkSpend && $why = $this->spend->refuseBroadcast((int) $b->gateway_config_id, $this->audienceQuery($b->tenant_id, (array) $b->audience)->count())) {
+            throw new RuntimeException($why);
         }
 
         $at ??= $b->scheduled_at;
@@ -243,6 +247,20 @@ class Broadcasts
         return $b->fresh();
     }
 
+    /**
+     * The monthly spend limit was reached part way: the people not yet sent to
+     * are skipped (with the reason), and the round counts as finished so a
+     * regular offer still schedules its next round.
+     */
+    protected function stopForLimit(WhatsAppBroadcast $b): void
+    {
+        WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')
+            ->update(['status' => 'skipped', 'error' => 'Monthly WhatsApp spend limit reached', 'updated_at' => now()]);
+        $b->forceFill(['status' => WhatsAppBroadcast::STATUS_DONE, 'finished_at' => now()])->save();
+        Log::info("WhatsApp broadcast {$b->id} stopped: monthly spend limit reached.");
+        $this->scheduleNextRound($b);
+    }
+
     /** One pass of the every-minute run. Returns how many messages went out. */
     public function sendDue(int $limit = 600): int
     {
@@ -269,6 +287,11 @@ class Broadcasts
         }
         if ($b->status === WhatsAppBroadcast::STATUS_SCHEDULED) {
             $b->forceFill(['status' => WhatsAppBroadcast::STATUS_SENDING, 'started_at' => now()])->save();
+        }
+        if (! $this->spend->allowsMarketing($gateway->id)) {
+            $this->stopForLimit($b);
+
+            return 0;
         }
 
         $brand = TenantMailBranding::resolve($b->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($b->tenant_id) : null)['brand_name'];
@@ -308,6 +331,11 @@ class Broadcasts
                 Log::info("WhatsApp broadcast {$b->id} to one chat failed: ".Str::limit($e->getMessage(), 200));
             }
             usleep((int) config('whatsapp.broadcasts.pause_microseconds', 100000)); // about 10 a second
+            if ($count % 50 === 0 && $count > 0 && ! $this->spend->allowsMarketing($gateway->id)) {
+                $this->stopForLimit($b);
+
+                return $count;
+            }
         }
 
         if (! WhatsAppBroadcastRecipient::query()->where('broadcast_id', $b->id)->where('status', 'pending')->exists()) {
@@ -354,7 +382,7 @@ class Broadcasts
             'created_by_user_id' => $b->created_by_user_id,
         ]);
         try {
-            return $this->start($next, $by, $at);
+            return $this->start($next, $by, $at, false);
         } catch (Throwable $e) {
             $next->forceFill(['status' => WhatsAppBroadcast::STATUS_CANCELLED, 'finished_at' => now()])->save();
             Log::info("WhatsApp regular offer {$seriesId} stopped: ".Str::limit($e->getMessage(), 200));

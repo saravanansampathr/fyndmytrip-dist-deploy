@@ -554,6 +554,7 @@ Route::middleware('tenant')->group(function () {
         Route::put('/whatsapp/quick-replies', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'saveQuickReplies'])->middleware('throttle:20,1,put-whatsapp-quick-replies');
         Route::get('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'show']);
         Route::put('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'update'])->middleware('throttle:10,1,put-whatsapp-settings');
+        Route::put('/whatsapp/settings/spend-cap', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'spendCap'])->middleware('throttle:20,1,put-whatsapp-spend-cap');
         Route::put('/whatsapp/settings/profile', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'profile'])->middleware('throttle:10,1,put-whatsapp-profile');
         Route::post('/whatsapp/settings/photo', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'photo'])->middleware('throttle:5,1,post-whatsapp-photo');
         Route::post('/whatsapp/settings/addon-charges/{charge}/invoiced', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'addonInvoiced'])->whereNumber('charge')->middleware('throttle:30,1,post-whatsapp-addon-invoiced');

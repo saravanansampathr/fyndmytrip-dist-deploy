@@ -268,6 +268,9 @@ class SettingsService
             'whatsapp_automations' => [],
             // WhatsApp inbox → Settings: the "Call us" number on offer buttons (overrides WHATSAPP_CALL_NUMBER).
             'whatsapp_settings' => ['call_number' => '', 'addon_wallet_charging' => false],
+            // WhatsApp inbox → Settings: each number's monthly spend limit ('gw_<id>' => [monthly_limit, alert_percent, alerted]).
+            // Meta's rates used for the estimate are whatsapp_settings.rates (App\Domains\WhatsApp\Services\WhatsAppSpend).
+            'whatsapp_spend_caps' => [],
             // WhatsApp inbox → saved replies agents pick in a chat, per business ('tenant_<id>' => [[title, text]…]).
             'whatsapp_quick_replies' => [],
             // Travel assistant (website chat, phone app, WhatsApp, voice calls).

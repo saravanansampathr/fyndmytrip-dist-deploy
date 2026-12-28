@@ -236,6 +236,26 @@
             <button type="submit" class="primary">Save profile to WhatsApp</button>
           </form>
         </section>
+        <section class="set-card" id="set-spend" style="grid-column:1/-1"><h3>Monthly spend limit with Meta</h3>
+          <p class="muted small">Meta charges this number for each message delivered. When this month's spend reaches the limit, broadcasts and automatic offers stop until next month. Booking updates, codes and replies keep going, because travellers need them.</p>
+          <div id="spend-body" class="small"></div>
+          <form id="spend-form" class="copy-row" style="flex-wrap:wrap;align-items:end">
+            <label style="flex:1;min-width:180px">Monthly limit in ₹ (0 = no limit) <input name="monthly_limit" type="number" min="0" step="100" inputmode="numeric"></label>
+            <label style="width:170px">Email an alert at (%) <input name="alert_percent" type="number" min="10" max="99" step="5"></label>
+            <button type="submit" class="primary">Save limit</button>
+          </form>
+          <details id="spend-rates-box" class="small"><summary>Meta's rates used for this estimate</summary>
+            <form id="spend-rates" class="copy-row" style="flex-wrap:wrap;align-items:end;margin-top:8px">
+              <label>Offers (marketing) ₹ <input name="marketing" type="number" min="0" step="0.0001"></label>
+              <label>Booking updates (utility) ₹ <input name="utility" type="number" min="0" step="0.0001"></label>
+              <label>Codes (authentication) ₹ <input name="authentication" type="number" min="0" step="0.0001"></label>
+              <label>Replies (service) ₹ <input name="service" type="number" min="0" step="0.0001"></label>
+              <label>Free replies a month <input name="service_free" type="number" min="0" step="1"></label>
+              <label>GST % <input name="gst_percent" type="number" min="0" max="50" step="0.5"></label>
+              <button type="submit" class="secondary">Save rates</button>
+            </form>
+          </details>
+        </section>
         <section class="set-card"><h3>Call us button</h3>
           <p class="muted small">The number the Call us button rings on offer messages. Templates use it from the next time they are sent to Meta.</p>
           <form id="set-call" class="copy-row"><input name="call_number" placeholder="+919840594820" maxlength="16"><button type="submit" class="secondary">Save</button></form>
@@ -256,6 +276,6 @@
   </section>
 </div>
 <script src="/wa/wa.js?v=11"></script>
-<script src="/wa/wa-crm.js?v=12"></script>
+<script src="/wa/wa-crm.js?v=13"></script>
 </body>
 </html>

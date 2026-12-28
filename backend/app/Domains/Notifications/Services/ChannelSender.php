@@ -178,6 +178,11 @@ class ChannelSender
                 $catalogue = app(TemplateCatalogue::class);
                 $meta = app(MetaCloudClient::class);
                 if ($parts = $catalogue->sendParts((string) ($vars['__event'] ?? ''), $vars, $templateId)) {
+                    // Offers wait while the number is over its monthly spend limit; booking updates and codes never do.
+                    if ($parts['category'] === 'MARKETING' && ! app(\App\Domains\WhatsApp\Services\WhatsAppSpend::class)->allowsMarketing($gateway->id)) {
+                        throw new RuntimeException('Not sent: this WhatsApp number has reached its monthly spend limit, so offers are paused.');
+                    }
+
                     return $meta->sendTemplate($gateway, $phone, $parts['name'], $parts['language'], $parts['body'], $parts['buttons'], $parts['category'] === 'AUTHENTICATION');
                 }
                 if ($named = $catalogue->splitOverride($templateId)) {
