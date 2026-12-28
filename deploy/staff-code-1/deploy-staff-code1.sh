@@ -5,6 +5,9 @@
 #    A new code at most once a minute; a code works 10 minutes and once.
 #    (anchored edits in AuthController, SettingsService, AdminSettingsController;
 #    new app/Console/Commands/StaffEmailCode.php; portal wording via site/patch_login_code.py)
+#  - Partner API keys box (site/partner-keys): on Accounts > API partner > Keys, set each key to
+#    test or live and list the partner's server addresses. Shows only where the API has those
+#    fields (release tripjack-partner-1).
 #  - Library updates for today's security notices: egulias/email-validator 4.0.7,
 #    masterminds/html5 2.13.1 (vendor/libs.tgz replaces those two folders only).
 # Turning it on is a separate step:  bash deploy-staff-code1.sh demo|live on   (off: ... off)
@@ -36,10 +39,11 @@ case "${2:-}" in
     for d in egulias/email-validator masterminds/html5; do [ -d "$API/vendor/$d" ] && echo "vendor $d: there" || { echo "vendor $d missing: stop"; exit 1; }; done
     T=$(mktemp -d); mkdir -p "$T/assets"; MAIN=$(main_bundle); cp "$S/index.html" "$T/"; cp "$S/assets/$MAIN" "$T/assets/"
     python3 "$U/site/patch_login_code.py" "$T" check || { rm -rf "${T:?}"; echo "portal: stop and check"; exit 1; }
+    python3 "$U/site/partner-keys/patch_partner_keys.py" "$S" check || { rm -rf "${T:?}"; echo "partner keys: stop and check"; exit 1; }
     rm -rf "${T:?}"; echo CHECK-OK;;
   backup)
     mkdir -p "$B" && chmod 700 "$B"
-    [ -f "$B/site.tgz" ] || { (cd "$S" && tar czf "$B/site.tgz" index.html seo/shell.html assets); gzip -t "$B/site.tgz"; }
+    [ -f "$B/site.tgz" ] || { (cd "$S" && tar czf "$B/site.tgz" index.html seo/shell.html assets $(ls fmt-partner-keys.js 2>/dev/null)); gzip -t "$B/site.tgz"; }
     [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $EDIT_FILES vendor/egulias/email-validator vendor/masterminds/html5; gzip -t "$B/api.tgz"; }
     if [ ! -f "$B/db.sql.gz" ]; then
       CNF=$(mktemp); DB=$(cd "$API" && "$PHP" "$TOP/tools/write_mycnf.php" "$CNF")
@@ -56,6 +60,7 @@ case "${2:-}" in
     for f in $EDIT_FILES $NEW_API; do "$PHP" -l "$API/$f" >/dev/null || { echo "PHP ERROR in $f: restoring api.tgz"; tar xzf "$B/api.tgz" -C "$API"; rm -f "$API/$NEW_API"; exit 1; }; done
     (cd "$API" && "$PHP" artisan optimize:clear >/dev/null) && echo "api caches cleared"
     python3 "$U/site/patch_login_code.py" "$S"
+    python3 "$U/site/partner-keys/patch_partner_keys.py" "$S"
     python3 "$U/site/name_bundle.py" "$S"
     MAIN=$(main_bundle)
     if command -v node >/dev/null && ! node --check "$S/assets/$MAIN" 2>/dev/null; then echo "NEW BUNDLE DOES NOT PARSE: restoring site.tgz"; (cd "$S" && tar xzf "$B/site.tgz"); exit 1; fi
@@ -67,6 +72,7 @@ case "${2:-}" in
     (cd "$API" && "$PHP" artisan list security 2>/dev/null | grep -q staff-email-code) && echo "command security:staff-email-code: OK" || { echo "command missing"; ok=0; }
     grep -q '"version": "4.0.7"' "$API/vendor/egulias/email-validator/composer.json" 2>/dev/null || grep -q "4.0.7" "$API/vendor/egulias/email-validator/CHANGELOG.md" 2>/dev/null; echo "email-validator folder replaced"
     grep -q 'two_factor_method===`email`' "$S/assets/$MAIN" && echo "portal wording: in $MAIN" || { echo "portal wording missing"; ok=0; }
+    grep -q 'fmt-partner-keys.js?v=' "$S/index.html" && [ -f "$S/fmt-partner-keys.js" ] && echo "partner keys box: in place" || { echo "partner keys box missing"; ok=0; }
     (cd "$API" && "$PHP" artisan security:staff-email-code --list | head -1)
     [ $ok = 1 ] && echo VERIFY-OK || { echo VERIFY-FAILED; exit 1; };;
   on)  (cd "$API" && "$PHP" artisan security:staff-email-code);;
