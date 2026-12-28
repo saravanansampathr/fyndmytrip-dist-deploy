@@ -247,5 +247,11 @@ work without it.
 - With it, the tenant's admin links their own number in the inbox's Number tab (their own permanent key and
   PIN, their own Meta payment method). From then on their travellers' messages go from their number.
 - Switching off pauses the tenant's number (not deleted); switching on again brings it back.
-- The price is stored and shown; charging it each month is not automatic yet.
+- Billing per tenant (Saravanan: "Need a option on both"): `billing` = `wallet` (taken from the tenant's wallet
+  each month, ledger type `addon_fee`) or `invoice` (listed "To invoice" for us), switchable any time on the
+  Tenants list. `php artisan whatsapp:addon-charges` runs daily at 06:40 (routes/console.php), one row per tenant
+  per month in `whatsapp_addon_charges`, never charged twice; a low wallet stays "Due" and is tried again daily.
+- Wallets are only charged while the platform switch `whatsapp_settings.addon_wallet_charging` is on (WhatsApp >
+  Settings > "WhatsApp add-on fees", FyndMyTrip super admin only). It is off by default; on live it stays off
+  until Saravanan says yes. The same card lists this month's fees and has "Mark invoiced".
 - Portal layer: `tools/whatsapp-addon` (runs after `tools/tenant-list`). Demo package: `deploy/whatsapp-11/wa11.zip`.

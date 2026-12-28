@@ -383,6 +383,7 @@
       call.call_number.value = d.call_number || '';
       call.call_number.disabled = !d.can_change_call_number;
       call.querySelector('button').disabled = !d.can_change_call_number;
+      renderAddon(d.addon_billing);
     }).catch(function (e) { $('set-msg').textContent = firstError(e); });
   }
   $('set-number').addEventListener('change', function () { setState.gateway = Number(this.value) || null; loadSettings(); });
@@ -460,6 +461,43 @@
     $('set-photo').src = URL.createObjectURL(file);
     api('POST', '/whatsapp/settings/photo', fd).then(function (r) { $('set-msg').textContent = r.message; }).catch(function (e) { $('set-msg').textContent = firstError(e); });
   });
+  // WhatsApp add-on fees: the platform switch and this month's list (FyndMyTrip super admin only).
+  var ADDON_STATUS = { charged: ['Paid from wallet', 'ok'], due: ['Due: wallet too low', 'bad'], to_invoice: ['To invoice', 'warn'], invoiced: ['Invoiced', 'ok'] };
+  function renderAddon(b) {
+    var box = $('set-addon');
+    box.hidden = !b;
+    if (!b) return;
+    $('addon-wallet').checked = !!b.wallet_charging;
+    var list = $('addon-list'); list.textContent = '';
+    list.appendChild(el('p', 'muted', b.tenants_on + ' tenant(s) have the add-on, ' + b.by_wallet + ' billed by wallet. ' + b.period + ':'));
+    if (!b.charges.length) { list.appendChild(el('p', 'muted', 'No fees recorded this month yet. The list fills at the next daily run.')); return; }
+    b.charges.forEach(function (c) {
+      var st = ADDON_STATUS[c.status] || [c.status, ''];
+      var row = el('div', 'copy-row');
+      row.appendChild(el('span', '', c.tenant + ' \u00b7 \u20b9' + Math.round(c.amount).toLocaleString('en-IN') + ' \u00b7 '));
+      row.appendChild(el('span', st[1], st[0]));
+      if (c.note) row.appendChild(el('span', 'muted', ' ' + c.note));
+      if (c.status === 'to_invoice' || c.status === 'due') {
+        var btn = el('button', 'secondary', 'Mark invoiced'); btn.type = 'button';
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          api('POST', '/whatsapp/settings/addon-charges/' + c.id + '/invoiced').then(function (r) { renderAddon(r.addon_billing); })
+            .catch(function (e) { btn.disabled = false; $('set-msg').textContent = firstError(e); });
+        });
+        row.appendChild(btn);
+      }
+      list.appendChild(row);
+    });
+  }
+  $('addon-wallet').addEventListener('change', function () {
+    var box = this;
+    box.disabled = true;
+    api('PUT', '/whatsapp/settings', { addon_wallet_charging: box.checked })
+      .then(function (r) { $('set-msg').textContent = r.message; renderAddon(r.addon_billing); })
+      .catch(function (e) { box.checked = !box.checked; $('set-msg').textContent = firstError(e); })
+      .then(function () { box.disabled = false; });
+  });
+
   $('set-call').addEventListener('submit', function (ev) {
     ev.preventDefault();
     api('PUT', '/whatsapp/settings', { call_number: ev.target.call_number.value.trim() || null })

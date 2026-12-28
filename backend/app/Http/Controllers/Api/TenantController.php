@@ -118,10 +118,12 @@ class TenantController extends Controller
             'max_sub_tenant_depth' => ['nullable', 'integer', 'min:0', 'max:20'],
             'whatsapp_addon' => ['sometimes', 'boolean'],
             'whatsapp_monthly_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'whatsapp_billing' => ['nullable', 'in:'.implode(',', WhatsAppAddon::BILLINGS)],
         ]);
         $addon = (bool) ($data['whatsapp_addon'] ?? false);
         $fee = isset($data['whatsapp_monthly_fee']) ? (float) $data['whatsapp_monthly_fee'] : null;
-        unset($data['whatsapp_addon'], $data['whatsapp_monthly_fee']);
+        $billing = $data['whatsapp_billing'] ?? null;
+        unset($data['whatsapp_addon'], $data['whatsapp_monthly_fee'], $data['whatsapp_billing']);
         // Only the platform's super admin sells the WhatsApp add-on.
         abort_if(($addon || $fee !== null) && ! $user->isSuperAdmin(), 403, 'Only the platform super admin can switch on WhatsApp for an account.');
 
@@ -136,7 +138,7 @@ class TenantController extends Controller
         }
 
         if ($addon) {
-            app(WhatsAppAddon::class)->set($tenant, true, $fee, $user);
+            app(WhatsAppAddon::class)->set($tenant, true, $fee, $user, $billing);
             $tenant->refresh();
         }
 
@@ -144,8 +146,9 @@ class TenantController extends Controller
     }
 
     /**
-     * PUT /tenants/{tenant}/whatsapp-addon {enabled, monthly_fee?}: the platform's
-     * super admin switches WhatsApp on or off for one account and records its price.
+     * PUT /tenants/{tenant}/whatsapp-addon {enabled, monthly_fee?, billing?}: the platform's
+     * super admin switches WhatsApp on or off for one account, records its price and
+     * chooses how it is paid (wallet each month, or invoice).
      */
     public function whatsappAddon(Request $request, int $tenant)
     {
@@ -154,9 +157,10 @@ class TenantController extends Controller
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'monthly_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'billing' => ['nullable', 'in:'.implode(',', WhatsAppAddon::BILLINGS)],
         ]);
         $model = Tenant::query()->findOrFail($tenant);
-        $info = app(WhatsAppAddon::class)->set($model, (bool) $data['enabled'], isset($data['monthly_fee']) ? (float) $data['monthly_fee'] : null, $user);
+        $info = app(WhatsAppAddon::class)->set($model, (bool) $data['enabled'], isset($data['monthly_fee']) ? (float) $data['monthly_fee'] : null, $user, $data['billing'] ?? null);
 
         return response()->json(['data' => $info]);
     }

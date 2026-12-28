@@ -34,6 +34,8 @@ class WalletLedgerEntry extends Model
 
     // Our fee for collecting a partner's customer payment on our gateway (GatewaySettlementService).
     public const REF_GATEWAY_FEE = 'gateway_fee';
+    // The monthly fee for the paid WhatsApp add-on (WhatsAppAddon::chargeMonth).
+    public const REF_ADDON_FEE = 'addon_fee';
     /** Verified offline bank transfer/cash deposit — see OfflinePaymentService::approve(). */
     public const REF_OFFLINE_PAYMENT = 'offline_payment';
     /** Group booking deposit/balance debits — see GroupBookingService::acceptQuote()/finalize(). Kept under the 20-char reference_type column width (2024_02_01_000040). */

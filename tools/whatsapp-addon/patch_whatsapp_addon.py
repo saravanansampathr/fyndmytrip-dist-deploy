@@ -11,7 +11,7 @@ a option to choose and use their numbers to config".
 Works on any built portal that already has the tenant-list layer and window.FMTApi, so it can run in
 tools/build_portal.sh after tools/tenant-list, or on a server copy of the site:
     python3 tools/whatsapp-addon/patch_whatsapp_addon.py <built frontend dir>
-Running it twice changes nothing.
+Running it again brings in a newer version of the layer and changes nothing else.
 """
 import hashlib
 import re
@@ -42,18 +42,26 @@ def main():
     html = html_p.read_text(encoding='utf-8')
     main_name = re.search(r'/assets/(index-[A-Za-z0-9_-]+\.js)', html).group(1)
     s = (assets / main_name).read_text(encoding='utf-8')
-    if MARK in s:
-        print('whatsapp add-on patch already applied')
-        return
     assert 'window.FMTApi=K' in s, 'run tools/data-transfer/patch_data_transfer.py first'
     assert '/* fyndmytrip tenant list */' in s, 'run tools/tenant-list/patch_tenant_list.py first'
     for old, new in EDITS:
+        if new in s:
+            continue  # applied by an earlier run
         assert s.count(old) == 1, f'anchor found {s.count(old)} times: {old[:60]}'
         s = s.replace(old, new)
-    assert s.count(FORM_END) == 1, 'create form button'
-    s = s.replace(FORM_END, FORM_END + ',o?.role===`super_admin`&&(0,U.jsx)(FmtWaAddonField,{})')
+    field = FORM_END + ',o?.role===`super_admin`&&(0,U.jsx)(FmtWaAddonField,{})'
+    if field not in s:
+        assert s.count(FORM_END) == 1, 'create form button'
+        s = s.replace(FORM_END, field)
+    src = MARK + '\n' + (HERE / 'whatsapp_addon.src.js').read_text(encoding='utf-8') + '\nfunction Use(){'
     assert s.count('function Use(){') == 1
-    s = s.replace('function Use(){', MARK + '\n' + (HERE / 'whatsapp_addon.src.js').read_text(encoding='utf-8') + '\nfunction Use(){')
+    if MARK in s:
+        # A newer version of the layer replaces the one an earlier run put in.
+        a = s.index(MARK)
+        b = s.index('function Use(){', a) + len('function Use(){')
+        s = s[:a] + src + s[b:]
+    else:
+        s = s.replace('function Use(){', src)
 
     css = (HERE / 'whatsapp_addon.css').read_text(encoding='utf-8')
     css_name = f'fmt-wa-addon-{hashlib.sha256(css.encode()).hexdigest()[:8]}.css'

@@ -556,6 +556,7 @@ Route::middleware('tenant')->group(function () {
         Route::put('/whatsapp/settings', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'update'])->middleware('throttle:10,1,put-whatsapp-settings');
         Route::put('/whatsapp/settings/profile', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'profile'])->middleware('throttle:10,1,put-whatsapp-profile');
         Route::post('/whatsapp/settings/photo', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'photo'])->middleware('throttle:5,1,post-whatsapp-photo');
+        Route::post('/whatsapp/settings/addon-charges/{charge}/invoiced', [\App\Http\Controllers\Api\WhatsAppSettingsController::class, 'addonInvoiced'])->whereNumber('charge')->middleware('throttle:30,1,post-whatsapp-addon-invoiced');
         Route::post('/whatsapp/broadcasts/brochure', [\App\Http\Controllers\Api\WhatsAppBroadcastController::class, 'brochure'])->middleware('throttle:20,1,post-whatsapp-broadcast-brochure');
         Route::post('/whatsapp/conversations/{conversation}/suggest', [\App\Http\Controllers\Api\WhatsAppInboxController::class, 'suggest'])->whereNumber('conversation')->middleware('throttle:30,1,post-whatsapp-suggest');
         Route::get('/whatsapp/teams', [\App\Http\Controllers\Api\WhatsAppTeamController::class, 'index']);

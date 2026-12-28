@@ -112,4 +112,59 @@ class WhatsAppAddonTest extends WhatsAppTestCase
         $this->assertTrue($own->fresh()->is_active);
         $this->assertSame(1, NotificationGatewayConfig::query()->where('tenant_id', $partner->id)->count());
     }
+
+    public function test_each_tenant_is_billed_by_wallet_or_invoice_and_wallets_wait_for_the_platform_switch(): void
+    {
+        $wallet = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL, ['name' => 'Wallet Travels']);
+        $invoice = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['name' => 'Invoice Tours']);
+        $low = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['name' => 'Low Balance']);
+        $addon = app(\App\Domains\WhatsApp\Services\WhatsAppAddon::class);
+        $w1 = $this->tenantWallet($wallet, '5000');
+        $this->tenantWallet($low, '100');
+
+        Sanctum::actingAs($this->admin, ['*']);
+        $this->putJson("/api/tenants/{$wallet->id}/whatsapp-addon", ['enabled' => true, 'monthly_fee' => 999, 'billing' => 'wallet'])
+            ->assertOk()->assertJsonPath('data.billing', 'wallet');
+        $this->putJson("/api/tenants/{$invoice->id}/whatsapp-addon", ['enabled' => true, 'monthly_fee' => 1499, 'billing' => 'invoice'])->assertOk();
+        $this->putJson("/api/tenants/{$low->id}/whatsapp-addon", ['enabled' => true, 'monthly_fee' => 999, 'billing' => 'wallet'])->assertOk();
+        $this->putJson("/api/tenants/{$low->id}/whatsapp-addon", ['enabled' => true, 'billing' => 'cash'])->assertStatus(422);
+
+        // The platform switch is off: nobody's wallet is touched.
+        $this->assertSame(['charged' => 0, 'due' => 0, 'to_invoice' => 1, 'skipped' => 2], $addon->chargeMonth());
+        $this->assertSame('5000.00', (string) $w1->fresh()->balance);
+
+        $this->putJson('/api/whatsapp/settings', ['addon_wallet_charging' => true])->assertOk()->assertJsonPath('addon_billing.wallet_charging', true);
+        $this->assertSame(['charged' => 1, 'due' => 1, 'to_invoice' => 1, 'skipped' => 0], $addon->chargeMonth());
+        $this->assertSame('4001.00', (string) $w1->fresh()->balance);
+        $this->assertDatabaseHas('wallet_ledger_entries', ['wallet_id' => $w1->id, 'reference_type' => 'addon_fee', 'amount' => '999.00']);
+
+        // Run again the same month: nobody is charged twice.
+        $addon->chargeMonth();
+        $this->assertSame('4001.00', (string) $w1->fresh()->balance);
+
+        // Case by case: switch the invoiced tenant to wallet billing and back.
+        $this->putJson("/api/tenants/{$invoice->id}/whatsapp-addon", ['enabled' => true, 'billing' => 'wallet'])->assertOk();
+        $this->putJson("/api/tenants/{$invoice->id}/whatsapp-addon", ['enabled' => true, 'billing' => 'invoice'])->assertOk()->assertJsonPath('data.billing', 'invoice');
+
+        $list = collect($this->getJson('/api/whatsapp/settings')->assertOk()->json('addon_billing.charges'))->keyBy('tenant');
+        $this->assertSame('charged', $list['Wallet Travels']['status']);
+        $this->assertSame('due', $list['Low Balance']['status']);
+        $this->assertSame('to_invoice', $list['Invoice Tours']['status']);
+        $this->postJson('/api/whatsapp/settings/addon-charges/'.$list['Invoice Tours']['id'].'/invoiced')->assertOk();
+        $this->postJson('/api/whatsapp/settings/addon-charges/'.$list['Wallet Travels']['id'].'/invoiced')->assertStatus(422);
+
+        // A tenant's own admin cannot see or change the billing.
+        $partnerAdmin = $this->createUserForTenant($wallet, User::ROLE_PARTNER_ADMIN);
+        Sanctum::actingAs($partnerAdmin->fresh(), ['*']);
+        $this->assertArrayNotHasKey('addon_billing', $this->getJson('/api/whatsapp/settings')->assertOk()->json());
+        $this->putJson('/api/whatsapp/settings', ['addon_wallet_charging' => false])->assertForbidden();
+    }
+
+    protected function tenantWallet(Tenant $tenant, string $balance): \App\Domains\Wallet\Models\Wallet
+    {
+        $w = \App\Domains\Wallet\Models\Wallet::withoutTenantScope()->firstOrNew(['owner_type' => \App\Domains\Wallet\Models\Wallet::OWNER_TENANT, 'owner_id' => $tenant->id]);
+        $w->forceFill(['tenant_id' => $tenant->id, 'currency' => 'INR', 'balance' => $balance, 'status' => 'active'])->save();
+
+        return $w;
+    }
 }

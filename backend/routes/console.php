@@ -61,3 +61,5 @@ Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dai
 Schedule::command(\App\Console\Commands\WhatsAppTemplates::class, ['sync'])->dailyAt('06:20')->withoutOverlapping();
 // WhatsApp: send started broadcasts a little at a time.
 Schedule::command(\App\Console\Commands\WhatsAppBroadcastsSend::class)->everyMinute()->withoutOverlapping(5);
+// Paid WhatsApp add-on: this month's fee from wallets (or listed to invoice); daily, so a low wallet is tried again.
+Schedule::command(\App\Console\Commands\WhatsAppAddonCharges::class)->dailyAt('06:40')->withoutOverlapping();

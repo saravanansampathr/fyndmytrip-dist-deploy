@@ -241,6 +241,11 @@
           <form id="set-call" class="copy-row"><input name="call_number" placeholder="+919840594820" maxlength="16"><button type="submit" class="secondary">Save</button></form>
         </section>
         <section class="set-card"><h3>Blue tick (official business account)</h3><div id="set-blue"></div></section>
+        <section class="set-card" id="set-addon" hidden style="grid-column:1/-1"><h3>WhatsApp add-on fees (tenants)</h3>
+          <p class="muted small">Tenants with the WhatsApp add-on pay its monthly price either from their wallet or by your invoice. You choose that for each tenant on the Tenants page.</p>
+          <label class="small"><input type="checkbox" id="addon-wallet"> Take the fee from wallets of tenants billed by wallet (once a month, at 6:40 AM)</label>
+          <div id="addon-list" class="small" style="margin-top:10px"></div>
+        </section>
         <section class="set-card" style="grid-column:1/-1"><h3>Saved replies</h3>
           <p class="muted small">Agents pick these with the lightning button in a chat, then edit before sending.</p>
           <div id="qr-list" style="display:grid;gap:8px"></div>
@@ -251,6 +256,6 @@
   </section>
 </div>
 <script src="/wa/wa.js?v=11"></script>
-<script src="/wa/wa-crm.js?v=10"></script>
+<script src="/wa/wa-crm.js?v=11"></script>
 </body>
 </html>

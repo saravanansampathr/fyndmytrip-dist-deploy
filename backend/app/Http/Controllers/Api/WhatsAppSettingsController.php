@@ -13,6 +13,9 @@ use App\Http\Controllers\Concerns\WhatsAppAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Security\UploadGuard;
+use App\Domains\Tenancy\Models\Tenant;
+use App\Domains\WhatsApp\Models\WhatsAppAddonCharge;
+use App\Domains\WhatsApp\Services\WhatsAppAddon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -57,6 +60,9 @@ class WhatsAppSettingsController extends Controller
                 'help' => 'https://www.facebook.com/business/help/604726921052590',
             ],
         ];
+        if ($user->isSuperAdmin() && $user->isPlatformStaff()) {
+            $out['addon_billing'] = $this->addonBilling();
+        }
         if (! $gateway) {
             return response()->json($out + ['setup' => null, 'status' => null, 'profile' => null]);
         }
@@ -146,10 +152,58 @@ class WhatsAppSettingsController extends Controller
     {
         $user = $this->waManager($request);
         abort_unless($user->isSuperAdmin() && $user->isPlatformStaff(), 403, 'Only a FyndMyTrip super admin can change this.');
-        $data = $request->validate(['call_number' => ['nullable', 'string', 'regex:/^\+\d{8,15}$/']], ['regex' => 'Type the number with the country code, like +919840594820.']);
+        $data = $request->validate([
+            'call_number' => ['nullable', 'string', 'regex:/^\+\d{8,15}$/'],
+            'addon_wallet_charging' => ['sometimes', 'boolean'],
+        ], ['regex' => 'Type the number with the country code, like +919840594820.']);
+
+        // The platform switch for taking WhatsApp add-on fees from tenants' wallets.
+        if ($request->has('addon_wallet_charging')) {
+            $settings->put('whatsapp_settings', ['addon_wallet_charging' => (bool) $data['addon_wallet_charging']], $user->id);
+            $on = (bool) $data['addon_wallet_charging'];
+
+            return response()->json(['addon_billing' => $this->addonBilling(), 'message' => $on
+                ? 'Saved. Tenants billed by wallet are charged this month\'s WhatsApp add-on fee at the next daily run (6:40 AM).'
+                : 'Saved. No wallet is charged for the WhatsApp add-on until this is switched on again.']);
+        }
+
         $settings->put('whatsapp_settings', ['call_number' => (string) ($data['call_number'] ?? '')], $user->id);
 
         return response()->json(['call_number' => TemplateCatalogue::callNumber(), 'message' => 'Saved. Templates with a Call us button use it from the next one sent to Meta.']);
+    }
+
+    /** POST /whatsapp/settings/addon-charges/{charge}/invoiced: staff billed this month's fee by hand. */
+    public function addonInvoiced(Request $request, int $charge)
+    {
+        $user = $this->waManager($request);
+        abort_unless($user->isSuperAdmin() && $user->isPlatformStaff(), 403, 'Only a FyndMyTrip super admin can change this.');
+        $row = WhatsAppAddonCharge::query()->findOrFail($charge);
+        abort_if($row->status === WhatsAppAddonCharge::CHARGED, 422, 'This fee was already taken from the wallet.');
+        $row->update(['status' => WhatsAppAddonCharge::INVOICED, 'note' => 'Billed by hand ('.$user->name.')']);
+
+        return response()->json(['addon_billing' => $this->addonBilling()]);
+    }
+
+    /** This month's WhatsApp add-on fees, for the super admin's Settings tab. */
+    protected function addonBilling(): array
+    {
+        $addon = app(WhatsAppAddon::class);
+        $period = now()->format('Y-m');
+        $rows = WhatsAppAddonCharge::query()->where('period', $period)->orderBy('status')->orderBy('id')->limit(200)->get();
+        $names = Tenant::query()->whereIn('id', $rows->pluck('tenant_id'))->pluck('name', 'id');
+        $tenants = Tenant::query()->where('type', '!=', Tenant::TYPE_MASTER)->get(['id', 'config'])
+            ->filter(fn ($t) => $addon->isOn($t));
+
+        return [
+            'wallet_charging' => $addon->walletChargingOn(),
+            'period' => $period,
+            'tenants_on' => $tenants->count(),
+            'by_wallet' => $tenants->filter(fn ($t) => $addon->billing($t) === WhatsAppAddon::BILL_WALLET)->count(),
+            'charges' => $rows->map(fn ($r) => [
+                'id' => $r->id, 'tenant' => $names[$r->tenant_id] ?? ('#'.$r->tenant_id), 'amount' => (float) $r->amount,
+                'billing' => $r->billing, 'status' => $r->status, 'note' => $r->note,
+            ])->values(),
+        ];
     }
 
     protected function square(string $path): string
