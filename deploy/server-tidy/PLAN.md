@@ -87,3 +87,12 @@ Scheduled jobs point at the new api/ folders; public/storage is now a relative l
 Left as they were: partner.fyndmytrip.com and wa.fyndmytrip.com folders,
 WhatsApp staging files, ~/deploy-uploads and ~/deploy-backups (shared release
 work areas; other tasks' newest backups tjp1-demo and wa10-demo stay there).
+
+### Dec 28 follow-up: fyndmytrip.in removed (his words: only demo.fyndmytrip.com and fyndmytrip.com)
+- fyndmytrip.in and www.fyndmytrip.in: permanent redirect to https://fyndmytrip.com (path kept),
+  document root ~/fyndmytrip.com/redirects (holds only that redirect).
+- demo.fyndmytrip.in and api-demo.fyndmytrip.in subdomains deleted in cPanel; their folder removed.
+  Backup: ~/deploy-backups/in-removal-1806.tgz.
+- Left: the link ~/api-demo.fyndmytrip.in (other tasks' release scripts still use the old API path);
+  one suspended tenant's support email and one user's email ending in .in (data only).
+- ota.fyndglobal.in is his white-label tenant test: keep as it is.

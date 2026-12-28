@@ -8,7 +8,7 @@ FyndMyTrip LIVE - everything for fyndmytrip.com sits in this folder
                                         (Admin settings > Monitoring > backup days)
                api/.env                 settings and passwords - never share or copy
   backups/     release backups (site, API code, database) - newest kept, private
-  redirects/   fyndmytrip.in (document root of that domain)
+  redirects/   fyndmytrip.in: only a permanent redirect to https://fyndmytrip.com (cPanel > Redirects)
   tools/       tidy.sh (this layout, plus checks: bash tools/tidy.sh verify live)
                write_mycnf.php (database login for mysqldump without showing it)
   README.txt   this map
