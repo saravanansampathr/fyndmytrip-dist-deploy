@@ -61,9 +61,14 @@ def main():
         old.unlink()
     (assets / css_name).write_text(css, encoding='utf-8')
     (assets / main_name).write_text(s, encoding='utf-8')
-    html = re.sub(r'\s*<link rel="stylesheet" href="/assets/fmt-wa-addon-[0-9a-f]+\.css">', '', html)
-    html = html.replace('</head>', f'    <link rel="stylesheet" href="/assets/{css_name}">\n  </head>', 1)
-    html_p.write_text(html, encoding='utf-8')
+    # index.html and the page shell that seo.php serves for app pages both load the stylesheet.
+    for page in [html_p, ROOT / 'seo' / 'shell.html']:
+        if not page.exists():
+            continue
+        t = html if page == html_p else page.read_text(encoding='utf-8')
+        t = re.sub(r'\s*<link rel="stylesheet" href="/assets/fmt-wa-addon-[0-9a-f]+\.css">', '', t)
+        t = t.replace('</head>', f'    <link rel="stylesheet" href="/assets/{css_name}">\n  </head>', 1)
+        page.write_text(t, encoding='utf-8')
     print(f'whatsapp add-on patch applied: {css_name}')
 
 
