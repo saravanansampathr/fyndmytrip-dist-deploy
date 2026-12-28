@@ -22,6 +22,7 @@ return [
         'payments.offline.review' => 'Approve bank transfer / cheque deposits',
         'pricing.view_margin' => 'See margins and supplier cost',
         'money.check' => 'Check money requests (accountant / manager): first of the two approvals',
+        'accounts.view' => 'Booking accounts: supplier cost, selling price and profit on every booking (accounts team)',
     ],
     'Pricing and rules' => [
         'markup.view' => 'See margin rules',
