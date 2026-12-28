@@ -225,6 +225,17 @@ class AuthController extends Controller
             }
         }
 
+        // Staff sign-in, second step by email (Dec 28 2026, Saravanan: "one is password and other
+        // is Email OTP"). Roles in Security > email_code_roles get a 6-digit code at their email
+        // after the right password. Anyone who has the authenticator app on uses that instead.
+        if (! $twoFactor->isEnabled($user) && $method === 'password'
+            && in_array($user->role, (array) ($security['email_code_roles'] ?? []), true)) {
+            $stop = $this->emailCodeStep($user, $twoFactorCode, $throttleKey, $accountKey, $lockSeconds);
+            if ($stop) {
+                return $stop;
+            }
+        }
+
         RateLimiter::clear($throttleKey);
         $user->forceFill(['last_login_at' => now()])->save();
         // Only one-time-code sign-ins are marked (the log never mentions passwords).
@@ -240,6 +251,58 @@ class AuthController extends Controller
             'two_factor_setup_required' => ! $twoFactor->isEnabled($user)
                 && in_array($user->role, (array) $security['require_2fa_roles'], true),
         ]);
+    }
+
+    /**
+     * The emailed code after the password. Returns the answer to send back while the code is
+     * still needed, or null once the right code is in. A new code goes out at most once a
+     * minute (an earlier code stops working); a code works for security.otp_login.minutes.
+     */
+    protected function emailCodeStep(User $user, ?string $code, string $throttleKey, string $accountKey, int $lockSeconds)
+    {
+        $otp = app(\App\Domains\Auth\Services\LoginOtpService::class);
+        $minutes = max(1, (int) config('security.otp_login.minutes', 10));
+        $masked = preg_replace('/^(.).*?(.)?@/', '$1•••$2@', (string) $user->email);
+        $code = $code !== null ? trim($code) : '';
+
+        if ($code === '') {
+            $gapKey = 'staff-code-gap:'.$user->id;
+            if (RateLimiter::tooManyAttempts($gapKey, 1)) {
+                $wait = RateLimiter::availableIn($gapKey);
+                $message = "We already sent a code to {$masked}. Check the inbox and spam folder. A new code can be sent in {$wait} seconds.";
+            } else {
+                RateLimiter::hit($gapKey, 60);
+                $sent = $otp->issue($user, null, 'email', request()->ip());
+                \App\Support\Security\SecurityEvents::record($sent ? 'staff_code_sent' : 'staff_code_not_sent', ['email' => $user->email], $user->id, $user->tenant_id);
+                if (! $sent) {
+                    return response()->json(['message' => "We couldn't send the sign-in code to your email just now. Please try again in a minute, or ask a super admin for help."], 503);
+                }
+                $message = "We sent a 6-digit sign-in code to {$masked}. Enter it to finish signing in. It works for {$minutes} minutes.";
+            }
+
+            return response()->json([
+                'message' => $message,
+                'two_factor_required' => true,
+                'two_factor_method' => 'email',
+                'errors' => ['two_factor_code' => [$message]],
+            ], 422);
+        }
+
+        if (! $otp->verify(collect([$user]), $code)) {
+            RateLimiter::hit($throttleKey, $lockSeconds);
+            RateLimiter::hit($accountKey, $lockSeconds * 3);
+            \App\Support\Security\SecurityEvents::record('staff_code_failed', ['email' => $user->email], $user->id, $user->tenant_id);
+            $message = 'That code is not valid or has expired. Sign in again to get a new code.';
+
+            return response()->json([
+                'message' => $message,
+                'two_factor_required' => true,
+                'two_factor_method' => 'email',
+                'errors' => ['two_factor_code' => [$message]],
+            ], 422);
+        }
+
+        return null;
     }
 
     /**

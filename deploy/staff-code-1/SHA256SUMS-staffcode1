@@ -1,0 +1,7 @@
+f5b8480fc72859d6ee37afa3133cdcb4963ef3a2b3bba496a627a94183bb3772  ./api/app/Console/Commands/StaffEmailCode.php
+38f0ff5063acf96aceab102915f0c435524defc0c345c9feb9aafc19d6432f0c  ./apply_edits.php
+701749275550204dc68deff73dbce9a91855a80516ddbc8b53f6c319ca33acef  ./deploy-staff-code1.sh
+742787fbfb0b0ba3330a791b105c6b672ba51613422d625fc9f13ab8507d875a  ./edits-staff-code.json
+589038cab463c9f2676351e1b392bef0ce99523d149556a3155699fa7774939e  ./site/name_bundle.py
+95ec31a5bbd2e358c83d7fbd4e354f836c116c23b0c3a55bec3a538f731e3a5d  ./site/patch_login_code.py
+027bbcdc07e53ec4a88410e02143c7114069b47a1c8f62f12ada3cc9459ab368  ./vendor/libs.tgz
