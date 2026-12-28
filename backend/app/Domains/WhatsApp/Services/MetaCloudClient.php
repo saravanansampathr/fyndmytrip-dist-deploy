@@ -6,6 +6,7 @@ use App\Domains\Notifications\Models\NotificationGatewayConfig;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -358,6 +359,25 @@ class MetaCloudClient
         $this->ok($this->http(['access_token' => $token])->post(
             $this->url(preg_replace('/\D/', '', $wabaId).'/subscribed_apps'),
             self::webhookOverride(),
+        ));
+    }
+
+    /**
+     * The same, for one number. Meta can keep sending a number's messages to
+     * the app's own URL when only the business account has our address, and
+     * the customer then sees one grey tick; this sets it on the number too.
+     */
+    public function pointNumberWebhook(string $phoneNumberId, string $token): void
+    {
+        $override = self::webhookOverride();
+        if (! $override) {
+            Log::warning('WhatsApp webhook address not set on the number: WHATSAPP_VERIFY_TOKEN must be at least 16 characters and the address https.');
+
+            return;
+        }
+        $this->ok($this->http(['access_token' => $token])->asJson()->post(
+            $this->url(preg_replace('/\D/', '', $phoneNumberId)),
+            ['webhook_configuration' => $override],
         ));
     }
 

@@ -107,6 +107,9 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         Http::assertSent(fn (HttpRequest $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/2222/subscribed_apps')
             && $r['override_callback_uri'] === 'https://api-demo.example.com/api/whatsapp/webhook'
             && $r['verify_token'] === self::VERIFY);
+        // ...and on the number itself, or Meta can keep the messages at the app's URL (one grey tick).
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/7777')
+            && ($r['webhook_configuration']['override_callback_uri'] ?? null) === 'https://api-demo.example.com/api/whatsapp/webhook');
         $this->assertSame(2, $paths->filter(fn ($p) => str_ends_with($p, '/7777/smb_app_data'))->count());
         // A number on the WhatsApp Business app is already registered: no register call.
         $this->assertFalse($paths->contains(fn ($p) => str_ends_with($p, '/register')));

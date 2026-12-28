@@ -88,6 +88,7 @@ class NumberConnector
         }
 
         $this->meta->subscribeApp($wabaId, $token);
+        $this->meta->pointNumberWebhook($phoneNumberId, $token);
 
         [$gateway, $connection] = DB::transaction(function () use ($tenantId, $wabaId, $phoneNumberId, $token, $number, $coexistence, $by) {
             $gateway = NotificationGatewayConfig::query()
