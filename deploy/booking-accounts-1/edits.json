@@ -1,0 +1,128 @@
+[
+ {
+  "file": "app/Domains/Booking/Services/BookingLifecycle.php",
+  "marker": "Log::warning(\"Supplier money record for booking {$booking->id} failed: \".$e->getMessage());",
+  "anchor": "        } catch (Throwable $e) {\n            Log::error(\"Invoice/credit note for booking {$booking->id} failed: \".$e->getMessage());\n        }\n\n",
+  "how": "replace",
+  "text": "        } catch (Throwable $e) {\n            Log::error(\"Invoice/credit note for booking {$booking->id} failed: \".$e->getMessage());\n        }\n\n        // Booking accounts: the supplier's cost when the booking is\n        // confirmed, and the refund we expect from the supplier when a\n        // confirmed booking is cancelled or refunded.\n        try {\n            $this->supplierMoney($booking, $to);\n        } catch (Throwable $e) {\n            Log::warning(\"Supplier money record for booking {$booking->id} failed: \".$e->getMessage());\n        }\n\n"
+ },
+ {
+  "file": "app/Domains/Booking/Services/BookingLifecycle.php",
+  "marker": "$settlements->expectRefund($booking, $refund ? (string) $refund->requested_amount : null, $by instanceof \\App\\Models\\User ? $by : null);",
+  "anchor": "        } else {\n            app()->terminating($send);\n        }\n    }\n",
+  "how": "replace",
+  "text": "        } else {\n            app()->terminating($send);\n        }\n    }\n\n    protected function supplierMoney(Booking $booking, string $to): void\n    {\n        $settlements = app(\\App\\Domains\\BookingAccounts\\Services\\SupplierSettlementService::class);\n        $by = auth()->user();\n        if ($to === Booking::STATUS_TICKETED || ($to === Booking::STATUS_CONFIRMED && in_array($booking->module, self::CONFIRM_ONLY_MODULES, true))) {\n            $settlements->recordCost($booking, $by instanceof \\App\\Models\\User ? $by : null);\n        } elseif (in_array($to, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true)) {\n            $refund = RefundTransaction::query()->withoutGlobalScopes()->where('booking_id', $booking->id)\n                ->where('status', '!=', RefundTransaction::STATUS_FAILED)->latest('id')->first();\n            $settlements->expectRefund($booking, $refund ? (string) $refund->requested_amount : null, $by instanceof \\App\\Models\\User ? $by : null);\n        }\n    }\n"
+ },
+ {
+  "file": "app/Domains/Booking/Services/RefundService.php",
+  "marker": "app(\\App\\Domains\\BookingAccounts\\Services\\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);",
+  "anchor": "                $actingUser,\n            );\n\n            if ($method === RefundTransaction::METHOD_WALLET) {\n",
+  "how": "replace",
+  "text": "                $actingUser,\n            );\n\n            // Customer email \"refund started\" and the staff line (after the page answers).\n            app(\\App\\Domains\\BookingAccounts\\Services\\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);\n\n            if ($method === RefundTransaction::METHOD_WALLET) {\n"
+ },
+ {
+  "file": "app/Domains/Booking/Services/RefundService.php",
+  "marker": "app(\\App\\Domains\\BookingAccounts\\Services\\BookingMoneyNotifier::class)->refundCompleted($refund, $actingUser);",
+  "anchor": "            $actingUser,\n        );\n    }\n}\n",
+  "how": "replace",
+  "text": "            $actingUser,\n        );\n\n        app(\\App\\Domains\\BookingAccounts\\Services\\BookingMoneyNotifier::class)->refundCompleted($refund, $actingUser);\n    }\n}\n"
+ },
+ {
+  "file": "app/Domains/Settings/Services/SettingsService.php",
+  "marker": "// Email the staff alert list when money moves on a booking (refund started / done, supplier refund in).",
+  "anchor": "\n        return [\n            // Partner finance: alert levels for the balances screen.\n            'finance' => [\n",
+  "how": "replace",
+  "text": "\n        return [\n            // Booking accounts (Dec 26): supplier contacts for cancellation\n            // and refund emails, gateway charges for the profit figures,\n            // and when a supplier refund counts as late.\n            'booking_accounts' => [\n                // Supplier code => email of the supplier's operations / refunds desk.\n                'supplier_emails' => [],\n                // Gateway => charge in % of the amount taken (MDR). Empty = not set, shown as \"not set\".\n                'gateway_charge_percent' => [],\n                // GST on the gateway's charge, in %.\n                'gateway_charge_gst' => 18,\n                // Days after a cancellation by which the supplier's refund is expected.\n                'supplier_refund_days' => 7,\n                // Email the supplier when a booking is cancelled with them, and again when their refund is late.\n                'email_supplier_on_cancel' => true,\n                'remind_supplier_when_late' => true,\n                // Email the staff alert list when money moves on a booking (refund started / done, supplier refund in).\n                'email_staff_on_money_steps' => true,\n            ],\n            // Partner finance: alert levels for the balances screen.\n            'finance' => [\n"
+ },
+ {
+  "file": "app/Domains/Suppliers/Services/SupplierOrchestrator.php",
+  "marker": "$result = \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('hold', $supplierCode, $tenant->id, null, $externalId,",
+  "anchor": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        $result = $adapter->holdBooking($externalId, $passengers, $credentials);\n        $offer = $this->rememberedMockOffer($supplierCode, $externalId);\n        if ($offer !== null) {\n",
+  "how": "replace",
+  "text": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        // Timed for the booking activity trail (supplier response time).\n        $result = \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('hold', $supplierCode, $tenant->id, null, $externalId,\n            fn () => $adapter->holdBooking($externalId, $passengers, $credentials), fn ($r) => $r->supplierBookingRef);\n        $offer = $this->rememberedMockOffer($supplierCode, $externalId);\n        if ($offer !== null) {\n"
+ },
+ {
+  "file": "app/Domains/Suppliers/Services/SupplierOrchestrator.php",
+  "marker": "return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('confirm', $supplierCode, $tenant->id, $supplierBookingRef, null,",
+  "anchor": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return $adapter->confirmBooking($supplierBookingRef, $credentials);\n    }\n\n",
+  "how": "replace",
+  "text": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('confirm', $supplierCode, $tenant->id, $supplierBookingRef, null,\n            fn () => $adapter->confirmBooking($supplierBookingRef, $credentials));\n    }\n\n"
+ },
+ {
+  "file": "app/Domains/Suppliers/Services/SupplierOrchestrator.php",
+  "marker": "return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('retrieve', $supplierCode, $tenant->id, $supplierBookingRef, null,",
+  "anchor": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return $adapter->retrieveBooking($supplierBookingRef, $credentials);\n    }\n\n",
+  "how": "replace",
+  "text": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('retrieve', $supplierCode, $tenant->id, $supplierBookingRef, null,\n            fn () => $adapter->retrieveBooking($supplierBookingRef, $credentials));\n    }\n\n"
+ },
+ {
+  "file": "app/Domains/Suppliers/Services/SupplierOrchestrator.php",
+  "marker": "return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('cancel', $supplierCode, $tenant->id, $supplierBookingRef, null,",
+  "anchor": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return $adapter->cancelBooking($supplierBookingRef, $credentials);\n    }\n\n",
+  "how": "replace",
+  "text": "        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);\n\n        return \\App\\Domains\\BookingAccounts\\Services\\SupplierCallRecorder::time('cancel', $supplierCode, $tenant->id, $supplierBookingRef, null,\n            fn () => $adapter->cancelBooking($supplierBookingRef, $credentials));\n    }\n\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "marker": "// wallet (default, instant) or source (back to the card / UPI paid with).",
+  "anchor": "    public function cancel(Request $request, int $booking)\n    {\n        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);\n        $user = $request->user();\n        $model = $this->ownBooking($request, $booking);\n",
+  "how": "replace",
+  "text": "    public function cancel(Request $request, int $booking)\n    {\n        $data = $request->validate([\n            'reason' => ['nullable', 'string', 'max:500'],\n            // wallet (default, instant) or source (back to the card / UPI paid with).\n            'refund_to' => ['nullable', 'string', 'in:wallet,source'],\n        ]);\n        $user = $request->user();\n        $model = $this->ownBooking($request, $booking);\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "marker": "return response()->json(['message' => 'This refund can only go to your wallet, because part of the booking was paid from the wallet or the card payment is not available to refund.'], 422);",
+  "anchor": "\n        $quote = $this->quoteFor($model);\n\n        if (! $this->releaseWithSupplier($model, $user)) {\n",
+  "how": "replace",
+  "text": "\n        $quote = $this->quoteFor($model);\n        // A guest (Find my booking) has no wallet: the refund always goes back to what they paid with.\n        $toSource = (bool) $user->is_guest || ($data['refund_to'] ?? 'wallet') === 'source';\n        if (! $user->is_guest && $toSource && ! in_array('source', $quote['refund_options'] ?? [], true)) {\n            return response()->json(['message' => 'This refund can only go to your wallet, because part of the booking was paid from the wallet or the card payment is not available to refund.'], 422);\n        }\n\n        if (! $this->releaseWithSupplier($model, $user)) {\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "marker": "$refundRow = $this->refundService->initiate($model->fresh(), $user, $toSource ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [",
+  "anchor": "        }\n\n        DB::transaction(function () use ($model, $user, $reason, $quote) {\n            $this->statusService->transition($model, Booking::STATUS_CANCELLED, $user, $reason);\n            $this->reverseCommission($model, $user);\n\n            if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {\n                $method = $user->is_guest ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET;\n                $this->refundService->initiate($model->fresh(), $user, $method, $quote['refund_amount'], [\n                    'notes' => \"Self-service cancellation refund ({$quote['band_label']}).\",\n                ]);\n",
+  "how": "replace",
+  "text": "        }\n\n        $refundRow = null;\n        DB::transaction(function () use ($model, $user, $reason, $quote, $toSource, &$refundRow) {\n            $this->statusService->transition($model, Booking::STATUS_CANCELLED, $user, $reason);\n            $this->reverseCommission($model, $user);\n\n            if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {\n                $refundRow = $this->refundService->initiate($model->fresh(), $user, $toSource ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [\n                    'notes' => \"Self-service cancellation refund ({$quote['band_label']}).\",\n                ]);\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "marker": ": \"Booking cancelled. We have started a refund of ₹{$refund} to the card, UPI or bank account you paid with. We will email you when it is done; bank and card refunds can take 5 to 7 working days to show.\"));",
+  "anchor": "\n        $refund = $quote['refund_amount'];\n        $message = match (true) {\n            ! BigDecimal::of($refund)->isGreaterThan(0) => 'Booking cancelled. No refund is due under the cancellation policy.',\n            (bool) $user->is_guest => \"Booking cancelled. We have started a refund of ₹{$refund} to the card, UPI or bank account you paid with. Bank and card refunds can take 5 to 7 working days to show.\",\n            default => \"Booking cancelled. ₹{$refund} has been refunded to your wallet.\",\n        };\n\n        return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);\n",
+  "how": "replace",
+  "text": "\n        $refund = $quote['refund_amount'];\n        $message = ! BigDecimal::of($refund)->isGreaterThan(0)\n            ? 'Booking cancelled. No refund is due under the cancellation policy.'\n            : (! $toSource ? \"Booking cancelled. ₹{$refund} has been refunded to your wallet.\"\n                : ($refundRow?->status === RefundTransaction::STATUS_COMPLETED\n                    ? \"Booking cancelled. ₹{$refund} is on its way back to the card / UPI you paid with. Banks take 5 to 7 working days to show it.\"\n                    : \"Booking cancelled. We have started a refund of ₹{$refund} to the card, UPI or bank account you paid with. We will email you when it is done; bank and card refunds can take 5 to 7 working days to show.\"));\n\n        return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "marker": "'refund_options' => $booking->createdBy?->is_guest ? ['source'] : ($this->sourceCovers($booking, $refund) ? ['wallet', 'source'] : ['wallet']),",
+  "anchor": "            'fee_amount' => (string) $total->minus($refund)->toScale(2, RoundingMode::HALF_UP),\n            'reason' => self::canCancel($booking, request()->user()) ? null : $this->whyNot($booking),\n        ]);\n    }\n\n",
+  "how": "replace",
+  "text": "            'fee_amount' => (string) $total->minus($refund)->toScale(2, RoundingMode::HALF_UP),\n            'reason' => self::canCancel($booking, request()->user()) ? null : $this->whyNot($booking),\n            // Where the refund can go: always the wallet; back to the card / UPI\n            // too when that payment alone covers the refund.\n            'refund_options' => $booking->createdBy?->is_guest ? ['source'] : ($this->sourceCovers($booking, $refund) ? ['wallet', 'source'] : ['wallet']),\n        ]);\n    }\n\n    /** The card / UPI payment on the gateway is enough to refund this amount back to it. */\n    protected function sourceCovers(Booking $booking, BigDecimal $refund): bool\n    {\n        if ($refund->isLessThanOrEqualTo(0)) {\n            return false;\n        }\n        $txn = \\App\\Domains\\Payments\\Models\\PaymentTransaction::withoutTenantScope()->where('booking_id', $booking->id)\n            ->where('status', \\App\\Domains\\Payments\\Models\\PaymentTransaction::STATUS_SUCCESS)->whereNotNull('gateway_payment_id')->latest('id')->first();\n\n        return $txn !== null && BigDecimal::of((string) $txn->amount)->isGreaterThanOrEqualTo($refund);\n    }\n\n"
+ },
+ {
+  "file": "config/notification_templates.php",
+  "marker": "'refund_to' => 'Refunds: where the money goes (your wallet, the card / UPI you paid with, your bank account)',",
+  "anchor": "        'offers_list' => 'Customer journeys: live coupon codes and new holidays (digest)',\n        'site_url' => 'Customer journeys: the brand\\'s website',\n    ],\n\n",
+  "how": "replace",
+  "text": "        'offers_list' => 'Customer journeys: live coupon codes and new holidays (digest)',\n        'site_url' => 'Customer journeys: the brand\\'s website',\n        'refund_to' => 'Refunds: where the money goes (your wallet, the card / UPI you paid with, your bank account)',\n        'supplier_name' => 'Supplier emails: the supplier\\'s name',\n        'supplier_ref' => 'Supplier emails: the supplier\\'s booking reference / PNR',\n        'expected_amount' => 'Supplier emails and staff alerts: amount expected back from the supplier',\n        'due_date' => 'Supplier emails: date the supplier refund was due',\n        'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',\n        'handled_by' => 'Staff alerts: who did it',\n    ],\n\n"
+ },
+ {
+  "file": "config/notification_templates.php",
+  "marker": "'body' => \"Dear {{supplier_name}} team,\\n\\nPlease note the cancellation of the booking below and refund the amount due to our account.\\n\\nYour reference / PNR: {{supplier_ref}}\\nOur booking ID: {{booking_code}}\\nService: {{service}}, {{trip}}\\nTravel date: {{travel_date}}\\nRefund we expect: {{expected_amount}} (before your cancellation charges)\\n\\nPlease reply with your refund amount and credit note or reference number.\\n\\nThank you,\\n{{brand_name}} accounts\\n{{support_email}}\",",
+  "anchor": "            'sms' => ['body' => '{{brand_name}}: refund of {{refund_amount}} for booking {{booking_code}} has been processed.'],\n            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have refunded *{{refund_amount}}* for booking {{booking_code}}. Bank and card refunds can take 5-7 working days. – {{brand_name}}'],\n        ],\n        'booking_failed' => [\n",
+  "how": "replace",
+  "text": "            'sms' => ['body' => '{{brand_name}}: refund of {{refund_amount}} for booking {{booking_code}} has been processed.'],\n            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have refunded *{{refund_amount}}* for booking {{booking_code}}. Bank and card refunds can take 5-7 working days. – {{brand_name}}'],\n        ],\n        'refund_initiated' => [\n            'label' => 'Refund started',\n            'audience' => 'customer',\n            'email' => [\n                'subject' => 'Refund started: {{booking_code}}',\n                'body' => \"Dear {{customer_name}},\\n\\nWe have started a refund of {{refund_amount}} for booking {{booking_code}} ({{trip}}) to {{refund_to}}. We will email you again when it is done. Wallet refunds are instant; bank and card refunds can take 5 to 7 working days after that.\\n\\nTrack it any time in My Trips: {{manage_url}}\\n\\n{{brand_name}}\",\n            ],\n            'sms' => ['body' => '{{brand_name}}: refund of {{refund_amount}} for booking {{booking_code}} has been started to {{refund_to}}.'],\n            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have started a refund of *{{refund_amount}}* for booking {{booking_code}} to {{refund_to}}. We will message you when it is done. – {{brand_name}}'],\n        ],\n        'supplier_cancellation' => [\n            'label' => 'Supplier: booking cancelled, please refund',\n            'audience' => 'staff',\n            'email' => [\n                'subject' => 'Cancellation and refund request: {{supplier_ref}} ({{booking_code}})',\n                'body' => \"Dear {{supplier_name}} team,\\n\\nPlease note the cancellation of the booking below and refund the amount due to our account.\\n\\nYour reference / PNR: {{supplier_ref}}\\nOur booking ID: {{booking_code}}\\nService: {{service}}, {{trip}}\\nTravel date: {{travel_date}}\\nRefund we expect: {{expected_amount}} (before your cancellation charges)\\n\\nPlease reply with your refund amount and credit note or reference number.\\n\\nThank you,\\n{{brand_name}} accounts\\n{{support_email}}\",\n            ],\n        ],\n        'supplier_refund_reminder' => [\n            'label' => 'Supplier: refund is late (reminder)',\n            'audience' => 'staff',\n            'email' => [\n                'subject' => 'Reminder: refund pending for {{supplier_ref}} ({{booking_code}})',\n                'body' => \"Dear {{supplier_name}} team,\\n\\nWe have not yet received the refund for the cancelled booking below, which was due by {{due_date}}.\\n\\nYour reference / PNR: {{supplier_ref}}\\nOur booking ID: {{booking_code}}\\nRefund we expect: {{expected_amount}}\\n\\nPlease process it or reply with its status and reference number.\\n\\nThank you,\\n{{brand_name}} accounts\\n{{support_email}}\",\n            ],\n        ],\n        'staff_money_step' => [\n            'label' => 'Staff alert: money moved on a booking',\n            'audience' => 'staff',\n            'email' => [\n                'subject' => '{{step}}: {{booking_code}}',\n                'body' => \"{{step}} on booking {{booking_code}} ({{service}}, {{trip}}).\\n\\nAmount: {{refund_amount}}\\nTo / from: {{refund_to}}\\nDone by: {{handled_by}}\\nSupplier: {{supplier_name}} {{supplier_ref}}\\nExpected from supplier: {{expected_amount}}\\n\\nOpen Booking accounts in the portal for the full activity and money record.\",\n            ],\n        ],\n        'booking_failed' => [\n"
+ },
+ {
+  "file": "routes/api.php",
+  "marker": "Route::post('/admin/bookings/{booking}/supplier-lines', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'addLine'])->whereNumber('booking');",
+  "anchor": "        Route::get('/reports/payments', [ReportsController::class, 'payments']);\n        Route::get('/reports/ledger', [ReportsController::class, 'ledger']);\n        Route::get('/reports/commission-statement', [ReportsController::class, 'commissionStatement']);\n\n",
+  "how": "replace",
+  "text": "        Route::get('/reports/payments', [ReportsController::class, 'payments']);\n        Route::get('/reports/ledger', [ReportsController::class, 'ledger']);\n        // Booking activity and accounts (Dec 26): full timeline per booking, money statement, supplier refunds.\n        Route::get('/admin/bookings/lookup', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'lookup']);\n        Route::get('/admin/bookings/{booking}/activity', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'activity'])->whereNumber('booking');\n        Route::post('/admin/bookings/{booking}/supplier-lines', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'addLine'])->whereNumber('booking');\n        Route::post('/admin/supplier-lines/{line}/settle', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'settle'])->whereNumber('line');\n        Route::get('/admin/booking-accounts', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'index']);\n        Route::get('/admin/booking-accounts/supplier-dues', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'supplierDues']);\n        Route::get('/admin/booking-accounts/settings', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'settingsShow']);\n        Route::put('/admin/booking-accounts/settings', [\\App\\Http\\Controllers\\Api\\BookingAccountsController::class, 'settingsUpdate']);\n        Route::get('/reports/commission-statement', [ReportsController::class, 'commissionStatement']);\n\n"
+ },
+ {
+  "file": "routes/console.php",
+  "marker": "// Booking accounts: remind suppliers about refunds past their due date (and tell staff).",
+  "anchor": "// Travel assistant: delete conversations older than the kept period (default 180 days).\nSchedule::command(\\App\\Console\\Commands\\PruneAssistantConversations::class)->dailyAt('03:30')->withoutOverlapping();\n",
+  "how": "replace",
+  "text": "// Travel assistant: delete conversations older than the kept period (default 180 days).\nSchedule::command(\\App\\Console\\Commands\\PruneAssistantConversations::class)->dailyAt('03:30')->withoutOverlapping();\n\n// Booking accounts: remind suppliers about refunds past their due date (and tell staff).\nSchedule::command('accounts:supplier-refund-reminders')->dailyAt('10:00');\n"
+ }
+]

@@ -227,7 +227,9 @@ class SupplierOrchestrator
         }
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
-        $result = $adapter->holdBooking($externalId, $passengers, $credentials);
+        // Timed for the booking activity trail (supplier response time).
+        $result = \App\Domains\BookingAccounts\Services\SupplierCallRecorder::time('hold', $supplierCode, $tenant->id, null, $externalId,
+            fn () => $adapter->holdBooking($externalId, $passengers, $credentials), fn ($r) => $r->supplierBookingRef);
         $offer = $this->rememberedMockOffer($supplierCode, $externalId);
         if ($offer !== null) {
             $result = new BookingHoldResult(
@@ -579,7 +581,8 @@ class SupplierOrchestrator
     {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
-        return $adapter->confirmBooking($supplierBookingRef, $credentials);
+        return \App\Domains\BookingAccounts\Services\SupplierCallRecorder::time('confirm', $supplierCode, $tenant->id, $supplierBookingRef, null,
+            fn () => $adapter->confirmBooking($supplierBookingRef, $credentials));
     }
 
     /** The supplier's own view of a booking (used to check if it was ticketed after all). */
@@ -587,14 +590,16 @@ class SupplierOrchestrator
     {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
-        return $adapter->retrieveBooking($supplierBookingRef, $credentials);
+        return \App\Domains\BookingAccounts\Services\SupplierCallRecorder::time('retrieve', $supplierCode, $tenant->id, $supplierBookingRef, null,
+            fn () => $adapter->retrieveBooking($supplierBookingRef, $credentials));
     }
 
     public function cancel(Tenant $tenant, string $supplierCode, string $supplierBookingRef): bool
     {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
 
-        return $adapter->cancelBooking($supplierBookingRef, $credentials);
+        return \App\Domains\BookingAccounts\Services\SupplierCallRecorder::time('cancel', $supplierCode, $tenant->id, $supplierBookingRef, null,
+            fn () => $adapter->cancelBooking($supplierBookingRef, $credentials));
     }
 
     public function balance(Tenant $tenant, string $supplierCode): SupplierBalance

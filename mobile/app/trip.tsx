@@ -36,6 +36,8 @@ export default function Trip() {
   const [loading, setLoading] = useState(true);
   const [quote, setQuote] = useState<any>(null);
   const [reason, setReason] = useState('');
+  // Where a cancellation refund goes: the wallet (instant) or back to the card / UPI paid with.
+  const [refundTo, setRefundTo] = useState<'wallet' | 'source'>('wallet');
   const [busy, setBusy] = useState('');
   const [chg, setChg] = useState<{ type: string; details: string; new_date: string; traveller: string; corrected_name: string } | null>(null);
 
@@ -75,7 +77,7 @@ export default function Trip() {
   const cancel = async () => {
     setBusy('cancel');
     try {
-      const res = await api('POST', `/my-bookings/${r.id}/cancel`, { reason: reason || undefined });
+      const res = await api('POST', `/my-bookings/${r.id}/cancel`, { reason: reason || undefined, refund_to: refundTo });
       toast(res.message || 'Your booking has been cancelled.');
       const next = { ...r, status: res.data?.status || 'cancelled', can_cancel: false, pay_path: null };
       flow.trips[r.id] = next; setR(next); setQuote(null);
@@ -184,7 +186,11 @@ export default function Trip() {
               <Row label="Cancellation rule" value={String(quote.band_label || '')} />
               <Row label="Cancellation charge" value={money(quote.fee_amount, quote.currency)} />
               {Number(quote.cashback_deducted) ? <Row label="Cashback taken back" value={money(quote.cashback_deducted, quote.currency)} /> : null}
-              <Row label="Refund to your wallet" value={money(quote.refund_amount, quote.currency)} bold testID="refund-amt" />
+              <Row label={refundTo === 'source' ? 'Refund to the card / UPI you paid with' : 'Refund to your wallet'} value={money(quote.refund_amount, quote.currency)} bold testID="refund-amt" />
+              {(quote.refund_options || []).length > 1 && Number(quote.refund_amount) > 0 ? (
+                <Choice label="Where should the refund go?" value={refundTo} onChange={(v) => setRefundTo(v as 'wallet' | 'source')} testID="refund-to"
+                  options={[['wallet', 'My wallet (instant)'], ['source', 'Card / UPI I paid with (5–7 working days)']]} />
+              ) : null}
             </>
           ) : <Muted>Nothing was charged for this hold, so nothing is refunded.</Muted>}
           {quote.cancellable === false ? <Text style={{ color: C.err, marginTop: 8 }}>{quote.reason || 'This booking can no longer be cancelled here. Please contact support.'}</Text> : (
@@ -255,7 +261,38 @@ export default function Trip() {
         </Card>
       ) : loading ? <Skeleton h={90} r={16} /> : null}
 
-      {(m?.history || []).length > 1 ? (
+      {(m?.payments || []).length > 0 ? (
+        <Card>
+          <H2>Payments</H2>
+          {m.payments.map((p: any, i: number) => (
+            <View key={i} style={{ marginBottom: 8 }} testID={`trip-payment-${i}`}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: C.ink, flex: 1 }}>{p.gateway === 'wallet' ? p.mode : [p.gateway ? p.gateway.charAt(0).toUpperCase() + p.gateway.slice(1) : 'Gateway', p.mode].filter(Boolean).join(' · ')}</Text>
+                <Text style={{ color: C.ink }}>{money(p.amount, p.currency || m.currency)}</Text>
+              </View>
+              <Muted style={{ fontSize: 12 }}>{[when(p.at), statusText(p.status), p.reference ? `ref ${p.reference}` : null].filter(Boolean).join(' · ')}</Muted>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      {(m?.activity || []).length > 0 ? (
+        <Card>
+          <H2>Booking timeline</H2>
+          {m.activity.map((h: any, i: number) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }} testID={`trip-activity-${i}`}>
+              <Ionicons name="ellipse" size={8} color={h.tone === 'bad' ? '#f43f5e' : h.tone === 'good' ? '#10b981' : C.primary} style={{ marginTop: 6 }} />
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: C.ink, flex: 1 }}>{h.title}</Text>
+                  {h.amount != null ? <Text style={{ color: C.ink }}>{money(h.amount, m.currency)}</Text> : null}
+                </View>
+                <Muted style={{ fontSize: 12 }}>{when(h.at)}{h.detail ? ` · ${h.detail}` : ''}</Muted>
+              </View>
+            </View>
+          ))}
+        </Card>
+      ) : (m?.history || []).length > 1 ? (
         <Card>
           <H2>Booking timeline</H2>
           {m.history.map((h: any, i: number) => (

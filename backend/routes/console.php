@@ -56,3 +56,6 @@ Schedule::command(\App\Console\Commands\SendDailyBriefing::class)->hourlyAt(5)->
 Schedule::command(\App\Console\Commands\RunCustomerJourneys::class)->everyFifteenMinutes()->withoutOverlapping();
 // Travel assistant: delete conversations older than the kept period (default 180 days).
 Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dailyAt('03:30')->withoutOverlapping();
+
+// Booking accounts: remind suppliers about refunds past their due date (and tell staff).
+Schedule::command('accounts:supplier-refund-reminders')->dailyAt('10:00');

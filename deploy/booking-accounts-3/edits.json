@@ -1,0 +1,44 @@
+[
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "marker": "'activity_url' => $user->role === User::ROLE_CUSTOMER ? null : '/booking-activity/'.$b->id,",
+  "anchor": "                ->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])\n                ->values(),\n            'requests' => $this->requests($b),\n            'change_types' => $this->changeTypesFor($b),\n",
+  "how": "replace",
+  "text": "                ->map(fn ($t) => ['at' => $t['at'], 'kind' => $t['kind'], 'title' => $t['title'], 'detail' => $t['detail'], 'amount' => $t['amount'], 'tone' => $t['tone']])\n                ->values(),\n            'payments' => $this->payments($b, $user),\n            // Staff and partners can open the booking's full activity page from here.\n            'activity_url' => $user->role === User::ROLE_CUSTOMER ? null : '/booking-activity/'.$b->id,\n            'requests' => $this->requests($b),\n            'change_types' => $this->changeTypesFor($b),\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "marker": "/** Every payment on the trip; the gateway's own charge (MDR) only for super admins and the accounts team. */",
+  "anchor": "\n    /* ---------------------------------------------------------------- */\n\n    protected function accessibleBooking(User $user, int $id): Booking\n",
+  "how": "replace",
+  "text": "\n    /* ---------------------------------------------------------------- */\n\n    /** Every payment on the trip; the gateway's own charge (MDR) only for super admins and the accounts team. */\n    protected function payments(Booking $b, User $user): array\n    {\n        $level = \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::levelFor($user);\n\n        return app(\\App\\Domains\\BookingAccounts\\Services\\PaymentCharges::class)\n            ->forBooking($b, $level === \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_ACCOUNTS);\n    }\n\n    protected function accessibleBooking(User $user, int $id): Booking\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ReportsController.php",
+  "marker": "$withCharges = \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::levelFor($user) === \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_ACCOUNTS;",
+  "anchor": "        $format = $request->string('format')->toString();\n\n        if ($format === 'csv') {\n            return $this->streamPaymentsCsv((clone $query)->with(['booking:id,booking_code,module', 'tenant:id,name']));\n        }\n\n",
+  "how": "replace",
+  "text": "        $format = $request->string('format')->toString();\n\n        // Gateway charges (MDR) and GST on them are our costs: super admins and the accounts team only.\n        $withCharges = \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::levelFor($user) === \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_ACCOUNTS;\n        $charges = app(\\App\\Domains\\BookingAccounts\\Services\\PaymentCharges::class);\n\n        if ($format === 'csv') {\n            return $this->streamPaymentsCsv((clone $query)->with(['booking:id,booking_code,module', 'tenant:id,name']), $withCharges ? $charges : null);\n        }\n\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ReportsController.php",
+  "marker": "'mode' => \\App\\Domains\\BookingAccounts\\Services\\PaymentCharges::modeLabel($t->method),",
+  "anchor": "                'status' => $t->status,\n                'created_at' => $t->created_at,\n            ]),\n            'meta' => [\n                'current_page' => $transactions->currentPage(),\n",
+  "how": "replace",
+  "text": "                'status' => $t->status,\n                'created_at' => $t->created_at,\n                'mode' => \\App\\Domains\\BookingAccounts\\Services\\PaymentCharges::modeLabel($t->method),\n                'convenience_fee' => (string) $t->card_fee,\n                'gateway_payment_id' => $t->gateway_payment_id,\n                'test_mode' => ! $t->is_live,\n            ] + ($withCharges ? $charges->charges($t) : [])),\n            'meta' => [\n                'current_page' => $transactions->currentPage(),\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ReportsController.php",
+  "marker": "protected function streamPaymentsCsv($query, ?\\App\\Domains\\BookingAccounts\\Services\\PaymentCharges $charges = null): StreamedResponse",
+  "anchor": "    }\n\n    protected function streamPaymentsCsv($query): StreamedResponse\n    {\n        $columns = [\n            'Booking code', 'Tenant', 'Gateway', 'Gateway txn id', 'Method',\n            'Amount', 'Wallet amount', 'Currency', 'Status', 'Created at',\n        ];\n\n        return response()->streamDownload(function () use ($query, $columns) {\n            $handle = fopen('php://output', 'w');\n            \\App\\Support\\Security\\CsvSafe::put($handle, $columns);\n\n            $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle) {\n                foreach ($chunk as $txn) {\n                    \\App\\Support\\Security\\CsvSafe::put($handle, [\n                        $txn->booking?->booking_code,\n                        $txn->tenant?->name,\n",
+  "how": "replace",
+  "text": "    }\n\n    protected function streamPaymentsCsv($query, ?\\App\\Domains\\BookingAccounts\\Services\\PaymentCharges $charges = null): StreamedResponse\n    {\n        $columns = [\n            'Booking code', 'Tenant', 'Gateway', 'Gateway txn id', 'Method',\n            'Amount', 'Wallet amount', 'Currency', 'Status', 'Created at', 'Convenience fee', 'Gateway payment id',\n        ];\n        if ($charges) {\n            array_push($columns, 'Gateway charge (MDR)', 'GST on MDR', 'Net after charges');\n        }\n\n        return response()->streamDownload(function () use ($query, $columns, $charges) {\n            $handle = fopen('php://output', 'w');\n            \\App\\Support\\Security\\CsvSafe::put($handle, $columns);\n\n            $query->orderByDesc('created_at')->chunk(500, function ($chunk) use ($handle, $charges) {\n                foreach ($chunk as $txn) {\n                    $line = [\n                        $txn->booking?->booking_code,\n                        $txn->tenant?->name,\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ReportsController.php",
+  "marker": "array_push($line, $c['mdr'] ?? 'not set', $c['mdr_gst'] ?? 'not set', $c['net'] ?? 'not set');",
+  "anchor": "                        $txn->status,\n                        $txn->created_at,\n                    ]);\n                }\n            });\n",
+  "how": "replace",
+  "text": "                        $txn->status,\n                        $txn->created_at,\n                        $txn->card_fee,\n                        $txn->gateway_payment_id,\n                    ];\n                    if ($charges) {\n                        $c = $charges->charges($txn);\n                        array_push($line, $c['mdr'] ?? 'not set', $c['mdr_gst'] ?? 'not set', $c['net'] ?? 'not set');\n                    }\n                    \\App\\Support\\Security\\CsvSafe::put($handle, $line);\n                }\n            });\n"
+ }
+]
