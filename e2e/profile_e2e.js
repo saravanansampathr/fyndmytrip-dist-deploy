@@ -22,6 +22,7 @@ async function call(method, path, body, token) {
 async function session(browser, email, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, ...opts });
   const page = await ctx.newPage(); const st = { errors: [] };
+  page.setDefaultTimeout(10000);
   page.on('pageerror', e => st.errors.push(e.message));
   await page.route('https://api-demo.fyndmytrip.com/**', async route => {
     const req = route.request(); const headers = { ...req.headers() }; delete headers.host;
@@ -58,6 +59,7 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
 
   for (const view of [{ label: 'desktop', opts: {} }, { label: 'phone', opts: { ...devices['Pixel 7'] } }]) {
     const s = await session(browser, ADMIN, view.opts), p = s.page;
+    try {
     await visit(p, '/tenants');
     const names = p.locator('td.tl-name[data-fmt-profile^="account:"]');
     await names.first().waitFor({ timeout: 10000 }).catch(() => {});
@@ -113,14 +115,19 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     }
 
     // Back closes the profile and stays on the list.
-    await p.goBack(); await p.waitForTimeout(800);
+    await p.goBack({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(800);
     check(`${view.label}: Back closes the profile and stays on the accounts list`, await panel(p).count() === 0 && p.url() === listUrl, p.url());
     if (s.st.errors.length) check(`${view.label}: no page errors`, false, s.st.errors.join(' | '));
+    } catch (e) {
+      check(`${view.label}: every step ran`, false, e.message.split('\n')[0]);
+      await p.screenshot({ path: `${OUT}/shots/profile-${view.label}-stopped.png`, fullPage: true }).catch(() => {});
+    }
     await s.ctx.close();
   }
 
   // Agent: the traveller's name in the bookings list opens the traveller; held, so editable.
   const a = await session(browser, AGENT);
+  try {
   await visit(a.page, '/my-bookings');
   const pax = a.page.locator('[data-fmt-profile^="traveller:"]', { hasText: 'Meera Iyer' });
   await pax.first().waitFor({ timeout: 8000 }).catch(() => {});
@@ -139,6 +146,7 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     } else check('agent: a traveller on a held booking is edited from the profile', false, (await panel(a.page).innerText()).slice(0, 300));
     await a.page.screenshot({ path: `${OUT}/shots/profile-traveller-desktop.png` }).catch(() => {});
   }
+  } catch (e) { check('agent: every step ran', false, e.message.split('\n')[0]); }
   await a.ctx.close();
 
   // A website traveller (customer) gets no profile links.
