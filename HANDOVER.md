@@ -6,7 +6,7 @@ No passwords, keys or cPanel session codes are in this repo. Never commit them.
 ## 1. Where the code lives
 
 - **Repo:** `saravanansampathr/fyndmytrip-dist-deploy`. The working branch is `claude/project-thread-pvo22y`, and draft PR #75 targets `main`.
-- **`backend/`:** the Laravel API, which runs on api.fyndmytrip.com (live) and api-demo.fyndmytrip.in (demo).
+- **`backend/`:** the Laravel API, which runs on api.fyndmytrip.com (live) and api-demo.fyndmytrip.com (demo).
 - **`frontend/`:** the compiled React web app. It is not edited by hand. Every change is a patch layer in `tools/<layer>/` (`*.src.js`, `*.css`, `patch_*.py`) that `tools/build_portal.sh` applies on top of the base bundle.
   - Rebuild into the repo: `bash tools/build_portal.sh`
   - Rebuild elsewhere for testing: `OUT_DIR=/tmp/fe-next bash tools/build_portal.sh`
@@ -38,22 +38,30 @@ The tests reroute `https://api-demo.fyndmytrip.com` to the local API. The test l
 
 ## 3. Servers and what is on them (MilesWeb cPanel)
 
+Since the Dec 28 2026 tidy-up each environment sits in one folder (map and history:
+`deploy/server-tidy/PLAN.md`; a `README.txt` in each folder says the same).
+
 | | Demo | Live |
 |---|---|---|
-| Site folder | `~/demo.fyndmytrip.com` | `~/fyndmytrip.com` |
-| API folder | `~/api-demo.fyndmytrip.in` | `~/api.fyndmytrip.com` |
-| Database | demo DB (from that API's `.env`) | live DB (from that API's `.env`) |
-| Last release | **g** (Dec 21) | **h** (Dec 21, 15:30 UTC) |
-| Backup before it | `~/deploy-backups/g-demo` (also `f-demo`) | `~/deploy-backups/h-live` (site.tgz, api.tgz, db.sql.gz) |
+| Top folder | `~/demo.fyndmytrip.com` | `~/fyndmytrip.com` |
+| Website (document root) | `~/demo.fyndmytrip.com/site` | `~/fyndmytrip.com/site` |
+| API (document root `api/public`) | `~/demo.fyndmytrip.com/api` | `~/fyndmytrip.com/api` |
+| Domains | demo.fyndmytrip.com, api-demo.fyndmytrip.com (ota.fyndglobal.in is a white-label test tenant on the demo site) | fyndmytrip.com, api.fyndmytrip.com; fyndmytrip.in only redirects here |
+| Release backups | `~/demo.fyndmytrip.com/backups` | `~/fyndmytrip.com/backups` |
+| Nightly copy (2 nights) | `api/storage/app/backups` | `api/storage/app/backups` |
+| Database | from that API's `.env` | from that API's `.env` |
 
-Release h on live has your 10 header photos, no photo credits anywhere, the visa page with 201 countries and search, the service-charge visa prices and the phone fixes. These 4 migrations ran on live: `2024_02_01_000170` to `000173`.
+Scheduled job (cPanel > Cron Jobs), each API, every minute: `cd <top>/api && php artisan schedule:run`
+with PHP `/opt/cpanel/ea-php85/root/usr/bin/php`.
 
-**Rollback for live** (from the cPanel Terminal):
-```
-cd ~ && tar xzf deploy-backups/h-live/site.tgz && tar xzf deploy-backups/h-live/api.tgz
-# database only if a migration must be undone:
-gunzip < deploy-backups/h-live/db.sql.gz | mysql <live-db-name>
-```
+Release packages are uploaded to `~/deploy-uploads`; releases still in progress keep their backups in
+`~/deploy-backups`. The old API paths `~/api.fyndmytrip.com` and `~/api-demo.fyndmytrip.in` are
+links to the new `api/` folders so older scripts keep working. **Older deploy scripts in `deploy/`
+that write the website to `~/fyndmytrip.com` or `~/demo.fyndmytrip.com` must now use the `site/`
+folder inside it.**
+
+**Rollback** for any release: unpack its `site.tgz` into `<top>/site`, its `api.tgz` into
+`<top>/api`, and only if a migration must be undone, load its `db.sql.gz`.
 
 ## 4. How a release goes out (the route that works)
 
