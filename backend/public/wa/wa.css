@@ -215,3 +215,12 @@ label.check input { width: auto !important; flex: 0 0 auto; margin: 3px 0 0; }
   .kv { grid-template-columns: 1fr; }
   .qr-row { grid-template-columns: 1fr; }
 }
+
+/* Phones (Dec 28): the tab bar is one row that scrolls sideways, so the chat keeps the screen. */
+@media (max-width: 760px) {
+  .topbar { flex-wrap: nowrap; min-height: 48px; padding: 0 8px; gap: 6px; }
+  .topbar strong { font-size: 14px; white-space: nowrap; }
+  .topbar nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-width: 0; flex: 1 1 auto; }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  .topbar .tab { white-space: nowrap; padding: 6px 10px; flex: 0 0 auto; }
+}
