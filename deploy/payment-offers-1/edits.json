@@ -8,7 +8,7 @@
  },
  {
   "file": "app/Domains/Cashback/Services/CashbackService.php",
-  "marker": "// Payment offer cashback (bank / wallet / UPI offers, Dec 28 2026): checked against how it was paid.",
+  "marker": "app(\\App\\Domains\\PaymentOffers\\Services\\PaymentOfferService::class)->creditCashback($booking, $user);",
   "anchor": "     * double-credits the wallet.\n     */\n    public function applyCashback(Booking $booking, User $user): ?WalletLedgerEntry\n    {\n        if (CashbackCredit::query()->where('booking_id', $booking->id)->exists()) {\n            return null;\n        }\n",
   "how": "replace",
   "text": "     * double-credits the wallet.\n     */\n    public function applyCashback(Booking $booking, User $user): ?WalletLedgerEntry\n    {\n        // Payment offer cashback (bank / wallet / UPI offers, Dec 28 2026): checked against how it was paid.\n        app(\\App\\Domains\\PaymentOffers\\Services\\PaymentOfferService::class)->creditCashback($booking, $user);\n\n        if (CashbackCredit::query()->where('booking_id', $booking->id)->exists()) {\n            return null;\n        }\n"
