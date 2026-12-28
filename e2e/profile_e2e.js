@@ -67,7 +67,20 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     if (!await names.count()) { await p.screenshot({ path: `${OUT}/shots/profile-${view.label}-no-links.png`, fullPage: true }).catch(() => {}); await s.ctx.close(); continue; }
     const name = (await names.first().innerText()).trim();
     const listUrl = p.url();
-    await names.first().click();
+    // tap the name itself, as a person does (the cell is wider than the name on a phone)
+    const nm = names.first().locator('.tl-nm');
+    if (view.label === 'phone') {
+      const geo = await p.evaluate(() => {
+        const td = document.querySelector('td.tl-name[data-fmt-profile^="account:"]'), nm = td && td.querySelector('.tl-nm');
+        const r = el => { if (!el) return null; const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+        nm && nm.scrollIntoView({ block: 'center' });
+        const b = nm && nm.getBoundingClientRect(), hit = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        const bar = document.querySelector('.fmt-tl-bar'), wrap = td && td.closest('.fmt-tl-wrap');
+        return { vw: innerWidth, vh: innerHeight, sy: Math.round(scrollY), nm: r(nm), td: r(td), tr: r(td && td.closest('tr')), table: r(td && td.closest('table')), wrap: r(wrap), wrapCls: wrap && wrap.className, bar: r(bar), barPos: bar && getComputedStyle(bar).position, sel: r(document.querySelector('[data-testid=fmt-tl-sort]')), hit: hit ? hit.tagName + '.' + hit.className : null, hitInTd: !!(hit && td && td.contains(hit)) };
+      }).catch(e => String(e));
+      console.log('FAIL-INFO phone accounts geometry: ' + JSON.stringify(geo).slice(0, 900));
+    }
+    await (await nm.count() ? nm.first() : names.first()).click();
     await panel(p).waitFor({ timeout: 8000 }).catch(() => {});
     const t = await waitTitle(p, new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
     check(`${view.label}: clicking "${name}" opens its profile`, t === name, t);
