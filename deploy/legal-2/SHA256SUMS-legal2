@@ -1,0 +1,4 @@
+63ddefaefa0c51111cd3ea95b053363835ce16a94fb9b8dc00652b91a3dbae6c  ./api/config/cms_pages.php
+fe9de6d4005a7a8d336d5843360522bfbcf7d2e529e1ec2ffabfa31d3fff8b5a  ./compare_pages.php
+8b3468bee44b7c60fa43ae72771ab785abb64bcad409ea0c462bd9353ae931fd  ./deploy-legal2.sh
+a5d49a4d66a768622b07c40e5d1f78b40e49e11780a6c37e42c6043aee4b7e7d  ./old/cms_pages.php

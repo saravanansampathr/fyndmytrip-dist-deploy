@@ -129,6 +129,10 @@ python3 "$ROOT/tools/tracking/patch_tracking.py" "$TMP/out"
 python3 "$ROOT/tools/agent-price/patch_agent_price.py" "$TMP/out"
 # Profile pages (Dec 28): click a traveller's, login's or account's name to open its profile with edit, services and delete.
 python3 "$ROOT/tools/profile/patch_profile.py" "$TMP/out"
+# Partner API keys (Dec 28): test or live, and partner server addresses, on Accounts > API partner > Keys.
+python3 "$ROOT/tools/partner-keys/patch_partner_keys.py" "$TMP/out"
+# Staff sign-in code by email (Dec 28): the second sign-in step shows the API's words when the code went by email.
+python3 "$ROOT/tools/login-code/patch_login_code.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
