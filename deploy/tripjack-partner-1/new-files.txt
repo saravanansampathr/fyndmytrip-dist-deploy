@@ -1,0 +1,16 @@
+app/Console/Commands/SyncTripJackHotelCities.php
+app/Domains/Auth/Models/PartnerIdempotencyKey.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackBuses.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackCabs.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackClient.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackFlights.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackHotelDirectory.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackHotels.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackInsurance.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackRef.php
+app/Domains/Suppliers/Adapters/TripJack/TripJackService.php
+app/Domains/Suppliers/Adapters/TripJackSupplierAdapter.php
+app/Http/Middleware/EnsurePartnerIdempotency.php
+config/partner_api.php
+database/migrations/2024_02_01_000195_tripjack_all_products.php
+database/migrations/2024_02_01_000196_partner_api_test_keys_ips_and_retries.php

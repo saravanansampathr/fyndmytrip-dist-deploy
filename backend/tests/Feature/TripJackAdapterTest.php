@@ -39,9 +39,10 @@ class TripJackAdapterTest extends TestCase
         return new TripJackSupplierAdapter;
     }
 
+    /** Calls whose address ends with $path (so /air/book does not count /air/book/fare-validate). */
     private function calls(string $path): int
     {
-        return Http::recorded(fn (Request $r) => str_contains($r->url(), $path))->count();
+        return Http::recorded(fn (Request $r) => str_ends_with(strtok($r->url(), '?'), $path))->count();
     }
 
     public function test_refs_keep_the_product_and_old_flight_refs_still_work(): void
@@ -76,6 +77,7 @@ class TripJackAdapterTest extends TestCase
             'apitest.tripjack.com/fms/v1/air-search-all' => Http::response($search),
             'apitest.tripjack.com/fms/v1/review' => Http::response($review),
             'apitest.tripjack.com/fms/v2/farerule' => Http::response(['status' => ['success' => true], 'fareRule' => []]),
+            'apitest.tripjack.com/oms/v1/air/book/fare-validate' => Http::response($review),
             'apitest.tripjack.com/oms/v1/air/book' => Http::response(['status' => ['success' => true], 'bookingId' => 'TJS100']),
             'apitest.tripjack.com/oms/v1/booking-details' => Http::sequence()
                 ->push(['status' => ['success' => false], 'errors' => [['message' => 'not found']]], 400)
@@ -103,8 +105,15 @@ class TripJackAdapterTest extends TestCase
         $this->assertTrue($done->isTicketed);
         $this->assertSame(['1234567890'], $done->ticketNumbers);
         $this->assertSame(1, $this->calls('/oms/v1/air/book'));
-        $book = Http::recorded(fn (Request $r) => str_contains($r->url(), '/oms/v1/air/book'))->first()[0];
+        // TripJack's instant flow: Fare Validate (no payment) runs before the paid Book.
+        $this->assertSame(1, $this->calls('/oms/v1/air/book/fare-validate'));
+        $validate = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/oms/v1/air/book/fare-validate'))->first()[0];
+        $this->assertArrayNotHasKey('paymentInfos', $validate->data());
+        $book = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/oms/v1/air/book'))->first()[0];
         $this->assertEquals(10000, $book['paymentInfos'][0]['amount']);
+        $this->assertTrue($book['cdb']);
+        // Flights take the mobile with its country code.
+        $this->assertSame(['+919000000001'], $book['deliveryInfo']['contacts']);
         $this->assertSame('test-key', $book->header('apikey')[0]);
 
         // A retry (auto-ticketing) reads the booking and pays nothing.
@@ -115,6 +124,32 @@ class TripJackAdapterTest extends TestCase
         $found = $this->adapter()->retrieveBooking($hold->supplierBookingRef, $this->creds);
         $this->assertSame('ticketed', $found['status']);
         $this->assertSame(['1234567890'], $found['ticket_numbers']);
+    }
+
+    public function test_flight_fare_change_before_booking_pays_nothing(): void
+    {
+        $review = ['status' => ['success' => true], 'bookingId' => 'TJS200', 'conditions' => ['st' => 900, 'isBA' => false],
+            'totalPriceInfo' => ['totalFareDetail' => ['fC' => ['TF' => 5000]]]];
+        $changed = $review + ['alerts' => [['type' => 'FAREALERT', 'oldFare' => 5000, 'newFare' => 5600]]];
+        $changed['totalPriceInfo']['totalFareDetail']['fC']['TF'] = 5600;
+
+        Http::fake([
+            'apitest.tripjack.com/fms/v1/review' => Http::response($review),
+            'apitest.tripjack.com/oms/v1/air/book/fare-validate' => Http::response($changed),
+            'apitest.tripjack.com/oms/v1/air/book' => Http::response(['status' => ['success' => true], 'bookingId' => 'TJS200']),
+            'apitest.tripjack.com/oms/v1/booking-details' => Http::response(['status' => ['success' => false], 'errors' => [['message' => 'not found']]], 400),
+        ]);
+
+        $hold = $this->adapter()->holdBooking('fl~P2', [['first_name' => 'Asha', 'last_name' => 'Rao', 'passenger_type' => 'adult']], $this->creds);
+
+        try {
+            $this->adapter()->confirmBooking($hold->supplierBookingRef, $this->creds);
+            $this->fail('A fare change must stop the booking.');
+        } catch (SupplierException $e) {
+            $this->assertSame(SupplierException::PRICE_CHANGED, $e->reason);
+        }
+        $this->assertSame(1, $this->calls('/oms/v1/air/book/fare-validate'));
+        $this->assertSame(0, $this->calls('/oms/v1/air/book'), 'nothing may be paid after a fare alert');
     }
 
     public function test_balance_reads_the_tripjack_account(): void

@@ -23,13 +23,10 @@ use Illuminate\Support\Str;
  *
  * This manages credentials only — issuing/listing/revoking a client_id +
  * client_secret pair bound to one domain, a set of allowed Product
- * Modules, and a requests-per-minute cap. It does NOT wire up the actual
- * inbound API gateway that would authenticate a real external call against
- * these (checking the Authorization header's client_id/secret, matching
- * the request's Origin against allowed_domain, enforcing the rate limit)
- * — that's the separate, larger "B2B/API-Partner booking API for outside
- * clients" build still on the roadmap. Until that exists, these
- * credentials are provisioned and ready but nothing yet accepts them.
+ * Modules, and a requests-per-minute cap. The partner API that accepts
+ * them is PartnerApiController (/api/partner/v1), guarded by
+ * AuthenticatePartnerApi; what is still to build is in
+ * docs/partner-api/ROADMAP.md.
  */
 class ApiPartnerCredentialController extends Controller
 {
@@ -61,6 +58,7 @@ class ApiPartnerCredentialController extends Controller
             'allowed_scopes' => ['nullable', 'array'],
             'allowed_scopes.*' => ['in:'.implode(',', Tenant::ALL_MODULES)],
             'rate_limit_per_min' => ['nullable', 'integer', 'min:1', 'max:6000'],
+            ...self::environmentAndIpRules(),
         ]);
 
         $plainSecret = Str::random(40);
@@ -71,6 +69,10 @@ class ApiPartnerCredentialController extends Controller
             'allowed_domain' => strtolower($data['allowed_domain']),
             'allowed_scopes' => $data['allowed_scopes'] ?? Tenant::ALL_MODULES,
             'rate_limit_per_min' => $data['rate_limit_per_min'] ?? 60,
+            // A key made on the demo (test) server is a test key, one made on
+            // the live server a live key, unless the admin picks otherwise.
+            'environment' => $data['environment'] ?? config('partner_api.environment', ApiPartnerCredential::ENV_LIVE),
+            'allowed_ips' => self::cleanIps($data['allowed_ips'] ?? []),
             'client_secret_hash' => Hash::make($plainSecret),
             'is_active' => true,
         ]);
@@ -101,15 +103,19 @@ class ApiPartnerCredentialController extends Controller
             'allowed_scopes.*' => ['in:'.implode(',', Tenant::ALL_MODULES)],
             'rate_limit_per_min' => ['nullable', 'integer', 'min:1', 'max:6000'],
             'is_active' => ['nullable', 'boolean'],
+            ...self::environmentAndIpRules(),
         ]);
 
         if (array_key_exists('allowed_domain', $data)) {
             $data['allowed_domain'] = strtolower($data['allowed_domain']);
         }
+        if (array_key_exists('allowed_ips', $data)) {
+            $data['allowed_ips'] = self::cleanIps($data['allowed_ips'] ?? []);
+        }
 
         $credential->update($data);
         // New limits (or a revoke) apply at once, not when old tokens expire.
-        if ($credential->wasChanged(['is_active', 'allowed_domain', 'allowed_scopes', 'rate_limit_per_min'])) {
+        if ($credential->wasChanged(['is_active', 'allowed_domain', 'allowed_scopes', 'rate_limit_per_min', 'environment', 'allowed_ips'])) {
             $credential->revokeTokens();
         }
 
@@ -141,6 +147,43 @@ class ApiPartnerCredentialController extends Controller
         $credential->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * environment: "test" (works only on the demo API) or "live" (only on the
+     * live API). allowed_ips: the partner's server addresses, single IPs or
+     * CIDR ranges; empty means any address.
+     */
+    protected static function environmentAndIpRules(): array
+    {
+        return [
+            'environment' => ['nullable', 'in:'.implode(',', ApiPartnerCredential::ENVIRONMENTS)],
+            'allowed_ips' => ['nullable', 'array', 'max:'.ApiPartnerCredential::MAX_IPS],
+            'allowed_ips.*' => ['string', 'max:64', function (string $attribute, mixed $value, \Closure $fail) {
+                if (! self::validIpOrRange((string) $value)) {
+                    $fail('Each server address must be an IP address or a range like 203.0.113.0/24.');
+                }
+            }],
+        ];
+    }
+
+    protected static function validIpOrRange(string $value): bool
+    {
+        $value = trim($value);
+        if (str_contains($value, '/')) {
+            [$ip, $bits] = explode('/', $value, 2);
+            $max = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? 32 : (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 128 : -1);
+
+            return $max > 0 && ctype_digit($bits) && (int) $bits >= 1 && (int) $bits <= $max;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_IP) !== false;
+    }
+
+    /** @return list<string> */
+    protected static function cleanIps(array $ips): array
+    {
+        return array_values(array_unique(array_filter(array_map(fn ($ip) => trim((string) $ip), $ips))));
     }
 
     /** Same rule as WhiteLabelController::authorizeAccess() — platform staff may manage any tenant's own credentials; otherwise only a user of that exact tenant (an api_partner tenant's only assignable role, api_user — see User::assignableRolesFor()). */

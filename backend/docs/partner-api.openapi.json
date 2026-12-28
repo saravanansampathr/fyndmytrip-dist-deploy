@@ -3,7 +3,7 @@
  "info": {
   "title": "FyndMyTrip Partner API",
   "version": "1.0.0",
-  "description": "Search, book, pay and cancel flights, hotels, buses, cabs, insurance, cruises and activities. Authenticate with POST /token, then send Authorization: Bearer <access_token>. Every call is limited to your credential's requests per minute (X-RateLimit-* headers). Browser calls must come from your credential's allowed domain."
+  "description": "Search, book, pay and cancel flights, hotels, buses, cabs, insurance, cruises and activities. Authenticate with POST /token, then send Authorization: Bearer <access_token>. Every call is limited to your credential's requests per minute (X-RateLimit-* headers). Browser calls must come from your credential's allowed domain. Test keys work only on the test (sandbox) API and live keys only on the live API. A key can be limited to your servers' IP addresses. Send an Idempotency-Key header (a new UUID per action) with every hold, confirm and cancel: if you resend the same request with the same key, you get the first answer back (header Idempotent-Replayed: true) and nothing is booked, paid or cancelled twice. Keys are kept for 24 hours."
  },
  "servers": [
   {
@@ -15,6 +15,18 @@
    "bearer": {
     "type": "http",
     "scheme": "bearer"
+   }
+  },
+  "parameters": {
+   "IdempotencyKey": {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": false,
+    "description": "A unique string you choose for this action (a UUID works). Resending the same request with the same key returns the first answer instead of doing it again. A different request with a used key answers 422; a resend while the first is still running answers 409.",
+    "schema": {
+     "type": "string",
+     "maxLength": 255
+    }
    }
   }
  },
@@ -184,7 +196,12 @@
        }
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/flights/bookings/{booking}/confirm": {
@@ -229,6 +246,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -328,7 +348,12 @@
        }
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/hotels/bookings/{booking}/confirm": {
@@ -373,6 +398,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -449,7 +477,12 @@
        "example": {}
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/bus/bookings/{booking}/confirm": {
@@ -494,6 +527,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -570,7 +606,12 @@
        "example": {}
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/cabs/bookings/{booking}/confirm": {
@@ -615,6 +656,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -691,7 +735,12 @@
        "example": {}
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/insurance/bookings/{booking}/confirm": {
@@ -736,6 +785,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -812,7 +864,12 @@
        "example": {}
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/cruises/bookings/{booking}/confirm": {
@@ -857,6 +914,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -933,7 +993,12 @@
        "example": {}
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ]
    }
   },
   "/activities/bookings/{booking}/confirm": {
@@ -978,6 +1043,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }
@@ -1145,6 +1213,9 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
      }
     ]
    }

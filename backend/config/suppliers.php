@@ -92,6 +92,10 @@ return [
             ['key' => 'cab_api_key', 'label' => 'Cabs API key (only if separate)', 'secret' => true],
             ['key' => 'gst_number', 'label' => 'GST number for airline GST invoices (optional)', 'secret' => false],
             ['key' => 'gst_name', 'label' => 'GST registered name (optional)', 'secret' => false],
+            ['key' => 'gst_address', 'label' => 'GST registered address (optional, up to 70 letters)', 'secret' => false],
+            ['key' => 'gst_city', 'label' => 'GST city (some airlines ask for it)', 'secret' => false],
+            ['key' => 'gst_pincode', 'label' => 'GST pin code (some airlines ask for it)', 'secret' => false],
+            ['key' => 'gst_state', 'label' => 'GST state (some airlines ask for it)', 'secret' => false],
             ['key' => 'base_url', 'label' => 'Flights API address (optional override)', 'secret' => false],
         ],
         'AKBAR' => [

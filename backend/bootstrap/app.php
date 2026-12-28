@@ -76,6 +76,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenant::class,
             'permission' => EnsureUserHasPermission::class,
             'partner.api' => \App\Http\Middleware\AuthenticatePartnerApi::class,
+            'partner.idempotent' => \App\Http\Middleware\EnsurePartnerIdempotency::class,
             'captcha' => \App\Http\Middleware\VerifyCaptcha::class,
             'booking.lock' => \App\Http\Middleware\SerializeBookingPayments::class,
             'hold.limit' => \App\Http\Middleware\LimitSupplierHolds::class,

@@ -183,7 +183,7 @@ class TripJackBuses extends TripJackService
             TripJackClient::expectOk($this->client->post('bus', $this->path('/payment/create'), [
                 'bookingId' => $bookingId, 'paymentMedium' => 'WALLET', 'amount' => (float) $amount,
             ], 60), 'bus payment');
-            $details = $this->poll(fn () => $this->details($bookingId), fn ($d) => in_array(strtoupper((string) ($d['data']['status'] ?? '')), ['CONFIRMED', 'FAILED', 'CANCELLED'], true));
+            $details = $this->poll(fn () => $this->details($bookingId), fn ($d) => in_array(strtoupper((string) ($d['data']['status'] ?? '')), ['CONFIRMED', 'FAILED', 'CANCELLED', 'EXPIRED'], true));
             $status = strtoupper((string) ($details['data']['status'] ?? ''));
         }
         if (in_array($status, ['FAILED', 'CANCELLED', 'EXPIRED'], true)) {

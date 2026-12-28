@@ -22,6 +22,8 @@ class ApiPartnerCredentialResource extends JsonResource
             'label' => $this->label,
             'client_id' => $this->client_id,
             'allowed_domain' => $this->allowed_domain,
+            'environment' => $this->environment ?: 'live',
+            'allowed_ips' => array_values((array) ($this->allowed_ips ?? [])),
             'allowed_scopes' => $this->allowed_scopes,
             'rate_limit_per_min' => $this->rate_limit_per_min,
             'is_active' => $this->is_active,

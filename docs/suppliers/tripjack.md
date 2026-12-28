@@ -89,8 +89,12 @@ Needs checking with real test calls:
   TripJack's real layout (`TripJackBuses::layout()` already reads it).
 * **Cab price**: TripJack's quote gives one total; it is sent as both net
   and gross, and FyndMyTrip records the amount TripJack answers with
-  (`agentNetPayable`). Round trips and multi-stop cab trips are not offered
-  through TripJack yet.
+  (`agentNetPayable`). TripJack's Cabs API does quote round trips
+  (`tripType: roundtrip` with `returnDate`), but FyndMyTrip still multiplies
+  every cab offer by its own round-trip factor (`CabTrip::factor`), which
+  would charge a TripJack round trip twice. Round trips stay with other
+  suppliers until the cab search skips that factor for whole-trip prices.
+  Multi-stop trips are not in TripJack's Cabs API.
 * **Insurance**: there is no unpaid hold, so the policy is bought at confirm.
   Nominee is sent as "legal heir". The pin code comes from
   `booking_pincode` if saved.
@@ -105,3 +109,31 @@ TripJack on never sends a holiday search or booking to TripJack: `holiday`
 is not in `integrated_modules.TRIPJACK`, the adapter answers a holiday
 search with nothing, and a test (`test_holidays_never_go_to_tripjack`)
 keeps it that way. Do not add `holiday` to TripJack's list.
+
+## Second check against TripJack's reference (Dec 27, 2026)
+
+Every product tab of tripjack.com/page/api-doc was read again (Flights
+v2.0.3, Hotels v3, TripSafe v2, Bus v1, Cabs v2). The "Api Doc 2.0" link on
+that page is TripJack's older hotel API (`/hms/v1/...`); this code uses the
+current v3 hotel API, as TripJack recommends. Changes made after the check:
+
+* **Flights, instant fares**: when a fare cannot be held, FyndMyTrip takes
+  the customer's payment between Review and Book. TripJack asks partners to
+  call Fare Validate (`/oms/v1/air/book/fare-validate`, same body as Book,
+  no payment) in that case. `confirm()` now does, stops on a `FAREALERT` /
+  `CLASS_SOLD_OUT` alert or a higher fare, and pays nothing then. The paid
+  Book also sends `cdb: true` so TripJack refuses a duplicate booking.
+* **Flights, contact number**: `deliveryInfo.contacts` now carries the
+  country code (`+919500112233`) as the flights reference shows. Hotels keep
+  the bare number plus `code`, as the hotels reference shows.
+* **Flights, GST**: city, pin code and state are sent from the new
+  `gst_city`, `gst_pincode`, `gst_state` (and `gst_address`) credentials;
+  a fare whose Review asks for them (`igcm`, `igpcm`, `igsnm`) is refused
+  with a plain message when they are missing.
+* **Bus**: an `EXPIRED` booking now ends the wait after payment.
+
+Optional calls in the reference that FyndMyTrip does not use yet: flight
+amendment charges (a cancellation quote before cancelling), seat map and
+paid extras (meals, bags), void / full refund / reissue, bus cancellation
+quote and voucher PDF, cab amendment charges.
+
