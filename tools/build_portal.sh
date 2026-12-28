@@ -127,6 +127,8 @@ python3 "$ROOT/tools/manage-booking/patch_manage_booking.py" "$TMP/out"
 # Analytics and ads tags (Google Analytics, Tag Manager, Google Ads, Meta Pixel) with a cookie banner (Dec 26).
 python3 "$ROOT/tools/tracking/patch_tracking.py" "$TMP/out"
 python3 "$ROOT/tools/agent-price/patch_agent_price.py" "$TMP/out"
+# Profile pages (Dec 28): click a traveller's, login's or account's name to open its profile with edit, services and delete.
+python3 "$ROOT/tools/profile/patch_profile.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.

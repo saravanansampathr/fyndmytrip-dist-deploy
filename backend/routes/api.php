@@ -370,6 +370,14 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/accounts/{tenant}', [\App\Http\Controllers\Api\AccountInventoryController::class, 'show'])->whereNumber('tenant');
         Route::put('/admin/accounts/{tenant}', [\App\Http\Controllers\Api\AccountInventoryController::class, 'update'])->whereNumber('tenant');
         Route::put('/tenants/{tenant}/users/{user}/rights', [TenantUserController::class, 'rights']);
+        // Profile pages (Dec 28 2026): clicking a traveller's, login's or account's name opens its profile.
+        Route::get('/admin/profiles/accounts/{tenant}', [\App\Http\Controllers\Api\ProfileController::class, 'account'])->whereNumber('tenant');
+        Route::put('/admin/profiles/accounts/{tenant}', [\App\Http\Controllers\Api\ProfileController::class, 'updateAccount'])->whereNumber('tenant');
+        Route::delete('/admin/profiles/accounts/{tenant}', [\App\Http\Controllers\Api\ProfileController::class, 'deleteAccount'])->whereNumber('tenant');
+        Route::get('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'user'])->whereNumber('target');
+        Route::delete('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'deleteUser'])->whereNumber('target');
+        Route::get('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'traveller'])->whereNumber('passenger');
+        Route::put('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
         Route::post('/loyalty/redeem', [\App\Http\Controllers\Api\LoyaltyController::class, 'redeem'])->middleware('throttle:10,1,post-loyalty-redeem');

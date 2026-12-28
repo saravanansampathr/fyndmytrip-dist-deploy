@@ -142,6 +142,8 @@ class MyBookingsController extends Controller
                 'travel_summary' => $this->travelSummaryFor($booking),
                 'summary' => $this->summaryFor($booking),
                 'lead_traveller' => $this->leadTravellerFor($booking),
+                // Clicking the traveller's name opens their profile (Dec 28 2026).
+                'lead_passenger_id' => $booking->passengers->first()?->id,
                 'travellers_count' => $booking->passengers->count(),
                 'pdf_url' => $this->pdfUrlFor($booking),
                 // B2B partners may also download the ticket without the fare.
