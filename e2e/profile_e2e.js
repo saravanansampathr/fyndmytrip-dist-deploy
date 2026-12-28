@@ -67,7 +67,9 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     if (!await names.count()) { await p.screenshot({ path: `${OUT}/shots/profile-${view.label}-no-links.png`, fullPage: true }).catch(() => {}); await s.ctx.close(); continue; }
     const name = (await names.first().innerText()).trim();
     const listUrl = p.url();
-    await names.first().click();
+    // tap the name itself, as a person does (the cell is wider than the name on a phone)
+    const nm = names.first().locator('.tl-nm');
+    await (await nm.count() ? nm.first() : names.first()).click();
     await panel(p).waitFor({ timeout: 8000 }).catch(() => {});
     const t = await waitTitle(p, new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
     check(`${view.label}: clicking "${name}" opens its profile`, t === name, t);

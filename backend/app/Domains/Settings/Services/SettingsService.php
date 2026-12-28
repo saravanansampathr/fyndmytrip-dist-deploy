@@ -99,6 +99,9 @@ class SettingsService
                 'customer_session_days' => 30,
                 // Roles that must set up two-factor login.
                 'require_2fa_roles' => [],
+                // Roles that also enter a 6-digit code sent to their email after
+                // the password (Dec 28 2026), unless they use the authenticator app.
+                'email_code_roles' => [],
                 // Coupons, points and cashback may take a booking below what
                 // the supplier charges (a promotion we pay for). Off = never
                 // below cost (Booking::promotionAllowance()).

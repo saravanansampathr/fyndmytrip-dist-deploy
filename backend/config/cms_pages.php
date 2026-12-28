@@ -92,7 +92,7 @@ return [
 <li>Travel agents, corporate clients and partners who sell or use the Platform under their own name (“Partners”) must also accept the partner agreement we give them. If it conflicts with these terms, the partner agreement wins for that Partner.</li>
 <li>A Partner is responsible for its own customers, prices and mark-ups, GST and tax filings, and for giving its customers terms consistent with these terms and the Suppliers' rules.</li>
 <li>A Partner must keep its staff logins, API keys and domains secure, and is responsible for all bookings made through them.</li>
-<li>Credit, deposits and wallet limits for Partners are set by us and may be changed or withdrawn. Amounts not paid on time may carry interest at 18% a year and may lead to suspension.</li>
+<li>Credit, deposits and wallet limits for Partners are set by us and may be changed or withdrawn. Credit not paid by its due date carries interest at 18% a year (1.5% a month) from the due date until it is paid, and we may pause credit bookings or suspend the account until it is cleared.</li>
 <li>A Partner may use our brand, content and data only as the partner agreement allows, and must stop when the agreement ends.</li>
 <li>Partner websites and apps on our platform are built on FyndTech technology and remain ours. A Partner gets a licence to use it during the agreement, not ownership.</li>
 </ol>
@@ -267,7 +267,7 @@ HTML,
 <tr><td>Flights</td><td>Until the airline's cut-off, usually 2 to 4 hours before departure</td><td>Fare minus the airline's charge and our fee. Non-refundable fares return only the taxes the airline refunds.</td></tr>
 <tr><td>Hotels and stays</td><td>Free until the deadline shown at booking</td><td>Full amount before the deadline; after it, as per the hotel's rules. A no-show usually means no refund.</td></tr>
 <tr><td>Buses</td><td>Until the operator's cut-off before departure</td><td>Fare minus the operator's charge shown on the ticket.</td></tr>
-<tr><td>Cabs</td><td>Until 1 hour before pick-up</td><td>Fare minus any operator charge. Late cancellation or a no-show may lose the full fare.</td></tr>
+<tr><td>Cabs</td><td>Free until 2 hours before pick-up (24 hours for outstation trips)</td><td>Full fare before that time; after it, fare minus the operator's charge. A no-show may lose the full fare. If the cab is more than 30 minutes late or does not come, you get the full fare back.</td></tr>
 <tr><td>Holidays and cruises</td><td>Any time before departure</td><td>As per the cancellation charges shown on the package before you pay; they rise as the departure date gets closer.</td></tr>
 <tr><td>Activities</td><td>As shown on the activity</td><td>As per the provider's rules.</td></tr>
 <tr><td>Visa services</td><td>Before submission only</td><td>Once submitted, the embassy fee and our service charge are both non-refundable, including if the visa is refused. GST at 18% applies to our service charge only.</td></tr>
@@ -297,10 +297,10 @@ HTML,
 <h2>2. When the money comes back</h2>
 <ul>
 <li><strong>Failed bookings:</strong> if money was taken but the booking was not confirmed, we refund it in full within 3 working days, or it comes back automatically if your bank reverses it.</li>
-<li><strong>Cancellations:</strong> we start the refund within 2 working days after the Supplier releases the money to us.</li>
-<li><strong>Bank time:</strong> banks and card networks usually take 5 to 7 working days to show it. UPI and wallet refunds are usually faster.</li>
+<li><strong>Cancellations:</strong> we start the refund within 1 working day after the airline or Supplier releases the money to us. Most Suppliers release it within 24 hours of the cancellation; some take longer.</li>
+<li><strong>Bank time:</strong> banks and card networks usually take 5 to 7 working days to show it, and some take up to 14 working days. UPI and wallet refunds are usually faster.</li>
 <li><strong>Where it goes:</strong> to the original payment method. You can choose your wallet instead for a faster refund.</li>
-<li><strong>No-show tax refunds:</strong> please claim within 90 days of the travel date.</li>
+<li><strong>No-show:</strong> if you do not travel and did not cancel, only the taxes and fees the airline refunds come back, minus our fee. Please claim within 90 days of the travel date.</li>
 <li><strong>Airline credit shells or vouchers:</strong> these are issued and controlled by the airline; we will help you use them.</li>
 </ul>
 <p>You can track every refund in My Trips. If a refund has not arrived 10 working days after we said it was sent, contact support with the booking ID and we will give you the bank reference number.</p>
@@ -328,18 +328,21 @@ HTML,
 <tr><td>Essential</td><td>Keeps you signed in, remembers your booking as you move through checkout, protects forms and blocks bots (a Cloudflare security check)</td><td>No; the site does not work without them</td></tr>
 <tr><td>Payment</td><td>Set by payment gateways on their payment pages to process and secure your payment</td><td>No, while you pay</td></tr>
 <tr><td>Preferences</td><td>Remembers your language, currency, recent searches and display choices</td><td>Yes, but you will need to choose them again</td></tr>
+<tr><td>Analytics</td><td>Google Analytics and Google Tag Manager count visits and show which pages people use, so we can improve the site</td><td>Yes; they are set only after you press Accept</td></tr>
+<tr><td>Advertising</td><td>Google Ads and the Meta Pixel measure our ads on Google, Facebook and Instagram and show our ads to people who visited before</td><td>Yes; they are set only after you press Accept</td></tr>
 </tbody>
 </table>
-<p>We do not use advertising cookies or third-party analytics cookies today. If we add them, we will ask for your consent first and list each provider here.</p>
+<p>Analytics and advertising cookies are set only after you press Accept on the cookie banner. You can change your choice any time with Cookie settings at the bottom of every page. Google and Meta handle the data they collect under their own privacy policies.</p>
 <h2>3. Partner websites</h2>
 <p>Partner websites running on our platform use the same essential and preference tools. A partner may add its own analytics or marketing tools; its own cookie policy then applies to those.</p>
 <h2>4. How to control cookies</h2>
 <ul>
+<li>Use Cookie settings at the bottom of any page to accept or turn off analytics and advertising cookies.</li>
 <li>Clear or block cookies and site data in your browser settings. Blocking essential cookies will stop sign-in and booking from working.</li>
 <li>In our apps, sign out or clear the app's data in your phone settings to reset its storage.</li>
 </ul>
 <h2>5. How long they last</h2>
-<p>Session cookies end when you close the browser. Sign-in and preference storage last until you sign out or clear them. Security-check cookies last from a few minutes to a day.</p>
+<p>Session cookies end when you close the browser. Sign-in and preference storage last until you sign out or clear them. Security-check cookies last from a few minutes to a day. Google Analytics cookies last up to 2 years and the Meta Pixel cookie up to 90 days, unless you clear them or turn them off.</p>
 <h2>6. Changes and contact</h2>
 <p>We will update this policy when the tools we use change. Questions: {{privacy_email}}. This policy is governed by the laws of India, with courts at Chennai, Tamil Nadu having jurisdiction.</p>
 HTML,

@@ -83,7 +83,7 @@ export default function Login() {
         await done(r);
       }
     } catch (e: any) {
-      if (e.body?.two_factor_required) { setNeed2fa(true); toast('Enter the 6-digit code from your authenticator app.'); }
+      if (e.body?.two_factor_required) { setNeed2fa(true); toast(e.body?.two_factor_method === 'email' ? e.body.message : 'Enter the 6-digit code from your authenticator app.'); }
       else {
         if (typeof e.body?.resend_after === 'number') setResendIn(e.body.resend_after);
         toast(e.message);
