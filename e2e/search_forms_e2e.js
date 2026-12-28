@@ -77,7 +77,9 @@ async function session(browser, opts = {}) {
     check(`${label}: cruise search sends adults, children and infants`, rb && rb.adults === 2 && rb.children === 1 && rb.infants === 1 && rb.travellers === 4, JSON.stringify(rb));
 
     // Holidays: trip length and hotel stars narrow the list; travellers split.
+    // /holidays forwards to the package list in the page, so wait for its fields to appear.
     await page.goto(FE + '/holidays'); await settle(page);
+    await page.waitForSelector('[data-testid=holiday-nights]', { timeout: 20000 }).catch(() => {});
     check(`${label}: holiday search has trip length, hotel and travellers`, (await page.locator('[data-testid=holiday-nights]').count()) && (await page.locator('[data-testid=holiday-stars]').count()) && (await page.locator('[data-testid=holiday-pax-open]').count()));
     await page.selectOption('[data-testid=holiday-nights]', '4-6'); await settle(page);
     check(`${label}: trip length goes to the package list`, gets.some(u => u.includes('/packages') && u.includes('nights=4-6')), gets.filter(u => u.includes('/packages')).slice(-2).join(' '));
