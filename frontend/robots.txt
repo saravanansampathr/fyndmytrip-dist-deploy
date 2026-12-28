@@ -55,7 +55,9 @@ Disallow: /offline-payments
 Disallow: /partner-finance
 Disallow: /partner-gateways
 Disallow: /passport-uploads
+Disallow: /payment-charges
 Disallow: /payment-method-routes
+Disallow: /payment-offers
 Disallow: /platform-settings
 Disallow: /profile
 Disallow: /quote

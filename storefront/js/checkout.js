@@ -22,6 +22,8 @@ export async function gatewayCheckout(bookingId, method, currency) {
     const res = await new Promise((ok, bad) => {
       const rz = new window.Razorpay({
         key: c.key_id, order_id: c.order_id, amount: c.amount, currency: c.currency, name: c.name, description: c.description, prefill: c.prefill,
+        // A payment charge or a code tied to one method: only that method shows in Razorpay.
+        ...(c.lock_method ? { method: c.lock_method } : {}),
         handler: ok, modal: { ondismiss: () => bad(new Error('Payment was cancelled. Your booking is still on hold, so you can pay again.')) },
       });
       rz.open();
