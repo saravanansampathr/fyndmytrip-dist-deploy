@@ -103,7 +103,7 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
       } else check('Delete asks for the account\'s exact name first', false, 'no Delete section');
 
       // A login's name in the profile opens that login.
-      const login = panel(p).locator('section', { hasText: 'Logins' }).locator('button.pf-lnk').first();
+      const login = panel(p).locator('section', { hasText: 'Logins' }).locator('ul.pf-list button.pf-lnk').first();
       if (await login.count()) {
         const ln = (await login.innerText()).trim();
         await login.click();
