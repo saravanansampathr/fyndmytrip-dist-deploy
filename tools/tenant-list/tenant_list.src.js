@@ -76,7 +76,7 @@ function FmtTenantTable({rows: all}) {
           let s = e.stats || {}, f = fmtTlFlags(s), dom = e.custom_domain || (e.subdomain ? e.subdomain : ``);
           let tip = [e.name, String(e.type || ``).replace(`_`, ` `), dom, e.custom_domain && e.dns_status ? `DNS ${String(e.dns_status).replace(`_`, ` `)}` : ``].filter(Boolean).join(` · `);
           return fmtH(`tr`, {key: e.id, "data-testid": `fmt-tl-row-${e.id}`},
-            fmtH(`td`, {className: `tl-name`, title: tip}, fmtH(`span`, {className: `tl-nw`}, fmtH(`span`, {className: `tl-nm`}, e.name))),
+            fmtH(`td`, {className: `tl-name`, title: tip, "data-fmt-profile": `account:${e.id}`}, fmtH(`span`, {className: `tl-nw`}, fmtH(`span`, {className: `tl-nm`}, e.name))),
             // Type has its own column so the list kit can filter by it ("All types").
             fmtH(`td`, null, fmtH(`span`, {className: `tl-type`}, fmtTlType(e.type))),
             fmtH(`td`, {className: `tl-md`}, fmtH(`span`, {className: `tl-st tl-st-${e.status}`}, e.status)),
