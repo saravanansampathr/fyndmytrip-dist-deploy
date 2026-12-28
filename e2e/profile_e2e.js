@@ -119,7 +119,7 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     check(`${view.label}: Back closes the profile and stays on the accounts list`, await panel(p).count() === 0 && p.url() === listUrl, p.url());
     if (s.st.errors.length) check(`${view.label}: no page errors`, false, s.st.errors.join(' | '));
     } catch (e) {
-      check(`${view.label}: every step ran`, false, e.message.split('\n').slice(0, 4).join(' ') + ' | url ' + p.url() + ' | errors ' + s.st.errors.join(' / ') + ' | panel ' + (await panel(p).count()) + ' | ' + (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200));
+      check(`${view.label}: every step ran`, false, e.message.split('\n').slice(0, 14).join(' ') + ' | url ' + p.url() + ' | errors ' + s.st.errors.join(' / ') + ' | panel ' + (await panel(p).count()) + ' | ' + (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200));
       await p.screenshot({ path: `${OUT}/shots/profile-${view.label}-stopped.png`, fullPage: true }).catch(() => {});
     }
     await s.ctx.close();
@@ -131,6 +131,16 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
   await visit(a.page, '/my-bookings');
   const pax = a.page.locator('[data-fmt-profile^="traveller:"]', { hasText: 'Meera Iyer' });
   await pax.first().waitFor({ timeout: 8000 }).catch(() => {});
+  if (!await pax.count()) {
+    const why = await a.page.evaluate(async () => {
+      const r = await window.FMTApi.get('/my-bookings').catch(e => ({ data: { err: String(e) } }));
+      const rows = (r.data && r.data.data) || [];
+      return { layer: !!window.FMTProfile, rows: rows.length, first: rows[0] ? [rows[0].summary, rows[0].lead_traveller, rows[0].lead_passenger_id, rows[0].status] : null, det: (document.querySelector('td.fmt-bk-det') || {}).innerHTML, tables: document.querySelectorAll('table').length };
+    }).catch(e => String(e));
+    console.log('agent bookings list: ' + JSON.stringify(why).slice(0, 600));
+    await visit(a.page, '/my-bookings');
+    await pax.first().waitFor({ timeout: 8000 }).catch(() => {});
+  }
   check('agent: the traveller\'s name in the bookings list is clickable', await pax.count() > 0, a.page.url() + ' | errors ' + a.st.errors.join(' / ') + ' | marked ' + await a.page.locator('[data-fmt-profile]').count() + ' | ' + (await a.page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300));
   if (await pax.count()) {
     await pax.first().click();
