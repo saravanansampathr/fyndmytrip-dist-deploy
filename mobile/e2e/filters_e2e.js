@@ -74,11 +74,11 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
 
   await check('flight filters: non-stop, airline, slot, price, baggage, clear', async (page) => {
     await results_(page, 'flight');
-    const total = (await cards(page)).length;
+    const total = parseInt(await count(page), 10); // from "11 flights found": the list may render fewer cards until scrolled
     await page.locator(tid('quick-nonstop')).click();
     let c = await cards(page); if (!c.length || c.some((t) => !/Non-stop/.test(t)) || c.length >= total) throw new Error('quick non-stop ' + c.length + '/' + total);
     if (!/of/.test(await count(page))) throw new Error('count should say "x of y": ' + await count(page));
-    await clearAll(page); { const back = (await cards(page)).length; if (back !== total) throw new Error(`clear filters: ${back} cards after clearing, ${total} before (${await count(page)})`); }
+    await clearAll(page); { const label = await count(page); if (/ of /.test(label) || !label.startsWith(String(total) + ' ')) throw new Error(`clear filters: "${label}", ${total} before`); }
     // airline
     await openFilters(page);
     const name = (await page.locator(tid('filter-name')).first().innerText()).split('\n').find((l) => l.includes('(')).split('(')[0].trim();

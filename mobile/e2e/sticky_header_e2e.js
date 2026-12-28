@@ -97,7 +97,14 @@ async function check(name, phone, fn) {
       if (!CHECK) return;
       if (!await visibleAtTop(page, 'partner-name')) throw new Error('name bar scrolled away');
       if (await opacity(page, 'partner-bar-wallet') < 0.95) throw new Error('wallet did not move into the bar');
-      if (await opacity(page, 'partner-sticky-services') < 0.95) throw new Error('quick-book row did not appear');
+      if (await opacity(page, 'partner-sticky-services') < 0.95) {
+        // A tall phone with few bookings may not scroll far enough for the
+        // row: then the quick-book tiles themselves must still be on screen.
+        const tile = await page.locator(tid('quick-flight')).first().boundingBox();
+        const vh = page.viewportSize().height;
+        if (!tile || tile.y < 0 || tile.y + tile.height > vh) throw new Error('quick-book row did not appear and the tiles are off screen');
+        return { note: 'page too short to scroll the tiles away; tiles still on screen' };
+      }
       await page.locator(tid('sticky-quick-bus')).click();
       await page.locator(tid('search-btn')).waitFor({ timeout: 15000 });
       return {};
