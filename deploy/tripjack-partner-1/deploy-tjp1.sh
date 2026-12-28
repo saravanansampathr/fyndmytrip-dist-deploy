@@ -1,5 +1,6 @@
 #!/bin/bash
 # FyndMyTrip TripJack + partner API 1 (Dec 28 2026). API only; the website is not touched.
+#  Safe to run again: the backup keeps the first copy, done edits are skipped.
 #  TripJack (draft PRs 89 and 90): flights, hotels, insurance, buses and cabs through one
 #    adapter (app/Domains/Suppliers/Adapters/TripJack*), fare check before a paid flight
 #    booking, GST address fields. Nothing changes for any account until a TripJack
@@ -7,7 +8,8 @@
 #    Migration 000195 points the TRIPJACK catalog row at the new adapter.
 #  Partner API (/api/partner/v1): test and live keys (PARTNER_API_ENVIRONMENT; demo = test),
 #    an optional list of server addresses per key, and Idempotency-Key on hold, confirm and
-#    cancel so a resent request never books or pays twice. Migration 000196 adds two columns
+#    cancel so a resent request never books or pays twice. The docs page (/docs) gets its
+#    own Content-Security-Policy so Redoc loads. Migration 000196 adds two columns
 #    and the table partner_idempotency_keys.
 #  New files are copied whole (new-files.txt). Shared files get anchored edits
 #  (edits-tjp1.json), so other releases' changes to them stay. docs/partner-api.openapi.json
@@ -62,7 +64,7 @@ case "${2:-}" in
   backup)
     mkdir -p "$B" && chmod 700 "$B"
     [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $EDIT_FILES $DOC .env; gzip -t "$B/api.tgz"; }
-    (cd "$API" && for f in $NEW; do [ -f "$f" ] || echo "$f"; done) > "$B/new-files.txt"
+    [ -f "$B/new-files.txt" ] || (cd "$API" && for f in $NEW; do [ -f "$f" ] || echo "$f"; done) > "$B/new-files.txt"
     if [ ! -f "$B/db.sql.gz" ]; then
       CNF="$(mktemp)"; trap 'rm -f "$CNF"' EXIT
       DB="$(cd "$API" && "$PHP" "$U/write_mycnf.php" "$CNF")"
