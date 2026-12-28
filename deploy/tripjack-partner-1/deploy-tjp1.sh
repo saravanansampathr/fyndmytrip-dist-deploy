@@ -32,7 +32,7 @@ NEW=$(cat "$U/new-files.txt")
 EDIT_FILES=$(python3 -c "import json,sys;print(' '.join(sorted({e['file'] for e in json.load(open(sys.argv[1]))})))" "$U/$EDITS")
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 base_sha() { awk -v f="$1" '$2==f{print $1}' "$U/BASE-SHA256-tjp1"; }
-pending() { (cd "$API" && "$PHP" artisan migrate:status --pending 2>/dev/null || "$PHP" artisan migrate:status) | grep -E '^\s*[0-9]{4}_' | grep -iE 'pending' | awk '{print $1}'; }
+pending() { (cd "$API" && "$PHP" artisan migrate:status --pending 2>/dev/null || "$PHP" artisan migrate:status) | grep -E '^\s*[0-9]{4}_' | grep -iE 'pending' | awk '{print $1}' || true; }
 doc_state() {
   if [ "$(sha "$API/$DOC")" = "$(sha "$U/api-changed/$DOC")" ]; then echo new
   elif [ "$(sha "$API/$DOC")" = "$(base_sha $DOC)" ]; then echo base
@@ -48,7 +48,7 @@ case "${2:-}" in
       else echo "$f exists with other content: stop and check"; exit 1; fi
     done
     for n in 000195 000196; do
-      c=$(ls "$API"/database/migrations/*_${n}_*.php 2>/dev/null | grep -v -e tripjack_all_products -e partner_api_test_keys | wc -l)
+      c=$(find "$API/database/migrations" -name "*_${n}_*.php" ! -name '*tripjack_all_products*' ! -name '*partner_api_test_keys*' | wc -l)
       [ "$c" = 0 ] || { echo "another migration already uses number $n: stop and check"; exit 1; }
     done
     "$PHP" "$U/apply_edits.php" "$API" check "$EDITS" | tail -12 || { echo "api edits: stop and check"; exit 1; }
@@ -97,7 +97,7 @@ case "${2:-}" in
     cd "$API"
     "$PHP" artisan tinker --execute='echo "env=".config("partner_api.environment")." tripjack=".(DB::table("suppliers")->where("code","TRIPJACK")->value("adapter_class"))." cols=".(Schema::hasColumns("api_partner_credentials",["environment","allowed_ips"])?"yes":"no")." idem=".(Schema::hasTable("partner_idempotency_keys")?"yes":"no").PHP_EOL;' 2>/dev/null | tail -1
     [ "$("$PHP" artisan tinker --execute='echo config("partner_api.environment");' 2>/dev/null | tail -1)" = "$PENV" ] && echo "partner key environment: $PENV" || { echo "partner key environment is not $PENV"; ok=0; }
-    "$PHP" artisan route:list --path=partner/v1 2>/dev/null | grep -c 'partner/v1' | sed 's/^/partner routes: /'
+    "$PHP" artisan route:list --path=partner/v1 2>/dev/null | grep -c 'partner/v1' | sed 's/^/partner routes: /' || true
     "$PHP" artisan route:list --path=partner/v1/flights/hold -v 2>/dev/null | grep -q -i idempot && echo "hold: retry guard on" || echo "hold: retry guard not listed by route:list (checked by edits above)"
     [ $ok = 1 ] && echo VERIFY-OK || { echo VERIFY-FAILED; exit 1; };;
   *) echo "usage: $0 demo|live check|backup|apply|verify"; exit 1;;
