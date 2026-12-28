@@ -87,6 +87,14 @@ class PlatformSettingsController extends Controller
             // second certification doesn't need a schema change — add
             // another entry under the same `certifications` key whenever
             // there's a second real one to show.
+            // FyndMyTrip store app versions (build numbers: Android versionCode, iOS build). Newer than
+            // "latest" never prompts; older than "latest" offers Update; older than "min" must update.
+            'app_versions' => ['nullable', 'array'],
+            'app_versions.android_latest_build' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
+            'app_versions.android_min_build' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
+            'app_versions.ios_latest_build' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
+            'app_versions.ios_min_build' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
+            'app_versions.message' => ['nullable', 'string', 'max:200'],
             'certifications' => ['nullable', 'array'],
             'certifications.iata' => ['nullable', 'array'],
             'certifications.iata.accredited' => ['nullable', 'boolean'],
@@ -100,7 +108,7 @@ class PlatformSettingsController extends Controller
 
         $configPatch = [];
 
-        foreach (['social_links', 'app_links', 'certifications', 'platform_settings'] as $key) {
+        foreach (['social_links', 'app_links', 'app_versions', 'certifications', 'platform_settings'] as $key) {
             if (array_key_exists($key, $data)) {
                 $configPatch[$key] = $data[$key];
                 unset($data[$key]);
@@ -132,6 +140,7 @@ class PlatformSettingsController extends Controller
     public function publicSettings(Request $request)
     {
         $tenant = $this->masterTenant();
+        $v = $tenant->config['app_versions'] ?? [];
 
         return response()->json([
             'data' => [
@@ -141,9 +150,14 @@ class PlatformSettingsController extends Controller
                 // Forced update for the FyndMyTrip store app (see
                 // config/services.php mobile_app). Store links come from
                 // app_links so the update page opens the right listing.
+                // Builds set by the super admin on the portal's Mobile app page; the .env minimum
+                // (MOBILE_MIN_BUILD_*) still applies when it is higher.
                 'mobile_app' => [
-                    'android_min_build' => (int) config('services.mobile_app.min_build_android', 0),
-                    'ios_min_build' => (int) config('services.mobile_app.min_build_ios', 0),
+                    'android_min_build' => max((int) config('services.mobile_app.min_build_android', 0), (int) ($v['android_min_build'] ?? 0)),
+                    'ios_min_build' => max((int) config('services.mobile_app.min_build_ios', 0), (int) ($v['ios_min_build'] ?? 0)),
+                    'android_latest_build' => (int) ($v['android_latest_build'] ?? 0),
+                    'ios_latest_build' => (int) ($v['ios_latest_build'] ?? 0),
+                    'message' => $v['message'] ?? null,
                 ],
             ],
         ]);

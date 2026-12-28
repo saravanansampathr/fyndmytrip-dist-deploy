@@ -5,7 +5,7 @@ var FHX_AM_ICON={wifi:`📶`,ac:`❄️`,pool:`🏊`,parking:`🅿️`,restauran
 var FHX_FILTER_AM=[`wifi`,`pool`,`parking`,`restaurant`,`bar`,`spa`,`gym`,`room_service`,`airport_transfer`,`beach_access`,`kids_club`,`business_centre`,`wheelchair`,`ev_charging`];
 var FHX_GROUP_ORDER=[`Popular`,`Food & drink`,`Wellness`,`Services`,`Transport`,`Business`,`Family`,`Outdoors`,`Safety`,`Accessibility`,`Other`];
 var FHX_CAT_LABEL={exterior:`Outside`,lobby:`Lobby`,pool:`Pool`,"room-standard":`Room`,"room-deluxe":`Room`,"room-suite":`Suite`,restaurant:`Dining`,bathroom:`Bathroom`,gym:`Fitness`,spa:`Spa`,garden:`Garden`,property:`Property`};
-function fhxImg(im,card){if(!im)return `/img/art/hx-exterior.svg`;if(im.url)return card&&im.card_url||im.url;return `/img/art/hx-${FHX_CAT_LABEL[im.category]?im.category:`property`}.svg`}
+function fhxImg(im,card){if(!im)return `/img/art/hx-exterior.svg`;if(im.url&&!im.credit)return card&&im.card_url||im.url;return `/img/art/hx-${FHX_CAT_LABEL[im.category]?im.category:`property`}.svg`}
 function fhxTint(im,key){if(im&&im.url)return void 0;let h=[...String(key||``)].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7);return{filter:`hue-rotate(${(h%7)*45-135}deg) saturate(${.85+(h%3)*.15})`}}
 function fhxMoney(v){return Math.round(Number(v)||0).toLocaleString(`en-IN`)}
 function fhxMeal(m){m=String(m||``).toLowerCase();return /dinner|lunch|all meals|half board|full board/.test(m)?`bd`:/breakfast/.test(m)?`bb`:`ro`}
@@ -19,7 +19,7 @@ function fhxGroup(d){let by=new Map;for(let o of d?.offers||[]){let k=o.property
   return{key:k,p,offers,min:o,rank:i,rooms:new Set(offers.map(x=>x.fare_basis)).size,free:offers.some(x=>x.is_refundable),meals:new Set(offers.map(x=>fhxMeal(x.meal_plan)))}})}
 var FHX_EMPTY={q:``,price:null,stars:[],types:[],am:[],meals:[],free:!1,couple:!1,loc:[]};
 function fhxMatch(h,f){let price=+h.min.gross_amount;
- if(f.q&&!String(h.p.name+` `+(h.p.locality||``)).toLowerCase().includes(f.q.toLowerCase()))return!1;
+ if(f.q&&!fhxNameMatch(h,f.q))return!1;
  if(f.price&&(price<f.price[0]||price>f.price[1]))return!1;
  if(f.stars.length&&!f.stars.includes(+h.p.star_rating||0))return!1;
  if(f.types.length&&!f.types.includes(h.p.property_type))return!1;
@@ -78,6 +78,7 @@ function FmtHxQuick({f,setF,all}){let tog=(k,v)=>setF({...f,[k]:f[k].includes(v)
  [`Free parking`,f.am.includes(`parking`),()=>tog(`am`,`parking`),all.some(h=>h.p.amenities?.some(a=>a.code===`parking`))]].filter(c=>c[3]);
  return chips.length>0&&fmtH(`div`,{className:`fhx-quick`,"aria-label":`Popular filters`},chips.map(([t,on,fn])=>fmtH(`button`,{key:t,type:`button`,className:`fhx-chip${on?` is-on`:``}`,"aria-pressed":!!on,onClick:fn},on?`✓ `:``,t)))}
 
+function fhxNameMatch(h,q){let t=String(q||``).toLowerCase().trim();return!t||String(h.p.name+` `+(h.p.locality||``)+` `+(h.p.address||``)).toLowerCase().includes(t)}
 function FmtHxFilters({all,f,setF,d}){
  let count=(fn)=>all.filter(fn).length,tog=(k,v)=>setF({...f,[k]:f[k].includes(v)?f[k].filter(z=>z!==v):[...f[k],v]}),
  prices=all.map(h=>+h.min.gross_amount),min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0,
@@ -87,7 +88,8 @@ function FmtHxFilters({all,f,setF,d}){
  grp=(t,...c)=>fmtH(`fieldset`,{className:`fhx-fg`},fmtH(`legend`,{},t),c),cap=f.price?f.price[1]:max;
  return fmtH(`div`,{className:`fhx-filters`},
   fmtH(`div`,{className:`fhx-fhead`},fmtH(`strong`,{},`Filter by`),fmtH(`button`,{type:`button`,onClick:()=>setF(FHX_EMPTY)},`Clear all`)),
-  fmtH(`div`,{className:`fhx-fg`},fmtH(`input`,{type:`search`,className:`fhx-q`,placeholder:`Search hotel or area`,"aria-label":`Search by hotel name or area`,value:f.q,onChange:e=>setF({...f,q:e.target.value})})),
+  fmtH(`fieldset`,{className:`fhx-fg fhx-fg-name`,"data-testid":`fhx-name-search`},fmtH(`legend`,{},`Hotel name`),fmtH(`input`,{type:`search`,className:`fhx-q`,placeholder:`e.g. Taj, Novotel or Calangute`,"aria-label":`Search by hotel name or area`,value:f.q,onChange:e=>setF({...f,q:e.target.value})}),
+   f.q&&fmtH(`small`,{className:`fhx-q-n`},`${count(h=>fhxNameMatch(h,f.q))} of ${all.length} hotels match`)),
   grp(`Price for your stay`,
    fhxBuckets(min,max).map(([a,b])=>box(f.price&&f.price[0]===a&&f.price[1]===b,()=>setF({...f,price:f.price&&f.price[0]===a&&f.price[1]===b?null:[a,b]}),b>=1e9?`₹${fhxMoney(a)}+`:a===0?`Up to ₹${fhxMoney(b)}`:`₹${fhxMoney(a)} – ₹${fhxMoney(b)}`,count(h=>+h.min.gross_amount>=a&&+h.min.gross_amount<=b),`p${a}`)),
    max>min&&fmtH(`div`,{className:`fhx-range`},fmtH(`label`,{htmlFor:`fhx-max`},`Max ₹${fhxMoney(cap)}`),fmtH(`input`,{id:`fhx-max`,type:`range`,min:Math.floor(min),max:Math.ceil(max),step:100,value:Math.ceil(cap),onChange:e=>setF({...f,price:[0,+e.target.value]})}))),
@@ -218,7 +220,7 @@ function FmtHxLightbox({imgs,i,set,name,tk}){let im=imgs[i],nx=d=>set((i+d+imgs.
   fmtH(`button`,{type:`button`,className:`fhx-lb-x`,onClick:()=>set(-1),"aria-label":`Close`},`✕`),
   fmtH(`button`,{type:`button`,className:`fhx-lb-nav is-prev`,onClick:()=>nx(-1),"aria-label":`Previous photo`},`‹`),
   fmtH(`figure`,{},fmtH(`img`,{style:fhxTint(im,tk),src:fhxImg(im),alt:`${name} – ${im.caption||FHX_CAT_LABEL[im.category]||`photo`}`}),
-   fmtH(`figcaption`,{},`${i+1} / ${imgs.length} · ${im.caption||FHX_CAT_LABEL[im.category]||``}`,im.credit&&fmtH(`small`,{},`Photo: ${im.credit}`))),
+   fmtH(`figcaption`,{},`${i+1} / ${imgs.length} · ${im.caption||FHX_CAT_LABEL[im.category]||``}`)),
   fmtH(`button`,{type:`button`,className:`fhx-lb-nav is-next`,onClick:()=>nx(1),"aria-label":`Next photo`},`›`),
   fmtH(`div`,{className:`fhx-lb-strip`},imgs.map((m,k)=>fmtH(`button`,{key:k,type:`button`,className:k===i?`is-on`:``,onClick:()=>set(k),"aria-label":`Photo ${k+1}`},fmtH(`img`,{src:fhxImg(m,!0),alt:``,style:fhxTint(m,tk)})))))}
 

@@ -10,14 +10,27 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * The real Razorpay and Stripe calls: open an order / checkout session,
- * check a payment really happened, refund it, and verify webhooks. Keys
- * come from Admin → Payment gateways; test keys (rzp_test_, sk_test_)
+ * The real gateway calls: open an order / checkout session, check a payment
+ * really happened, refund it, and verify webhooks. Razorpay (popup) and Stripe
+ * (hosted page) are here; PayU, Cashfree and CCAvenue (hosted pages, rupees
+ * only) are in Hosted/. Keys come from Admin → Payment gateways; test keys
  * work end to end without moving real money.
  */
 class GatewayClient
 {
-    public const SUPPORTED = ['razorpay', 'stripe'];
+    public const SUPPORTED = ['razorpay', 'stripe', 'payu', 'cashfree', 'ccavenue'];
+
+    /** Gateways whose own page the customer is sent to; they take Indian rupees only. */
+    public const HOSTED = [
+        'payu' => Hosted\PayU::class,
+        'cashfree' => Hosted\Cashfree::class,
+        'ccavenue' => Hosted\CcAvenue::class,
+    ];
+
+    public static function hosted(string $gateway): ?Hosted\HostedGateway
+    {
+        return isset(self::HOSTED[$gateway]) ? app(self::HOSTED[$gateway]) : null;
+    }
 
     /** Currencies charged in whole units (no paise/cents). */
     protected const ZERO_DECIMAL = ['JPY', 'KRW', 'VND'];
@@ -84,13 +97,17 @@ class GatewayClient
         return match ($config->gateway) {
             'razorpay' => str_starts_with((string) ($c['key_id'] ?? ''), 'rzp_') && ! empty($c['key_secret']),
             'stripe' => str_starts_with((string) ($c['secret_key'] ?? ''), 'sk_'),
-            default => false,
+            default => ($h = self::hosted($config->gateway)) !== null
+                && collect($h->requiredKeys())->every(fn ($k) => trim((string) ($c[$k] ?? '')) !== ''),
         };
     }
 
     public function isLive(PaymentGatewayConfig $config): bool
     {
         $c = $config->credentials_encrypted ?? [];
+        if (self::hosted($config->gateway)) {
+            return Hosted\PayU::isLiveMode($c);
+        }
 
         return str_starts_with((string) ($c['key_id'] ?? $c['secret_key'] ?? ''), $config->gateway === 'stripe' ? 'sk_live_' : 'rzp_live_');
     }
@@ -118,6 +135,26 @@ class GatewayClient
         $c = $config->credentials_encrypted;
         $amount = (float) ($txn->charge_amount ?? $txn->amount);
         $currency = strtoupper($txn->charge_currency ?? $txn->currency);
+
+        if ($hosted = self::hosted($config->gateway)) {
+            if ($currency !== 'INR') {
+                throw new PaymentNotVerifiedException('This payment option takes Indian rupees only. Please choose INR or another payment option.');
+            }
+            $opened = $hosted->open($config, $txn, $context + ['hosted_return_url' => route('payments.hosted.return', ['gateway' => $config->gateway])]);
+            $raw = $txn->raw_gateway_response ?? [];
+            $raw['hosted'] = ($opened['hosted'] ?? []) + ['return_url' => $context['return_url'] ?? null];
+            unset($raw['webhook']);
+            $txn->forceFill(['raw_gateway_response' => $raw, 'gateway_order_id' => $opened['order_id']])->save();
+
+            return [
+                'mode' => 'hosted',
+                'order_id' => $opened['order_id'],
+                // Our own page that hands the customer to the gateway (signed, so only this payment can open it).
+                'checkout_url' => \Illuminate\Support\Facades\URL::temporarySignedRoute('payments.hosted.start', now()->addHours(2), ['transaction' => $txn->id]),
+                'amount' => self::minorUnits($amount, $currency),
+                'currency' => $currency,
+            ];
+        }
 
         if ($config->gateway === 'razorpay') {
             $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->post('https://api.razorpay.com/v1/orders', [
@@ -181,6 +218,16 @@ class GatewayClient
         $expected = self::minorUnits((float) ($txn->charge_amount ?? $txn->amount), $txn->charge_currency ?? $txn->currency);
         $webhook = $txn->raw_gateway_response['webhook'] ?? null;
 
+        if ($hosted = self::hosted($config->gateway)) {
+            // Asked again from the gateway itself (CCAvenue: what its encrypted reply said on arrival).
+            $paymentId = $hosted->paid($config, $txn);
+            if (! $paymentId) {
+                throw new PaymentNotVerifiedException('The payment has not been completed yet.');
+            }
+
+            return $paymentId;
+        }
+
         if ($config->gateway === 'razorpay') {
             $paymentId = (string) ($input['razorpay_payment_id'] ?? '');
             $signature = (string) ($input['razorpay_signature'] ?? '');
@@ -227,6 +274,10 @@ class GatewayClient
     /** Status of a Stripe checkout session (for the popup to poll). */
     public function sessionPaid(PaymentGatewayConfig $config, PaymentTransaction $txn): bool
     {
+        if (self::hosted($config->gateway)) {
+            // The return page records the verified result; until then ask the gateway (Cashfree, PayU).
+            return ! empty($txn->raw_gateway_response['webhook']['payment_id']) || self::hosted($config->gateway)->paid($config, $txn) !== null;
+        }
         if ($config->gateway !== 'stripe') {
             return ! empty($txn->raw_gateway_response['webhook']['payment_id']);
         }
@@ -248,6 +299,10 @@ class GatewayClient
             self::minorUnits($amountInBookingCurrency * $rate, $currency),
             self::minorUnits((float) ($txn->charge_amount ?? $txn->amount), $currency),
         );
+
+        if ($hosted = self::hosted($config->gateway)) {
+            return $hosted->refund($config, $txn, $minor / 100);
+        }
 
         if ($config->gateway === 'razorpay') {
             $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()

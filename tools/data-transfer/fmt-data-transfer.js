@@ -22,7 +22,7 @@
 
   // ---------------------------------------------------------------- helpers
   var MODULES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'insurance', 'visa', 'cruise', 'activity'];
-  var PUBLIC = /^\/(|login|register|agent-signup|forgot-password|reset-password|flights|hotels|buses|cabs|cruises|activities|insurance|visa|packages|holidays|partners|about-us|contact-us|privacy-policy|terms-and-conditions|refund-policy|cancellation-policy|disclaimer|quote|verify-card|theme-preview|manage-trip)(\/.*)?$/;
+  var PUBLIC = /^\/(|login|register|agent-signup|forgot-password|reset-password|flights|hotels|buses|cabs|cruises|activities|insurance|visa|packages|holidays|partners|about-us|contact-us|privacy-policy|terms-and-conditions|terms-of-use|refund-policy|cancellation-policy|cookie-policy|grievance-redressal|disclaimer|store|quote|verify-card|theme-preview|manage-trip)(\/.*)?$/;
   var SECRET = /(^|[._])(password|password_hash|token|secret|api_key|remember_token|two_factor|otp|verify_token|cvv|card_number)([._]|$)/i;
   var MONEY = /(amount|total|price|fare|fee|commission|markup|balance|tax|gst|tds|tcs|paid|refund|net|gross|cost|value|payable|credit|debit|cashback|discount|earning|revenue|profit|margin)/i;
 
@@ -414,6 +414,9 @@
 
   function openExport() {
     var title = pageTitle(), srcs = listsHere(), table = screenTable();
+    // Several lists on one page (e.g. the wallet's own statement and the commission wallet's):
+    // start on the one with the most records, so Download never starts on an empty list.
+    srcs = srcs.slice().sort(function (a, b) { return (b.total || 0) - (a.total || 0); });
     var M = modal('Export · ' + title);
     var state = { scope: srcs.length ? 'all' : 'screen', fmt: 'xlsx', src: srcs[0] || null, rows: null, cols: [], picked: {}, sno: true, totals: true, from: '', to: '', dateCol: '', status: '' };
     var info = el('div'), colsBox = el('div', { class: 'fmt-dt-cols', 'data-testid': 'fmt-dt-cols' }), filt = el('div', { class: 'fmt-dt-row' });
@@ -842,7 +845,8 @@
   var bar = null, lastPath = '';
   function wanted() {
     var p = window.location.pathname;
-    if (PUBLIC.test(p) || !user()) return { exp: false, imp: false };
+    // .fmt-cms: a page written in Admin settings > Website pages (legal pages layer) at its own address. Its tables are text, not records.
+    if (PUBLIC.test(p) || !user() || document.querySelector('.fmt-cms')) return { exp: false, imp: false };
     return { exp: listsHere().length > 0 || !!screenTable(), imp: !!importSpec() };
   }
   function ensureBar() {

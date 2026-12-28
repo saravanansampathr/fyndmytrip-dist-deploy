@@ -126,6 +126,18 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame('0.00', number_format((float) $this->walletFor($customer)->fresh()->balance, 2, '.', ''));
     }
 
+    public function test_wallet_says_whether_instant_topup_is_on(): void
+    {
+        $customer = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
+        $this->walletFor($customer);
+
+        config(['security.allow_simulated_payments' => true, 'security.allow_free_wallet_topup' => false]);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/wallet')->assertOk()->assertJsonPath('data.instant_topup', false);
+
+        config(['security.allow_free_wallet_topup' => true]);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/wallet')->assertOk()->assertJsonPath('data.instant_topup', true);
+    }
+
     public function test_a_booking_is_paid_only_once(): void
     {
         [$id, $token] = $this->heldGuestFlight();
@@ -406,7 +418,12 @@ class SecurityHardeningTest extends TestCase
             'api/seo/page', 'api/seo/sitemap',
             // QR on staff ID cards: says valid / expired / revoked with name and
             // company only, never email (throttled 30/min, 40-char random token).
-            'api/staff-cards/verify/{token}'];
+            'api/staff-cards/verify/{token}',
+            // Hosted payment pages (PayU, Cashfree, CCAvenue): the start link is signed for one payment;
+            // the return only records a reply the gateway's hash, key or API confirms (throttled).
+            'api/payments/hosted/{transaction}/start', 'api/payments/hosted/{gateway}/return',
+            // Browsers' Content-Security-Policy reports (security log only, throttled 60/min).
+            'api/security/csp-report'];
         $unguarded = [];
         foreach (app('router')->getRoutes() as $route) {
             $mw = $route->gatherMiddleware();

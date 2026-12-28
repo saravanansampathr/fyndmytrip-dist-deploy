@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Approvals\Services\MoneyApprovalService;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -36,7 +37,7 @@ class CreditController extends Controller
 {
     use ListsRecords;
 
-    public function __construct(protected WalletNotificationService $notifier, protected TenantService $tenantService) {}
+    public function __construct(protected WalletNotificationService $notifier, protected TenantService $tenantService, protected MoneyApprovalService $approvals) {}
 
     /**
      * List every user-owned wallet in the caller's tenant hierarchy (staff
@@ -82,6 +83,8 @@ class CreditController extends Controller
     public function update(Request $request, User $targetUser)
     {
         $this->authorizeManage($request->user());
+        // Credit is for partners, agents and companies, never for our own logins.
+        abort_if($targetUser->isPlatformStaff(), 403, 'Credit cannot be given to super admin or staff logins.');
 
         $data = $request->validate([
             'credit_limit' => ['required', 'numeric', 'gte:0'],
@@ -91,10 +94,28 @@ class CreditController extends Controller
             'remarks' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $label = 'Credit limit for '.$targetUser->email.': '.$data['credit_limit'].' ('.$data['credit_status'].')';
+        if ($pending = $this->approvals->intercept($request->user(), 'credit_limit', 'user', $targetUser->id, $targetUser->tenant_id,
+            (string) $data['credit_limit'], $label, $data, $data['remarks'] ?? null)) {
+            return $pending;
+        }
+
+        $wallet = $this->applyChange($targetUser, $data, $request->user());
+
+        return new WalletResource($wallet);
+    }
+
+    /**
+     * Sets the credit limit and writes the credit audit line. Called straight
+     * away by a super admin, or by MoneyApprovalService once a change asked
+     * for by staff has been checked and approved.
+     */
+    public function applyChange(User $targetUser, array $data, User $by): Wallet
+    {
         $wallet = $this->resolveWallet($targetUser);
         $before = $this->notifier->snapshotCredit($wallet);
 
-        $wallet = DB::transaction(function () use ($wallet, $data, $before) {
+        $wallet = DB::transaction(function () use ($wallet, $data, $before, $by) {
             $wallet->update([
                 'credit_limit' => $data['credit_limit'],
                 'credit_terms' => $data['credit_terms'],
@@ -105,7 +126,7 @@ class CreditController extends Controller
             WalletCreditAuditLog::query()->create([
                 'wallet_id' => $wallet->id,
                 'tenant_id' => $wallet->tenant_id,
-                'changed_by_user_id' => request()->user()->id,
+                'changed_by_user_id' => $by->id,
                 'old_credit_limit' => $before['credit_limit'],
                 'new_credit_limit' => $wallet->credit_limit,
                 'old_credit_terms' => $before['credit_terms'],
@@ -124,7 +145,7 @@ class CreditController extends Controller
         // WalletService::postEntry()'s identical placement.
         $this->notifier->notifyCreditChange($wallet, $before, $data['remarks'] ?? null);
 
-        return new WalletResource($wallet);
+        return $wallet;
     }
 
     protected function resolveWallet(User $targetUser): Wallet

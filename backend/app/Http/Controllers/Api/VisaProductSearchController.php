@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Visa\Models\VisaProduct;
+use App\Domains\Visa\Services\VisaServiceFee;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
@@ -36,10 +37,31 @@ class VisaProductSearchController extends Controller
         $products->getCollection()->each(fn (VisaProduct $p) => $this->priceForViewer($request, $p));
 
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
-            $products->getCollection()->each->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
+            $products->getCollection()->each->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref', 'service_fee']);
         }
 
         return response()->json($products);
+    }
+
+    /**
+     * Public: our visa service charge rule, so a country with no visa listed yet can
+     * still show "service charge + GST, plus the embassy fee" (config/visa.php).
+     */
+    public function serviceFees()
+    {
+        return response()->json(['data' => [
+            'premium' => number_format((float) config('visa.service_fee.premium'), 2, '.', ''),
+            'standard' => number_format((float) config('visa.service_fee.standard'), 2, '.', ''),
+            'gst_percent' => number_format(VisaServiceFee::gstPercent(), 2, '.', ''),
+            'premium_countries' => array_values((array) config('visa.premium_countries')),
+            // The embassy's own visa fee per country, where it is known (CRM → Visa fees by country).
+            'country_fees' => \App\Domains\Visa\Models\VisaCountryFee::query()
+                ->whereIn('status', [\App\Domains\Visa\Models\VisaCountryFee::STATUS_FEE, \App\Domains\Visa\Models\VisaCountryFee::STATUS_FREE])
+                ->get(['country_code', 'status', 'fee_inr', 'visa_label'])
+                ->filter(fn ($f) => $f->knownFeeInr() !== null)
+                ->mapWithKeys(fn ($f) => [$f->country_code => ['fee' => number_format($f->knownFeeInr(), 2, '.', ''), 'free' => $f->status === 'free', 'visa' => $f->visa_label]])
+                ->all() ?: new \stdClass,
+        ]]);
     }
 
     public function show(Request $request, VisaProduct $visaProduct)
@@ -55,7 +77,7 @@ class VisaProductSearchController extends Controller
         $this->priceForViewer($request, $visaProduct);
 
         if (! \App\Http\Resources\BookingResource::canSeeMargin($request)) {
-            $visaProduct->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref']);
+            $visaProduct->makeHidden(['net_price', 'markup_percent', 'supplier_product_ref', 'service_fee']);
         }
 
         return response()->json(['data' => $visaProduct]);
@@ -88,6 +110,12 @@ class VisaProductSearchController extends Controller
             'user' => $user,
         ]);
         $product->setAttribute('sell_price', $priced['gross_amount']);
+        // Price split shown to the traveller: visa fee + our service fee + GST on it = total.
+        if ($product->government_fee !== null) {
+            foreach (VisaServiceFee::split((float) $priced['gross_amount'], (float) $product->government_fee) as $key => $value) {
+                $product->setAttribute($key, $value);
+            }
+        }
 
         // Group offers for this visa ("10+ applicants: 5% off").
         $groups = app(\App\Domains\Pricing\Services\GroupPricingService::class);

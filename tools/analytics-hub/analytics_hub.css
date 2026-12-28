@@ -154,7 +154,7 @@
 /* holiday pricing */
 .fa-split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px}
 @media (max-width:900px){.fa-split{grid-template-columns:1fr}}
-.fa-plist{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.fa-plist{display:flex;flex-direction:column;gap:6px}
 .fa-pitem{border:1px solid var(--fa-line);border-radius:11px;padding:9px 11px;background:#fff;text-align:left;cursor:pointer}
 .fa-pitem[aria-current=true]{border-color:var(--fa-acc);box-shadow:0 0 0 1px var(--fa-acc)}
 .fa-pitem b{display:block;font-size:13px}
@@ -184,6 +184,10 @@
 /* global search */
 .fa-gs-btn{position:fixed;top:12px;right:16px;z-index:60;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ota-line,#e2e8f0);background:#fff;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;color:#475569;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.08)}
 .fa-gs-btn kbd{font:inherit;font-size:11px;border:1px solid #e2e8f0;border-radius:5px;padding:0 5px;color:#64748b}
+/* The fixed Search pill sat over the header's last items (Boost your brand, wallet balance). The header keeps
+   room for it on the right; below 1440px it is the magnifier alone (Saravanan, Dec 23 2026). */
+@media (min-width:1024px){body:has(.fa-gs-btn) main>header>nav{padding-right:var(--fa-gs-room,176px)!important}}
+@media (min-width:1024px) and (max-width:1439px){.fa-gs-btn{padding:9px}.fa-gs-btn span,.fa-gs-btn kbd{display:none}body:has(.fa-gs-btn) main>header>nav{--fa-gs-room:80px}}
 @media (max-width:1023px){.fa-gs-btn{top:auto;bottom:16px;right:16px;padding:12px;box-shadow:0 6px 20px rgba(15,23,42,.2)}.fa-gs-btn span,.fa-gs-btn kbd{display:none}}
 @media print{.fa-gs-btn{display:none}}
 .fa-gs{background:#fff;width:min(680px,100%);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;max-height:76vh}

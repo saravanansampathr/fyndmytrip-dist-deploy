@@ -201,11 +201,11 @@ export function SkeletonCards({ n = 4, testID }: { n?: number; testID?: string }
   );
 }
 
-/** Booking progress: a slim bar with the step name, Details → Travellers → Payment → Confirmed. */
+/** Booking progress: a slim bar with the step name, Review and book → Payment → Confirmed. */
 export function Steps({ at }: { at: number }) {
-  const names = ['Review', 'Travellers', 'Payment', 'Confirmed'];
+  const names = ['Review and book', 'Payment', 'Confirmed'];
   return (
-    <View style={s.steps} accessibilityLabel={`Step ${at + 1} of 4: ${names[at]}`}>
+    <View style={s.steps} accessibilityLabel={`Step ${at + 1} of ${names.length}: ${names[at]}`}>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {names.map((n, i) => <View key={n} style={[s.stepBar, i <= at && { backgroundColor: C.primary }]} />)}
       </View>

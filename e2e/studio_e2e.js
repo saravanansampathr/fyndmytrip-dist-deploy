@@ -106,14 +106,19 @@ async function frameReady(frame, sel) {
     check('home: hero horizon illustration', await p.locator('.k-hero .k-scene svg').count() === 1);
     check('home: promise strip', await p.locator('.k-promise li').count() === 4);
     check('home: offer tickets from active coupons', await p.locator('.k-coupon').count() >= 1);
-    check('home: departures board of popular routes', await p.locator('.k-route').count() === 4);
-    check('home: destination postcards', await p.locator('.k-card').count() === 6);
+    // Since the Dec 3 home page: flights show "Popular flights / hotels / holiday packages" sections,
+    // and the departures board shows for the other services.
+    const heads = await p.locator('section h2').allTextContents();
+    check('home: popular flights, hotels and holiday sections', ['Popular flights', 'Popular hotels', 'Popular holiday packages'].every((h) => heads.includes(h)), heads.join(' | '));
+    await p.goto(SF + '/?template=1#/?s=bus'); await settle(p, 800);
+    check('home: departures board of popular bus routes', await p.locator('.k-route').count() === 4);
+    await p.goto(SF + '/?template=1#/'); await p.reload(); await settle(p, 800);
     check('footer: payment marks', await p.locator('.k-pay img').count() === 5);
     await p.click('.k-swap');
     check('From/To swap', await p.inputValue('[name=origin]') === 'BOM' && await p.inputValue('[name=destination]') === 'DEL');
     await p.click('.k-swap');
-    await p.locator('.k-route').first().click(); await settle(p, 800);
-    check('route card runs a search', /#\/results\/flight\?/.test(p.url()) && await p.locator('[data-select]').count() > 0, p.url());
+    await p.locator('.hero-card form [type=submit]').first().click(); await settle(p, 800);
+    check('search box runs a search', /#\/results\/flight\?/.test(p.url()) && await p.locator('[data-select]').count() > 0, p.url());
     check('results: search summary', /DEL\s*→\s*BOM/.test(await p.locator('.k-summary').textContent()));
     const total = await p.locator('[data-select]').count();
     await p.click('[data-fstops="0"]'); await p.waitForTimeout(200);

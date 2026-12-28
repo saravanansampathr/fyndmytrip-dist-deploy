@@ -29,6 +29,14 @@ class TenantHierarchySeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo logins all share one well-known password: never on the live API,
+        // and never on a production server unless SEED_DEMO_DATA=true is set on purpose.
+        if (config('security.is_live_api') || (app()->environment('production') && ! env('SEED_DEMO_DATA'))) {
+            $this->command?->error('Demo data (shared demo passwords) is not seeded on a live/production server. Set SEED_DEMO_DATA=true on a demo server to allow it.');
+
+            return;
+        }
+
         $tenantService = app(TenantService::class);
         $walletService = app(WalletService::class);
 

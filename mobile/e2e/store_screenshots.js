@@ -50,9 +50,8 @@ const tid = (id) => `[data-testid="${id}"]`;
   await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
   await shot('02-flight-results');
   await page.locator(tid('result-card')).first().click();
-  await page.locator(tid('continue-btn')).waitFor();
+  await page.locator(tid('to-payment')).waitFor();
   await shot('03-fare-details');
-  await page.locator(tid('continue-btn')).click();
   await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
   for (const [id, v] of Object.entries({ 'p0-first_name': 'Priya', 'p0-last_name': 'Raman', 'c-email': 'priya@example.com', 'c-phone': '9876543210' })) {
     const loc = page.locator(tid(id)); if (await loc.count()) await loc.first().fill(v);
@@ -73,7 +72,7 @@ const tid = (id) => `[data-testid="${id}"]`;
   await page.locator(tid('search-btn')).click();
   await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
   await page.locator(tid('result-card')).first().click();
-  await page.locator(tid('continue-btn')).waitFor();
+  await page.locator(tid('to-payment')).waitFor();
   await shot('06-bus-seats');
 
   // 7 partner home

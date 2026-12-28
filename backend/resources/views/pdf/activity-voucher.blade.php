@@ -208,6 +208,7 @@
         </tbody>
     </table>
 
+    @if($includeFare ?? true)
     <h2 class="section">Price Information</h2>
     <div class="fare-box">
         <table>
@@ -223,6 +224,7 @@
             </tr>
         </table>
     </div>
+    @endif
 
     <h2 class="section">Terms &amp; Conditions</h2>
     <ol class="terms">

@@ -1,0 +1,12 @@
+7efc3ad5de77c97176aae1e8ce6252d2c0e2a044f05c42739e7bb17712a4c3a8  ./api-base-sec2.sha256
+1bf9c3728ffd4b76e999897fe75eb3d7fee778d32969ab7e8289d8cb62b9099b  ./api-new-sec2.txt
+596b45da4b5db176824da649bb25dd39f6e620f6358c7affa874152685dda021  ./api-sec2.sha256
+3325e5725b18cbf29833725e57d30027397edd688afe831a6f53df10bc5d2220  ./api-sec2.zip
+48a3393b1ea7905fdafa5ba25f981cff50f535427091d56ff9527f02b2210f86  ./deploy-sec2.sh
+4bbc3ecf84233da7793341ec1c4144c70f217edce9436c03e31d9d8e3b361a68  ./site-patch/tools/data-transfer/__pycache__/patch_data_transfer.cpython-313.pyc
+4693e8cf5a43aaf3f0f59c3155f34292a0c8761b8d23b2d305c8e411e0990015  ./site-patch/tools/data-transfer/fmt-data-transfer.js
+9bb90cbbbe736d53b12811a967d5d06bd5285315046d62fe563e5995ba175e5c  ./site-patch/tools/data-transfer/patch_data_transfer.py
+f125cbe9a7eea9563ed9fd2e95ba184c8e6ddafd41e17ba3db297e46c3302502  ./site-patch/tools/money-approvals/fmt-money-approvals.src.js
+6178a94d8da0684008aaf7df16ef23eca37bd27d5abae9ea6a2a0b1b8d990d2c  ./site-patch/tools/money-approvals/patch_money_approvals.py
+45a4f3b5df70da5d0539ef04784c24a1a3bf7664f6cb7b8e598eb97860190b2c  ./sync_shell.py
+a850ffb8502ae0c90c05f602c55490fb99fc6cf47367837e2fa71ebb1c253ac6  ./write_mycnf.php

@@ -107,7 +107,7 @@ class PaymentGatewayService
      */
     public static function assertLiveKeysAllowed(GatewayClient $client, \App\Domains\Payments\Models\PaymentGatewayConfig $config, PaymentTransaction $transaction): void
     {
-        if ($client->isLive($config) || config('security.allow_simulated_payments') || ! app()->isProduction()) {
+        if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {
             return;
         }
         \App\Support\Security\SecurityEvents::record('test_keys_blocked', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);
@@ -228,7 +228,8 @@ class PaymentGatewayService
         }
 
         self::assertLiveKeysAllowed($client, $config, $transaction);
-        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $currency);
+        // PayU, Cashfree and CCAvenue take rupees only, whatever currency prices are shown in.
+        $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, GatewayClient::hosted($gateway) ? null : $currency);
         // Razorpay India accounts take INR unless international payments
         // are enabled; Stripe takes the customer's currency.
         $transaction->update([

@@ -45,10 +45,15 @@ class SystemStatus
             'message' => $beat ? null : 'The cron job for "php artisan schedule:run" has not run yet. Add it in cPanel → Cron Jobs to run every minute.',
         ];
 
-        $backup = Cache::get(self::BACKUP_KEY);
+        // Every deploy runs "optimize:clear", which empties the cache, so the
+        // last-backup note can vanish although the backup files are there.
+        // Then go by the newest database dump on disk.
+        $backup = Cache::get(self::BACKUP_KEY) ?? $this->newestBackupOnDisk();
         $checks['backup'] = [
             'ok' => $backup && ($backup['ok'] ?? false) && now()->diffInHours(\Carbon\Carbon::parse($backup['at']), true) <= 30,
-            'last' => $backup,
+            // The public check (uptime monitor) gets only when; file names and
+            // error text are for the admin page.
+            'last' => $detailed || ! $backup ? $backup : ['ok' => $backup['ok'] ?? false, 'at' => $backup['at'] ?? null],
         ];
 
         $critical = $checks['database']['ok'] && $checks['storage']['ok'];
@@ -75,5 +80,20 @@ class SystemStatus
         }
 
         return $report;
+    }
+
+    /** The newest database_* file in storage/app/backups, as a last-backup note. */
+    protected function newestBackupOnDisk(): ?array
+    {
+        $dir = storage_path('app/backups');
+        if (! File::isDirectory($dir)) {
+            return null;
+        }
+        $newest = collect(File::files($dir))
+            ->filter(fn ($f) => str_starts_with($f->getFilename(), 'database_') && $f->getSize() > 100)
+            ->sortByDesc(fn ($f) => $f->getMTime())
+            ->first();
+
+        return $newest ? ['ok' => true, 'at' => \Carbon\Carbon::createFromTimestamp($newest->getMTime())->toIso8601String(), 'files' => [$newest->getFilename()], 'from' => 'disk'] : null;
     }
 }

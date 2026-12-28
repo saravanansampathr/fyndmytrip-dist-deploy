@@ -61,3 +61,15 @@ No database migration. Deploy API files, then `php artisan config:clear && php a
 ## 6. December 2026 go-live audit
 
 A second pass over money flows and page access (travellers reaching the back office, stale payment orders, self-approved offline deposits, refunds of unpaid bookings, self-set cashback/commission) is in [GO_LIVE_AUDIT_2026-12.md](GO_LIVE_AUDIT_2026-12.md).
+
+## 7. December 2026 access review
+
+Staff logins and super admins, enforced two-factor, FyndMyTrip's own payment keys, live-host guards and the optional office allow-list: [ACCESS_REVIEW_2026-12-22.md](ACCESS_REVIEW_2026-12-22.md).
+
+Money approval: per-person limits for accountants and managers, above that a super admin approves: [TWO_STEP_MONEY_APPROVAL.md](TWO_STEP_MONEY_APPROVAL.md).
+
+Compulsory two-factor for admin logins and nightly backups: [TWO_FACTOR_AND_BACKUPS.md](TWO_FACTOR_AND_BACKUPS.md).
+
+## 8. December 2026 security pass 2
+
+Injection, uploads, outside links, tenant isolation on record ids, partner API tokens, CCAvenue confirmation, phone app WebViews: [SECURITY_PASS_2026-12-25.md](SECURITY_PASS_2026-12-25.md).

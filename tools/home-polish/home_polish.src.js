@@ -77,7 +77,9 @@ function FmtFooterLive(){let[d,setD]=(0,x.useState)({dest:[],visa:[],paths:null}
  let rows=a=>a.slice(0,FMT_FOOT_MAX).map(([p,v])=>[p,p,v.h1]);
  let cols=[[`Holidays in India`,dest(`india`)],[`International holidays`,dest(`intl`)],[`Visa for`,visa.slice(0,FMT_FOOT_MAX)],
   [`International flights`,rows(flIntl)],[`Domestic flights`,rows(flDom)],[`Bus routes`,rows(kind(`bus`).slice(6))],[`Hotels by city`,rows(kind(`hotel`).slice(6))]].filter(c=>c[1].length);
- let li=([k,to,label])=>fmtH(`li`,{key:k},fmtH(Mn,{to},label));
+ // Short labels keep each column on one line; the link title carries the full name.
+ let short=t=>String(t).replace(/United Arab Emirates/g,`UAE`).replace(/ bus tickets$/,` buses`);
+ let li=([k,to,label])=>fmtH(`li`,{key:k},fmtH(Mn,{to,title:label},short(label)));
  return fmtH(`nav`,{className:`fhp-flive`,"aria-label":`Explore destinations`,"data-testid":`fhp-explore`},
   fmtH(`h2`,{},`Explore`),
   fmtH(`div`,{className:`fhp-fgrid`,style:{"--fhp-cols":cols.length}},cols.map(([title,items])=>fmtH(`details`,{key:title,className:`fhp-fcol`,open:!0},fmtH(`summary`,{},title),fmtH(`ul`,{},items.map(li))))))}

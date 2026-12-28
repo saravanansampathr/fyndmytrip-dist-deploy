@@ -50,6 +50,7 @@ class PaymentCheckoutController extends Controller
             'brand_name' => $brand['brand_name'],
             'description' => ucfirst($booking->module).' booking '.($booking->booking_code ?? $booking->booking_reference),
             'email' => $booking->contact_email ?? $user->email,
+            'name' => $this->payerName($booking, $user),
             'phone' => $booking->contact_phone ?? $user->phone,
             'return_url' => $this->returnUrl($request),
         ]);
@@ -91,7 +92,8 @@ class PaymentCheckoutController extends Controller
 
     public function webhook(Request $request, string $gateway)
     {
-        abort_unless(in_array($gateway, GatewayClient::SUPPORTED, true), 404);
+        // Hosted gateways report back on their return page (HostedPaymentController), not here.
+        abort_unless(in_array($gateway, GatewayClient::SUPPORTED, true) && ! GatewayClient::hosted($gateway), 404);
         $payload = $request->getContent();
         $event = json_decode($payload, true) ?: [];
 
@@ -142,6 +144,15 @@ class PaymentCheckoutController extends Controller
         }
 
         return $booking;
+    }
+
+    /** The lead traveller's name for the gateway's form (PayU and CCAvenue ask for one). */
+    protected function payerName(Booking $booking, User $user): string
+    {
+        $p = $booking->passengers()->orderBy('id')->first();
+        $name = $p ? (trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: trim((string) $p->name)) : '';
+
+        return $name !== '' ? $name : (string) ($booking->guest_name ?? $user->name ?? '');
     }
 
     /** Where Stripe sends the popup back to: the site the customer is on, if it's one of ours. */

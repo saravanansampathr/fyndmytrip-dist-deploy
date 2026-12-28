@@ -105,7 +105,7 @@ class Phase2ContentKycTest extends TestCase
         $form = [
             'company_name' => 'Sky Tours', 'contact_name' => 'Ravi', 'email' => 'ravi@skytours.test', 'phone' => '9876543210', 'password' => 'secret123',
             'pan' => 'ABCDE1234F', 'gstin' => '33ABCDE1234F1Z5', 'address' => '1 Main Rd', 'city' => 'Chennai', 'state' => 'Tamil Nadu', 'consent' => '1',
-            'documents' => ['pan' => UploadedFile::fake()->create('pan.pdf', 50, 'application/pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg'), 'iata' => UploadedFile::fake()->create('iata.pdf', 50, 'application/pdf')],
+            'documents' => ['pan' => $this->fakePdf('pan.pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg'), 'iata' => $this->fakePdf('iata.pdf')],
         ];
         $this->post('/api/agent-signup', array_merge($form, ['pan' => 'bad']), ['Accept' => 'application/json'])->assertStatus(422);
         $this->post('/api/agent-signup', $form, ['Accept' => 'application/json'])->assertCreated();

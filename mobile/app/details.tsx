@@ -1,19 +1,24 @@
-// One option in full: journey, inclusions, cancellation, bus seats, fare estimate.
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// The one booking page (Dec 23 2026): the trip in full (journey, room or seats,
+// inclusions, cancellation, fare) and, on the same page, who's travelling and
+// the contact details. One button holds the booking and opens payment.
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../src/api';
-import { SERVICES, defaults, dur } from '../src/services';
+import { SERVICES, serviceFor, defaults, dur } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { Button, Card, Choice, Empty, H1, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
 import { C } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
+import { visaSplit } from '../src/visaFees';
+import { TravellerForm, TravellerFormHandle } from '../src/components/TravellerForm';
+import { ItinerarySheet } from '../src/components/ItinerarySheet';
 
 export default function Details() {
   const { svc: key, id } = useLocalSearchParams<{ svc: string; id: string }>();
-  const svc = SERVICES[key || 'flight'];
+  const svc = serviceFor(key);
   const { toast } = useApp();
   const q = flow.query[svc.key] || defaults(svc);
   const [found, setO] = useState<any>(() => (flow.offers[svc.key] || []).find((x) => svc.id(x) === String(id)));
@@ -28,11 +33,14 @@ export default function Details() {
   const [dropping, setDropping] = useState('');
   const [quote, setQuote] = useState<any>(null);
   const pax = svc.pax(q);
+  const form = useRef<TravellerFormHandle>(null);
+  const [busy, setBusy] = useState(false);
+  const [itinOpen, setItinOpen] = useState(false);
 
   // Holidays: exact price for the date and party size (dated rate + group price).
   useEffect(() => {
     if (!o || svc.key !== 'holiday' || !q.travel_date) return;
-    api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, () => ({ occupancy_type: 'adult_sharing' })) })
+    api('POST', `/packages/${encodeURIComponent(o.slug)}/quote`, { travel_date: q.travel_date, travelers: Array.from({ length: pax }, (_, i) => ({ occupancy_type: svc.prefill?.(q, i)?.occupancy_type || 'adult_sharing' })) })
       .then((r) => setQuote(r.data)).catch(() => {});
   }, [o]);
 
@@ -54,23 +62,29 @@ export default function Details() {
   const unit = svc.price(o);
   const units = svc.fareUnits ? svc.fareUnits(q) : pax;
   const total = quote ? Number(quote.total_amount) : svc.perTraveller ? Math.round(unit * units * 100) / 100 : unit;
-  const legsOf = o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
+  // Visa: the embassy fee, our charge and GST on our charge, from the listed visa itself (release t, Dec 23).
+  const vsplit = svc.key === 'visa' ? visaSplit(o, null) : null;
+  const legsOf = o.more ? [o, ...o.more].map((l: any, i: number) => [`Flight ${i + 1}`, l]) as [string, any][] : o.ret ? [['Onward', o], ['Return', o.ret]] as [string, any][] : [['', o]] as [string, any][];
   const paxLine = svc.key === 'flight' ? [[+q.adults || 1, 'adult'], [+q.children || 0, 'child'], [+q.infants || 0, 'infant']].filter(([n]) => n).map(([n, l]) => `${n} ${l}${Number(n) > 1 ? (l === 'child' ? 'ren' : 's') : ''}`).join(', ') : '';
   const groupOffers: any[] = o.group_offers || [];
   const img = svc.image ? svc.image(o) : null;
   const toggleSeat = (n: string) => setSeats((cur) => cur.includes(n) ? cur.filter((x) => x !== n) : [...(cur.length >= pax ? cur.slice(1) : cur), n]);
 
-  const cont = () => {
+  // What the travellers form books: kept in step with the room and seats chosen above.
+  const pick = { svc: svc.key, offer: o, query: q, extra: { seats, boarding, dropping }, estimate: total };
+  flow.pick = pick;
+  const cont = async () => {
     if (svc.seats && seats.length !== pax) { toast(`Please choose ${pax} seat${pax > 1 ? 's' : ''}.`); return; }
-    flow.pick = { svc: svc.key, offer: o, query: q, extra: { seats, boarding, dropping }, estimate: total };
-    router.push({ pathname: '/travellers', params: { svc: svc.key } });
+    setBusy(true);
+    await form.current?.submit();
+    setBusy(false);
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: svc.label }} />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      <Stack.Screen options={{ title: 'Review and book' }} />
       <Steps at={0} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 190, borderRadius: 18, marginBottom: 12 }} /> : null}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -129,6 +143,7 @@ export default function Details() {
             {(o.exclusions || []).map((x: string) => <View key={x} style={st.li}><Ionicons name="close-circle" size={16} color={C.muted} /><Text style={st.liT}>{x}</Text></View>)}
             {(o.itinerary || []).length ? <Text style={st.sub}>Itinerary</Text> : null}
             {(o.itinerary || []).map((d: any, i: number) => <View key={i} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}>{d.title || 'Day ' + d.day}</Text>{d.description ? <Muted>{d.description}</Muted> : null}</View>)}
+            {o.slug ? <Button kind="ghost" title="Email me the itinerary (PDF)" icon="document-text-outline" onPress={() => setItinOpen(true)} testID="itinerary-open" style={{ marginTop: 6 }} /> : null}
           </Card>
         ) : null}
         {svc.key === 'visa' ? (
@@ -184,7 +199,13 @@ export default function Details() {
             <Row label={`Onward fare (per adult)`} value={money(Number(o.gross_amount), o.currency)} />
             <Row label={`Return fare (per adult)`} value={money(Number(o.ret.gross_amount), o.currency)} />
           </> : null}
+          {o.more ? [o, ...o.more].map((l: any, i: number) => <Row key={i} label={`Flight ${i + 1}: ${l.segments?.[0]?.origin || ''} → ${l.segments?.[l.segments.length - 1]?.destination || ''} (per adult)`} value={money(Number(l.gross_amount), o.currency)} />) : null}
           <Row label={svc.key === 'flight' ? `Fare for ${paxLine}` : svc.key === 'hotel' ? (o.room?.name || o.fare_basis || 'Room') : svc.title(o)} value={svc.perTraveller ? money(total, o.currency) : money(unit, o.currency)} />
+          {vsplit ? <View testID="visa-split">
+            <Row label={`Visa fee${pax > 1 ? ` × ${pax}` : ''}`} value={vsplit.free ? 'No visa fee' : money(vsplit.fee * pax)} />
+            <Row label={`FyndMyTrip charge${pax > 1 ? ` × ${pax}` : ''}`} value={money(vsplit.svc * pax)} />
+            <Row label={`GST${vsplit.gstp ? ` (${vsplit.gstp}%)` : ''} on our charge`} value={money(vsplit.gst * pax)} />
+          </View> : null}
           {svc.key === 'flight' && +q.infants ? <Muted>An infant on an adult's lap pays 10% of the adult fare.</Muted> : null}
           {svc.key === 'hotel' ? <Row label="Rooms × nights" value={`${q.rooms} × ${o.nights}`} /> : null}
           {quote?.rate ? <Row label={`Price for ${fmtDate(q.travel_date)}`} value={quote.rate.label} /> : null}
@@ -192,14 +213,16 @@ export default function Details() {
           {quote && quote.available === false ? <Text style={{ color: '#b91c1c', marginTop: 4 }}>{quote.unavailable_reason}</Text> : null}
           {groupOffers.length ? <Muted style={{ marginTop: 6 }}>{'Group offers: ' + groupOffers.map((g) => `${g.size_label} ${g.offer}`).join(' · ')}</Muted> : null}
           <Row label="Estimated total" value={money(total, o.currency)} bold testID="estimate" />
-          <Muted style={{ marginTop: 6 }}>Taxes included. The final price is confirmed on the next step.</Muted>
-          <Trust />
+          <Muted style={{ marginTop: 6 }}>Taxes included. The final price is confirmed on the payment page.</Muted>
         </Card>
+        <TravellerForm ref={form} svc={svc} pick={pick} />
+        <Trust />
       </ScrollView>
-      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : ''}` : o.ret ? 'round trip' : 'incl. taxes'}>
-        <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue'} icon="arrow-forward" onPress={cont} testID="continue-btn" />
+      <StickyBar amount={money(total, o.currency)} note={svc.perTraveller && pax > 1 ? `${pax} travellers${o.ret ? ' · round trip' : o.more ? ' · multi-city' : ''}` : o.ret ? 'round trip' : o.more ? 'multi-city' : 'incl. taxes'}>
+        <Button title={svc.seats && seats.length !== pax ? `Choose ${pax - seats.length} more seat${pax - seats.length > 1 ? 's' : ''}` : 'Continue to payment'} icon="arrow-forward" busy={busy} onPress={cont} testID="to-payment" />
       </StickyBar>
-    </View>
+      {svc.key === 'holiday' ? <ItinerarySheet pkg={o} open={itinOpen} onClose={() => setItinOpen(false)} /> : null}
+    </KeyboardAvoidingView>
   );
 }
 

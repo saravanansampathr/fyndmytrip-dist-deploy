@@ -108,6 +108,10 @@ class ApiPartnerCredentialController extends Controller
         }
 
         $credential->update($data);
+        // New limits (or a revoke) apply at once, not when old tokens expire.
+        if ($credential->wasChanged(['is_active', 'allowed_domain', 'allowed_scopes', 'rate_limit_per_min'])) {
+            $credential->revokeTokens();
+        }
 
         return response()->json(['data' => new ApiPartnerCredentialResource($credential->fresh())]);
     }
@@ -120,6 +124,7 @@ class ApiPartnerCredentialController extends Controller
 
         $plainSecret = Str::random(40);
         $credential->update(['client_secret_hash' => Hash::make($plainSecret)]);
+        $credential->revokeTokens();
 
         return response()->json([
             'data' => new ApiPartnerCredentialResource($credential->fresh()),
@@ -132,6 +137,7 @@ class ApiPartnerCredentialController extends Controller
         $this->authorizeAccess($request->user(), $tenant);
         $this->authorizeCredential($tenant, $credential);
 
+        $credential->revokeTokens();
         $credential->delete();
 
         return response()->json(null, 204);

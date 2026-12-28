@@ -8,6 +8,8 @@ description = "Placeholders in config and test fixtures"
 paths = [
   '''backend/tests/''',
   '''backend/config/payment_gateways\.php''',
+  # IATA code => time zone table (keys like 'API' are airport codes, not keys).
+  '''backend/config/airport_timezones\.php''',
   '''frontend/assets/''',
   '''index-.*\.js''',
   '''mobile/package-lock\.json''',

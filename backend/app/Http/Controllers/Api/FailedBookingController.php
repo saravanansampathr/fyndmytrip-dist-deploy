@@ -103,7 +103,26 @@ class FailedBookingController extends Controller
         $data = $request->validate(['amount' => ['nullable', 'numeric', 'min:1'], 'note' => ['nullable', 'string', 'max:1000']]);
         $model = Booking::withoutTenantScope()->findOrFail($booking);
 
-        $refund = DB::transaction(function () use ($model, $data, $user) {
+        $amount = (string) ($data['amount'] ?? ($model->total_amount > 0 ? $model->total_amount : $model->recalculateTotal()));
+        $label = 'Refund '.$amount.' on failed booking '.($model->booking_code ?? '#'.$model->id);
+        if ($pending = app(\App\Domains\Approvals\Services\MoneyApprovalService::class)->intercept($user, 'failed_booking_refund', 'booking', $model->id,
+            $model->tenant_id, $amount, $label, $data, $data['note'] ?? null)) {
+            return $pending;
+        }
+
+        $refund = $this->performRefund($model, $data, $user);
+
+        return response()->json(['data' => ['refund_id' => $refund->id, 'status' => $refund->status, 'method' => $refund->method]]);
+    }
+
+    /**
+     * Records the payment if the browser never finished, closes the booking
+     * and refunds to where the customer paid from. Called straight away by a
+     * super admin, or by MoneyApprovalService after the two-step check.
+     */
+    public function performRefund(Booking $model, array $data, User $user): RefundTransaction
+    {
+        return DB::transaction(function () use ($model, $data, $user) {
             $this->settleAbandonedPayment($model);
             $model->refresh();
             if ((float) $model->total_amount <= 0) {
@@ -124,7 +143,6 @@ class FailedBookingController extends Controller
             return $this->refunds->initiate($model, $user, $method, (string) ($data['amount'] ?? $model->total_amount), ['notes' => $data['note'] ?? 'Refund for a booking that could not be completed.']);
         });
 
-        return response()->json(['data' => ['refund_id' => $refund->id, 'status' => $refund->status, 'method' => $refund->method]]);
     }
 
     /** The gateway took the money but the browser never finished: record it as paid. */

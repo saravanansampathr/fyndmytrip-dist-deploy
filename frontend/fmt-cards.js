@@ -2824,7 +2824,7 @@ window.FMTQr=qrcode;})();
         if (dz.bc_template && TEMPLATES.bc[dz.bc_template]) st.tpl.bc = dz.bc_template;
         if (dz.primary) st.design.primary = dz.primary; if (dz.accent) st.design.accent = dz.accent;
         var co = st.info.company || {};
-        return (co.logo ? Promise.resolve(co.logo) : loadLogo(co.logo_url || '/logo.png').then(function (l) { return l || loadLogo('/logo.png'); })).then(function (l) { st.info._logo = l; drawAll(); });
+        return (co.logo ? Promise.resolve(co.logo) : loadLogo(co.logo_url || '/logo.png?v=87616128').then(function (l) { return l || loadLogo('/logo.png?v=87616128'); })).then(function (l) { st.info._logo = l; drawAll(); });
       }).catch(function (e) { msg('bad', apiErr(e)); });
     }
     function design() { return { primary: st.design.primary || DEF.primary, accent: st.design.accent || DEF.accent }; }
@@ -2921,9 +2921,9 @@ window.FMTQr=qrcode;})();
       api.get('/staff-cards/render', { params: { ids: ids.join(',') } }).then(function (r) {
         var logos = {};
         return Promise.all(r.data.data.map(function (info) {
-          var co = info.company || {}, key = co.logo_url || '/logo.png';
+          var co = info.company || {}, key = co.logo_url || '/logo.png?v=87616128';
           if (co.logo) { info._logo = co.logo; return null; }
-          logos[key] = logos[key] || loadLogo(key).then(function (l) { return l || loadLogo('/logo.png'); });
+          logos[key] = logos[key] || loadLogo(key).then(function (l) { return l || loadLogo('/logo.png?v=87616128'); });
           return logos[key].then(function (l) { info._logo = l; });
         })).then(function () {
           var t = st.tpl[st.kind], cards = r.data.data.map(function (info) { return { front: render(st.kind, t, info, 'front', design(), st.opt), back: render(st.kind, t, info, 'back', design(), st.opt) }; });

@@ -71,10 +71,9 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
       await shot(page, `g2${i}-results-${s}`);
       if (ok && ['flight', 'hotel', 'holiday'].includes(s)) {
         await page.locator(tid('result-card')).first().click();
-        await page.locator(tid('continue-btn')).waitFor({ timeout: 15000 }).catch(() => {});
+        await page.locator(tid('to-payment')).waitFor({ timeout: 15000 }).catch(() => {});
         await shot(page, `g3${i}-details-${s}`, true);
         if (s === 'flight') {
-          await page.locator(tid('continue-btn')).click();
           await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
           await shot(page, 'g40-travellers-flight', true);
         }
@@ -132,7 +131,6 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await page.locator(tid('search-btn')).click();
     await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
     await page.locator(tid('result-card')).first().click();
-    await page.locator(tid('continue-btn')).click();
     await page.locator(tid('to-payment')).waitFor({ timeout: 15000 });
     await shot(page, 'a06-travellers', true);
     await page.locator(tid('p0-first_name')).fill('Meera');

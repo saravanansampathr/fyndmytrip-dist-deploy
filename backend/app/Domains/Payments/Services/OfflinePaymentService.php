@@ -51,6 +51,8 @@ class OfflinePaymentService
 
     protected function storeAttachment(OfflinePaymentRequest $request, UploadedFile $file): void
     {
+        // Pictures redrawn (no hidden data or GPS); type checked by UploadGuard::rule().
+        $file = \App\Support\Security\UploadGuard::clean($file);
         // Private disk — never publicly served directly; see
         // OfflinePaymentController::downloadAttachment() for the only
         // access path, gated by ownership/review permission.

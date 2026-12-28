@@ -25,7 +25,8 @@ class GatewayTester
         $result = match ($config->gateway) {
             'razorpay' => $this->razorpay($c),
             'stripe' => $this->stripe($c),
-            default => ['ok' => false, 'message' => ucfirst($config->gateway).' cannot be used for online checkout yet. Use Razorpay or Stripe.', 'live' => null],
+            default => ($h = GatewayClient::hosted($config->gateway)) ? $h->test($c)
+                : ['ok' => false, 'message' => ucfirst($config->gateway).' cannot be used for online checkout yet.', 'live' => null],
         };
 
         return $this->save($config, $result);

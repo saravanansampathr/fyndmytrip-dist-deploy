@@ -21,6 +21,7 @@ return [
         'payments.offline.submit' => 'Send bank transfer / cheque deposits',
         'payments.offline.review' => 'Approve bank transfer / cheque deposits',
         'pricing.view_margin' => 'See margins and supplier cost',
+        'money.check' => 'Check money requests (accountant / manager): first of the two approvals',
     ],
     'Pricing and rules' => [
         'markup.view' => 'See margin rules',

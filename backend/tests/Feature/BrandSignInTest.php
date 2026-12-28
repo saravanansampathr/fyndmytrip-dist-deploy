@@ -183,7 +183,7 @@ class BrandSignInTest extends TestCase
         $form = fn ($email) => [
             'company_name' => 'Sky Tours', 'contact_name' => 'Ravi', 'email' => $email, 'phone' => '9876543210', 'password' => 'secret123',
             'pan' => 'ABCDE1234F', 'address' => '1 Main Rd', 'city' => 'Chennai', 'state' => 'Tamil Nadu', 'consent' => '1',
-            'documents' => ['pan' => UploadedFile::fake()->create('pan.pdf', 50, 'application/pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg')],
+            'documents' => ['pan' => $this->fakePdf('pan.pdf'), 'id_proof' => UploadedFile::fake()->image('id.jpg')],
         ];
         $h = self::ACME + ['Accept' => 'application/json'];
 

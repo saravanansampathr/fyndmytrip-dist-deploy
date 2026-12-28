@@ -132,6 +132,19 @@ tab===`guide`&&fmtP2Card(fmtP2Title(`How approval works`),fmtAsH(FmtMaGuide,{}))
 fmtAsH(`div`,{className:`space-y-5`,style:{minWidth:0}},
 fmtP2Card(fmtP2Title(`Preview`),fmtAsH(FmtMaPreview,{d})),
 fmtP2Card(fmtP2Title(`Checklist`),fmtAsH(FmtMaChecklist,{items:res.checklist,readiness:r})))))}
+/* FyndMyTrip's own app: which builds are current (Saravanan, Dec 23 2026: "if any update on mobile/app why not
+   getting the push notifications?"). The app checks these on opening: older than the latest build offers
+   Update, older than the lowest supported build must update first. */
+function FmtAppVersions(){
+let[v,setV]=(0,x.useState)(null),[m,setM]=(0,x.useState)(null);
+(0,x.useEffect)(()=>{K.get(`/platform-settings/public`).then(r=>{let a=r.data?.data?.mobile_app||{};setV({android_latest_build:a.android_latest_build||``,android_min_build:a.android_min_build||``,ios_latest_build:a.ios_latest_build||``,ios_min_build:a.ios_min_build||``,message:a.message||``})}).catch(()=>setV({}))},[]);
+if(!v)return null;
+let num=(k,l,hint)=>fmtAsH(`label`,{className:`block text-sm`},fmtAsH(`span`,{className:`font-medium text-slate-700`},l),fmtAsH(`input`,{type:`number`,min:0,className:fmtAsIn,value:v[k],onChange:e=>setV(o=>({...o,[k]:e.target.value})),"data-testid":`av-${k}`}),hint&&fmtAsH(`span`,{className:`text-xs text-slate-500`},hint));
+let save=fmtP2Save(async()=>{let b={};[`android_latest_build`,`android_min_build`,`ios_latest_build`,`ios_min_build`].forEach(k=>b[k]=v[k]===``?0:+v[k]);b.message=v.message||null;await K.put(`/platform-settings`,{app_versions:b})},setM,`Saved. Phones check this when the app opens.`);
+return fmtP2Card(fmtP2Title(`FyndMyTrip app updates`),fmtP2Note(`Use build numbers (Android version code, iOS build). People on an older build than the latest see "A new version is available" with an Update button. Below the lowest supported build, the app asks them to update before they continue. Leave 0 to switch a check off.`),
+fmtAsH(`div`,{className:`grid gap-3 sm:grid-cols-2 lg:grid-cols-4`},num(`android_latest_build`,`Android latest build`,`e.g. 57 for version 1.1.2`),num(`android_min_build`,`Android lowest supported`),num(`ios_latest_build`,`iOS latest build`),num(`ios_min_build`,`iOS lowest supported`)),
+fmtAsH(`label`,{className:`block text-sm`},fmtAsH(`span`,{className:`font-medium text-slate-700`},`What's new (optional, shown in the update message)`),fmtAsH(`input`,{className:fmtAsIn,maxLength:200,value:v.message,onChange:e=>setV(o=>({...o,message:e.target.value})),placeholder:`Round trip and multi-city on the home screen`,"data-testid":`av-message`})),
+fmtAsH(`div`,{className:`flex items-center gap-3`},fmtAsH(J,{onClick:save,"data-testid":`av-save`},`Save`),m&&fmtAsH(`span`,{className:m.ok?`text-sm text-emerald-700`:`text-sm text-red-600`},m.text)))}
 function FmtMobileAppPage(){
 kY(`Mobile app`);
 let u=Xs(e=>e.auth.user),staff=[`super_admin`,`staff`].includes(u?.role),[tid,setTid]=(0,x.useState)(null);
@@ -141,7 +154,7 @@ if(!staff){if(u?.role!==`partner_admin`)return fmtAsH(`div`,{className:`mx-auto 
 return fmtAsH(`div`,{className:`mx-auto max-w-6xl space-y-5`,"data-testid":`mobile-app-page`},head,fmtAsH(FmtMobileAppEditor,{tid:u.tenant_id,staff:!1}))}
 if(tid)return fmtAsH(`div`,{className:`mx-auto max-w-6xl space-y-5`,"data-testid":`mobile-app-page`},fmtAsH(FmtMobileAppEditor,{key:tid,tid,staff:!0,onBack:()=>setTid(null)}));
 let d=lq.data,st=d?.stats;
-return fmtAsH(`div`,{className:`mx-auto max-w-6xl space-y-5`,"data-testid":`mobile-app-page`},head,
+return fmtAsH(`div`,{className:`mx-auto max-w-6xl space-y-5`,"data-testid":`mobile-app-page`},head,u?.role===`super_admin`&&fmtAsH(FmtAppVersions,null),
 !d?fmtAsH(`p`,{className:`text-sm text-slate-500`},lq.error?q(lq.error):`Loading…`):fmtAsH(`div`,{className:`space-y-5`},
 fmtAsH(`div`,{style:{display:`grid`,gap:12,gridTemplateColumns:`repeat(auto-fit,minmax(140px,1fr))`}},...[[`White-label partners`,st.partners],[`Apps started`,st.started],[`Waiting for build`,st.waiting_build],[`In testing or review`,st.in_progress],[`Live`,st.live]].map(([l,v])=>fmtAsH(`div`,{key:l,className:`rounded-lg border border-slate-200 bg-white p-3`},fmtAsH(`p`,{className:`text-xs text-slate-500`},l),fmtAsH(`p`,{className:`text-2xl font-bold text-brand-navy`},String(v))))),
 fmtP2Card(fmtP2Title(`Partners`),d.data.length===0?fmtP2Note(`No white-label partners yet.`):fmtAsH(`div`,{className:`overflow-x-auto`},fmtAsH(`table`,{className:`min-w-full text-sm`,"data-testid":`ma-list`},

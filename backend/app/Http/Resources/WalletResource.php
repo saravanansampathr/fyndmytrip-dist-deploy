@@ -37,6 +37,9 @@ class WalletResource extends JsonResource
             'credit_used' => $this->creditUsed(),
             'credit_available' => $this->creditAvailable(),
             'available_to_spend' => $this->availableToSpend(),
+            // Whether "Add money" credits the wallet at once (test servers only, see
+            // WalletController::topup). When false the page sends agents to Offline payments.
+            'instant_topup' => (bool) config('security.allow_simulated_payments') && (bool) config('security.allow_free_wallet_topup'),
         ];
     }
 }

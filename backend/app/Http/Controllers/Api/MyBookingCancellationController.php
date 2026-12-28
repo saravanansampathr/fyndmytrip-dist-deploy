@@ -32,6 +32,11 @@ use Throwable;
  *   Any cashback already credited for the booking is kept back from that
  *   refund, and commission paid to the selling account is reversed.
  *
+ * - A guest (booked without an account, reached through Find my booking)
+ *   has no wallet: their refund goes back to the card, UPI or bank account
+ *   they paid with. If the gateway can't refund at once it stays
+ *   "processing" for staff to finish.
+ *
  * Staff keep the fuller Reports flow (gateway / bank refunds, overrides).
  */
 class MyBookingCancellationController extends Controller
@@ -99,16 +104,19 @@ class MyBookingCancellationController extends Controller
             $this->reverseCommission($model, $user);
 
             if (BigDecimal::of($quote['refund_amount'])->isGreaterThan(0)) {
-                $this->refundService->initiate($model->fresh(), $user, RefundTransaction::METHOD_WALLET, $quote['refund_amount'], [
+                $method = $user->is_guest ? RefundTransaction::METHOD_GATEWAY : RefundTransaction::METHOD_WALLET;
+                $this->refundService->initiate($model->fresh(), $user, $method, $quote['refund_amount'], [
                     'notes' => "Self-service cancellation refund ({$quote['band_label']}).",
                 ]);
             }
         });
 
         $refund = $quote['refund_amount'];
-        $message = BigDecimal::of($refund)->isGreaterThan(0)
-            ? "Booking cancelled. ₹{$refund} has been refunded to your wallet."
-            : 'Booking cancelled. No refund is due under the cancellation policy.';
+        $message = match (true) {
+            ! BigDecimal::of($refund)->isGreaterThan(0) => 'Booking cancelled. No refund is due under the cancellation policy.',
+            (bool) $user->is_guest => "Booking cancelled. We have started a refund of ₹{$refund} to the card, UPI or bank account you paid with. Bank and card refunds can take 5 to 7 working days to show.",
+            default => "Booking cancelled. ₹{$refund} has been refunded to your wallet.",
+        };
 
         return $this->respond($model->fresh(), ['refund_amount' => $refund, 'message' => $message]);
     }
@@ -134,7 +142,10 @@ class MyBookingCancellationController extends Controller
 
         $booking->loadMissing('segments');
         $quote = $this->policies->quote($booking);
-        $cashback = BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));
+        // A guest can't spend cashback (no account), so none is kept back from their refund.
+        $cashback = $booking->createdBy?->is_guest
+            ? BigDecimal::zero()
+            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));
         $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);
         if ($refund->isNegative()) {
             $refund = BigDecimal::zero();

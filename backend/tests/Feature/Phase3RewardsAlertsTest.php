@@ -138,6 +138,26 @@ class Phase3RewardsAlertsTest extends TestCase
         $this->putJson('/api/marketing-tags', ['gtm_id' => 'GTM-PART123'])->assertOk();
         $this->assertSame('GTM-PART123', $partner->fresh()->config['marketing']['gtm_id']);
         $this->assertSame('G-ABC123XYZ', \App\Http\Controllers\Api\MarketingTagsController::forSite($master->fresh())['ga4_id']);
-        $this->assertSame(['gtm_id' => 'GTM-PART123'], \App\Http\Controllers\Api\MarketingTagsController::forSite($partner->fresh()));
+        $this->assertSame(['gtm_id' => 'GTM-PART123', 'ask_consent' => true], \App\Http\Controllers\Api\MarketingTagsController::forSite($partner->fresh()));
+    }
+
+    public function test_marketing_tags_consent_switch_and_lead_label(): void
+    {
+        $master = $this->createMasterTenant();
+        Sanctum::actingAs($this->createUserForTenant($master, User::ROLE_SUPER_ADMIN));
+        // Nothing set: nothing loads, and the screen shows consent on by default.
+        $this->getJson('/api/marketing-tags')->assertOk()->assertJsonPath('data.ask_consent', true)->assertJsonPath('live', []);
+        $this->putJson('/api/marketing-tags', ['google_ads_id' => 'AW-123456789', 'google_ads_lead_label' => 'bad label!'])->assertStatus(422);
+        $this->putJson('/api/marketing-tags', ['google_ads_id' => 'AW-123456789', 'google_ads_lead_label' => 'LeadLbl_01', 'ask_consent' => false])->assertOk();
+        $site = \App\Http\Controllers\Api\MarketingTagsController::forSite($master->fresh());
+        $this->assertSame(['google_ads_id' => 'AW-123456789', 'google_ads_lead_label' => 'LeadLbl_01', 'ask_consent' => false], $site);
+        // Saving IDs again without the switch keeps the earlier choice.
+        $this->putJson('/api/marketing-tags', ['google_ads_id' => 'AW-123456789', 'meta_pixel_id' => '123456789012345'])->assertOk();
+        $this->assertFalse(\App\Http\Controllers\Api\MarketingTagsController::forSite($master->fresh())['ask_consent']);
+        // The website reads them from /whitelabel/current.
+        $this->getJson('/api/whitelabel/current')->assertOk()->assertJsonPath('data.tracking.meta_pixel_id', '123456789012345');
+        // Clearing every ID clears the switch too, and nothing loads.
+        $this->putJson('/api/marketing-tags', ['google_ads_id' => null, 'meta_pixel_id' => null, 'google_ads_lead_label' => null])->assertOk();
+        $this->assertSame([], \App\Http\Controllers\Api\MarketingTagsController::forSite($master->fresh()));
     }
 }

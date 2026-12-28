@@ -42,6 +42,17 @@ class TenantResource extends JsonResource
             'about_content' => $this->config['about_content'] ?? null,
             'contact_content' => $this->config['contact_content'] ?? null,
             'created_at' => $this->created_at,
+            // Only on the Tenants list (TenantController::index adds these columns).
+            'stats' => $this->when(array_key_exists('stat_bookings', $this->resource->getAttributes()), fn () => [
+                'balance' => round((float) $this->resource->stat_balance, 2),
+                'credit_limit' => round((float) $this->resource->stat_credit_limit, 2),
+                'credit_used' => round((float) $this->resource->stat_credit_used, 2),
+                'credit_due_at' => $this->resource->stat_credit_due_at ? substr((string) $this->resource->stat_credit_due_at, 0, 10) : null,
+                'bookings' => (int) $this->resource->stat_bookings,
+                'bookings_month' => (int) $this->resource->stat_bookings_month,
+                'sales_month' => round((float) $this->resource->stat_sales_month, 2),
+                'last_booking_at' => $this->resource->stat_last_booking_at ? \Illuminate\Support\Carbon::parse($this->resource->stat_last_booking_at)->toIso8601String() : null,
+            ]),
         ];
     }
 }

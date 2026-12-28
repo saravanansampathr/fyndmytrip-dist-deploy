@@ -22,7 +22,7 @@ const OWN = {
   brand: require('../../assets/logo-white.png'),
   dark: require('../../assets/logo-ondark.png'),
 };
-const OWN_RATIO = 827 / 155;
+const OWN_RATIO = 880 / 161; // logo files with the ™ drawn in (brand/add_trademark.py)
 
 /** Can this logo file have a transparent background? */
 export const canBeTransparent = (url: string) => /\.(png|webp|svg|gif)$/i.test(String(url).split(/[?#]/)[0]) || /^data:image\/(png|webp|svg|gif)/i.test(String(url));

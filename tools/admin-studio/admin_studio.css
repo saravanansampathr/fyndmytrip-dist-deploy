@@ -82,3 +82,7 @@
 .fmt-act small{font-size:12px;color:var(--ota-text-3,#64748b)}
 @media (max-width:900px){.fmt-kpis{grid-template-columns:1fr 1fr}.fmt-kpi:nth-child(3){border-left:0}.fmt-kpi:nth-child(n+3){border-top:1px solid var(--ota-line,#e2e8f0)}.fmt-cc-grid{grid-template-columns:1fr}.fmt-acts{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.fmt-cc-head h1{font-size:23px}.fmt-kpi b{font-size:21px}.fmt-studio-frame{min-height:560px}}
+
+/* A lone panel in the command-centre grid (e.g. "Needs attention") uses the whole row, its rows side by side. */
+.fmt-cc-grid>:only-child{grid-column:1/-1}
+@media (min-width:901px){.fmt-cc-grid>:only-child ul,.fmt-cc-grid>:only-child>div:last-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}.fmt-cc-grid>:only-child ul>*,.fmt-cc-grid>:only-child>div:last-child>*{border-top:0!important}}

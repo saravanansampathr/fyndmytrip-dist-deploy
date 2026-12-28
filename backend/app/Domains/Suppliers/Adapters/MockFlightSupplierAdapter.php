@@ -8,6 +8,7 @@ use App\Domains\Suppliers\DTOs\BookingHoldResult;
 use App\Domains\Suppliers\DTOs\FareRuleResult;
 use App\Domains\Suppliers\DTOs\SearchRequest;
 use App\Domains\Suppliers\DTOs\SearchResultItem;
+use App\Domains\Suppliers\Support\FlightFareRules;
 use App\Domains\Suppliers\DTOs\SupplierBalance;
 use App\Domains\Suppliers\Exceptions\SupplierException;
 use Illuminate\Support\Str;
@@ -47,8 +48,14 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
         ['MockAir Express', 'MX', 0.90, ['Airbus A320', 'ATR 72-600']],
     ];
 
-    /** Small pool of fictional hub cities used as layover points. */
-    private const HUB_CITIES = ['HUB1', 'HUB2', 'HUB3', 'HUB4'];
+    /**
+     * Real connecting airports, so a one-stop mock flight reads like a real one
+     * (change at Mumbai T2, then fly on). Times are each airport's own local time.
+     */
+    private const HUB_CITIES = ['BOM', 'DEL', 'BLR', 'HYD', 'DXB', 'DOH', 'AUH', 'MCT'];
+
+    /** A domestic trip (both ends in India) connects in India only, so it stays domestic. */
+    private const DOMESTIC_HUBS = ['BOM', 'DEL', 'BLR', 'HYD', 'MAA', 'CCU'];
 
     public function code(): string
     {
@@ -89,9 +96,13 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                 $durationMinutes = $baseDurationMinutes;
                 $layoverCity = null;
                 $layoverMinutes = 0;
+                $india = fn (string $c) => in_array(config('airport_timezones.'.strtoupper($c)), ['Asia/Calcutta', 'Asia/Kolkata'], true);
+                $international = ! ($india($request->origin) && $india($request->destination));
+                $pool = $international ? self::HUB_CITIES : self::DOMESTIC_HUBS;
+                $hubs = array_values(array_diff($pool, [$request->origin, $request->destination]));
 
                 if (! $isNonStop) {
-                    $layoverCity = self::HUB_CITIES[$this->seededInt($flightSeed.'|hub', 0, count(self::HUB_CITIES) - 1)];
+                    $layoverCity = $hubs[$this->seededInt($flightSeed.'|hub', 0, count($hubs) - 1)];
                     $layoverMinutes = 45 + $this->seededInt($flightSeed.'|layover', 0, 75); // 45–120 min
                     $durationMinutes = $baseDurationMinutes + $layoverMinutes + $this->seededInt($flightSeed.'|leg2', 20, 70);
                 }
@@ -106,9 +117,10 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                     2, '.', ''
                 );
 
+                // Departure in the origin's local time; every later time is in its own airport's local time.
                 $departureAt = $request->departureDate.'T'.sprintf('%02d:%02d:00', $departureHour, $departureMinute);
-                $arrivalTimestamp = strtotime($departureAt) + $durationMinutes * 60;
-                $arrivalAt = date('Y-m-d\TH:i:s', $arrivalTimestamp);
+                $departUtc = $this->utcOf($request->origin, $departureAt);
+                $arrivalAt = $this->localOf($request->destination, $departUtc + $durationMinutes * 60);
 
                 $isRefundable = $fareBasis === 'FLEX' || $this->seededInt($flightSeed.'|refund', 0, 1) === 1;
                 $seatsAvailable = $this->seededInt($flightSeed.'|seats', 1, 9);
@@ -116,22 +128,66 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                 $mealIncluded = $fareBasis === 'FLEX';
 
                 $externalId = strtoupper(Str::random(10));
+                $term = fn (string $k) => 'T'.$this->seededInt($flightSeed.'|t|'.$k, 1, 3);
 
-                $segments = [[
-                    'sequence' => 1,
-                    'origin' => $request->origin,
-                    'destination' => $request->destination,
-                    'departure_at' => $departureAt,
-                    'arrival_at' => $arrivalAt,
-                    'carrier_or_provider' => $carrierName,
-                    'fare_basis' => $fareBasis,
-                    'flight_number' => $flightNumber,
-                    'aircraft_type' => $aircraft,
-                    'stops' => $isNonStop ? 0 : 1,
-                    'layover_city' => $layoverCity,
-                    'layover_minutes' => $layoverMinutes,
-                    'duration_minutes' => $durationMinutes,
-                ]];
+                if ($isNonStop) {
+                    $segments = [[
+                        'sequence' => 1,
+                        'origin' => $request->origin,
+                        'origin_terminal' => $term('o'),
+                        'destination' => $request->destination,
+                        'destination_terminal' => $term('d'),
+                        'departure_at' => $departureAt,
+                        'arrival_at' => $arrivalAt,
+                        'carrier_or_provider' => $carrierName,
+                        'fare_basis' => $fareBasis,
+                        'flight_number' => $flightNumber,
+                        'aircraft_type' => $aircraft,
+                        'stops' => 0,
+                        'layover_city' => null,
+                        'layover_minutes' => 0,
+                        'duration_minutes' => $durationMinutes,
+                    ]];
+                } else {
+                    $fly = $durationMinutes - $layoverMinutes;
+                    $leg1 = (int) round($fly * (40 + $this->seededInt($flightSeed.'|split', 0, 20)) / 100);
+                    $hubArriveUtc = $departUtc + $leg1 * 60;
+                    $hubLeaveUtc = $hubArriveUtc + $layoverMinutes * 60;
+                    $hubTerminal = $term('h1');
+                    $segments = [[
+                        'sequence' => 1,
+                        'origin' => $request->origin,
+                        'origin_terminal' => $term('o'),
+                        'destination' => $layoverCity,
+                        'destination_terminal' => $hubTerminal,
+                        'departure_at' => $departureAt,
+                        'arrival_at' => $this->localOf($layoverCity, $hubArriveUtc),
+                        'carrier_or_provider' => $carrierName,
+                        'fare_basis' => $fareBasis,
+                        'flight_number' => $flightNumber,
+                        'aircraft_type' => $aircraft,
+                        'stops' => 0,
+                        'layover_city' => $layoverCity,
+                        'layover_minutes' => $layoverMinutes,
+                        'duration_minutes' => $leg1,
+                    ], [
+                        'sequence' => 2,
+                        'origin' => $layoverCity,
+                        'origin_terminal' => $this->seededInt($flightSeed.'|tc', 0, 3) === 0 ? $term('h2') : $hubTerminal,
+                        'destination' => $request->destination,
+                        'destination_terminal' => $term('d'),
+                        'departure_at' => $this->localOf($layoverCity, $hubLeaveUtc),
+                        'arrival_at' => $arrivalAt,
+                        'carrier_or_provider' => $carrierName,
+                        'fare_basis' => $fareBasis,
+                        'flight_number' => $code.'-'.(100 + $this->seededInt($flightSeed.'|num2', 0, 899)),
+                        'aircraft_type' => $aircraft,
+                        'stops' => 0,
+                        'layover_city' => null,
+                        'layover_minutes' => 0,
+                        'duration_minutes' => $fly - $leg1,
+                    ]];
+                }
 
                 $results[] = new SearchResultItem(
                     supplierCode: $this->code(),
@@ -151,6 +207,7 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                     seatsAvailable: $seatsAvailable,
                     aircraftType: $aircraft,
                     mealIncluded: $mealIncluded,
+                    fareRules: FlightFareRules::forFare($fareBasis, $isRefundable, $international, $baggageKg),
                 );
             }
         }
@@ -235,6 +292,28 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
      * price, stops, seats...) vary independently while still being 100%
      * reproducible for the same route + date + carrier + flight index.
      */
+    /** Unix time of a local time at an airport (its own time zone, UTC when unknown). */
+    private function utcOf(string $airport, string $localIso): int
+    {
+        return (new \DateTimeImmutable($localIso, $this->zoneOf($airport)))->getTimestamp();
+    }
+
+    /** Local time at an airport for a unix time, as "2026-12-31T22:15:00". */
+    private function localOf(string $airport, int $utc): string
+    {
+        return (new \DateTimeImmutable('@'.$utc))->setTimezone($this->zoneOf($airport))->format('Y-m-d\TH:i:s');
+    }
+
+    /** The airport's time zone; UTC when unknown or when this server lacks the zone. */
+    private function zoneOf(string $airport): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone(config('airport_timezones.'.strtoupper($airport)) ?: 'UTC');
+        } catch (\Throwable) {
+            return new \DateTimeZone('UTC');
+        }
+    }
+
     private function seededInt(string $key, int $min, int $max): int
     {
         $range = $max - $min + 1;
@@ -253,12 +332,14 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
     {
         $carrier = self::CARRIERS[0];
         $results = [];
+        $india = fn (string $c) => in_array(config('airport_timezones.'.strtoupper($c)), ['Asia/Calcutta', 'Asia/Kolkata'], true);
+        $international = ! ($india($request->origin) && $india($request->destination));
 
         foreach ([0, 1] as $index) {
             $flightNumber = $carrier[1].'-'.(100 + $index);
             $departureAt = $request->departureDate.'T'.sprintf('%02d:00:00', 8 + $index * 6);
             $durationMinutes = 120;
-            $arrivalAt = date('Y-m-d\TH:i:s', strtotime($departureAt) + $durationMinutes * 60);
+            $arrivalAt = $this->localOf($request->destination, $this->utcOf($request->origin, $departureAt) + $durationMinutes * 60);
             $externalId = strtoupper(Str::random(10));
             $fareBasis = $index === 0 ? 'SAVER' : 'FLEX';
 
@@ -294,6 +375,7 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
                 seatsAvailable: 9,
                 aircraftType: $carrier[3][0],
                 mealIncluded: $fareBasis === 'FLEX',
+                fareRules: FlightFareRules::forFare($fareBasis, $fareBasis === 'FLEX', $international, $fareBasis === 'FLEX' ? 25 : 15),
             );
         }
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Cms\Models\CmsPage;
+use App\Domains\Cms\Services\LegalDetails;
+use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -13,7 +15,8 @@ use Illuminate\Validation\Rule;
  * Website pages admins edit themselves: privacy, terms, refund and
  * cancellation policy, disclaimer, about us, and any extra page. A
  * white-label partner can publish its own version; otherwise the
- * platform's page is shown.
+ * platform's page is shown. Company details on the legal pages are
+ * {{tokens}} filled from LegalDetails, so they are entered once.
  */
 class CmsPageController extends Controller
 {
@@ -30,8 +33,10 @@ class CmsPageController extends Controller
         return response()->json(['data' => [
             'slug' => $page->slug,
             'title' => $page->title,
-            'body' => self::clean((string) $page->body), // pages saved before the allow-list cleaner too
-            'meta_description' => $page->meta_description,
+            // Cleaned again: pages saved before the allow-list cleaner too.
+            'body' => self::clean(LegalDetails::fill((string) $page->body, LegalDetails::tenantFor($tenant))),
+            'meta_description' => $page->meta_description !== null
+                ? html_entity_decode(LegalDetails::fill($page->meta_description, LegalDetails::tenantFor($tenant)), ENT_QUOTES) : null,
             'updated_at' => $page->updated_at?->toDateString(),
         ]]);
     }
@@ -83,6 +88,70 @@ class CmsPageController extends Controller
         return response()->json(['message' => 'Page removed.']);
     }
 
+    /** Admin: the company details the legal pages fill in, for this admin's site. */
+    public function legalDetails(Request $request)
+    {
+        return response()->json(['data' => $this->detailsPayload($this->detailsTenant($request->user()))]);
+    }
+
+    public function saveLegalDetails(Request $request)
+    {
+        $tenant = $this->detailsTenant($request->user());
+        abort_unless($tenant, 422, 'The platform company record is missing.');
+        $data = $request->validate([
+            'legal_name' => ['nullable', 'string', 'max:255'],
+            'business_address' => ['nullable', 'string', 'max:2000'],
+            'business_registration_no' => ['nullable', 'string', 'max:100'],
+            'support_email' => ['nullable', 'email', 'max:191'],
+            'support_phone' => ['nullable', 'string', 'max:30'],
+            'cin' => ['nullable', 'string', 'max:30'],
+            'grievance_name' => ['nullable', 'string', 'max:191'],
+            'grievance_designation' => ['nullable', 'string', 'max:191'],
+            'grievance_email' => ['nullable', 'email', 'max:191'],
+            'grievance_phone' => ['nullable', 'string', 'max:30'],
+            'privacy_email' => ['nullable', 'email', 'max:191'],
+        ]);
+
+        $columns = [];
+        foreach (['legal_name', 'business_address', 'business_registration_no', 'support_email', 'support_phone'] as $f) {
+            if (array_key_exists($f, $data)) {
+                $columns[$f] = $data[$f] === null || trim($data[$f]) === '' ? null : trim($data[$f]);
+            }
+        }
+        $legal = (array) ($tenant->config['legal'] ?? []);
+        foreach (LegalDetails::CONFIG_FIELDS as $f) {
+            if (array_key_exists($f, $data)) {
+                $legal[$f] = trim((string) $data[$f]);
+            }
+        }
+        $config = $tenant->config ?? [];
+        $config['legal'] = $legal;
+        $tenant->update($columns + ['config' => $config]);
+
+        return response()->json(['data' => $this->detailsPayload($tenant->fresh())]);
+    }
+
+    protected function detailsPayload(?Tenant $tenant): array
+    {
+        $values = LegalDetails::values($tenant);
+
+        return [
+            'fields' => LegalDetails::editable($tenant),
+            // What each {{token}} shows today, for the editor's preview.
+            'values' => collect($values)->map(fn ($v, $k) => $v !== '' ? $v : '['.LegalDetails::TOKENS[$k].']')->all(),
+            'tokens' => LegalDetails::TOKENS,
+            'missing' => LegalDetails::missing($tenant),
+        ];
+    }
+
+    /** Platform staff fill the platform's details; a partner admin fills its own site's. */
+    protected function detailsTenant(User $user): ?Tenant
+    {
+        $tenantId = $this->scopeTenantId($user);
+
+        return $tenantId === null ? LegalDetails::master() : Tenant::query()->find($tenantId);
+    }
+
     /** Strips scripts and inline event handlers so a page can't run code on the site. */
     public static function clean(string $html): string
     {
@@ -96,7 +165,9 @@ class CmsPageController extends Controller
             'slug' => $slug,
             'title' => $page->title ?? $starter['title'] ?? $slug,
             'body' => $page->body ?? $starter['body'] ?? '',
-            'meta_description' => $page?->meta_description,
+            // FyndMyTrip's own text, so an admin can go back to it.
+            'starter_body' => $starter['body'] ?? null,
+            'meta_description' => $page?->meta_description ?? $starter['meta_description'] ?? null,
             'is_published' => (bool) ($page?->is_published),
             'is_saved' => (bool) $page,
             'is_starter' => $starter !== null,

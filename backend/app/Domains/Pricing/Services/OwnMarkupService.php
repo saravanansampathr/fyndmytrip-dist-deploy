@@ -73,10 +73,28 @@ class OwnMarkupService
         return (string) $amount->toScale(2, RoundingMode::HALF_UP);
     }
 
-    /** What the partner's customer pays: the platform price plus the partner's own markup. */
+    /**
+     * A discount the partner gives their customer on one booking (metadata
+     * customer_discount). It comes out of the partner's own markup only, so
+     * it is never more than that markup; FyndMyTrip's price is untouched.
+     */
+    public function discountFor(Booking $booking): string
+    {
+        $d = $booking->metadata['customer_discount']['amount'] ?? null;
+        if ($d === null || $booking->channel === null || $booking->channel === Booking::CHANNEL_DIRECT) {
+            return '0.00';
+        }
+
+        return (string) BigDecimal::min(BigDecimal::of((string) $d), BigDecimal::of($this->forBooking($booking)['amount']))->toScale(2, RoundingMode::HALF_UP);
+    }
+
+    /** What the partner's customer pays: the platform price plus the partner's own markup, less their discount. */
     public function customerTotal(Booking $booking): string
     {
-        return (string) BigDecimal::of((string) $booking->total_amount)->plus($this->forBooking($booking)['amount'])->toScale(2, RoundingMode::HALF_UP);
+        return (string) BigDecimal::of((string) $booking->total_amount)
+            ->plus($this->forBooking($booking)['amount'])
+            ->minus($this->discountFor($booking))
+            ->toScale(2, RoundingMode::HALF_UP);
     }
 
     public static function money(mixed $v): string

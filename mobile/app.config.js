@@ -118,9 +118,11 @@ module.exports = ({ config }) => {
       },
     },
     web: { ...config.web, ...(wl ? { favicon: icon, name } : {}) },
+    // A web preview served from a folder (e.g. demo.fyndmytrip.com/app-preview) for checking on a phone browser.
+    ...(e.APP_WEB_BASE ? { experiments: { ...(config.experiments || {}), baseUrl: e.APP_WEB_BASE } } : {}),
     extra: {
       ...config.extra,
-      apiBase: e.EXPO_PUBLIC_API_BASE || p.api_base || config.extra.apiBase,
+      apiBase: checkedApiBase(e.EXPO_PUBLIC_API_BASE || p.api_base || config.extra.apiBase),
       storefrontHost: host,
       websiteUrl: pick('EXPO_PUBLIC_WEBSITE_URL', 'website_url', config.extra.websiteUrl),
       primaryColor: primary,
@@ -136,3 +138,16 @@ module.exports = ({ config }) => {
     },
   };
 };
+
+// The app talks only to FyndMyTrip's own API over https. A partner's saved
+// branding (or a typo in the build settings) can never build an app that sends
+// logins to another server or over plain http. Extra hosts for a test server:
+// APP_EXTRA_API_HOSTS=host1,host2.
+function checkedApiBase(url) {
+  const allowed = ['api.fyndmytrip.com', 'api-demo.fyndmytrip.com', ...String(process.env.APP_EXTRA_API_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean)];
+  const m = /^https:\/\/([^/:]+)(\/|$)/i.exec(String(url || ''));
+  if (!m || !allowed.includes(m[1].toLowerCase())) {
+    throw new Error(`App API address not allowed: ${url}. Use https://api.fyndmytrip.com/api (or add the host to APP_EXTRA_API_HOSTS for a test server).`);
+  }
+  return url;
+}

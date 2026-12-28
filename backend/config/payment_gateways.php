@@ -24,15 +24,18 @@ return [
         'payu' => [
             ['key' => 'merchant_key', 'label' => 'Merchant key', 'secret' => false],
             ['key' => 'salt', 'label' => 'Salt', 'secret' => true],
+            ['key' => 'mode', 'label' => 'Mode: test or live', 'secret' => false, 'placeholder' => 'test'],
         ],
         'cashfree' => [
             ['key' => 'app_id', 'label' => 'App ID', 'secret' => false],
             ['key' => 'secret_key', 'label' => 'Secret key', 'secret' => true],
+            ['key' => 'mode', 'label' => 'Mode: test or live', 'secret' => false, 'placeholder' => 'test'],
         ],
         'ccavenue' => [
             ['key' => 'merchant_id', 'label' => 'Merchant ID', 'secret' => false],
             ['key' => 'access_code', 'label' => 'Access code', 'secret' => false],
             ['key' => 'working_key', 'label' => 'Working key', 'secret' => true],
+            ['key' => 'mode', 'label' => 'Mode: test or live', 'secret' => false, 'placeholder' => 'test'],
         ],
         'stripe' => [
             ['key' => 'publishable_key', 'label' => 'Publishable key', 'secret' => false, 'placeholder' => 'pk_live_...'],

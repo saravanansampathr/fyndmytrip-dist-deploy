@@ -103,7 +103,10 @@ const flows = {
   },
   async hotel(page, st) {
     await page.goto(FE + '/hotels'); await page.waitForLoadState('networkidle');
-    await page.fill('#hotel-rooms', '2'); await page.fill('#hotel-guests', '2');
+    // Rooms & guests picker (Dec 25): 2 rooms with 1 adult each.
+    await page.click('[data-testid=hotel-rooms-open]'); await page.click('[data-testid=hotel-room-add]');
+    await page.click('[data-testid=hotel-room-0-adults-minus]'); await page.click('[data-testid=hotel-room-1-adults-minus]');
+    await page.click('[data-testid=hotel-rooms-done]');
     await click(page, /^Search hotels$/); await click(page, /^View rooms$/, { scope: 'a' }); await click(page, /^Book now$/);
     await contact(page);
     await page.fill('#guest-name-0', 'Asha Rao'); await page.fill('#guest-age-0', '34');
@@ -129,13 +132,15 @@ const flows = {
 };
 for (const [svc, path, btn, extra] of [
   ['cab', '/cabs', /^Search cabs$/, null],
-  ['cruise', '/cruises', /^Search sailings$/, null],
+  ['cruise', '/cruises', /^Search cruises$/, null],
   ['activity', '/activities', /^Search activities$/, ['#activity-travellers', '2']],
-  ['insurance', '/insurance', /^Search plans$/, null],
+  ['insurance', '/insurance', /^Search plans$/, ['[data-testid=fhd-ins-dob]', '1990-04-12']],
 ]) {
   flows[svc] = async (page, st) => {
     await page.goto(FE + path); await page.waitForLoadState('networkidle');
+    if (svc === 'insurance') await page.click('[data-testid=fhd-ins-open]');
     if (extra) await page.fill(extra[0], extra[1]);
+    if (svc === 'insurance') await page.click('.fhd-ins-done');
     await click(page, btn); await click(page, /^Select$/);
     await contact(page);
     for (let i = 0; i < 4; i++) {
@@ -168,7 +173,7 @@ async function run(browser, email, svc, opts = {}) {
       check(`${label}: guest session is not an account`, me?.data?.is_guest === true && me.data.email === null, JSON.stringify(me).slice(0, 200));
     }
   } catch (e) {
-    check(`${label}: completes`, false, e.message.split('\n')[0]);
+    check(`${label}: completes`, false, e.message.split('\n').filter(Boolean).slice(0, 12).join(' | '));
     await page.screenshot({ path: `${OUT}/shots/fail-${svc}-${(email || 'guest').split('@')[0]}.png`, fullPage: true }).catch(() => {});
   }
   check(`${label}: no JS errors`, st.errors.length === 0, st.errors.join(' | '));
@@ -289,7 +294,7 @@ async function run(browser, email, svc, opts = {}) {
     await page.goto(FE + '/visa'); await page.waitForLoadState('networkidle');
     await page.fill('main input', 'Thailand'); await page.waitForTimeout(1200);
     await click(page, /^Apply now$/);
-    check('visa: guests are asked to sign in', /to apply for this visa/.test(await bodyText(page)));
+    check('visa: guests get the quick sign-up (name, email, phone) to apply', /Start your application/.test(await bodyText(page)) && /Already have an account\?/.test(await bodyText(page)));
     await ctx.close();
   }
 
@@ -298,9 +303,13 @@ async function run(browser, email, svc, opts = {}) {
     const { ctx, page, st } = await session(browser, 'customer@fyndmytrip.com');
     await page.goto(FE + '/my-bookings'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
     const rows = await page.locator('tbody tr').allInnerTexts();
-    const paidRows = rows.filter(r => /\tticketed\t|\tconfirmed\t/.test(r));
+    // Actions are icons since Dec 26: a paid row has the invoice icon button (aria-label "GST invoice …").
+    const rowInfo = await page.locator('tbody tr').evaluateAll(trs => trs.map(tr => ({ text: tr.innerText, inv: !!tr.querySelector('[data-testid=booking-invoice]'), h: tr.getBoundingClientRect().height })));
+    const paidRows = rowInfo.filter(r => /\tticketed\t|\tconfirmed\t/.test(r.text));
     check(`my trips lists bookings (${rows.length})`, rows.length > 10);
-    check('my trips: every paid booking has an invoice', paidRows.length > 0 && paidRows.every(r => /Invoice/.test(r)), paidRows.filter(r => !/Invoice/.test(r)).join(' || '));
+    check('my trips: every paid booking has an invoice', paidRows.length > 0 && paidRows.every(r => r.inv), paidRows.filter(r => !r.inv).map(r => r.text).join(' || '));
+    check('my trips: each booking on one line (row under 64px)', rowInfo.every(r => r.h < 64), rowInfo.map(r => Math.round(r.h)).join(','));
+    check('my trips: action icons have names', await page.locator('[data-testid=booking-actions] button:not([aria-label])').count() === 0);
     check('my trips: no JS errors', st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
   }
@@ -323,11 +332,11 @@ async function run(browser, email, svc, opts = {}) {
     await click(page, /^Close$/);
 
     await page.goto(FE + '/my-bookings'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
-    const row = page.locator('tbody tr').filter({ hasText: 'Hotels' }).filter({ hasText: 'ticketed' }).filter({ has: page.getByRole('button', { name: 'Cancel', exact: true }) }).first();
+    const row = page.locator('tbody tr').filter({ hasText: 'Hotels' }).filter({ hasText: 'ticketed' }).filter({ has: page.locator('[data-testid=booking-cancel]') }).first();
     // Follow the cancelled booking by its code: the list shows the latest 25
     // bookings, so counting rows breaks once other rows move past the cut.
     const cancelCode = ((await row.innerText()).match(/FMT\w+/) || [])[0];
-    await row.getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(500);
+    await row.locator('[data-testid=booking-cancel]').click(); await page.waitForTimeout(500);
     await click(page, /^Cancel booking$/);
     t = await bodyText(page);
     const refund = money((t.match(/Refund to your wallet\s*\n?\s*(₹[\d,.]+)/) || [])[1]);

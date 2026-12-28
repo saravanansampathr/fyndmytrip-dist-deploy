@@ -11,6 +11,12 @@ each white-label partner keeps its own colours, logo and name.
 | White-label storefront (54 templates) | `storefront/css/storefront.css`, `storefront/js/recent.js`, `storefront/js/ui.js` (`applyTheme`) | Plain ES modules, no build step |
 | Emails | `backend/resources/views/emails/layout.blade.php`, `EmailRenderer.php` | Applied on send to the admin-edited plain text |
 
+## Approved templates (Dec 2026)
+
+The 12 approved designs (D01-D12) are a family of 24 templates on top of these tokens:
+4 for FyndMyTrip itself and 20 for white-label partners. See `tools/approved-ui/README.md`
+for the rules and the design-to-screen table.
+
 ## Tokens
 
 All colours derive from the tenant's brand variables, so a partner theme

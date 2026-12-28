@@ -1,8 +1,8 @@
 const { chromium } = require('playwright');
 // Holiday photos are sharp on desktop and phone: cards load the 800px copy
 // (falling back to the full photo), the package page loads the full 2048px
-// photo, the gallery doesn't repeat the cover, and destination photos show
-// their credit. Needs: fresh DB + e2e/holiday_photos_seed.php (Goa package).
+// photo, the gallery doesn't repeat the cover, and photos that need a
+// credit (Wikimedia etc.) are never shown, so no credit line appears. Needs: fresh DB + e2e/holiday_photos_seed.php (Goa package).
 const FE = process.env.FE_URL || 'http://127.0.0.1:8020', API = process.env.API_URL || 'http://127.0.0.1:8010';
 const OUT = process.env.RESULTS_DIR || '.';
 const results = [];
@@ -40,11 +40,10 @@ const SLUG = 'goa-beach-escape-north-south-goa';
     check(`${label}: no credit on our own cover photo`, await page.locator('[data-testid=photo-credit]').count() === 0);
     const thumbs = page.locator('[data-testid=fsp-package-hero] button img');
     const ts = await thumbs.evaluateAll(a => a.map(i => i.getAttribute('src')));
-    check(`${label}: gallery doesn't repeat the cover and uses small copies`, ts.length === 2 && ts.every(s => /-w800\.jpg$/.test(s)) && !ts.some(s => /beach/.test(s)), ts.join(' | '));
-    await thumbs.nth(0).click(); await page.waitForTimeout(500);
-    const big = await fileW(page.locator('[data-testid=fsp-package-hero] img.h-72')).catch(() => ({}));
-    check(`${label}: gallery photo loads full size`, big.w >= 2000 && /fort\.jpg$/.test(big.cur || ''), JSON.stringify(big));
-    check(`${label}: destination photo shows its credit`, /Photo: Asha Rao, CC BY-SA 4\.0, via Wikimedia Commons/.test(await page.locator('[data-testid=gallery-credit]').innerText().catch(() => '')));
+    check(`${label}: credited destination photos are left out of the gallery`, !ts.some(s => /fort|church/.test(s)) && !ts.some(s => /beach/.test(s)), ts.join(' | '));
+    const allSrc = await page.locator('[data-testid=fsp-package-hero] img').evaluateAll(a => a.map(i => i.currentSrc || i.src));
+    check(`${label}: no credited photo anywhere on the package page`, !allSrc.some(s => /fort|church/.test(s)), allSrc.join(' | '));
+    check(`${label}: no photo credit text on the page`, await page.locator('[data-testid=gallery-credit], [data-testid=photo-credit]').count() === 0 && await page.locator('text=/via Wikimedia|CC BY/').count() === 0);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`${label}: no sideways scroll`, wide <= 1, wide);
     await page.locator('[data-testid=fsp-package-hero]').scrollIntoViewIfNeeded();

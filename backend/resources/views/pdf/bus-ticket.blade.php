@@ -244,6 +244,7 @@
         </tbody>
     </table>
 
+    @if($includeFare ?? true)
     <h2 class="section">Price Information</h2>
     <div class="fare-box">
         <table>
@@ -259,6 +260,7 @@
             </tr>
         </table>
     </div>
+    @endif
 
     <h2 class="section">Boarding &amp; Dropping</h2>
     <table class="cols-2" style="margin-top: 8px;">

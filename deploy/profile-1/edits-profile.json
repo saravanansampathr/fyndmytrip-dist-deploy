@@ -1,0 +1,20 @@
+[
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::put('/tenants/{tenant}/users/{user}/rights', [TenantUserController::class, 'rights']);\n",
+  "text": "        Route::put('/tenants/{tenant}/users/{user}/rights', [TenantUserController::class, 'rights']);\n        // Profile pages (Dec 28 2026): clicking a traveller's, login's or account's name opens its profile.\n        Route::get('/admin/profiles/accounts/{tenant}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'account'])->whereNumber('tenant');\n        Route::put('/admin/profiles/accounts/{tenant}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'updateAccount'])->whereNumber('tenant');\n        Route::delete('/admin/profiles/accounts/{tenant}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'deleteAccount'])->whereNumber('tenant');\n        Route::get('/admin/profiles/users/{target}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'user'])->whereNumber('target');\n        Route::delete('/admin/profiles/users/{target}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'deleteUser'])->whereNumber('target');\n        Route::get('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'traveller'])->whereNumber('passenger');\n        Route::put('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');\n",
+  "marker": "Profile pages (Dec 28 2026)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingsController.php",
+  "anchor": "                'lead_traveller' => $this->leadTravellerFor($booking),\n",
+  "text": "                'lead_traveller' => $this->leadTravellerFor($booking),\n                // Clicking the traveller's name opens their profile (Dec 28 2026).\n                'lead_passenger_id' => $booking->passengers->first()?->id,\n",
+  "marker": "'lead_passenger_id'"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "anchor": "            'travellers' => $b->passengers->map(fn ($p) => [\n",
+  "text": "            'travellers' => $b->passengers->map(fn ($p) => [\n                'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)\n",
+  "marker": "'id' => $p->id,  // partners open"
+ }
+]

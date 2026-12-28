@@ -78,6 +78,9 @@ class MockInsuranceSupplierAdapter implements SupplierAdapterInterface
         $tripDays = max(1, (int) ((strtotime($tripEnd) - strtotime($tripStart)) / 86400) + 1);
         $travellers = max(1, $request->passengerCount);
         $stackSeed = $destination.'|'.$tripStart.'|'.$tripEnd;
+        // Region and age bands (see InsurancePremium): the base below is per
+        // adult under 40, per day.
+        $ageFactor = \App\Domains\Suppliers\Support\InsurancePremium::multiplier($destination, (array) ($request->extra['traveller_ages'] ?? []), $travellers);
 
         foreach (self::PROVIDERS as [$name, $code, $baseDailyPremium, $priceMultiplier]) {
             $providerSeed = $stackSeed.'|'.$code;
@@ -95,7 +98,7 @@ class MockInsuranceSupplierAdapter implements SupplierAdapterInterface
                     continue;
                 }
 
-                $netAmount = number_format($baseDailyPremium * $priceMultiplier * $planMultiplier * $tripDays * $travellers, 2, '.', '');
+                $netAmount = number_format($baseDailyPremium * $priceMultiplier * $planMultiplier * $tripDays * $travellers * $ageFactor, 2, '.', '');
                 $policiesAvailable = $this->seededInt($planSeed.'|policies', 5, 50);
                 $isRefundable = $this->seededInt($planSeed.'|refund', 0, 1) === 1;
 

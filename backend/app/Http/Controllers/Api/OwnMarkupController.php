@@ -89,22 +89,46 @@ class OwnMarkupController extends Controller
         return response()->json(['data' => $this->price($b)]);
     }
 
-    /** Type in (or clear, with amount null) the own markup for one booking. */
+    /**
+     * Type in (or clear, with null) the own markup and the customer discount
+     * of one booking. Either key may be left out to keep what is there. The
+     * discount comes out of the markup, so it can't be more than the markup.
+     */
     public function setBookingMarkup(Request $request, int $booking)
     {
         $user = $request->user();
         abort_unless(in_array($user->role, self::PARTNER_ROLES, true), 403, 'Only the partner who sold the booking can set its customer price.');
         $b = $this->bookingFor($user, $booking);
         abort_if($b->channel === Booking::CHANNEL_DIRECT, 422, 'Direct customer bookings have no partner markup.');
-        $data = $request->validate(['amount' => ['present', 'nullable', 'numeric', 'min:0', 'max:10000000']]);
+        $data = $request->validate([
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'discount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+        ]);
+        abort_unless($request->exists('amount') || $request->exists('discount'), 422, 'Send a markup amount, a discount, or both.');
 
         $meta = (array) $b->metadata;
-        if ($data['amount'] === null) {
-            unset($meta['customer_markup']);
-        } else {
-            $meta['customer_markup'] = ['amount' => OwnMarkupService::money($data['amount']), 'set_by' => $user->id, 'set_at' => now()->toIso8601String()];
+        $stamp = ['set_by' => $user->id, 'set_at' => now()->toIso8601String()];
+        if ($request->exists('amount')) {
+            if ($data['amount'] === null) {
+                unset($meta['customer_markup']);
+            } else {
+                $meta['customer_markup'] = ['amount' => OwnMarkupService::money($data['amount'])] + $stamp;
+            }
         }
-        $b->update(['metadata' => $meta]);
+        if ($request->exists('discount')) {
+            if ($data['discount'] === null || (float) $data['discount'] == 0.0) {
+                unset($meta['customer_discount']);
+            } else {
+                $meta['customer_discount'] = ['amount' => OwnMarkupService::money($data['discount'])] + $stamp;
+            }
+        }
+        $b->metadata = $meta;
+        if (isset($meta['customer_discount'])) {
+            $markup = (float) $this->service->forBooking($b)['amount'];
+            abort_if((float) $meta['customer_discount']['amount'] > $markup + 0.004, 422,
+                'The discount comes out of your markup, so it can be at most ₹'.number_format($markup, 2).' on this booking.');
+        }
+        $b->save();
 
         return response()->json(['data' => $this->price($b->fresh())]);
     }
@@ -119,6 +143,7 @@ class OwnMarkupController extends Controller
             'own_markup' => $own['amount'],
             'own_markup_source' => $own['source'],
             'own_markup_rule' => $own['rule_name'],
+            'customer_discount' => $this->service->discountFor($b),
             'customer_price' => $this->service->customerTotal($b),
             'currency' => $b->currency,
         ];

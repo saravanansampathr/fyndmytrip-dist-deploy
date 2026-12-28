@@ -519,7 +519,7 @@ class PartnerGatewayChoiceTest extends TestCase
         $this->assertStringContainsString('inside our own network', $res->json('test.message'));
 
         $this->postJson('/api/my/gateways/messaging', ['channel' => 'sms', 'provider' => 'gupshup', 'credentials' => ['api_key' => 'k']])->assertStatus(422);
-        $this->postJson('/api/my/gateways/payment', ['gateway' => 'payu', 'credentials' => ['merchant_key' => 'k']])->assertStatus(422);
+        $this->postJson('/api/my/gateways/payment', ['gateway' => 'paytm', 'credentials' => ['merchant_key' => 'k']])->assertStatus(422);
         $this->postJson('/api/my/gateways/messaging', ['channel' => 'sms', 'provider' => 'twilio', 'test_to' => 'not-a-number', 'credentials' => ['account_sid' => 'ACx12345678', 'auth_token' => 't']])->assertStatus(422);
     }
 }

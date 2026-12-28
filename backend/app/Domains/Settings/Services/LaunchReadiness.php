@@ -68,14 +68,14 @@ class LaunchReadiness
                 $add('payments', 'gateway', 'ok', 'Payment gateway', 'Taking real payments through '.$live->pluck('gateway')->unique()->map(fn ($g) => ucfirst($g))->implode(' and ').'.', '/gateway-settings');
             } elseif ($working->isNotEmpty()) {
                 $add('payments', 'gateway', $liveSite ? 'fail' : 'warn', 'Payment gateway',
-                    ucfirst($working->first()->gateway).' has TEST keys. Customers cannot pay with real cards until the live keys (rzp_live_… / sk_live_…) are saved.', '/gateway-settings');
+                    ucfirst($working->first()->gateway).' has TEST keys. Customers cannot pay with real money until the live keys are saved (Razorpay rzp_live_…, Stripe sk_live_…, PayU, Cashfree or CCAvenue with Mode set to live).', '/gateway-settings');
             } else {
                 $add('payments', 'gateway', $sim ? 'warn' : 'fail', 'Payment gateway',
-                    'No Razorpay or Stripe keys are saved, so no customer can pay online.'.($sim ? ' (Demo payments are on, so this site still confirms test bookings.)' : ' Add Razorpay (India) and/or Stripe (international cards).'), '/gateway-settings');
+                    'No payment gateway keys are saved, so no customer can pay online.'.($sim ? ' (Demo payments are on, so this site still confirms test bookings.)' : ' Add Razorpay, PayU, Cashfree or CCAvenue (India) and/or Stripe (international cards).'), '/gateway-settings');
             }
             if ($cannot->isNotEmpty()) {
                 $add('payments', 'gateway_unsupported', 'warn', 'Gateways that cannot charge yet',
-                    $cannot->map(fn ($g) => ucfirst($g))->implode(', ').' is switched on, but checkout only charges through Razorpay and Stripe today.', '/gateway-settings');
+                    $cannot->map(fn ($g) => ucfirst($g))->implode(', ').' is switched on, but checkout cannot charge through it.', '/gateway-settings');
             }
             $noHook = $live->filter(fn ($c) => empty(($c->credentials_encrypted ?? [])['webhook_secret'] ?? null))->pluck('gateway')->unique();
             if ($live->isNotEmpty()) {

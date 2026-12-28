@@ -29,7 +29,8 @@ async function flightSuppliers(token) {
   const r = await fetch(API + '/api/flights/search', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ origin: 'DEL', destination: 'BOM', departure_date: d }) });
   const j = await r.json(); return [...new Set((j.data?.legs?.[0]?.offers || []).map(o => o.supplier_code))];
 }
-const seen = (page, text) => page.waitForSelector(`text=${text}`, { timeout: 8000 }).then(() => true, () => false);
+// visible only: the account filter list (a hidden <option>) also carries every name
+const seen = (page, text) => page.waitForSelector(`text=${text} >> visible=true`, { timeout: 8000 }).then(() => true, () => false);
 const row = (page, name) => page.locator('tr', { has: page.locator(`p:text-is("${name}")`) });
 (async () => {
   require('fs').mkdirSync(OUT + '/shots', { recursive: true });

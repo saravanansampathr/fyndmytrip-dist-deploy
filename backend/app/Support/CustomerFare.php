@@ -88,6 +88,45 @@ class CustomerFare
         return array_merge($rows, self::extraRows($booking));
     }
 
+    /**
+     * The price lines the traveller of a B2B booking sees (Dec 27 2026): the
+     * partner's own markup is folded into the fare line and the partner's
+     * discount to their customer joins the Discount line, so the partner's
+     * markup or margin is never a line of its own. Rows add up to
+     * travellerTotal(). Tickets and the partner's customer invoice pass
+     * $asDirect = true to fold our convenience fee and its GST into the fare
+     * as well, as for a direct customer (Dec 27 2026); the partner invoice
+     * keeps the GST lines for input tax credit.
+     *
+     * @return array<int, array{label: string, amount: float}>
+     */
+    public static function travellerRows(Booking $booking, string $fareLabel = 'Base Fare', bool $asDirect = false): array
+    {
+        if (! self::isB2B($booking)) {
+            return self::rows($booking, $fareLabel);
+        }
+        $own = app(\App\Domains\Pricing\Services\OwnMarkupService::class);
+        $copy = $booking->replicate();
+        if ($asDirect) {
+            $copy->channel = Booking::CHANNEL_DIRECT;
+        }
+        $copy->discount_amount = round((float) $booking->discount_amount + (float) $own->discountFor($booking), 2);
+        $rows = self::rows($copy, $fareLabel);
+        $rows[0]['amount'] = round($rows[0]['amount'] + (float) $own->forBooking($booking)['amount'], 2);
+
+        return $rows;
+    }
+
+    /** What the traveller of this booking pays (see travellerRows()). */
+    public static function travellerTotal(Booking $booking): float
+    {
+        if (! self::isB2B($booking)) {
+            return round((float) $booking->total_amount, 2);
+        }
+
+        return (float) app(\App\Domains\Pricing\Services\OwnMarkupService::class)->customerTotal($booking);
+    }
+
     /** GST added on top of a holiday package (0 for everything else). */
     public static function packageGst(Booking $booking): float
     {

@@ -40,7 +40,7 @@ const durs = async (page) => (await cards(page)).map((t) => { const m = t.match(
 const count = async (page) => (await page.locator(tid('result-count')).innerText()).trim();
 const sorted = (a, desc) => a.every((v, i) => !i || (desc ? a[i - 1] >= v : a[i - 1] <= v));
 const sortBy = async (page, k) => { await page.locator(tid('sort-btn')).click(); await page.locator(tid('sort-' + k)).click(); await page.waitForTimeout(250); };
-const openFilters = async (page) => { await page.locator(tid('filter-btn')).click(); await page.locator(tid('filter-sheet')).waitFor(); await page.waitForTimeout(700); /* slide-up animation */ };
+const openFilters = async (page) => { await page.locator(tid('quick-all')).click(); await page.locator(tid('filter-sheet')).waitFor(); await page.waitForTimeout(700); /* slide-up animation */ };
 const apply = async (page) => { await page.locator(tid('filter-apply')).click(); await page.waitForTimeout(300); };
 const clearAll = async (page) => { await page.locator(tid('clear-filters')).click(); await page.waitForTimeout(250); };
 

@@ -73,6 +73,9 @@ class LoyaltyProgrammeTest extends TestCase
 
     public function test_every_service_uses_points_at_checkout_and_charges_only_the_rest(): void
     {
+        // Test suppliers sell at cost (no margin); these tests are about the points
+        // rules, so let promotions go below cost (see AdminAccessHardeningTest).
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('security', ['promotions_below_cost' => true]);
         $this->seedEveryService($this->master);
         $c = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
         $this->fund($c);
@@ -244,6 +247,9 @@ class LoyaltyProgrammeTest extends TestCase
 
     public function test_checkout_rules(): void
     {
+        // Test suppliers sell at cost (no margin); these tests are about the points
+        // rules, so let promotions go below cost (see AdminAccessHardeningTest).
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('security', ['promotions_below_cost' => true]);
         $c = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
         $other = $this->createUserForTenant($this->master, User::ROLE_CUSTOMER);
         $this->give($c, 150);

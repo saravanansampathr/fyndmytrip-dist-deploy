@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Holiday\Models\HolidayPackage;
 use App\Domains\Visa\Models\VisaProduct;
+use App\Domains\Visa\Services\VisaServiceFee;
 use App\Http\Controllers\Concerns\FiltersByDateRangePreset;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -66,6 +67,20 @@ class VisaProductController extends Controller
         return response()->json(['data' => $visaProduct->fresh()]);
     }
 
+    /** The default service charge and GST for a destination country. */
+    public function serviceFee(Request $request)
+    {
+        $country = $request->validate(['country' => ['required', 'string', 'size:2']])['country'];
+        $fee = VisaServiceFee::forCountry($country);
+
+        return response()->json(['data' => [
+            'country' => strtoupper($country),
+            'service_fee' => number_format($fee, 2, '.', ''),
+            'gst_percent' => number_format(VisaServiceFee::gstPercent(), 2, '.', ''),
+            'gst_amount' => number_format(VisaServiceFee::gstOn($fee), 2, '.', ''),
+        ]]);
+    }
+
     public function destroy(Request $request, VisaProduct $visaProduct)
     {
         $this->authorizeAccess($request->user(), $visaProduct);
@@ -99,7 +114,13 @@ class VisaProductController extends Controller
             'entry_type' => ['nullable', 'in:single,multiple'],
             'validity_days' => ['nullable', 'integer', 'min:1'],
             'stay_days' => ['nullable', 'integer', 'min:1'],
-            'net_price' => ['required', 'numeric', 'gt:0'],
+            // The embassy's visa fee and our service charge, set apart. With a visa fee
+            // the price is visa fee + service charge + GST on the service charge (the
+            // service charge defaults by country, config/visa.php); without one it is
+            // net price plus markup as before.
+            'government_fee' => ['nullable', 'numeric', 'min:0'],
+            'service_fee' => ['nullable', 'numeric', 'min:0'],
+            'net_price' => [$request->filled('government_fee') ? 'nullable' : 'required', 'numeric', 'gt:0'],
             'markup_percent' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['nullable', 'string', 'size:3'],
             'documents_required' => ['nullable', 'array'],
@@ -119,6 +140,16 @@ class VisaProductController extends Controller
             $data['tenant_id'] = $user->tenant_id;
         } elseif (! array_key_exists('tenant_id', $data)) {
             $data['tenant_id'] = $existing->tenant_id ?? null;
+        }
+
+        if (isset($data['government_fee']) && $data['government_fee'] !== null) {
+            if (! isset($data['service_fee']) || $data['service_fee'] === null) {
+                $data['service_fee'] = VisaServiceFee::forCountry($data['destination_country']);
+            }
+            $data['net_price'] ??= $data['government_fee'];
+            $data['sell_price'] = number_format(VisaServiceFee::total((float) $data['government_fee'], (float) $data['service_fee']), 2, '.', '');
+
+            return $data;
         }
 
         if (! empty($data['net_price'])) {

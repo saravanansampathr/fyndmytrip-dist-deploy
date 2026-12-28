@@ -96,17 +96,21 @@ html.fsx-cal-open,html.fsx-cal-open body{overflow:hidden}
 @keyframes fsx-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
 
 /* ---- sticky service bar under the header ---- */
-.fsx-svcbar{position:fixed;left:0;right:0;z-index:39;background:#fff;border-bottom:1px solid var(--ota-line);box-shadow:0 6px 16px -10px rgba(15,23,42,.25);transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
-.fsx-svcbar.is-on{transform:none;opacity:1;pointer-events:auto}
-.fsx-svcbar-in{max-width:80rem;margin:0 auto;display:flex;gap:4px;justify-content:space-between;padding:6px 16px;overflow-x:auto;scrollbar-width:none}
+.fsx-svcbar{position:fixed;left:0;right:0;z-index:39;background:transparent;padding:8px 12px 0;transform:translateY(-130%);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
+.fsx-svcbar.is-on{transform:none;opacity:1}
+/* Same compact pill as the tab bar above the search box, not a full-width strip */
+.fsx-svcbar-in{pointer-events:auto;width:max-content;max-width:100%;box-sizing:border-box;margin:0 auto;display:flex;gap:2px;justify-content:center;padding:5px;background:#fff;border:1px solid var(--ota-line,#e2e8f0);border-radius:999px;box-shadow:0 10px 28px -12px rgba(15,23,42,.35);overflow-x:auto;scrollbar-width:none}
+.fsx-svcbar:not(.is-on) .fsx-svcbar-in{pointer-events:none}
 .fsx-svcbar-in::-webkit-scrollbar{display:none}
-.fsx-sb{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ota-text-2);text-decoration:none;white-space:nowrap}
-.fsx-sb:hover{background:var(--ota-soft,#f1f5f9);color:var(--ota-ink)}
-.fsx-sb.is-on{background:color-mix(in srgb,var(--ota-primary) 10%,#fff);color:var(--ota-primary-strong)}
-.fsx-sb-ic{display:inline-flex}.fsx-sb-ic svg{width:20px;height:20px}
+.fsx-sb{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ota-text-2,#334155);text-decoration:none;white-space:nowrap}
+.fsx-sb:hover{background:var(--ota-soft,#f1f5f9);color:var(--ota-ink,#0f172a)}
+.fsx-sb.is-on{background:#1e1c66;color:#fff}
+.fsx-sb.is-on:hover{background:#1e1c66;color:#fff}
+.fsx-sb-ic{display:inline-flex}.fsx-sb-ic svg{width:18px;height:18px}
 @media (max-width:767px){
- .fsx-svcbar-in{justify-content:flex-start;padding:6px 8px;gap:2px}
- .fsx-sb{flex-direction:column;gap:2px;font-size:11px;padding:4px 10px;border-radius:12px}
+ .fsx-svcbar{padding:6px 8px 0}
+ .fsx-svcbar-in{justify-content:flex-start;width:auto;border-radius:16px;padding:4px;gap:2px}
+ .fsx-sb{flex-direction:column;gap:2px;font-size:11px;padding:5px 9px;border-radius:12px}
 }
 /* panels that stick on results pages sit below the header and the bar */
 @media (min-width:1024px){

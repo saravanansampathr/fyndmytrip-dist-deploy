@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Security\UploadGuard;
+
+use App\Domains\Approvals\Services\MoneyApprovalService;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Payments\Models\OfflinePaymentAttachment;
 use App\Domains\Payments\Models\OfflinePaymentRequest;
@@ -84,7 +87,7 @@ class OfflinePaymentController extends Controller
             'transaction_ref_number' => ['required', 'string', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'attachments' => ['nullable', 'array', 'max:5'],
-            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'], // 5MB each
+            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', UploadGuard::rule(UploadGuard::DOCUMENTS)], // 5MB each
         ]);
 
         $wallet = Wallet::query()->firstOrCreate([
@@ -101,6 +104,13 @@ class OfflinePaymentController extends Controller
     public function approve(Request $request, int $offlinePayment)
     {
         $offlinePaymentModel = $this->resolveForReview($request, $request->user(), $offlinePayment);
+        abort_unless($offlinePaymentModel->isPending(), 422, 'This request has already been reviewed.');
+
+        $label = 'Deposit '.$offlinePaymentModel->payment_mode.' ref '.$offlinePaymentModel->transaction_ref_number.' into wallet #'.$offlinePaymentModel->wallet_id;
+        if ($pending = app(MoneyApprovalService::class)->intercept($request->user(), 'wallet_deposit', 'offline_payment', $offlinePaymentModel->id,
+            $offlinePaymentModel->tenant_id, (string) $offlinePaymentModel->amount, $label, [])) {
+            return $pending;
+        }
 
         $offlinePaymentModel = $this->offlinePaymentService->approve($offlinePaymentModel, $request->user());
 

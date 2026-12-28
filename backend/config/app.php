@@ -3,7 +3,13 @@
 return [
     'name' => env('APP_NAME', 'FyndMyTrip'),
     'env' => env('APP_ENV', 'production'),
-    'debug' => (bool) env('APP_DEBUG', false),
+    // Never on the live API (its error pages would show keys and passwords),
+    // even if APP_DEBUG=true is left in the live .env by mistake.
+    'debug' => (bool) env('APP_DEBUG', false) && ! in_array(
+        strtolower((string) parse_url((string) env('APP_URL', ''), PHP_URL_HOST)),
+        array_map('strtolower', array_map('trim', explode(',', (string) env('SECURITY_LIVE_API_HOSTS', 'api.fyndmytrip.com')))),
+        true,
+    ),
     'url' => env('APP_URL', 'http://localhost'),
 
     // The customer website, used for links in emails (My Trips).

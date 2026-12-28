@@ -24,14 +24,15 @@ class ChannelSender
         $params = $this->orderedParams($body, $vars, $providerTemplateId);
 
         return match ($channel) {
-            'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand, $vars['__html'] ?? null),
+            'email' => $this->email($gateway, $creds, $to, $subject, $body, $brand, $vars['__html'] ?? null, $vars['__attachments'] ?? []),
             'sms' => $this->sms($gateway, $creds, $to, $body, $providerTemplateId, $vars),
             'whatsapp' => $this->whatsapp($gateway, $creds, $to, $body, $providerTemplateId, $params),
             default => throw new RuntimeException("Unknown channel {$channel}"),
         };
     }
 
-    protected function email(?NotificationGatewayConfig $gateway, array $c, string $to, string $subject, string $body, array $brand, ?string $html = null): ?string
+    /** @param  list<array{name:string, mime:string, data:string}>  $files  attached files (the booking's ticket PDF) */
+    protected function email(?NotificationGatewayConfig $gateway, array $c, string $to, string $subject, string $body, array $brand, ?string $html = null, array $files = []): ?string
     {
         $from = $c['from_email'] ?? config('mail.from.address');
         $fromName = $brand['from_name'] ?? config('mail.from.name');
@@ -39,24 +40,33 @@ class ChannelSender
 
         switch ($gateway?->provider) {
             case 'sendgrid':
-                $res = Http::withToken($c['api_key'] ?? '')->acceptJson()->post('https://api.sendgrid.com/v3/mail/send', [
+                $res = Http::withToken($c['api_key'] ?? '')->acceptJson()->post('https://api.sendgrid.com/v3/mail/send', array_filter([
                     'personalizations' => [['to' => [['email' => $to]]]],
                     'from' => ['email' => $from, 'name' => $fromName],
                     'reply_to' => $replyTo ? ['email' => $replyTo] : null,
                     'subject' => $subject,
                     'content' => array_values(array_filter([['type' => 'text/plain', 'value' => $body], $html ? ['type' => 'text/html', 'value' => $html] : null])),
-                ]);
+                    'attachments' => $files ? array_map(fn ($f) => ['content' => base64_encode($f['data']), 'filename' => $f['name'], 'type' => $f['mime'], 'disposition' => 'attachment'], $files) : null,
+                ], fn ($v) => $v !== null));
                 $this->ensureOk($res, 'SendGrid');
 
                 return $res->header('X-Message-Id') ?: null;
 
             case 'ses':
+                // Checked again before each send (MailEndpoint): a region is never a host name.
+                if ($problem = \App\Support\Security\MailEndpoint::problem('ses', $c)) {
+                    throw new \RuntimeException('Amazon SES: '.$problem);
+                }
                 $region = $c['region'] ?? 'ap-south-1';
                 $payload = json_encode([
                     'FromEmailAddress' => $fromName ? "\"{$fromName}\" <{$from}>" : $from,
                     'Destination' => ['ToAddresses' => [$to]],
                     'ReplyToAddresses' => $replyTo ? [$replyTo] : [],
-                    'Content' => ['Simple' => ['Subject' => ['Data' => $subject], 'Body' => array_filter(['Text' => ['Data' => $body], 'Html' => $html ? ['Data' => $html] : null])]],
+                    'Content' => ['Simple' => array_filter([
+                        'Subject' => ['Data' => $subject],
+                        'Body' => array_filter(['Text' => ['Data' => $body], 'Html' => $html ? ['Data' => $html] : null]),
+                        'Attachments' => $files ? array_map(fn ($f) => ['FileName' => $f['name'], 'ContentType' => $f['mime'], 'ContentDisposition' => 'ATTACHMENT', 'RawContent' => base64_encode($f['data'])], $files) : null,
+                    ])],
                 ]);
                 $url = "https://email.{$region}.amazonaws.com/v2/email/outbound-emails";
                 $headers = AwsSigV4::sign('POST', $url, $payload, $region, 'ses', $c['access_key_id'] ?? '', $c['secret_access_key'] ?? '');
@@ -66,6 +76,9 @@ class ChannelSender
                 return $res->json('MessageId');
 
             case 'smtp':
+                if ($problem = \App\Support\Security\MailEndpoint::problem('smtp', $c)) {
+                    throw new \RuntimeException('SMTP: '.$problem);
+                }
                 $mailer = Mail::build([
                     'transport' => 'smtp',
                     'host' => $c['host'] ?? '',
@@ -75,16 +88,25 @@ class ChannelSender
                     'password' => $c['password'] ?? null,
                     'timeout' => 20,
                 ]);
-                $mailer->send([], [], fn ($m) => $this->fill($m, $body, $html)->to($to)->from($from, $fromName)->subject($subject)->replyTo($replyTo ?: $from));
+                $mailer->send([], [], fn ($m) => $this->attach($this->fill($m, $body, $html), $files)->to($to)->from($from, $fromName)->subject($subject)->replyTo($replyTo ?: $from));
 
                 return null;
 
             default:
                 // No provider connected: the server's own mail settings (.env).
-                Mail::send([], [], fn ($m) => $this->fill($m, $body, $html)->to($to)->from(config('mail.from.address'), $fromName)->subject($subject)->replyTo($replyTo ?: config('mail.from.address')));
+                Mail::send([], [], fn ($m) => $this->attach($this->fill($m, $body, $html), $files)->to($to)->from(config('mail.from.address'), $fromName)->subject($subject)->replyTo($replyTo ?: config('mail.from.address')));
 
                 return null;
         }
+    }
+
+    protected function attach(\Illuminate\Mail\Message $m, array $files): \Illuminate\Mail\Message
+    {
+        foreach ($files as $f) {
+            $m->attachData($f['data'], $f['name'], ['mime' => $f['mime']]);
+        }
+
+        return $m;
     }
 
     /** Plain text always; the branded HTML version too when there is one. */

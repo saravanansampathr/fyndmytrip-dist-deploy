@@ -274,6 +274,9 @@ class GoLiveSecurityAuditTest extends TestCase
         $agent = $this->createUserForTenant($agentTenant, User::ROLE_AGENT);
         $staff = $this->createUserForTenant($this->master, User::ROLE_STAFF);
 
+        // These checks are about who may approve at all; the money approval
+        // queue (on by default) has its own tests in TwoStepMoneyApprovalTest.
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('security', ['two_step_money_approval' => false]);
         $own = $this->offlineRequest($agent);
         $this->as($agent)->postJson("/api/offline-payments/{$own->id}/approve")->assertForbidden();
         $this->as($partner)->postJson("/api/offline-payments/{$own->id}/approve")->assertForbidden();
@@ -306,6 +309,7 @@ class GoLiveSecurityAuditTest extends TestCase
         $b = $this->booking($this->master, $customer, ['total_amount' => '1000.00']);
         $this->paidFromWallet($b, '600.00'); // the rest was a coupon / points
 
+        app(\App\Domains\Settings\Services\SettingsService::class)->put('security', ['two_step_money_approval' => false]);
         $svc = app(RefundService::class);
         $this->assertSame('600.00', (string) $svc->refundableAmount($b));
         $this->as($staff)->postJson("/api/reports/bookings/{$b->id}/refunds", ['method' => 'wallet', 'amount' => 1000])->assertStatus(422);
