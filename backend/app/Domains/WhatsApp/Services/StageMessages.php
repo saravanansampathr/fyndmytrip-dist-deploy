@@ -34,6 +34,8 @@ class StageMessages
         'visa_submitted' => ['label' => 'Visa: application submitted', 'needs' => ['expected_date']],
         'visa_approved' => ['label' => 'Visa: approved', 'needs' => []],
         'visa_rejected' => ['label' => 'Visa: not granted', 'needs' => []],
+        'cab_driver_assigned' => ['label' => 'Cab: driver and car assigned', 'needs' => ['driver_name', 'driver_phone', 'vehicle_number'], 'module' => 'cab'],
+        'flight_schedule_changed' => ['label' => 'Flight: airline changed the time', 'needs' => ['new_timing'], 'module' => 'flight'],
     ];
 
     public static function register(): void
@@ -150,13 +152,17 @@ class StageMessages
      * A step staff report by hand (visa desk, change request). Sent on every
      * channel that has a text for it, logged on the booking's history.
      *
-     * @param  array{reason?: string, expected_date?: string}  $fields
+     * @param  array{reason?: string, expected_date?: string, driver_name?: string, driver_phone?: string, vehicle_number?: string, new_timing?: string}  $fields
      */
     public function staffStage(Booking $booking, string $stage, array $fields, User $by): void
     {
         $extra = array_filter([
             'reason' => isset($fields['reason']) ? mb_substr(trim(preg_replace('/\s+/', ' ', $fields['reason'])), 0, 300) : null,
             'expected_date' => isset($fields['expected_date']) ? \Illuminate\Support\Carbon::parse($fields['expected_date'])->format('d M Y') : null,
+            'driver_name' => $this->oneLine($fields['driver_name'] ?? null, 60),
+            'driver_phone' => $this->oneLine($fields['driver_phone'] ?? null, 20),
+            'vehicle_number' => $this->oneLine($fields['vehicle_number'] ?? null, 20),
+            'new_timing' => $this->oneLine($fields['new_timing'] ?? null, 120),
         ], fn ($v) => $v !== null && $v !== '');
 
         $meta = $booking->metadata ?? [];
@@ -164,10 +170,19 @@ class StageMessages
         if (str_starts_with($stage, 'visa_')) {
             $meta['visa_stage'] = $stage;
         }
+        if ($stage === 'cab_driver_assigned') {
+            $meta['driver'] = ['name' => $extra['driver_name'], 'phone' => $extra['driver_phone'], 'vehicle_number' => $extra['vehicle_number']];
+        }
         $booking->forceFill(['metadata' => $meta])->saveQuietly();
 
         BookingEvent::log($booking->id, BookingEvent::TYPE_MANUAL_NOTE, self::STAFF_STAGES[$stage]['label'].' (message sent to the customer).', $by);
 
         app(NotificationService::class)->sendForBooking($stage, $booking->fresh(['tenant', 'createdBy']) ?? $booking, $extra);
+    }
+
+    /** Text typed by staff, as one short line (Meta rejects new lines and tabs in values). */
+    private function oneLine(?string $value, int $max): ?string
+    {
+        return $value === null ? null : mb_substr(trim((string) preg_replace('/\s+/', ' ', $value)), 0, $max);
     }
 }

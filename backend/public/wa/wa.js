@@ -414,6 +414,8 @@
     var v = $('stage-select').value;
     $('stage-reason').hidden = v !== 'visa_documents_needed';
     $('stage-date-row').hidden = v !== 'visa_submitted';
+    $('stage-driver-row').hidden = v !== 'cab_driver_assigned';
+    $('stage-timing').hidden = v !== 'flight_schedule_changed';
   }
   $('stage-select').addEventListener('change', stageFields);
 
@@ -424,6 +426,8 @@
     var body = { booking_id: Number(f.booking_id.value), stage: f.stage.value };
     if (!$('stage-reason').hidden) body.reason = f.reason.value.trim();
     if (!$('stage-date-row').hidden) body.expected_date = f.expected_date.value;
+    if (!$('stage-driver-row').hidden) { body.driver_name = f.driver_name.value.trim(); body.driver_phone = f.driver_phone.value.trim(); body.vehicle_number = f.vehicle_number.value.trim(); }
+    if (!$('stage-timing').hidden) body.new_timing = f.new_timing.value.trim();
     api('POST', '/whatsapp/conversations/' + state.open + '/stage', body)
       .then(function (r) { $('chat-error').textContent = r.message; loadChat(state.open, true); })
       .catch(function (e) { $('chat-error').textContent = e.message; });

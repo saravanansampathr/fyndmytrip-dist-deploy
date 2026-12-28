@@ -93,6 +93,12 @@
                 <select name="stage" id="stage-select" required></select>
                 <input name="reason" id="stage-reason" placeholder="Documents needed (passport copy, photo...)" maxlength="300" hidden>
                 <label id="stage-date-row" hidden>Decision expected by <input name="expected_date" type="date"></label>
+                <span id="stage-driver-row" hidden>
+                  <input name="driver_name" placeholder="Driver name" maxlength="60">
+                  <input name="driver_phone" placeholder="Driver phone" maxlength="20" inputmode="tel">
+                  <input name="vehicle_number" placeholder="Car number" maxlength="20">
+                </span>
+                <input name="new_timing" id="stage-timing" placeholder="New timing (departs 07:40, arrives 10:15)" maxlength="120" hidden>
                 <button type="submit" class="secondary">Send update</button>
               </form>
               <h3>History</h3>
@@ -275,7 +281,7 @@
     </div>
   </section>
 </div>
-<script src="/wa/wa.js?v=11"></script>
+<script src="/wa/wa.js?v=12"></script>
 <script src="/wa/wa-crm.js?v=13"></script>
 </body>
 </html>

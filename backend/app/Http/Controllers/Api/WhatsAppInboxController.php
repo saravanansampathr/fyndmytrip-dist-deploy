@@ -280,11 +280,19 @@ class WhatsAppInboxController extends Controller
             'stage' => ['required', Rule::in(array_keys(StageMessages::STAFF_STAGES))],
             'reason' => ['nullable', 'string', 'max:300'],
             'expected_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'driver_name' => ['nullable', 'string', 'max:60'],
+            'driver_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+() -]{6,20}$/'],
+            'vehicle_number' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9 -]{4,20}$/'],
+            'new_timing' => ['nullable', 'string', 'max:120'],
         ]);
         $booking = $this->bookingIn($conv, (int) $data['booking_id']);
         abort_unless($booking, 404, 'That booking is not one of this customer\'s.');
         if (str_starts_with($data['stage'], 'visa_') && $booking->module !== Booking::MODULE_VISA) {
             return response()->json(['message' => 'Visa steps are only for visa bookings.'], 422);
+        }
+        $module = StageMessages::STAFF_STAGES[$data['stage']]['module'] ?? null;
+        if ($module && $booking->module !== $module) {
+            return response()->json(['message' => 'This step is only for '.$module.' bookings.'], 422);
         }
         foreach (StageMessages::STAFF_STAGES[$data['stage']]['needs'] as $field) {
             if (empty($data[$field])) {

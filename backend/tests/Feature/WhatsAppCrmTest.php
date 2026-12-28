@@ -284,4 +284,29 @@ class WhatsAppCrmTest extends WhatsAppTestCase
         $other = $this->booking($this->master, ['module' => 'visa', 'contact_phone' => '+91 90000 11111']);
         $this->postJson("/api/whatsapp/conversations/{$conv->id}/stage", ['booking_id' => $other->id, 'stage' => 'visa_approved'])->assertNotFound();
     }
+
+    public function test_cab_driver_and_flight_time_change_go_as_templates_only_for_their_service(): void
+    {
+        $cab = $this->booking($this->master, ['module' => 'cab', 'status' => Booking::STATUS_CONFIRMED]);
+        $flight = $this->booking($this->master, ['module' => 'flight', 'status' => Booking::STATUS_TICKETED]);
+        $this->webhook([$this->text('Hi', 'wamid.IN1')]);
+        $conv = WhatsAppConversation::query()->sole();
+        Sanctum::actingAs($this->createUserForTenant($this->master, User::ROLE_STAFF), ['*']);
+        $url = "/api/whatsapp/conversations/{$conv->id}/stage";
+
+        $this->postJson($url, ['booking_id' => $cab->id, 'stage' => 'cab_driver_assigned', 'driver_name' => 'Ravi'])->assertStatus(422);
+        $this->postJson($url, ['booking_id' => $flight->id, 'stage' => 'cab_driver_assigned', 'driver_name' => 'Ravi', 'driver_phone' => '+91 98765 43210', 'vehicle_number' => 'TN 09 AB 1234'])->assertStatus(422);
+        $this->postJson($url, ['booking_id' => $cab->id, 'stage' => 'cab_driver_assigned', 'driver_name' => "Ravi\nKumar", 'driver_phone' => '+91 98765 43210', 'vehicle_number' => 'TN 09 AB 1234'])->assertOk();
+
+        $sent = collect($this->sentToMeta())->last();
+        $this->assertSame('cab_driver_assigned_v1', $sent['template']['name']);
+        $values = collect(collect($sent['template']['components'])->firstWhere('type', 'body')['parameters'])->pluck('text');
+        $this->assertContains('Ravi Kumar', $values);
+        $this->assertContains('TN 09 AB 1234', $values);
+        $this->assertSame('TN 09 AB 1234', $cab->fresh()->metadata['driver']['vehicle_number']);
+
+        $this->postJson($url, ['booking_id' => $flight->id, 'stage' => 'flight_schedule_changed'])->assertStatus(422);
+        $this->postJson($url, ['booking_id' => $flight->id, 'stage' => 'flight_schedule_changed', 'new_timing' => 'departs 07:40, arrives 10:15'])->assertOk();
+        $this->assertSame('flight_schedule_changed_v1', collect($this->sentToMeta())->last()['template']['name']);
+    }
 }

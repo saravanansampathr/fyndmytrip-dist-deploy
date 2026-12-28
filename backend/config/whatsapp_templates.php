@@ -73,6 +73,10 @@ return [
         'wallet_balance' => 'INR 1,250.00',
         'wallet_reason' => 'refund for booking FMTFL27011201',
         'brochure_title' => 'Dubai holiday packages 2027',
+        'driver_name' => 'Ravi Kumar',
+        'driver_phone' => '+91 98765 43210',
+        'vehicle_number' => 'TN 09 AB 1234',
+        'new_timing' => 'departs 07:40, arrives 10:15',
     ],
 
     'templates' => [
@@ -227,6 +231,17 @@ return [
             'body' => "Hi {{customer_name}}, this is a reminder that your {{service}} booking {{booking_code}} for {{trip}} is on {{travel_date}}. Your reference is {{ticket_numbers}}.\n\nPlease carry a government photo ID and keep this message handy. Have a great trip!",
         ],
 
+        'cab_driver_assigned' => [
+            'event' => 'cab_driver_assigned',
+            'category' => 'UTILITY',
+            'stage' => 'Before the trip',
+            'when' => 'Staff add the driver and car for a cab booking',
+            'body' => "Hi {{customer_name}}, your cab for booking {{booking_code}} on {{travel_date}} is assigned. Driver: {{driver_name}}, phone {{driver_phone}}. Car number: {{vehicle_number}}.\n\nThe driver will call you before pickup.",
+            'buttons' => [
+                ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
+            ],
+        ],
+
         // ---- Changes --------------------------------------------------------
         'booking_change_requested' => [
             'event' => 'booking_change_requested',
@@ -234,6 +249,17 @@ return [
             'stage' => 'Changes',
             'when' => 'The customer or an agent asks to change a booking',
             'body' => "Hi {{customer_name}}, we have your request to change booking {{booking_code}} ({{trip}}). Our team is checking options and any fare difference with the {{service}} provider.\n\nWe will update you here.",
+        ],
+        'flight_schedule_changed' => [
+            'event' => 'flight_schedule_changed',
+            'category' => 'UTILITY',
+            'stage' => 'Changes',
+            'when' => 'The airline changes the time of a booked flight',
+            'body' => "Hi {{customer_name}}, the airline has changed the time of your flight {{trip}} on {{travel_date}} (booking {{booking_code}}). New timing: {{new_timing}}.\n\nIf the new time does not suit you, reply here and we will help you change or cancel.",
+            'buttons' => [
+                ['type' => 'QUICK_REPLY', 'text' => 'Talk to an expert'],
+                ['type' => 'URL', 'text' => 'View my trip', 'url_placeholder' => 'manage_url'],
+            ],
         ],
         'booking_changed' => [
             'event' => 'booking_changed',

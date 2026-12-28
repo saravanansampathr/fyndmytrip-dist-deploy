@@ -321,6 +321,8 @@ $labels = [
     'document_ready' => 'WhatsApp: ticket, voucher or policy PDF',
     'wallet_credited' => 'Wallet: money added',
     'offer_brochure' => 'WhatsApp: offer with a PDF brochure',
+    'cab_driver_assigned' => 'Cab: driver and car assigned',
+    'flight_schedule_changed' => 'Flight: airline changed the time',
 ];
 foreach ($whatsapp['templates'] as $def) {
     $event = $def['event'];
