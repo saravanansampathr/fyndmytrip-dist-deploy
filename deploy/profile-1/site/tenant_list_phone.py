@@ -10,7 +10,9 @@ CHECK = len(sys.argv) > 2 and sys.argv[2] == 'check'
 MARK = '/* Phones (Dec 28): the list scrolls sideways'
 RULE = ('\n' + MARK + ' inside its box, so the page stays phone-width\n'
         '   instead of zooming out (a wide row made the whole page wider than the screen). */\n'
-        '@media (max-width: 760px) { .fmt-tl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; } }\n')
+        '@media (max-width: 760px) { .fmt-tl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; } }\n'
+        '/* Phones: the heading row above the list ("Accounts" with its link) wraps instead of running off the screen. */\n'
+        '@media (max-width: 640px) { main:has(.fmt-tl-wrap) .flex.items-center.justify-between { flex-wrap: wrap; gap: 8px 12px; } main:has(.fmt-tl-wrap) .flex.items-center.justify-between > * { min-width: 0; } }\n')
 files = sorted((ROOT / 'assets').glob('fmt-tenants-*.css'))
 if len(files) != 1:
     print(f'accounts list css: found {len(files)} files: stop and check')
