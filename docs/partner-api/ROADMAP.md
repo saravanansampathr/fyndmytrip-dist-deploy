@@ -86,7 +86,11 @@ flights, hotels, bus, cabs and insurance.
 
 ## Decisions for the owner
 
-* Which services partners get first.
+* Decided Dec 27, 2026 (Saravanan): partners get every service the API has
+  from the start: flights, hotels, bus, cabs, insurance, cruises and
+  activities. Cruises and activities come from FyndMyTrip's own listings;
+  the other five depend on TripJack (and later Akbar) production access for
+  real fares.
 * How partners pay us: our markup on each booking, a fixed fee per ticket,
   a monthly plan, or a mix.
 * Prepaid wallet only, or credit for some partners.
