@@ -80,9 +80,9 @@ class ProfileController extends Controller
             'roles' => User::assignableRolesFor($tenant->type),
             'sub_accounts' => Tenant::query()->where('parent_tenant_id', $tenant->id)->orderBy('name')->get(['id', 'name', 'type', 'status']),
             'can' => [
-                'edit' => $this->access->canManage($user, $tenant),
+                'edit' => $tenant->type !== Tenant::TYPE_MASTER && $this->access->canManage($user, $tenant),
                 'manage_users' => $user->hasPermission('tenant.manage_users'),
-                'delete' => $this->access->canManage($user, $tenant) && $user->isPlatformStaff(),
+                'delete' => $tenant->type !== Tenant::TYPE_MASTER && $this->access->canManage($user, $tenant) && $user->isPlatformStaff(),
             ],
         ]]);
     }
@@ -90,6 +90,7 @@ class ProfileController extends Controller
     public function updateAccount(Request $request, Tenant $tenant)
     {
         $user = $request->user();
+        abort_if($tenant->type === Tenant::TYPE_MASTER, 403, "FyndMyTrip's own details are changed in Admin settings > Company details.");
         abort_unless($this->access->canManage($user, $tenant), 403, 'You cannot change this account.');
 
         $data = $request->validate([
@@ -116,6 +117,7 @@ class ProfileController extends Controller
     public function deleteAccount(Request $request, Tenant $tenant)
     {
         $user = $request->user();
+        abort_if($tenant->type === Tenant::TYPE_MASTER, 403, 'FyndMyTrip itself cannot be deleted.');
         abort_unless($user->isPlatformStaff() && $this->access->canManage($user, $tenant), 403, 'Only FyndMyTrip admins can delete an account.');
         $request->validate(['confirm_name' => ['required', 'string']]);
         abort_unless(trim((string) $request->input('confirm_name')) === $tenant->name, 422, 'Type the account name exactly to delete it.');
@@ -295,7 +297,8 @@ class ProfileController extends Controller
 
     protected function authorizeAccountView(User $user, Tenant $tenant): void
     {
-        abort_if($tenant->type === Tenant::TYPE_MASTER, 404);
+        // FyndMyTrip itself: staff can look (its logins and bookings); its details live in Admin settings.
+        abort_if($tenant->type === Tenant::TYPE_MASTER && ! $user->isPlatformStaff(), 404);
         abort_unless($user->hasPermission('tenant.view'), 403);
         abort_unless($user->isPlatformStaff() || ($user->role === User::ROLE_PARTNER_ADMIN && $this->access->isBelow($tenant, (int) $user->tenant_id)), 403, 'That account is outside your own.');
     }

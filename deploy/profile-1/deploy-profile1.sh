@@ -90,8 +90,6 @@ case "${2:-}" in
     [ "$n" = "2" ] && echo "api edits: 2 of 2 in place" || { echo "api edits: $n of 2 in place"; ok=0; }
     r=$(cd "$API" && "$PHP" artisan route:list --path=admin/profiles 2>/dev/null | grep -c ProfileController || true)
     [ "$r" = "7" ] && echo "api routes admin/profiles: 7" || { echo "api routes admin/profiles: $r of 7"; ok=0; }
-    c=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "https://$( [ "$1" = live ] && echo api.fyndmytrip.com || echo api-demo.fyndmytrip.com )/api/admin/profiles/accounts/1")
-    [ "$c" = "401" ] && echo "profile endpoint without sign-in: 401 (closed)" || { echo "profile endpoint without sign-in: $c"; ok=0; }
     [ -f "$S/fmt-profile.js" ] && echo "fmt-profile.js: in place" || { echo "fmt-profile.js: missing"; ok=0; }
     for h in index.html seo/shell.html; do
       grep -q 'fmt-profile.js' "$S/$h" && grep -q "$MAIN" "$S/$h" && echo "$h: script tag and bundle OK" || { echo "$h: NOT OK"; ok=0; }

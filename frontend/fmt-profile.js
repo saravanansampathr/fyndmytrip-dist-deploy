@@ -39,6 +39,7 @@
   var SKIP_SEL = 'a,button,input,textarea,select,option,label,nav,header,footer,[contenteditable],#fmt-pf,#fmt-assistant,[data-fmt-no-profile]';
 
   var names = { account: {}, user: {}, traveller: {} };  // name -> id, or 0 when two ids share it
+  var rows = {};  // booking code -> [[kind, name, id]]: the same name can be two people, but not in one booking row
   var sections = { account: [], user: [], traveller: [] };
   var panel = null, current = null, pushed = false;
 
@@ -112,6 +113,14 @@
     if (node.id != null && node.booking_id != null && (node.first_name || node.passenger_type)) {
       remember('traveller', node.name || plain((node.first_name || '') + ' ' + (node.last_name || '')), node.id);
     }
+    if (typeof node.booking_code === 'string' && node.booking_code.length >= 5) {
+      var r = [];
+      if (node.tenant_id && typeof node.tenant_name === 'string') r.push(['account', plain(node.tenant_name), Number(node.tenant_id)]);
+      if (node.agent_tenant_id && typeof node.agent_tenant_name === 'string') r.push(['account', plain(node.agent_tenant_name), Number(node.agent_tenant_id)]);
+      if (node.created_by_user_id && typeof node.created_by_name === 'string') r.push(['user', plain(node.created_by_name), Number(node.created_by_user_id)]);
+      if (node.lead_passenger_id && typeof node.lead_traveller === 'string') r.push(['traveller', plain(node.lead_traveller), Number(node.lead_passenger_id)]);
+      if (r.length) rows[node.booking_code] = r;
+    }
     if (node.tenant_id != null && typeof node.tenant_name === 'string') remember('account', node.tenant_name, node.tenant_id);
     if (node.created_by_user_id != null && typeof node.created_by_name === 'string') remember('user', node.created_by_name, node.created_by_user_id);
     if (node.lead_passenger_id != null && typeof node.lead_traveller === 'string') remember('traveller', node.lead_traveller, node.lead_passenger_id);
@@ -153,6 +162,23 @@
     }
     return null;
   }
+  // The element's own words, without its child elements' (e.g. "Afynd" in <div>Afynd<span>agent</span></div>).
+  function ownText(el) {
+    var t = '';
+    for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) t += c.nodeValue;
+    return plain(t);
+  }
+  function candidates(root, fn) {
+    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, seen = 0, done = new Set();
+    while ((n = walk.nextNode()) && seen++ < 20000) {
+      var el = n.parentElement;
+      if (!el || done.has(el) || !SCAN_TAGS[el.tagName] || el.closest('[data-fmt-profile]') || el.closest(SKIP_SEL)) continue;
+      var t = n.nodeValue;
+      if (!t || t.length > 130 || !/\S/.test(t)) continue;
+      done.add(el);
+      fn(el, ownText(el));
+    }
+  }
   function scan() {
     var kinds = kindsFor(me());
     document.documentElement.classList.toggle('fmt-pf-on', kinds.length > 0);
@@ -161,16 +187,23 @@
     // Lists that already carry the id (accounts list, bookings list) only need the keyboard and the hint.
     Array.prototype.forEach.call(document.querySelectorAll('[data-fmt-profile]:not([role])'), function (el) { mark(el, el.getAttribute('data-fmt-profile')); });
     var root = document.querySelector('main') || document.getElementById('root') || document.body;
-    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, seen = 0;
-    while ((n = walk.nextNode()) && seen++ < 20000) {
-      var el = n.parentElement;
-      if (!el || !SCAN_TAGS[el.tagName] || el.closest('[data-fmt-profile]') || el.closest(SKIP_SEL)) continue;
-      var t = n.nodeValue;
-      if (!t || t.length > 130 || !/\S/.test(t)) continue;
-      if (plain(el.textContent) !== plain(t)) continue;  // the element holds more than the name
-      var key = lookup(t, kinds);
-      if (key) mark(el, key);
+    // Booking rows first: there a name belongs to that booking, even when two people share it.
+    if (Object.keys(rows).length) {
+      Array.prototype.slice.call(root.querySelectorAll('tr'), 0, 500).forEach(function (tr) {
+        var entries = null;
+        candidates(tr, function (el, text) { if (!entries && rows[text]) entries = rows[text]; });
+        if (!entries) return;
+        candidates(tr, function (el, text) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i][1] === text && kinds.indexOf(entries[i][0]) >= 0) { mark(el, entries[i][0] + ':' + entries[i][2]); return; }
+          }
+        });
+      });
     }
+    candidates(root, function (el, text) {
+      var key = text ? lookup(text, kinds) : null;
+      if (key) mark(el, key);
+    });
   }
   function mark(el, key) {
     el.setAttribute('data-fmt-profile', key);

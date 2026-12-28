@@ -232,4 +232,17 @@ class ProfilePagesTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->getJson("/api/admin/profiles/accounts/{$agent->id}")->assertOk()->assertJsonPath('data.roles', [User::ROLE_AGENT, User::ROLE_STAFF_USER]);
     }
+
+    public function test_staff_can_look_at_fyndmytrip_itself_but_not_change_or_delete_it(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/admin/profiles/accounts/{$this->master->id}")->assertOk()
+            ->assertJsonPath('data.can.edit', false)->assertJsonPath('data.can.delete', false);
+        $this->putJson("/api/admin/profiles/accounts/{$this->master->id}", ['name' => 'X'])->assertForbidden();
+        $this->deleteJson("/api/admin/profiles/accounts/{$this->master->id}", ['confirm_name' => $this->master->name])->assertForbidden();
+
+        $agent = $this->createChildTenant($this->master, Tenant::TYPE_AGENT, ['name' => 'A']);
+        Sanctum::actingAs($this->createUserForTenant($agent, User::ROLE_AGENT));
+        $this->getJson("/api/admin/profiles/accounts/{$this->master->id}")->assertNotFound();
+    }
 }
