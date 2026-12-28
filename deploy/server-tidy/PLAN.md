@@ -61,3 +61,29 @@ in ~/fyndmytrip, with everything else moved in.
 5. Older loose copies listed above (about 100 MB), once the WhatsApp task's
    current release is live.
 6. Empty the API error_log files (33 MB each), keeping the newest lines.
+
+
+## Done on Dec 28 2026 (his yes: two top folders, move and remove)
+
+Fresh backups first (site, API code, database, crontab), then:
+- Removed: 4 of 5 nightly upload copies and older nightly database copies per API
+  (about 24 GB), 76 old code packages per API, Dec 19-26 release backups, applied
+  release packages, loose copies; API error_log trimmed. Nightly job keeps 2 nights.
+- Moved, no downtime (website copied, document root repointed, old copy removed;
+  API moved with a link left at the old path for older release scripts):
+
+| Domain | Document root now |
+|---|---|
+| fyndmytrip.com | ~/fyndmytrip.com/site |
+| api.fyndmytrip.com | ~/fyndmytrip.com/api/public |
+| fyndmytrip.in | ~/fyndmytrip.com/redirects/fyndmytrip.in |
+| demo.fyndmytrip.com, ota.fyndglobal.in | ~/demo.fyndmytrip.com/site |
+| api-demo.fyndmytrip.com | ~/demo.fyndmytrip.com/api/public |
+| demo.fyndmytrip.in, api-demo.fyndmytrip.in | ~/demo.fyndmytrip.com/redirects/fyndmytrip.in |
+
+Each top folder holds site/, api/, backups/, redirects/, tools/ (tidy.sh,
+write_mycnf.php) and README.txt (README-live.txt / README-demo.txt here).
+Scheduled jobs point at the new api/ folders; public/storage is now a relative link.
+Left as they were: partner.fyndmytrip.com and wa.fyndmytrip.com folders,
+WhatsApp staging files, ~/deploy-uploads and ~/deploy-backups (shared release
+work areas; other tasks' newest backups tjp1-demo and wa10-demo stay there).
