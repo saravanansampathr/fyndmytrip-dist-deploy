@@ -662,13 +662,26 @@
   };
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
-  var tries = 0;
-  (function wait() {
-    if (hook()) {
-      new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
-      schedule();
-      return;
+  var started = false;
+  function start() {
+    if (started || !document.body) return;
+    started = true;
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+    schedule();
+  }
+  if (hook()) start();
+  else {
+    // Hook the API client the moment the portal creates it, so the first lists it loads are seen too.
+    var client;
+    try {
+      Object.defineProperty(window, 'FMTApi', {
+        configurable: true, enumerable: true,
+        get: function () { return client; },
+        set: function (v) { client = v; try { if (hook()) start(); } catch (e) { /* never break the portal */ } },
+      });
+    } catch (e) {
+      var tries = 0;
+      (function wait() { if (hook()) { start(); return; } if (tries++ < 200) setTimeout(wait, 100); })();
     }
-    if (tries++ < 200) setTimeout(wait, 100);
-  })();
+  }
 })();

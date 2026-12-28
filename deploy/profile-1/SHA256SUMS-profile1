@@ -5,6 +5,6 @@ a402a1421da07a77c3fc8a2a658406bedefc326e252c6ccbf3f1ed8a808c5a57  ./edits-profil
 8ee52af632011c8c7b2f967a912906fb3a6269384e89c3d93e6c4b2da69a64dc  ./site/booking-list/booking_list.src.js
 6d617a23e15ab7b052d848e6114b483ce6ce80154393175ce81a744b869c65c0  ./site/booking-list/patch_booking_list.py
 589038cab463c9f2676351e1b392bef0ce99523d149556a3155699fa7774939e  ./site/name_bundle.py
-c2134aba780d8e34a22455d683f0c19abd51feac58d7cf8b7125b54405b60a31  ./site/profile/fmt-profile.src.js
+82c9ca5d8d59dc47b8016d0ebe6e2d91bbb3ed9261cb9b228354892103f4abab  ./site/profile/fmt-profile.src.js
 a2b2f596ea23cbb96f67be8ccf1c4ee3b053850275bb84aaf58068d444d78390  ./site/profile/patch_profile.py
 aacb0b8013d8ea16beea296663610315e745a9d026f11345eed18120a84fd341  ./site/tenant_name_link.py
