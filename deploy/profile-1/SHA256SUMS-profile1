@@ -1,7 +1,7 @@
 26c34377fdb3b600140049757e1f371f2288202f8569c74c09a15e8c15e82d62  ./api/app/Http/Controllers/Api/ProfileController.php
 38f0ff5063acf96aceab102915f0c435524defc0c345c9feb9aafc19d6432f0c  ./apply_edits.php
-511bbc2115470e31a22f88d94731ca87914f5dc3b2751b302bfe6d8b22203c5f  ./deploy-profile1.sh
-a402a1421da07a77c3fc8a2a658406bedefc326e252c6ccbf3f1ed8a808c5a57  ./edits-profile.json
+26f503a039c8c06b3a92c805e02507645e808f4f998205e790f9ddd8b1895097  ./deploy-profile1.sh
+b09cfb795866a4d506ad58479fd3e62e06051bb89370356ab48de4595b6b1e40  ./edits-profile.json
 8ee52af632011c8c7b2f967a912906fb3a6269384e89c3d93e6c4b2da69a64dc  ./site/booking-list/booking_list.src.js
 6d617a23e15ab7b052d848e6114b483ce6ce80154393175ce81a744b869c65c0  ./site/booking-list/patch_booking_list.py
 589038cab463c9f2676351e1b392bef0ce99523d149556a3155699fa7774939e  ./site/name_bundle.py

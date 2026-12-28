@@ -12,3 +12,8 @@ export function startSearch(svcKey: string, q: Record<string, any>, replace = fa
 export function openSearch(svcKey: string) {
   router.push({ pathname: '/search', params: { svc: svcKey } });
 }
+
+/** A traveller's, a login's or an account's profile (app/profile.tsx, Dec 28 2026). */
+export function openProfile(kind: 'account' | 'user' | 'traveller', id: number | string) {
+  router.push({ pathname: '/profile', params: { kind, id: String(id) } });
+}

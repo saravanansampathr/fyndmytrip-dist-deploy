@@ -3,6 +3,7 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { openProfile } from '../../src/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { MODULE_TO_SVC, SERVICES } from '../../src/services';
@@ -90,7 +91,12 @@ export default function Trips() {
                     {r.lead_traveller ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }} testID="trip-lead">
                         <Ionicons name="person-outline" size={14} color={C.muted} />
-                        <Text style={st.meta} numberOfLines={1}> {r.lead_traveller}{r.travellers_count > 1 ? ` +${r.travellers_count - 1}` : ''}</Text>
+                        {partner && r.lead_passenger_id ? (
+                          <Pressable onPress={() => openProfile('traveller', r.lead_passenger_id)} accessibilityRole="link" accessibilityLabel={`Open ${r.lead_traveller}'s profile`} hitSlop={6} testID="trip-lead-profile">
+                            <Text style={[st.meta, { color: C.primary, fontWeight: '700' }]} numberOfLines={1}> {r.lead_traveller}</Text>
+                          </Pressable>
+                        ) : <Text style={st.meta} numberOfLines={1}> {r.lead_traveller}</Text>}
+                        {r.travellers_count > 1 ? <Text style={st.meta}> +{r.travellers_count - 1}</Text> : null}
                       </View>
                     ) : null}
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
