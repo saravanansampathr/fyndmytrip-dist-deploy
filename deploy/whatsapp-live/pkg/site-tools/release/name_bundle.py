@@ -41,4 +41,14 @@ if new_main != main_name:
             for a, b in renamed.items():
                 t = t.replace(a, b)
             page.write_text(t, encoding='utf-8')
+
+# The app shell (served for every app route) must load the same main bundle
+# as index.html, even if it pointed at an older one before this release.
+shell = out / 'seo' / 'shell.html'
+if shell.exists():
+    t = shell.read_text(encoding='utf-8')
+    fixed = re.sub(r'assets/index-[a-z0-9]+\.js', f'assets/{new_main}', t)
+    if fixed != t:
+        shell.write_text(fixed, encoding='utf-8')
+        print('shell.html now loads', new_main)
 print('bundle named by content:', ', '.join(f'{a} -> {b}' for a, b in renamed.items()))
