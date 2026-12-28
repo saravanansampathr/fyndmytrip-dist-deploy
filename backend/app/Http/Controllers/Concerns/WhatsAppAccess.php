@@ -19,6 +19,7 @@ trait WhatsAppAccess
     {
         $user = $request->user();
         abort_unless($user && ($user->isPlatformStaff() || $user->hasPermission('whatsapp.inbox')), 403, 'Missing required permission: whatsapp.inbox');
+        $this->waAddonOn($user);
 
         return $user;
     }
@@ -27,8 +28,21 @@ trait WhatsAppAccess
     {
         $user = $request->user();
         abort_unless($user && ($user->isSuperAdmin() || $user->hasPermission('notification_gateway.configure')), 403, 'Missing required permission: notification_gateway.configure');
+        $this->waAddonOn($user);
 
         return $user;
+    }
+
+    /** WhatsApp is a paid add-on for tenants: their logins get in only once it is switched on for them. */
+    protected function waAddonOn(User $user): void
+    {
+        if ($user->isPlatformStaff() || ($user->tenant_id !== null && app(\App\Domains\WhatsApp\Services\WhatsAppAddon::class)->isOnForTenantId($user->tenant_id))) {
+            return;
+        }
+        abort(response()->json([
+            'message' => 'WhatsApp is an extra service for your account. Ask us to switch it on, then you can link your own WhatsApp number here.',
+            'addon_required' => true,
+        ], 403));
     }
 
     /** The business whose number this login works on: null (the platform's own) for platform staff. */

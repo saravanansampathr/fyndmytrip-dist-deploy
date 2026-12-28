@@ -128,6 +128,10 @@ class WhatsAppCrmConnectTest extends WhatsAppTestCase
         $partnerAdmin = $this->createUserForTenant($partner, User::ROLE_PARTNER_ADMIN);
         $this->seed(\Database\Seeders\RolePermissionSeeder::class);
         Sanctum::actingAs($partnerAdmin->fresh(), ['*']);
+        // WhatsApp is a paid add-on: the partner gets in only once it is switched on.
+        $this->postJson('/api/whatsapp/connect', ['code' => 'y', 'waba_id' => '2222', 'coexistence' => false])
+            ->assertForbidden()->assertJsonPath('addon_required', true);
+        app(\App\Domains\WhatsApp\Services\WhatsAppAddon::class)->set($partner, true, 999, $admin);
         $this->postJson('/api/whatsapp/connect', ['code' => 'y', 'waba_id' => '2222', 'coexistence' => false])
             ->assertStatus(422)->assertJsonPath('message', 'This number is already connected to another business on this platform.');
     }

@@ -446,6 +446,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/business-reports/tds', [\App\Http\Controllers\Api\BusinessReportsController::class, 'tds']);
 
         Route::apiResource('tenants', TenantController::class)->only(['index', 'show', 'store']);
+        Route::put('/tenants/{tenant}/whatsapp-addon', [TenantController::class, 'whatsappAddon'])->whereNumber('tenant')->middleware('throttle:30,1,put-tenants-whatsapp-addon');
         Route::get('/tenants/{tenant}/users', [TenantUserController::class, 'index']);
         Route::post('/tenants/{tenant}/users', [TenantUserController::class, 'store']);
         Route::put('/tenants/{tenant}/users/{user}', [TenantUserController::class, 'update']);

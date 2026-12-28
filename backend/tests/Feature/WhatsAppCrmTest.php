@@ -223,6 +223,7 @@ class WhatsAppCrmTest extends WhatsAppTestCase
     public function test_inbox_shows_partners_only_their_own_chats_and_customers_nothing(): void
     {
         $partner = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL, ['name' => 'Acme']);
+        $partner->forceFill(['config' => ['addons' => ['whatsapp' => ['enabled' => true]]]])->save(); // paid add-on on
         $this->metaGateway($partner->id, '3333');
         $this->webhook([$this->text('Hi', 'wamid.P1')]);                 // platform number
         $this->webhook([$this->text('Hi', 'wamid.P2')], [], '3333');     // partner's number

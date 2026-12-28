@@ -8,6 +8,7 @@ use App\Domains\Tenancy\Exceptions\MaxHierarchyDepthExceededException;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
 use App\Http\Controllers\Controller;
+use App\Domains\WhatsApp\Services\WhatsAppAddon;
 use App\Http\Resources\TenantResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,14 @@ class TenantController extends Controller
             'legal_name' => ['nullable', 'string', 'max:255', SafeText::NAME],
             'subdomain' => ['nullable', 'string', 'min:3', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:tenants,subdomain', \Illuminate\Validation\Rule::notIn(Tenant::RESERVED_SUBDOMAINS)],
             'max_sub_tenant_depth' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'whatsapp_addon' => ['sometimes', 'boolean'],
+            'whatsapp_monthly_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ]);
+        $addon = (bool) ($data['whatsapp_addon'] ?? false);
+        $fee = isset($data['whatsapp_monthly_fee']) ? (float) $data['whatsapp_monthly_fee'] : null;
+        unset($data['whatsapp_addon'], $data['whatsapp_monthly_fee']);
+        // Only the platform's super admin sells the WhatsApp add-on.
+        abort_if(($addon || $fee !== null) && ! $user->isSuperAdmin(), 403, 'Only the platform super admin can switch on WhatsApp for an account.');
 
         // Tenant is the tenancy root and has no tenant scope to lift (Dec 23 2026: withoutTenantScope() here
         // made every "Create sub-tenant" fail with a server error).
@@ -127,6 +135,29 @@ class TenantController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        if ($addon) {
+            app(WhatsAppAddon::class)->set($tenant, true, $fee, $user);
+            $tenant->refresh();
+        }
+
         return response()->json(['data' => new TenantResource($tenant)], 201);
+    }
+
+    /**
+     * PUT /tenants/{tenant}/whatsapp-addon {enabled, monthly_fee?}: the platform's
+     * super admin switches WhatsApp on or off for one account and records its price.
+     */
+    public function whatsappAddon(Request $request, int $tenant)
+    {
+        $user = $request->user();
+        abort_unless($user->isSuperAdmin(), 403, 'Only the platform super admin can switch WhatsApp on or off for an account.');
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'monthly_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+        ]);
+        $model = Tenant::query()->findOrFail($tenant);
+        $info = app(WhatsAppAddon::class)->set($model, (bool) $data['enabled'], isset($data['monthly_fee']) ? (float) $data['monthly_fee'] : null, $user);
+
+        return response()->json(['data' => $info]);
     }
 }

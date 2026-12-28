@@ -3,6 +3,8 @@
 namespace App\Domains\WhatsApp\Services;
 
 use App\Domains\Notifications\Models\NotificationGatewayConfig;
+use App\Domains\Payments\Services\PartnerGatewaySettings;
+use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\WhatsApp\Models\WhatsAppConnection;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -116,6 +118,12 @@ class NumberConnector
                 'connected_by_user_id' => $by->id,
                 'connected_at' => now(),
             ]);
+
+            // A tenant's own number sends its travellers' booking messages from then on.
+            if ($tenantId !== null && ($tenant = Tenant::query()->lockForUpdate()->find($tenantId)) && $tenant->type !== Tenant::TYPE_MASTER) {
+                $tenant->config = $tenant->withMergedConfig(['gateways' => ['whatsapp' => ['mode' => PartnerGatewaySettings::MODE_OWN]]]);
+                $tenant->save();
+            }
 
             return [$gateway, $connection];
         });

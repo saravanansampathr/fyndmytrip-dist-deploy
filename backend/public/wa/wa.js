@@ -178,7 +178,9 @@
         $('login-error').textContent = 'Turn on two-factor login in the back office (Login security) first, then sign in here.';
       } else if (e.status === 403) {
         $('login').hidden = false; $('main').hidden = true;
-        $('login-error').textContent = 'This login cannot use the WhatsApp inbox. Ask an admin to give it the "WhatsApp inbox" right.';
+        $('login-error').textContent = e.data && e.data.addon_required
+          ? 'WhatsApp is an extra service for your account. Ask us to switch it on, then you can link your own WhatsApp number here.'
+          : 'This login cannot use the WhatsApp inbox. Ask an admin to give it the "WhatsApp inbox" right.';
       } else if (e.status !== 401) {
         $('login-error').textContent = e.message;
       }

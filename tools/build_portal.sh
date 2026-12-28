@@ -110,6 +110,8 @@ python3 "$ROOT/tools/portal-shell/patch_portal_shell.py" "$TMP/out"
 python3 "$ROOT/tools/visa-fees/patch_visa_fees.py" "$TMP/out"
 python3 "$ROOT/tools/template-gallery/patch_template_gallery.py" "$TMP/out"
 python3 "$ROOT/tools/tenant-list/patch_tenant_list.py" "$TMP/out"
+# WhatsApp as a paid add-on per tenant: switch on Create tenant and the Tenants list.
+python3 "$ROOT/tools/whatsapp-addon/patch_whatsapp_addon.py" "$TMP/out"
 # Travel assistant: chat window on public pages (search, bookings, visas, hand-off to staff).
 python3 "$ROOT/tools/assistant/patch_assistant.py" "$TMP/out"
 # One button colour from the logo (#ff234f): last stylesheet, wins over every layer.

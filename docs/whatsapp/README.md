@@ -236,3 +236,16 @@ work without it.
 - `php artisan whatsapp:templates export --site=https://fyndmytrip.com` prints exactly what goes to Meta.
 - Admin settings → Messages → log shows every WhatsApp message with its delivery state (sent, delivered, read, failed and why).
 - `GET /api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=…&hub.challenge=1` answers `1`.
+
+## WhatsApp as a paid add-on per tenant (Dec 28)
+
+- The platform super admin switches WhatsApp on for a tenant when creating it (tick "WhatsApp add-on",
+  price per month) or later from the Tenants list (WhatsApp column). Kept in `tenants.config.addons.whatsapp`
+  by `App\Domains\WhatsApp\Services\WhatsAppAddon`; API `PUT /api/tenants/{id}/whatsapp-addon`.
+- Without it, the tenant's logins get a clear 403 (`addon_required`) on every `/api/whatsapp/...` address
+  (`App\Http\Middleware\RequireWhatsAppAddon`), and their travellers' messages go from the platform number.
+- With it, the tenant's admin links their own number in the inbox's Number tab (their own permanent key and
+  PIN, their own Meta payment method). From then on their travellers' messages go from their number.
+- Switching off pauses the tenant's number (not deleted); switching on again brings it back.
+- The price is stored and shown; charging it each month is not automatic yet.
+- Portal layer: `tools/whatsapp-addon` (runs after `tools/tenant-list`). Demo package: `deploy/whatsapp-11/wa11.zip`.
