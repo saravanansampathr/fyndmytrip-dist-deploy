@@ -180,8 +180,16 @@ class PartnerApiController extends Controller
 <redoc spec-url="{$spec}"></redoc>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.1.5/bundles/redoc.standalone.js"></script>
 </body></html>
-HTML)->header('Content-Type', 'text/html; charset=utf-8');
+HTML)->header('Content-Type', 'text/html; charset=utf-8')
+            // Its own policy, so the API's deny-everything default (SecurityHeaders)
+            // doesn't leave a blank page: Redoc's script from jsDelivr, the spec from
+            // this host, Redoc's inline styles and its search worker.
+            ->header('Content-Security-Policy', self::DOCS_CSP);
     }
+
+    public const DOCS_CSP = "default-src 'none'; script-src https://cdn.jsdelivr.net; connect-src 'self'; "
+        ."style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; worker-src blob:; "
+        ."frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
     protected function controllerFor(string $service): string
     {

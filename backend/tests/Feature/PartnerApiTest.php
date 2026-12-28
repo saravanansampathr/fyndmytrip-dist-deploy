@@ -216,6 +216,8 @@ class PartnerApiTest extends TestCase
     public function test_docs_are_published(): void
     {
         $this->getJson('/api/partner/v1/openapi.json')->assertOk()->assertJsonPath('info.title', 'FyndMyTrip Partner API');
-        $this->get('/api/partner/v1/docs')->assertOk()->assertSee('redoc', false);
+        $this->get('/api/partner/v1/docs')->assertOk()->assertSee('redoc', false)
+            // The API's deny-everything policy would block Redoc and show a blank page.
+            ->assertHeader('Content-Security-Policy', \App\Http\Controllers\Api\PartnerApiController::DOCS_CSP);
     }
 }
