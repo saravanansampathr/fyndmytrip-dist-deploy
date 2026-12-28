@@ -11,10 +11,14 @@ import { useApp } from '../../src/store';
 import { money } from '../../src/money';
 import { TEST_AVAILABLE, WEBSITE_URL } from '../../src/config';
 import { ROLE_LABEL } from '../../src/roles';
-import { Button, Card, H2, Input, ListItem, Muted } from '../../src/components/ui';
+import { Button, Input, ListItem, Muted } from '../../src/components/ui';
 import { Sheet } from '../../src/components/Sheet';
 import { TabHeader } from '../../src/components/Header';
+import { InlineAuth } from '../../src/components/AuthForm';
 import { C, elevate } from '../../src/theme';
+
+// Who sees the Test mode row: the platform's own team.
+const TEAM_ROLES = ['super_admin', 'staff', 'partner_admin'];
 
 const CUR_NAME: Record<string, string> = { INR: 'Indian rupee', USD: 'US dollar', EUR: 'Euro', GBP: 'British pound', AED: 'UAE dirham', SGD: 'Singapore dollar', AUD: 'Australian dollar', SAR: 'Saudi riyal', CAD: 'Canadian dollar', JPY: 'Japanese yen' };
 
@@ -74,19 +78,10 @@ export default function Account() {
             </View>
           </View>
         ) : (
-          <Card>
-            <H2>Welcome to {brand.name}</H2>
-            <Muted style={{ marginBottom: 14 }}>Sign in to see your trips, use your wallet and book faster.</Muted>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button title="Sign in" onPress={() => router.push('/login')} testID="acct-login" style={{ flex: 1 }} />
-              <Button kind="ghost" title="Create account" onPress={() => router.push({ pathname: '/login', params: { mode: 'register' } })} style={{ flex: 1 }} />
-            </View>
-            <Pressable onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} style={st.partnerCta} testID="acct-partner-login" accessibilityRole="button">
-              <Ionicons name="briefcase-outline" size={20} color="#fff" />
-              <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Travel agent or partner?</Text><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>Partner sign in</Text></View>
-              <Ionicons name="chevron-forward" size={18} color="#fff" />
-            </Pressable>
-          </Card>
+          // Signed out: the sign-in / sign-up form right here, no extra screen.
+          <View style={{ marginBottom: 18 }}>
+            <InlineAuth note="Sign in to see your trips, use your wallet and book faster." testID="acct-login" />
+          </View>
         )}
 
         {user ? (
@@ -122,6 +117,13 @@ export default function Account() {
         {testMode ? (
           <Group title="Testing">
             <ListItem icon="flask-outline" title="Test mode is on" detail="Demo fares from the demo site. Nothing booked is real." value="Turn off" onPress={askTestMode} testID="acct-test-off" last />
+          </Group>
+        ) : TEST_AVAILABLE && user && TEAM_ROLES.includes(String(user.role)) ? (
+          // The team (FyndMyTrip staff and admins) can switch to the demo
+          // site's test flights, hotels and other fares from here. Customers
+          // never see this row (the 7 taps on the version line still work).
+          <Group title="Testing">
+            <ListItem icon="flask-outline" title="Test mode (demo fares)" detail="Show the demo site's test flights, hotels and other fares. You sign in again on the demo site." value="Turn on" onPress={askTestMode} testID="acct-test-on" last />
           </Group>
         ) : null}
         <Pressable onPress={tapVersion} accessibilityRole="text" testID="acct-version">
