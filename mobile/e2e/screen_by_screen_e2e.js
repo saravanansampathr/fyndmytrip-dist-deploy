@@ -228,12 +228,20 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await click(page, 'to-payment');
     await visible(page, 'pay-total', 25000);
     const total = await page.locator(tid('pay-total')).first().innerText();
+    // B2B: the agent's own markup and a discount for the traveller, before paying.
+    await visible(page, 'agent-price', 15000);
+    const markup = Number(await page.locator(tid('agent-markup')).first().inputValue() || 0);
+    await fill(page, 'agent-markup', String(markup + 500));
+    await fill(page, 'agent-discount', '200');
+    await click(page, 'agent-price-save');
+    await page.waitForTimeout(1500);
+    const customerPrice = await page.locator(tid('agent-customer-price')).first().innerText();
     await page.locator(tid('pm-fmt_wallet')).click().catch(() => {});
     await click(page, 'pay-btn');
     await visible(page, 'done-status', 40000);
     const status = await page.locator(tid('done-status')).first().innerText();
     const noFare = await page.getByText('Ticket without fare').count();
-    return { total, status, ticketWithoutFareButton: noFare > 0 };
+    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0 };
   });
 
   // ---------- Admin: test mode row ----------
