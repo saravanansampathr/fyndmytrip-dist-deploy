@@ -13,7 +13,8 @@
 #     bookings list traveller name and accounts list name, then site/name_bundle.py renames it.)
 #  API
 #   - New app/Http/Controllers/Api/ProfileController.php; routes /admin/profiles/... and
-#     lead_passenger_id on bookings list rows (anchored edits, edits-profile.json).
+#     lead_passenger_id on bookings list rows and traveller ids on the trip page, for the app
+#     (anchored edits, edits-profile.json).
 # Every other layer on the server stays.
 #   bash deploy-profile1.sh demo|live check|backup|apply|verify
 # Upload profile1.tgz to ~/deploy-uploads/, then: mkdir -p profile1 && tar xzf profile1.tgz -C profile1
@@ -87,7 +88,7 @@ case "${2:-}" in
     ok=1; MAIN=$(main_bundle)
     [ -f "$API/$NEW_API" ] && echo "api ProfileController.php: in place" || { echo "api ProfileController.php: missing"; ok=0; }
     n=$("$PHP" "$U/apply_edits.php" "$API" check "$EDITS" | grep -c "already done" || true)
-    [ "$n" = "2" ] && echo "api edits: 2 of 2 in place" || { echo "api edits: $n of 2 in place"; ok=0; }
+    [ "$n" = "3" ] && echo "api edits: 3 of 3 in place" || { echo "api edits: $n of 3 in place"; ok=0; }
     r=$(cd "$API" && "$PHP" artisan route:list --path=admin/profiles 2>/dev/null | grep -c ProfileController || true)
     [ "$r" = "7" ] && echo "api routes admin/profiles: 7" || { echo "api routes admin/profiles: $r of 7"; ok=0; }
     [ -f "$S/fmt-profile.js" ] && echo "fmt-profile.js: in place" || { echo "fmt-profile.js: missing"; ok=0; }

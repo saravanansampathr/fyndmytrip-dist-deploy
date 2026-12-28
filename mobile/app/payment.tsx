@@ -15,7 +15,7 @@ import { fareRows } from '../src/fare';
 import { Button, Card, Empty, H2, Muted, Row, SkeletonCards, StickyBar, Steps, Tag, Trust } from '../src/components/ui';
 import { RazorpaySheet, RzpOptions } from '../src/components/RazorpaySheet';
 import { PointsCard, isCustomer } from '../src/components/Points';
-import { AgentPriceCard } from '../src/components/AgentPriceCard';
+import { AgentPrice, AGENT_PRICE_ROLES } from '../src/components/AgentPrice';
 import { C, elevate } from '../src/theme';
 import { WEBSITE_URL } from '../src/config';
 import { isPaymentPage } from '../src/safeOpen';
@@ -162,7 +162,6 @@ export default function Payment() {
           <Row label="Total payable" value={money(payTotal, b.currency)} bold testID="pay-total" />
           {wallet ? <Muted style={{ marginTop: 6 }}>{partner ? 'Wallet and credit available' : 'Wallet balance'}: {money(bal)}</Muted> : null}
         </Card>
-        <AgentPriceCard bookingId={b.id} />
         {canCoupon ? (
           <Card testID="coupon">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}><Ionicons name="pricetag" size={18} color={C.primary} /><H2 style={{ marginBottom: 0 }}>Offers & promo code</H2></View>
@@ -180,6 +179,7 @@ export default function Payment() {
             )}
           </Card>
         ) : null}
+        {user && AGENT_PRICE_ROLES.includes(String(user.role)) ? <AgentPrice bookingId={b.id} toast={toast} /> : null}
         {isCustomer(user) ? <PointsCard booking={b} onBooking={(nb) => setB({ ...b, ...nb })} toast={toast} /> : null}
         <Card>
           <H2>Payment options</H2>

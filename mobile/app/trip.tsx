@@ -20,6 +20,7 @@ import { C, elevate } from '../src/theme';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 import { today } from '../src/paxRules';
 import { openWeb } from '../src/safeOpen';
+import { openProfile } from '../src/nav';
 
 const hm = (iso?: string | null) => (iso && /T\d\d:\d\d/.test(iso) ? iso.slice(11, 16) : '');
 const when = (iso?: string | null) => (iso ? `${fmtDate(iso)} ${hm(iso)}`.trim() : '');
@@ -29,7 +30,7 @@ const REQ_TEXT: Record<string, string> = { open: 'Sent', in_progress: 'Being wor
 
 export default function Trip() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { toast } = useApp();
+  const { toast, partner } = useApp();
   const [r, setR] = useState<any>(flow.trips[String(id)]);
   const [m, setM] = useState<any>(null); // manage data
   const [loading, setLoading] = useState(true);
@@ -146,7 +147,11 @@ export default function Trip() {
           {travellers.map((t, i) => (
             <View key={i} style={st.pax}>
               <Ionicons name="person-circle-outline" size={22} color={C.muted} />
-              <Text style={{ flex: 1, color: C.ink, fontWeight: '600' }}>{t.name}</Text>
+              {partner && t.id ? (
+                <Pressable style={{ flex: 1 }} onPress={() => openProfile('traveller', t.id)} accessibilityRole="link" accessibilityLabel={`Open ${t.name}'s profile`} testID="trip-traveller-profile">
+                  <Text style={{ color: C.primary, fontWeight: '700' }}>{t.name}</Text>
+                </Pressable>
+              ) : <Text style={{ flex: 1, color: C.ink, fontWeight: '600' }}>{t.name}</Text>}
               {t.type && t.type !== 'adult' ? <Tag tone="plain" text={TYPE_LABEL[t.type] || t.type} /> : null}
               {t.seat ? <Muted>Seat {t.seat}</Muted> : null}
             </View>
