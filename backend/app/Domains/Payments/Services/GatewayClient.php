@@ -162,7 +162,7 @@ class GatewayClient
                 'currency' => $currency,
                 'receipt' => substr((string) $context['reference'], 0, 40),
                 'notes' => ['booking_id' => (string) $txn->booking_id, 'transaction_id' => (string) $txn->id],
-            ]);
+            ] + (($offers = \App\Domains\PaymentOffers\Services\PaymentOfferService::razorpayOfferIds($txn->booking_id)) ? ['offers' => $offers] : []));
             $this->ensureOk($res, 'Razorpay');
 
             return [
@@ -245,7 +245,9 @@ class GatewayClient
 
             $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->get("https://api.razorpay.com/v1/payments/{$paymentId}");
             $this->ensureOk($res, 'Razorpay');
-            if ($res->json('order_id') !== $txn->gateway_order_id || (int) $res->json('amount') < $expected
+            // Less than the order only when one of our own Razorpay Offers took it off (recorded by AfterPaymentService).
+            $offerCut = \App\Domains\PaymentOffers\Services\PaymentOfferService::gatewayOffer('razorpay', $res->json('offer_id')) !== null;
+            if ($res->json('order_id') !== $txn->gateway_order_id || ((int) $res->json('amount') < $expected && ! $offerCut)
                 || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))
                 || ! in_array($res->json('status'), ['captured', 'authorized'], true)) {
                 throw new PaymentNotVerifiedException('Razorpay has not confirmed this payment.');

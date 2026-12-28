@@ -301,6 +301,9 @@ Route::middleware('tenant')->group(function () {
         // Real card/UPI payments (Razorpay / Stripe).
         Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'create'])->middleware('throttle:payment');
         Route::get('/payments/quote', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'quote']);
+        // Payment page extras (Dec 28 2026): payment charge per method, bank / wallet / UPI offers.
+        Route::get('/payments/charges', [\App\Http\Controllers\Api\PaymentOffersController::class, 'charges']);
+        Route::get('/payments/offers', [\App\Http\Controllers\Api\PaymentOffersController::class, 'offers']);
         Route::get('/payments/checkout/{transaction}/status', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'status']);
 
         // Admin settings (Phase 1): tax, security, monitoring, messages,
@@ -694,6 +697,18 @@ Route::middleware('tenant')->group(function () {
         Route::post('/admin/gateway-settlements/{settlement}/mark-paid', [\App\Http\Controllers\Api\PartnerGatewayController::class, 'adminMarkSettled'])->whereNumber('settlement');
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         // International card markup (Stripe): extra margin per service / currency.
+        // Payment charges passed to the customer, and payment page offers (Dec 28 2026).
+        Route::get('/admin/payment-charges', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'index']);
+        Route::put('/admin/payment-charges/settings', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'settings']);
+        Route::post('/admin/payment-charges/preview', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'preview']);
+        Route::post('/admin/payment-charge-rules', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'store']);
+        Route::put('/admin/payment-charge-rules/{paymentChargeRule}', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'update'])->whereNumber('paymentChargeRule');
+        Route::delete('/admin/payment-charge-rules/{paymentChargeRule}', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'destroy'])->whereNumber('paymentChargeRule');
+        Route::get('/admin/payment-offers', [\App\Http\Controllers\Api\PaymentOfferAdminController::class, 'index']);
+        Route::post('/admin/payment-offers', [\App\Http\Controllers\Api\PaymentOfferAdminController::class, 'store']);
+        Route::put('/admin/payment-offers/{paymentOffer}', [\App\Http\Controllers\Api\PaymentOfferAdminController::class, 'update'])->whereNumber('paymentOffer');
+        Route::delete('/admin/payment-offers/{paymentOffer}', [\App\Http\Controllers\Api\PaymentOfferAdminController::class, 'destroy'])->whereNumber('paymentOffer');
+        Route::put('/admin/coupons/{coupon}/extras', [\App\Http\Controllers\Api\PaymentOfferAdminController::class, 'couponExtras'])->whereNumber('coupon');
         Route::post('/admin/card-fee-rules/preview', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'preview']);
         Route::get('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'index']);
         Route::post('/admin/card-fee-rules', [\App\Http\Controllers\Api\CardFeeRuleController::class, 'store']);

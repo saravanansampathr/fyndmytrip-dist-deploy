@@ -59,7 +59,9 @@ class TaxService
         }
 
         // Our margin, plus the international card markup (also ours, GST-inclusive).
-        $markup = (float) $booking->markup_amount + \App\Domains\Payments\Services\CardFeeService::feeOf($booking);
+        $markup = (float) $booking->markup_amount + \App\Domains\Payments\Services\CardFeeService::feeOf($booking)
+            // The payment charge is our service too (GST-inclusive, Dec 28 2026).
+            + \App\Domains\Payments\Services\PaymentChargeService::feeOf($booking);
         $rate = $this->gstRate($booking->module);
         $tax = $markup > 0 ? round($markup - $markup / (1 + $rate / 100), 2) : 0.0;
         // Holiday packages charged "+ 5% GST" on the whole package: that

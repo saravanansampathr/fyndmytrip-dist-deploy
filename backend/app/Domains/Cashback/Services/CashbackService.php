@@ -34,6 +34,9 @@ class CashbackService
      */
     public function applyCashback(Booking $booking, User $user): ?WalletLedgerEntry
     {
+        // Payment offer cashback (bank / wallet / UPI offers, Dec 28 2026): checked against how it was paid.
+        app(\App\Domains\PaymentOffers\Services\PaymentOfferService::class)->creditCashback($booking, $user);
+
         if (CashbackCredit::query()->where('booking_id', $booking->id)->exists()) {
             return null;
         }

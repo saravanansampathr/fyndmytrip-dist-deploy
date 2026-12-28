@@ -57,6 +57,10 @@ class CouponService
             throw new InvalidCouponException("Coupon '{$code}' has reached its total usage limit.");
         }
 
+        if ($coupon->first_booking_only && \App\Domains\PaymentOffers\Services\PaymentOfferService::hasPaidBooking($user)) {
+            throw new InvalidCouponException("Coupon '{$code}' is for your first booking only.");
+        }
+
         $userRedemptions = $coupon->redemptions()->where('user_id', $user->id)->count();
 
         if ($userRedemptions >= $coupon->max_uses_per_user) {
@@ -73,6 +77,11 @@ class CouponService
         $discount = $coupon->discount_type === Coupon::DISCOUNT_PERCENTAGE
             ? $amount->multipliedBy((string) $coupon->value)->dividedBy(100, 2, RoundingMode::HALF_UP)
             : BigDecimal::of((string) $coupon->value);
+
+        // Percentage codes can carry a cap ("10% off up to ₹500").
+        if ($coupon->max_discount !== null && (float) $coupon->max_discount > 0 && $discount->isGreaterThan((string) $coupon->max_discount)) {
+            $discount = BigDecimal::of((string) $coupon->max_discount);
+        }
 
         // A coupon can never discount more than the booking amount itself.
         if ($discount->isGreaterThan($amount)) {

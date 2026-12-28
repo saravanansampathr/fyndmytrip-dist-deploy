@@ -305,7 +305,12 @@ class Booking extends Model
             ->plus((string) ($this->metadata['tcs_amount'] ?? '0'))
             // International card markup, added when the customer pays by a
             // card issued abroad (see CardFeeService).
-            ->plus((string) ($this->metadata['card_fee'] ?? '0'));
+            ->plus((string) ($this->metadata['card_fee'] ?? '0'))
+            // Payment gateway charge the customer pays for the chosen method
+            // (PaymentChargeService), and a discount the gateway's own offer
+            // (Razorpay / Cashfree Offers) took off on its payment page.
+            ->plus((string) ($this->metadata['pay_charge'] ?? '0'))
+            ->minus((string) ($this->metadata['gateway_offer_discount'] ?? '0'));
 
         return (string) $total->toScale(2, \Brick\Math\RoundingMode::HALF_UP);
     }

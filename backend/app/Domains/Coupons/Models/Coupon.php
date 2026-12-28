@@ -34,6 +34,12 @@ class Coupon extends Model
         'valid_to',
         'is_stackable_with_wallet',
         'status',
+        // Payment offers (Dec 28 2026): see the create_payment_charges_and_offers migration.
+        'title',
+        'terms',
+        'first_booking_only',
+        'max_discount',
+        'payment_methods',
     ];
 
     protected $casts = [
@@ -43,6 +49,9 @@ class Coupon extends Model
         'valid_from' => 'datetime',
         'valid_to' => 'datetime',
         'is_stackable_with_wallet' => 'boolean',
+        'first_booking_only' => 'boolean',
+        'max_discount' => 'decimal:2',
+        'payment_methods' => 'array',
     ];
 
     protected static function booted(): void
