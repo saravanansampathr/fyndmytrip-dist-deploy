@@ -469,7 +469,8 @@
     if (!b) return;
     $('addon-wallet').checked = !!b.wallet_charging;
     var list = $('addon-list'); list.textContent = '';
-    list.appendChild(el('p', 'muted', b.tenants_on + ' tenant(s) have the add-on, ' + b.by_wallet + ' billed by wallet. ' + b.period + ':'));
+    var month = new Date(b.period + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    list.appendChild(el('p', 'muted', (b.tenants_on === 1 ? '1 tenant has' : b.tenants_on + ' tenants have') + ' the add-on, ' + b.by_wallet + ' billed by wallet. Fees for ' + month + ':'));
     if (!b.charges.length) { list.appendChild(el('p', 'muted', 'No fees recorded this month yet. The list fills at the next daily run.')); return; }
     b.charges.forEach(function (c) {
       var st = ADDON_STATUS[c.status] || [c.status, ''];
