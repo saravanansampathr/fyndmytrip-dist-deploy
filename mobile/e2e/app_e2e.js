@@ -5,6 +5,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { completeSearch } = require('./search_helpers');
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:8040';
 const OUT = process.env.RESULTS_DIR || path.join(__dirname, 'results');
@@ -69,8 +70,7 @@ async function signIn(page, email = CUSTOMER) {
 async function searchAndPick(page, svc) {
   await click(page, 'svc-' + svc);
   await page.locator(tid('search-btn')).waitFor({ timeout: 15000 });
-  await click(page, 'search-btn');
-  await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
+  await completeSearch(page);
   const count = await text(page, 'result-count');
   await page.locator(tid('result-card')).first().click();
   await page.locator(tid('to-payment')).waitFor();

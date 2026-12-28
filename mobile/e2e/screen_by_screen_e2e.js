@@ -8,6 +8,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { completeSearch } = require('./search_helpers');
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:8040';
 const OUT = process.env.RESULTS_DIR || path.join(__dirname, 'results', 'screens');
@@ -74,8 +75,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
       await go(page, '/', 'svc-' + s);
       await click(page, 'svc-' + s);
       await visible(page, 'search-btn');
-      await click(page, 'search-btn');
-      await page.locator(tid('result-card')).first().waitFor({ timeout: 40000 });
+      await completeSearch(page);
       const count = await page.locator(tid('result-card')).count();
       const label = await page.locator(tid('result-count')).first().innerText().catch(() => '');
       if (!count) throw new Error('no results');
@@ -104,9 +104,9 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     return { url: new URL(page.url()).pathname };
   });
 
-  await check('My Trips, Wallet and Dashboard tabs show the form straight away', async (page) => {
+  await check('My Trips and Wallet tabs show the form straight away', async (page) => {
     const seen = {};
-    for (const [tab, wrapper] of [['/trips', 'trips-login'], ['/wallet', 'wallet-login'], ['/partner', 'partner-login']]) {
+    for (const [tab, wrapper] of [['/trips', 'trips-login'], ['/wallet', 'wallet-login']]) {
       await go(page, tab, wrapper);
       await visible(page, 'a-email', 3000);
       seen[tab] = true;
@@ -186,7 +186,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     for (let i = 0; i < 20 && !code; i++) {
       await page.waitForTimeout(500);
       const tail = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').slice(before) : '';
-      const m = tail.match(/\b([A-Z0-9]{6,10})\b(?=[^\n]*(?:code|reset))/i) || tail.match(/reset[^\n]{0,200}?\b([A-Z0-9]{8})\b/i);
+      const m = tail.match(/password reset code is: ([A-Za-z0-9]{8})/);
       code = m && m[1];
     }
     if (!code) throw new Error('no reset code in the API mail log');
@@ -206,14 +206,14 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
   });
 
   // ---------- Partner / agent ----------
-  await check('agent signs in from the Dashboard tab', async (page) => {
-    await inlineSignIn(page, '/partner', 'partner-login', 'agent@fyndmytrip.com', 'partner');
+  await check('agent signs in from the Account tab (Partner / Agent) and lands on the Dashboard', async (page) => {
+    await inlineSignIn(page, '/account', 'acct-login', 'agent@fyndmytrip.com', 'partner');
     await visible(page, 'partner-wallet', 20000);
     return {};
   });
 
   await check('agent: flight booking paid from wallet, ticket buttons', async (page) => {
-    await inlineSignIn(page, '/partner', 'partner-login', 'agent@fyndmytrip.com', 'partner');
+    await inlineSignIn(page, '/account', 'acct-login', 'agent@fyndmytrip.com', 'partner');
     await visible(page, 'partner-wallet', 20000);
     await go(page, '/', 'svc-flight');
     await click(page, 'svc-flight');
@@ -269,7 +269,9 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
   await check('chat (Samira assistant) answers a message', async (page) => {
     await go(page, '/assistant', 'asst-input');
     const before = await page.locator(tid('asst-list')).innerText();
-    await fill(page, 'asst-input', 'What is your cancellation policy?');
+    await page.waitForTimeout(1500);
+    await page.locator(tid('asst-input')).first().click();
+    await page.locator(tid('asst-input')).first().pressSequentially('What is your cancellation policy?', { delay: 15 });
     await click(page, 'asst-send');
     await page.waitForFunction(([sel, b]) => { const el = document.querySelector(sel); return el && el.innerText.length > b.length + 40; }, [tid('asst-list'), before], { timeout: 30000 });
     const after = await page.locator(tid('asst-list')).innerText();

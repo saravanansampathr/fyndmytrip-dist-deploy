@@ -63,7 +63,9 @@ async function check(name, phone, fn) {
       await shot(page, `${phone}-home-1-top`);
       if (!CHECK) { await scrollTo(page, 420); await shot(page, `${phone}-home-2-scrolled`); await scrollTo(page, 'end'); await shot(page, `${phone}-home-3-bottom`); return; }
       if (await opacity(page, 'home-sticky-services') > 0.05) throw new Error('service row should be hidden at the top');
-      await scrollTo(page, 420);
+      // Since Dec 23 the card holds the services and the search form; the
+      // row comes in once that whole card has scrolled away.
+      await scrollTo(page, 1400);
       await shot(page, `${phone}-home-2-scrolled`);
       if (!await visibleAtTop(page, 'home-topbar') || !await visibleAtTop(page, 'brand-logo')) throw new Error('top bar or logo scrolled away');
       if (await opacity(page, 'home-sticky-services') < 0.95) throw new Error('service row did not appear');

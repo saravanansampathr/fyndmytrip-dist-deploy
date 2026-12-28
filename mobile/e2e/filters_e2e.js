@@ -1,3 +1,4 @@
+const { completeSearch } = require('./search_helpers');
 // End-to-end checks of the results Sort and Filter sheets against a local
 // API (see README): every sort really orders the cards, and every filter
 // really leaves only matching cards, for flights, hotels, buses and the rest.
@@ -29,8 +30,7 @@ async function check(name, fn) {
 async function results_(page, svc) {
   await page.goto(APP + '/');
   await page.locator(tid('svc-' + svc)).click({ timeout: 30000 });
-  await page.locator(tid('search-btn')).click({ timeout: 15000 });
-  await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
+  await completeSearch(page);
 }
 /** Every card's text, as rendered (FlatList on the web renders the whole short list). */
 const cards = (page) => page.locator(tid('result-card')).allInnerTexts();
@@ -78,7 +78,7 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
     await page.locator(tid('quick-nonstop')).click();
     let c = await cards(page); if (!c.length || c.some((t) => !/Non-stop/.test(t)) || c.length >= total) throw new Error('quick non-stop ' + c.length + '/' + total);
     if (!/of/.test(await count(page))) throw new Error('count should say "x of y": ' + await count(page));
-    await clearAll(page); if ((await cards(page)).length !== total) throw new Error('clear filters');
+    await clearAll(page); { const back = (await cards(page)).length; if (back !== total) throw new Error(`clear filters: ${back} cards after clearing, ${total} before (${await count(page)})`); }
     // airline
     await openFilters(page);
     const name = (await page.locator(tid('filter-name')).first().innerText()).split('\n').find((l) => l.includes('(')).split('(')[0].trim();

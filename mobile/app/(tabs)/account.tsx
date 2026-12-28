@@ -10,7 +10,7 @@ import { api } from '../../src/api';
 import { useApp } from '../../src/store';
 import { money } from '../../src/money';
 import { TEST_AVAILABLE, WEBSITE_URL } from '../../src/config';
-import { ROLE_LABEL } from '../../src/roles';
+import { ROLE_LABEL, isPartner } from '../../src/roles';
 import { Button, Input, ListItem, Muted } from '../../src/components/ui';
 import { Sheet } from '../../src/components/Sheet';
 import { TabHeader } from '../../src/components/Header';
@@ -80,7 +80,7 @@ export default function Account() {
         ) : (
           // Signed out: the sign-in / sign-up form right here, no extra screen.
           <View style={{ marginBottom: 18 }}>
-            <InlineAuth note="Sign in to see your trips, use your wallet and book faster." testID="acct-login" />
+            <InlineAuth note="Sign in to see your trips, use your wallet and book faster." testID="acct-login" onSignedIn={(u, who) => { if (who === 'partner' && isPartner(u)) router.navigate('/partner'); }} />
           </View>
         )}
 
