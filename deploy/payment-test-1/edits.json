@@ -1,0 +1,72 @@
+[
+ {
+  "file": "app/Domains/Payments/Services/PaymentGatewayService.php",
+  "marker": "\\App\\Support\\Security\\SecurityEvents::record('live_keys_off_live', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);",
+  "anchor": "     */\n    public static function assertLiveKeysAllowed(GatewayClient $client, \\App\\Domains\\Payments\\Models\\PaymentGatewayConfig $config, PaymentTransaction $transaction): void\n    {\n        if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {\n            return;\n        }\n",
+  "how": "replace",
+  "text": "     */\n    public static function assertLiveKeysAllowed(GatewayClient $client, \\App\\Domains\\Payments\\Models\\PaymentGatewayConfig $config, PaymentTransaction $transaction): void\n    {\n        // Demo and test servers never take real money (Dec 29 2026): live keys saved there before the check existed are not used.\n        if ($client->isLive($config) && ! config('security.is_live_api')) {\n            \\App\\Support\\Security\\SecurityEvents::record('live_keys_off_live', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);\n\n            throw new \\App\\Domains\\Payments\\Exceptions\\PaymentNotVerifiedException('This test site has live payment keys. Payment is stopped so no real money is taken: put test keys in Payment gateways.');\n        }\n        if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {\n            return;\n        }\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HostedPaymentController.php",
+  "marker": "app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn->fresh(), 'failed');",
+  "anchor": "            $txn->forceFill(['raw_gateway_response' => $raw, 'gateway_payment_id' => $txn->gateway_payment_id ?: $result['payment_id']])->save();\n        }\n\n        return $this->finish($txn, (bool) $result['paid']);\n    }\n",
+  "how": "replace",
+  "text": "            $txn->forceFill(['raw_gateway_response' => $raw, 'gateway_payment_id' => $txn->gateway_payment_id ?: $result['payment_id']])->save();\n        }\n\n        if (! $result['paid']) {\n            // Failed or left on the gateway's page: on the booking's activity; the booking stays on hold.\n            app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn->fresh(), 'failed');\n        }\n\n        return $this->finish($txn, (bool) $result['paid']);\n    }\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentCheckoutController.php",
+  "marker": "return response()->json(['data' => app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn, $data['how'] ?? 'dismissed')]);",
+  "anchor": "        ]]);\n    }\n\n    public function webhook(Request $request, string $gateway)\n    {\n        // Hosted gateways report back on their return page (HostedPaymentController), not here.\n",
+  "how": "replace",
+  "text": "        ]]);\n    }\n\n    /**\n     * The payment window closed without success (dismissed, or the gateway\n     * said it failed): each failed attempt goes on the booking's activity,\n     * and the customer gets a plain message. The booking stays on hold.\n     */\n    public function closed(Request $request, int $transaction)\n    {\n        $data = $request->validate(['how' => ['nullable', 'in:dismissed,failed']]);\n        $txn = PaymentTransaction::withoutTenantScope()->findOrFail($transaction);\n        $this->bookingFor($request->user(), (int) $txn->booking_id);\n\n        return response()->json(['data' => app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn, $data['how'] ?? 'dismissed')]);\n    }\n\n    public function webhook(Request $request, string $gateway)\n    {\n        // Hosted gateways report back on their return page (HostedPaymentController), not here.\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentCheckoutController.php",
+  "marker": "app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn->fresh());",
+  "anchor": "            return response()->json(['message' => 'Invalid signature.'], 400);\n        }\n\n        if ($paid && $paymentId) {\n            $raw = $txn->raw_gateway_response ?? [];\n            $raw['webhook'] = ['payment_id' => $paymentId, 'event' => $event['event'] ?? $event['type'] ?? null, 'at' => now()->toIso8601String()];\n",
+  "how": "replace",
+  "text": "            return response()->json(['message' => 'Invalid signature.'], 400);\n        }\n\n        if ($gateway === 'razorpay' && ($event['event'] ?? '') === 'payment.failed') {\n            app(\\App\\Domains\\Payments\\Services\\PaymentAttemptRecorder::class)->record($txn->fresh());\n        }\n\n        if ($paid && $paymentId) {\n            $raw = $txn->raw_gateway_response ?? [];\n            $raw['webhook'] = ['payment_id' => $paymentId, 'event' => $event['event'] ?? $event['type'] ?? null, 'at' => now()->toIso8601String()];\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentGatewayConfigController.php",
+  "marker": "$this->refuseLiveKeysOffLive($data['gateway'], array_filter($data['credentials'], fn ($v) => $v !== null && $v !== ''));",
+  "anchor": "        ]);\n\n        $tenantId = $this->resolveTenantId($user, $data['target'] ?? 'own');\n\n        $config = PaymentGatewayConfig::query()->updateOrCreate(\n            ['tenant_id' => $tenantId, 'gateway' => $data['gateway']],\n",
+  "how": "replace",
+  "text": "        ]);\n\n        $tenantId = $this->resolveTenantId($user, $data['target'] ?? 'own');\n        $this->refuseLiveKeysOffLive($data['gateway'], array_filter($data['credentials'], fn ($v) => $v !== null && $v !== ''));\n\n        $config = PaymentGatewayConfig::query()->updateOrCreate(\n            ['tenant_id' => $tenantId, 'gateway' => $data['gateway']],\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentGatewayConfigController.php",
+  "marker": "$this->refuseLiveKeysOffLive($paymentGatewayConfig->gateway, $data['credentials_encrypted']);",
+  "anchor": "            $incoming = array_filter($data['credentials'], fn ($v) => $v !== null && $v !== '');\n            $data['credentials_encrypted'] = array_merge($existing, $incoming);\n            unset($data['credentials']);\n        }\n\n        $paymentGatewayConfig->update($data);\n",
+  "how": "replace",
+  "text": "            $incoming = array_filter($data['credentials'], fn ($v) => $v !== null && $v !== '');\n            $data['credentials_encrypted'] = array_merge($existing, $incoming);\n            unset($data['credentials']);\n            $this->refuseLiveKeysOffLive($paymentGatewayConfig->gateway, $data['credentials_encrypted']);\n        }\n\n        $paymentGatewayConfig->update($data);\n"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentGatewayConfigController.php",
+  "marker": "abort(response()->json(['message' => 'This is a test server: enter test keys only (Razorpay rzp_test_..., Cashfree mode test). Live keys go on the live site.', 'errors' => ['credentials' => ['Test keys only on this server.']]], 422));",
+  "anchor": "            'updated_at' => $config->updated_at,\n        ];\n    }\n}\n",
+  "how": "replace",
+  "text": "            'updated_at' => $config->updated_at,\n        ];\n    }\n\n    /**\n     * Demo and test servers take test keys only (Dec 29 2026): live keys there\n     * would take real money for test bookings. The live API is the one place\n     * live keys belong (config security.live_api_hosts).\n     */\n    protected function refuseLiveKeysOffLive(string $gateway, array $credentials): void\n    {\n        if (config('security.is_live_api')) {\n            return;\n        }\n        $probe = new PaymentGatewayConfig(['gateway' => $gateway]);\n        $probe->credentials_encrypted = $credentials;\n        if (app(\\App\\Domains\\Payments\\Services\\GatewayClient::class)->isLive($probe)) {\n            abort(response()->json(['message' => 'This is a test server: enter test keys only (Razorpay rzp_test_..., Cashfree mode test). Live keys go on the live site.', 'errors' => ['credentials' => ['Test keys only on this server.']]], 422));\n        }\n    }\n}\n"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictCustomerSessions.php",
+  "marker": "[['POST'], '#^payments/checkout/\\d+/closed$#'],",
+  "anchor": "        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).\n        [['GET'], '#^payments/(charges|offers)$#'],\n        [['GET'], '#^payments/checkout/\\d+/status$#'],\n        // Wallet, rewards, fare alerts.\n        [['GET'], '#^wallet(/statement)?$#'],\n        [['POST'], '#^wallet/topup$#'],\n",
+  "how": "replace",
+  "text": "        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).\n        [['GET'], '#^payments/(charges|offers)$#'],\n        [['GET'], '#^payments/checkout/\\d+/status$#'],\n        [['POST'], '#^payments/checkout/\\d+/closed$#'],\n        // Wallet, rewards, fare alerts.\n        [['GET'], '#^wallet(/statement)?$#'],\n        [['POST'], '#^wallet/topup$#'],\n"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictGuestCheckoutSessions.php",
+  "marker": "[['POST'], '#^payments/checkout/\\d+/closed$#'],",
+  "anchor": "        [['POST'], '#^(holiday|visa)-bookings/\\d+/(confirm|pay)$#'],\n        [['POST'], '#^payments/checkout$#'],\n        [['GET'], '#^payments/checkout/[^/]+/status$#'],\n        [['GET'], '#^payments/quote$#'],\n        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).\n        [['GET'], '#^payments/(charges|offers)$#'],\n",
+  "how": "replace",
+  "text": "        [['POST'], '#^(holiday|visa)-bookings/\\d+/(confirm|pay)$#'],\n        [['POST'], '#^payments/checkout$#'],\n        [['GET'], '#^payments/checkout/[^/]+/status$#'],\n        [['POST'], '#^payments/checkout/\\d+/closed$#'],\n        [['GET'], '#^payments/quote$#'],\n        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).\n        [['GET'], '#^payments/(charges|offers)$#'],\n"
+ },
+ {
+  "file": "routes/api.php",
+  "marker": "Route::post('/payments/checkout/{transaction}/closed', [\\App\\Http\\Controllers\\Api\\PaymentCheckoutController::class, 'closed'])->whereNumber('transaction')->middleware('throttle:30,1,payments-closed');",
+  "anchor": "        Route::get('/payments/charges', [\\App\\Http\\Controllers\\Api\\PaymentOffersController::class, 'charges']);\n        Route::get('/payments/offers', [\\App\\Http\\Controllers\\Api\\PaymentOffersController::class, 'offers']);\n        Route::get('/payments/checkout/{transaction}/status', [\\App\\Http\\Controllers\\Api\\PaymentCheckoutController::class, 'status']);\n\n        // Admin settings (Phase 1): tax, security, monitoring, messages,\n        // website pages, failed bookings, GST register, system health.\n",
+  "how": "replace",
+  "text": "        Route::get('/payments/charges', [\\App\\Http\\Controllers\\Api\\PaymentOffersController::class, 'charges']);\n        Route::get('/payments/offers', [\\App\\Http\\Controllers\\Api\\PaymentOffersController::class, 'offers']);\n        Route::get('/payments/checkout/{transaction}/status', [\\App\\Http\\Controllers\\Api\\PaymentCheckoutController::class, 'status']);\n        Route::post('/payments/checkout/{transaction}/closed', [\\App\\Http\\Controllers\\Api\\PaymentCheckoutController::class, 'closed'])->whereNumber('transaction')->middleware('throttle:30,1,payments-closed');\n\n        // Admin settings (Phase 1): tax, security, monitoring, messages,\n        // website pages, failed bookings, GST register, system health.\n"
+ }
+]
