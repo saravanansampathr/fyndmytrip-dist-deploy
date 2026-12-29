@@ -363,7 +363,11 @@ async function run(browser, email, svc, opts = {}) {
     await page.evaluate(c => [...document.querySelectorAll('button')].find(e => e.innerText.trim() === c).click(), code);
     await page.waitForLoadState('networkidle'); await page.waitForTimeout(1000);
     await click(page, /^Cancel booking$/); await page.fill('textarea', 'Customer asked to cancel'); await click(page, /^Confirm cancel/);
-    await click(page, /^Initiate refund$/); await click(page, /^Use quoted amount/); await click(page, /^Credit wallet now$/);
+    await click(page, /^Initiate refund$/); await click(page, /^Use quoted amount/);
+    // A non-refundable rate quotes ₹0 back (audit 29 Dec 2026): staff then refund by hand what the supplier returned.
+    const credit = page.locator('button').filter({ hasText: /^Credit wallet now$/ }).first();
+    if (await credit.isDisabled().catch(() => false)) await page.locator('input[type=number]:visible').last().fill('100');
+    await click(page, /^Credit wallet now$/);
     check(`admin cancels and refunds ${code}`, reqs.some(u => /status$/.test(u)) && reqs.some(u => /refunds$/.test(u)), reqs.join(', '));
     check('admin reports: no JS errors', st.errors.length === 0, st.errors.join(' | '));
     await ctx.close();
