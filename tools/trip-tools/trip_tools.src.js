@@ -1,5 +1,7 @@
 /* ===== Saved travellers + Manage trip (spliced into the portal bundle by patch_trip_tools.py) ===== */
-var fmtTtTitles=[`Mr`,`Mrs`,`Ms`,`Miss`,`Master`,`Dr`];
+var fmtTtTitles=[`Mr`,`Mrs`,`Ms`,`Miss`,`Master`];
+// Prefix only on traveller forms (owner's rule, 29 Dec 2026): gender follows the prefix.
+var fmtTtGenderOf={Mr:`male`,Master:`male`,Mrs:`female`,Ms:`female`,Miss:`female`};
 function fmtTtDate(v,withTime){if(!v)return`–`;let d=new Date(v.length<=10?v+`T00:00:00`:v);if(isNaN(d))return v;return d.toLocaleDateString(`en-IN`,{day:`numeric`,month:`short`,year:`numeric`})+(withTime?` · `+d.toLocaleTimeString(`en-IN`,{hour:`2-digit`,minute:`2-digit`}):``)}
 function fmtTtPill(text,tone){let c={ok:`bg-emerald-100 text-emerald-800`,warn:`bg-amber-100 text-amber-800`,bad:`bg-red-100 text-red-700`,info:`bg-sky-100 text-sky-800`,plain:`bg-slate-100 text-slate-700`}[tone||`plain`];return fmtAsH(`span`,{className:`inline-block rounded-full px-2 py-0.5 text-xs font-medium `+c},text)}
 function fmtTtBlank(){return{title:``,first_name:``,last_name:``,gender:``,dob:``,nationality:`IN`,email:``,phone:``,passport_number:``,passport_issue_date:``,passport_expiry_date:``,passport_country:`IN`,frequent_flyer:[],meal_preference:``,seat_preference:``,is_self:!1}}
@@ -12,11 +14,10 @@ let set=fmtP2Set(setT);
 let save=async e=>{e.preventDefault();setBusy(!0);setM(null);try{let body=fmtTtClean(t);if(initial?.from_booking_id)body.from_booking_id=initial.from_booking_id;if(initial?.id)await K.put(`/my/travellers/${initial.id}`,body);else await K.post(`/my/travellers`,body);onDone&&onDone()}catch(err){setM({ok:!1,text:q(err)})}finally{setBusy(!1)}};
 let ff=t.frequent_flyer||[];
 return fmtAsH(`form`,{onSubmit:save,className:`space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4`,"data-testid":`tt-form`},
-fmtAsH(`div`,{className:`grid gap-3 sm:grid-cols-4`},
-fmtAsField(`Title`,fmtP2Sel(t.title,v=>set(`title`,v),[[``,`–`],...fmtTtTitles])),
+fmtAsH(`div`,{className:`grid gap-3 sm:grid-cols-3`},
+fmtAsField(`Title`,fmtP2Sel(t.title,v=>{set(`title`,v);set(`gender`,fmtTtGenderOf[v]||``)},[[``,`–`],...fmtTtTitles])),
 fmtP2Txt(t,set,`first_name`,`First name`,`As on passport or ID`,{required:!0,"data-testid":`tt-first`}),
-fmtP2Txt(t,set,`last_name`,`Last name`,null,{"data-testid":`tt-last`}),
-fmtAsField(`Gender`,fmtP2Sel(t.gender,v=>set(`gender`,v),[[``,`–`],[`male`,`Male`],[`female`,`Female`],[`other`,`Other`]]))),
+fmtP2Txt(t,set,`last_name`,`Last name`,null,{"data-testid":`tt-last`}),),
 fmtAsH(`div`,{className:`grid gap-3 sm:grid-cols-4`},
 fmtP2Txt(t,set,`dob`,`Date of birth`,null,{type:`date`,"data-testid":`tt-dob`}),
 fmtP2Txt(t,set,`nationality`,`Nationality (2 letters)`,null,{maxLength:2}),

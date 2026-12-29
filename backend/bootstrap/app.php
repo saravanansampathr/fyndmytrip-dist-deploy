@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             // per_page 1..500 and page >= 1 on every list.
             \App\Http\Middleware\NormalizeListPaging::class,
+            // Prefix decides gender; mobile numbers kept as +<code><number> (29 Dec 2026).
+            \App\Http\Middleware\NormalizeTravellerInput::class,
             // AI crawlers and AI page fetchers may not read the API (config security.ai_crawlers).
             \App\Http\Middleware\BlockAiCrawlers::class,
             // Guests, travellers and agents see stand-in supplier codes (which suppliers we use stays private).

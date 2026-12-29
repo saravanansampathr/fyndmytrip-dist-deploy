@@ -51,7 +51,7 @@ class AuthController extends Controller
             // instead of failing with a database error.
             'phone' => [
                 'nullable', 'string', 'max:20',
-                Rule::unique('users')->where('tenant_id', $tenant->id),
+                new \App\Rules\UniquePhone($tenant->id),
             ],
             'password' => ['required', 'string', 'min:8'],
             'marketing_consent' => ['nullable', 'boolean'],
@@ -476,7 +476,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'phone' => [
                 'nullable', 'string', 'max:20',
-                Rule::unique('users')->where('tenant_id', $user->tenant_id)->ignore($user->id),
+                new \App\Rules\UniquePhone($user->tenant_id, $user->id),
             ],
             'email' => [
                 'nullable', 'email', 'max:191',

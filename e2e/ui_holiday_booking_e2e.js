@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 // Holiday package booking form: every traveller has a type with ages
 // (adult / child with or without bed / infant), title, first and last name
-// and gender; the mobile number has a country-code picker; prices are whole
+// (gender comes from the prefix); the mobile number has a country-code picker; prices are whole
 // rupees (₹10,450). A guest books 2 adults + 1 child and the booking keeps
 // every detail. Desktop and phone.
 // Needs: fresh DB (reset_db.sh); uses the seeded Goa sample package.
@@ -42,19 +42,19 @@ const settle = async p => { await p.waitForLoadState('networkidle').catch(() => 
     check(`${label}: occupancy table without paise`, cells.length > 0 && cells.every(c => !/\.\d\d$/.test(c.trim())), cells.join(' | '));
 
     const trav = page.locator('[data-testid=hol-traveller]');
-    check(`${label}: one traveller card to start, with type, title, gender, first and last name`, await trav.count() === 1
+    // Prefix only, no male/female box (owner's rule, 29 Dec 2026).
+    check(`${label}: one traveller card to start, with type, prefix, first and last name and no gender box`, await trav.count() === 1
       && await trav.first().locator('[data-testid=hol-occ]').count() === 1 && await trav.first().locator('[data-testid=hol-title]').count() === 1
-      && await trav.first().locator('[data-testid=hol-gender]').count() === 1 && await trav.first().getByPlaceholder('First name').count() === 1
+      && await trav.first().locator('[data-testid=hol-gender]').count() === 0 && await trav.first().getByPlaceholder('First name').count() === 1
       && await trav.first().getByPlaceholder('Last name').count() === 1);
     const occ = await trav.first().locator('[data-testid=hol-occ] option').allInnerTexts();
     check(`${label}: traveller types say the ages`, occ.some(o => /Adult \(12\+ yrs\)/.test(o)) && occ.some(o => /Child \(2-11 yrs\) · with bed/.test(o)) && occ.some(o => /Infant \(under 2/.test(o)), occ.join(' | '));
     const adultTitles = await trav.first().locator('[data-testid=hol-title] option').allInnerTexts();
-    check(`${label}: adult titles Mr/Mrs/Ms/Dr`, ['Mr', 'Mrs', 'Ms', 'Dr'].every(t => adultTitles.includes(t)) && !adultTitles.includes('Master'), adultTitles.join(','));
-    check(`${label}: default Mr / Male`, await trav.first().locator('[data-testid=hol-title]').inputValue() === 'Mr' && await trav.first().locator('[data-testid=hol-gender]').inputValue() === 'male');
+    check(`${label}: adult prefixes Mr/Mrs/Ms`, ['Mr', 'Mrs', 'Ms'].every(t => adultTitles.includes(t)) && !adultTitles.includes('Master') && !adultTitles.includes('Dr'), adultTitles.join(','));
+    check(`${label}: default prefix Mr`, await trav.first().locator('[data-testid=hol-title]').inputValue() === 'Mr');
 
     await page.locator('input[type=date]').first().fill(day(45));
     await trav.first().locator('[data-testid=hol-title]').selectOption('Mrs');
-    check(`${label}: choosing Mrs sets Female`, await trav.first().locator('[data-testid=hol-gender]').inputValue() === 'female');
     await trav.first().getByPlaceholder('First name').fill('Asha');
     await trav.first().getByPlaceholder('Last name').fill('Rao');
     await page.getByText('+ Add traveller').click();

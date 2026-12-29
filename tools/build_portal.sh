@@ -129,6 +129,8 @@ python3 "$ROOT/tools/tracking/patch_tracking.py" "$TMP/out"
 python3 "$ROOT/tools/agent-price/patch_agent_price.py" "$TMP/out"
 # Profile pages (Dec 28): click a traveller's, login's or account's name to open its profile with edit, services and delete.
 python3 "$ROOT/tools/profile/patch_profile.py" "$TMP/out"
+# Mobile numbers (Dec 29): every phone box becomes country code (flag, ISO, dial code) + number, kept as +<code><number>.
+python3 "$ROOT/tools/phone/patch_phone.py" "$TMP/out"
 # Partner API keys (Dec 28): test or live, and partner server addresses, on Accounts > API partner > Keys.
 python3 "$ROOT/tools/partner-keys/patch_partner_keys.py" "$TMP/out"
 # Staff sign-in code by email (Dec 28): the second sign-in step shows the API's words when the code went by email.

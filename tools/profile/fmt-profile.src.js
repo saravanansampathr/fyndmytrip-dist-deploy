@@ -757,12 +757,14 @@
   }
   function editTraveller(d, holder) {
     var det = d.details || {}, out = h('div'), f = h('form', { novalidate: true });
-    var gender = h('select', { name: 'gender' }, ['', 'male', 'female', 'other'].map(function (g) { return h('option', { value: g, text: g ? label({}, g) : '—', selected: (det.gender || '') === g }); }));
-    f.appendChild(h('label', null, 'Title', h('input', { name: 'title', value: det.title || '', maxlength: 10 })));
+    // Prefix only (owner's rule, 29 Dec 2026): gender follows the prefix.
+    var titles = ['', 'Mr', 'Mrs', 'Ms', 'Master', 'Miss'];
+    if (det.title && titles.indexOf(det.title) < 0) titles.push(det.title);
+    var title = h('select', { name: 'title' }, titles.map(function (t) { return h('option', { value: t, text: t || '—', selected: (det.title || '') === t }); }));
+    f.appendChild(h('label', null, 'Title', title));
     f.appendChild(h('label', null, 'First name', h('input', { name: 'first_name', value: det.first_name || '', maxlength: 100 })));
     f.appendChild(h('label', null, 'Last name', h('input', { name: 'last_name', value: det.last_name || '', maxlength: 100 })));
     f.appendChild(h('label', null, 'Date of birth', h('input', { name: 'dob', type: 'date', value: det.dob || '' })));
-    f.appendChild(h('label', null, 'Gender', gender));
     f.appendChild(h('label', null, 'Nationality', h('input', { name: 'nationality', value: det.nationality || '', maxlength: 60 })));
     f.appendChild(h('label', null, 'Passport number (leave empty to keep ' + (det.passport_number || 'none') + ')', h('input', { name: 'passport_number', value: '', maxlength: 20, autocomplete: 'off' })));
     f.appendChild(h('label', null, 'Passport expiry', h('input', { name: 'passport_expiry_date', type: 'date', value: det.passport_expiry_date || '' })));
@@ -773,11 +775,13 @@
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var body = {};
-      ['title', 'first_name', 'last_name', 'dob', 'gender', 'nationality', 'passport_number', 'passport_expiry_date', 'passport_country'].forEach(function (k) {
+      ['title', 'first_name', 'last_name', 'dob', 'nationality', 'passport_number', 'passport_expiry_date', 'passport_country'].forEach(function (k) {
         var v = f.elements[k].value.trim(), was = det[k] == null ? '' : String(det[k]);
         if (k === 'passport_number') { if (v) body[k] = v.toUpperCase(); return; }
         if (v !== was) body[k] = v === '' && k !== 'first_name' ? null : v;
       });
+      var genderOf = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
+      if ('title' in body && genderOf[body.title]) body.gender = genderOf[body.title];
       if (!Object.keys(body).length) { load(); return; }
       busy(save, true);
       api().put(url('traveller', d.id), body).then(load).catch(function (e) { busy(save, false); msg(out, errText(e)); });
