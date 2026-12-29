@@ -65,6 +65,11 @@ class HostedPaymentController extends Controller
             $txn->forceFill(['raw_gateway_response' => $raw, 'gateway_payment_id' => $txn->gateway_payment_id ?: $result['payment_id']])->save();
         }
 
+        if (! $result['paid']) {
+            // Failed or left on the gateway's page: on the booking's activity; the booking stays on hold.
+            app(\App\Domains\Payments\Services\PaymentAttemptRecorder::class)->record($txn->fresh(), 'failed');
+        }
+
         return $this->finish($txn, (bool) $result['paid']);
     }
 

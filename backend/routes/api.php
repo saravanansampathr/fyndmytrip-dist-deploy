@@ -305,6 +305,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('/payments/charges', [\App\Http\Controllers\Api\PaymentOffersController::class, 'charges']);
         Route::get('/payments/offers', [\App\Http\Controllers\Api\PaymentOffersController::class, 'offers']);
         Route::get('/payments/checkout/{transaction}/status', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'status']);
+        Route::post('/payments/checkout/{transaction}/closed', [\App\Http\Controllers\Api\PaymentCheckoutController::class, 'closed'])->whereNumber('transaction')->middleware('throttle:30,1,payments-closed');
 
         // Admin settings (Phase 1): tax, security, monitoring, messages,
         // website pages, failed bookings, GST register, system health.

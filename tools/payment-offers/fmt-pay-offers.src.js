@@ -43,6 +43,7 @@
     '.po-code{font-family:ui-monospace,monospace;font-weight:700;font-size:12px;border:1px dashed #1f1d5e;border-radius:6px;padding:2px 8px;background:#fff;color:#1f1d5e;cursor:pointer}' +
     '.po-btn{font-size:12px;font-weight:600;color:#ff234f;background:none;border:0;padding:0;cursor:pointer}.po-btn:hover{text-decoration:underline}' +
     '.po-tnc{font-size:11px;color:#475569;margin-top:6px;white-space:pre-line}' +
+    '.po-test{margin-top:12px;border:1px solid #fcd34d;background:#fffbeb;color:#78350f;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5}.po-test ul{margin:6px 0 0 16px;padding:0}.po-test li{margin:2px 0}' +
     '.po-mtag{font-size:10px;font-weight:700;color:#ff234f;text-transform:uppercase;letter-spacing:.04em}' +
     '.po-dlg{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);padding:16px}' +
     '.po-dlg>div{max-width:420px;width:100%;background:#fff;border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}' +
@@ -65,7 +66,7 @@
   function css() { if (!document.getElementById('po-css')) { var s = document.createElement('style'); s.id = 'po-css'; s.textContent = CSS; document.head.appendChild(s); } }
 
   /* ================================================================ payment page */
-  var state = { bookingId: null, methods: null, charges: {}, customerPays: false, label: 'Payment charge', offers: [], selected: null, loading: false, locks: {} };
+  var state = { bookingId: null, methods: null, charges: {}, customerPays: false, label: 'Payment charge', offers: [], selected: null, loading: false, locks: {}, testServer: false, orderTxn: {}, lastTxn: null };
 
   function load(id) {
     if (!id || !api()) return;
@@ -78,7 +79,7 @@
       if (state.bookingId !== id) return;
       var c = res[0] && res[0].data && res[0].data.data;
       if (c) {
-        state.customerPays = !!c.customer_pays; state.label = c.label || 'Payment charge';
+        state.customerPays = !!c.customer_pays; state.label = c.label || 'Payment charge'; state.testServer = !!c.test_server;
         state.methods = c.methods.map(function (m) { return m.method; });
         c.methods.forEach(function (m) { state.charges[m.method] = m; });
       } else { state.methods = []; }
@@ -161,8 +162,29 @@
     var initials = label.replace(/[^A-Za-z0-9 ]/g, '').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase() || '%';
     return '<div class="po-logo" style="background:' + (PROVIDER_COLORS[p] || '#1f1d5e') + '" aria-hidden="true">' + esc(initials) + '</div>';
   }
+  /* Test site only: the gateway's test details, so a test booking can be paid, failed or left (Dec 29). */
+  var TEST_HELP = {
+    test: '<b>Test payment: no real money is taken.</b> On the payment window use:' +
+      '<ul><li><b>Card (success):</b> Visa 4100 2800 0000 1007, Mastercard 5500 6700 0000 1002 or RuPay 6527 6589 0000 1005, any future expiry, any CVV. On the bank page press Success or Failure.</li>' +
+      '<li><b>UPI:</b> success@razorpay pays, failure@razorpay fails. On Cashfree: testsuccess@gocash pays, testfailure@gocash fails, testuserdropped@gocash leaves.</li>' +
+      '<li><b>Net banking / wallet:</b> pick any bank or wallet, then press Success or Failure on the test bank page (Cashfree: TEST Bank).</li>' +
+      '<li><b>Stop midway:</b> close the payment window. The booking stays on hold.</li></ul>',
+    simulated: '<b>Test site without gateway test keys:</b> this method is paid at once without a payment window. Add Razorpay and Cashfree test keys in Payment gateways to try real-looking payments, failures and stopping midway.',
+  };
+  function testBox(host, grid) {
+    var el = host.querySelector('[data-po-test]');
+    var c = state.selected && state.charges[state.selected];
+    var mode = state.testServer && c ? c.mode : null;
+    if (!mode || !TEST_HELP[mode]) { if (el) el.remove(); return; }
+    if (el && el.getAttribute('data-po-test') === mode) return;
+    if (!el) { el = document.createElement('div'); el.className = 'po-test'; host.insertBefore(el, grid.nextSibling); }
+    el.setAttribute('data-po-test', mode);
+    el.innerHTML = TEST_HELP[mode];
+  }
+
   function panel(grid) {
     var host = grid.parentNode;
+    testBox(host, grid);
     var el = host.querySelector('[data-po-panel]');
     if (!state.offers.length) { if (el) el.remove(); return; }
     var sel = state.selected;
@@ -243,7 +265,14 @@
       } catch (e) { /* keep the original options */ }
       return opts;
     }
-    function Wrapped(opts) { return new Real(adjust(opts)); }
+    function Wrapped(opts) {
+      var rz = new Real(adjust(opts));
+      try {
+        var txn = opts && opts.order_id && state.orderTxn[opts.order_id];
+        if (txn && rz.on) rz.on('payment.failed', function () { closed(txn, 'failed'); });
+      } catch (e) { /* keep Razorpay as it is */ }
+      return rz;
+    }
     try {
       Object.defineProperty(window, 'Razorpay', {
         configurable: true, enumerable: true,
@@ -252,6 +281,12 @@
       });
     } catch (e) { /* leave Razorpay as it is */ }
   })();
+
+  /* The payment window closed without success: the attempts go on the booking, and the customer sees the gateway's reason. */
+  function closed(txn, how) {
+    if (!txn || !api()) return Promise.resolve(null);
+    return api().post('/payments/checkout/' + txn + '/closed', { how: how || 'dismissed' }).then(function (r) { return r.data && r.data.data; }).catch(function () { return null; });
+  }
 
   function bookingIdFromUrl(url) {
     var m = /\/(?:flights|hotels|bus|cabs|cruises|insurance|activities)\/bookings\/(\d+)\/confirm$|\/(?:holiday|visa)-bookings\/(\d+)\/confirm$/.exec(url || '');
@@ -278,8 +313,23 @@
         var d = r.data || {};
         if (d.payment && d.payment.available_methods) load((d.data && d.data.id) || bookingIdFromUrl(url));
         if (/\/payments\/checkout$/.test(url) && d.data && d.data.order_id && d.data.lock_method) state.locks[d.data.order_id] = d.data.lock_method;
+        if (/\/payments\/checkout$/.test(url) && d.data && d.data.transaction_id) {
+          state.lastTxn = d.data.transaction_id;
+          if (d.data.order_id) state.orderTxn[d.data.order_id] = d.data.transaction_id;
+        }
       } catch (e) { /* never break the page */ }
       return r;
+    }, function (err) {
+      // The portal's checkout step ends with "Payment was cancelled / not completed": record it and say why, as the page's own message.
+      var m = String((err && err.message) || '');
+      if (!state.lastTxn || !/^Payment was (cancelled|not completed)/.test(m)) return Promise.reject(err);
+      var txn = state.lastTxn;
+      return closed(txn, 'dismissed').then(function (d) {
+        var text = (d && d.message) || m;
+        var e2 = new Error(text);
+        e2.isAxiosError = true; e2.config = err.config; e2.response = { status: 402, data: { message: text } };
+        return Promise.reject(e2);
+      });
     });
     return true;
   }

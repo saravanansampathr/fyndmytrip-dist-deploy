@@ -107,6 +107,12 @@ class PaymentGatewayService
      */
     public static function assertLiveKeysAllowed(GatewayClient $client, \App\Domains\Payments\Models\PaymentGatewayConfig $config, PaymentTransaction $transaction): void
     {
+        // Demo and test servers never take real money (Dec 29 2026): live keys saved there before the check existed are not used.
+        if ($client->isLive($config) && ! config('security.is_live_api')) {
+            \App\Support\Security\SecurityEvents::record('live_keys_off_live', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);
+
+            throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('This test site has live payment keys. Payment is stopped so no real money is taken: put test keys in Payment gateways.');
+        }
         if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {
             return;
         }

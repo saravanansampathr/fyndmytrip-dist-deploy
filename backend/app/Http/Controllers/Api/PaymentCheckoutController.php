@@ -90,6 +90,20 @@ class PaymentCheckoutController extends Controller
         ]]);
     }
 
+    /**
+     * The payment window closed without success (dismissed, or the gateway
+     * said it failed): each failed attempt goes on the booking's activity,
+     * and the customer gets a plain message. The booking stays on hold.
+     */
+    public function closed(Request $request, int $transaction)
+    {
+        $data = $request->validate(['how' => ['nullable', 'in:dismissed,failed']]);
+        $txn = PaymentTransaction::withoutTenantScope()->findOrFail($transaction);
+        $this->bookingFor($request->user(), (int) $txn->booking_id);
+
+        return response()->json(['data' => app(\App\Domains\Payments\Services\PaymentAttemptRecorder::class)->record($txn, $data['how'] ?? 'dismissed')]);
+    }
+
     public function webhook(Request $request, string $gateway)
     {
         // Hosted gateways report back on their return page (HostedPaymentController), not here.
@@ -125,6 +139,10 @@ class PaymentCheckoutController extends Controller
             \App\Support\Security\SecurityEvents::record('webhook_bad_sig', ['gateway' => $gateway, 'order_id' => $orderId], null, $txn->tenant_id);
 
             return response()->json(['message' => 'Invalid signature.'], 400);
+        }
+
+        if ($gateway === 'razorpay' && ($event['event'] ?? '') === 'payment.failed') {
+            app(\App\Domains\Payments\Services\PaymentAttemptRecorder::class)->record($txn->fresh());
         }
 
         if ($paid && $paymentId) {

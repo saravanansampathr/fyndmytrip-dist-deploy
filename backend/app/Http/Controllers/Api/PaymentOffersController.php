@@ -29,9 +29,14 @@ class PaymentOffersController extends PaymentCheckoutController
             $q = $this->payments->quote($booking, $m['method'], null, $held);
             $fee = (float) $q['card_fee'];
 
+            // live, test (gateway test keys) or simulated (no keys on a test server: it succeeds at once).
+            $cfg = $q['gateway'] ? app(\App\Domains\Payments\Services\GatewayClient::class)->configFor($q['gateway'], $booking->tenant) : null;
+            $mode = $cfg ? (app(\App\Domains\Payments\Services\GatewayClient::class)->isLive($cfg) ? 'live' : 'test') : (config('security.allow_simulated_payments') ? 'simulated' : 'off');
+
             return [
                 'method' => $m['method'],
                 'gateway' => $q['gateway'],
+                'mode' => $mode,
                 'charge' => $fee > 0 && ($q['card_fee_kind'] ?? null) === 'pay_charge' ? $q['card_fee'] : '0.00',
                 'card_fee' => $q['card_fee'],
                 'kind' => $q['card_fee_kind'] ?? null,
@@ -44,6 +49,7 @@ class PaymentOffersController extends PaymentCheckoutController
 
         return response()->json(['data' => [
             'customer_pays' => $charges->customerPays($booking),
+            'test_server' => ! config('security.is_live_api'),
             'label' => $charges->settings()['label'],
             'methods' => $rows,
         ]]);
