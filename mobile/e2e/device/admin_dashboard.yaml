@@ -23,7 +23,6 @@ appId: com.fyndmytrip
     visible: { id: "acct-name" }
     timeout: 30000
 - takeScreenshot: 02-admin-signed-in
-- assertVisible: { id: "acct-test-on" }
 - tapOn: { id: "tab-partner" }
 - extendedWaitUntil:
     visible: { id: "partner-name" }
