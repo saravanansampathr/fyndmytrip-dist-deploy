@@ -1,0 +1,43 @@
+# Android phone test (Dec 29): an admin signs in and opens Dashboard, then
+# scrolls it. 1.1.4 closed itself here. Runs on an emulator against the
+# throwaway local API (seed test accounts, see .github/workflows/android-device-test.yml).
+appId: com.fyndmytrip
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: { id: "tab-account" }
+    timeout: 60000
+- takeScreenshot: 01-home
+- tapOn: { id: "tab-account" }
+- extendedWaitUntil:
+    visible: { id: "a-email" }
+    timeout: 20000
+- tapOn: { id: "a-email" }
+- inputText: "admin@fyndmytrip.com"
+- tapOn: { id: "a-password" }
+- inputText: "password"
+- hideKeyboard
+- tapOn: { id: "a-submit" }
+- extendedWaitUntil:
+    visible: { id: "acct-name" }
+    timeout: 30000
+- takeScreenshot: 02-admin-signed-in
+- assertVisible: { id: "acct-test-on" }
+- tapOn: { id: "tab-partner" }
+- extendedWaitUntil:
+    visible: { id: "partner-name" }
+    timeout: 30000
+- takeScreenshot: 03-dashboard
+- scroll
+- swipe: { direction: UP, duration: 600 }
+- swipe: { direction: UP, duration: 600 }
+- takeScreenshot: 04-dashboard-scrolled
+- swipe: { direction: DOWN, duration: 600 }
+- swipe: { direction: DOWN, duration: 600 }
+- assertVisible: { id: "partner-name" }
+- tapOn: { id: "tab-home" }
+- swipe: { direction: UP, duration: 600 }
+- tapOn: { id: "tab-partner" }
+- assertVisible: { id: "partner-name" }
+- takeScreenshot: 05-dashboard-again

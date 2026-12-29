@@ -1,0 +1,113 @@
+# Android phone test (Dec 29): the release app on an Android emulator, driven
+# by Maestro, against a throwaway local API with the test accounts and test
+# suppliers. Catches what the browser build cannot: native-only crashes (an
+# admin opening Dashboard closed 1.1.4).
+#
+# app_ref: build the app from another commit, e.g. the 1.1.4 commit, to see
+# the old behaviour. The flows and the API always come from this branch.
+name: Android device test
+
+on:
+  push:
+    branches: ['claude/project-thread-6qxhww']
+    paths: ['mobile/**', '.github/workflows/android-device-test.yml']
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: Commit or branch to build the app from (empty = this one)
+        required: false
+        default: ''
+
+concurrency:
+  group: android-device-test-${{ github.ref }}-${{ github.event.inputs.app_ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      RESULTS_DIR: ${{ github.workspace }}/device-results
+      E2E_DB: ${{ github.workspace }}/device-results/e2e.sqlite
+      BACKEND_DIR: ${{ github.workspace }}/backend
+      CACHE_STORE: file
+    steps:
+      - uses: actions/checkout@v4
+      - name: App source from another commit
+        if: github.event.inputs.app_ref != ''
+        run: |
+          git fetch -q origin "${{ github.event.inputs.app_ref }}" --depth=1
+          rm -rf app-src && mkdir app-src && git archive FETCH_HEAD mobile | tar -x -C app-src
+          rm -rf mobile/app mobile/src mobile/modules mobile/package.json mobile/package-lock.json mobile/app.config.js mobile/app.json
+          cp -r app-src/mobile/app app-src/mobile/src app-src/mobile/package.json app-src/mobile/package-lock.json app-src/mobile/app.config.js app-src/mobile/app.json mobile/
+          [ -d app-src/mobile/modules ] && cp -r app-src/mobile/modules mobile/ || true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install API dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+      - name: Build the release APK (local API, plain http allowed for this test only)
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_BASE: http://127.0.0.1:8010/api
+          APP_LOCAL_TEST_API: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          (cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64)
+          cp android/app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app-test.apk"
+      - name: Start the local API
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          e2e/reset_db.sh
+          (cd backend && MAIL_MAILER=log QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false SESSION_DRIVER=file \
+            DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          sleep 4 && curl -sf http://127.0.0.1:8010/api/health > /dev/null
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: mobile/e2e/device/run_device_test.sh "$RESULTS_DIR" "$GITHUB_WORKSPACE/app-test.apk"
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Android device test (app from ${{ github.event.inputs.app_ref || github.sha }})"; echo
+            cat "$RESULTS_DIR/steps.txt" 2>/dev/null || echo "no flows ran"
+            if [ -s "$RESULTS_DIR/crash.txt" ]; then echo; echo '### Crash log'; echo '```'; head -40 "$RESULTS_DIR/crash.txt"; echo '```'; fi
+          } | tee "$RESULTS_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-device-test-${{ github.run_id }}
+          path: |
+            device-results/**/*.png
+            device-results/**/*.log
+            device-results/**/*.xml
+            device-results/*.txt
+            device-results/report.md
+          retention-days: 30
