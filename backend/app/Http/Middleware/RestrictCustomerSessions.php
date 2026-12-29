@@ -64,6 +64,7 @@ class RestrictCustomerSessions
         [['GET'], '#^flights/ancillary-catalog$#'],
         [['GET', 'POST'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings$#'],
         [['GET', 'POST', 'DELETE'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings/\d+(/[a-z.\-]+)?$#'],
+        // Manual inventory bookings (inventory/hotels|buses/{id}/bookings) are staff-only since 29 Dec 2026 (audit SEC-1).
         [['POST'], '#^packages/[^/]+/bookings$#'],
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^visa/\d+/applications$#'],
