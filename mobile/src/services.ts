@@ -195,7 +195,7 @@ export const SERVICES: Record<string, Service> = {
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
     // International flights ask for date of birth and passport up front; the
     // optional passport upload fills those same fields.
-    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
+    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Master', 'Miss']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
       ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] as TravellerField[] : [['dob', 'Date of birth (optional)', 'date', null, true]] as TravellerField[])],
     paxRules: (o, q) => { const intl = chain(o).some((l) => l.is_international); return { passport: intl, dobRequired: intl, last: (o && o.ret && q.return_date) || (o && o.more && isMulti(q) ? q.legs[q.legs.length - 1].departure_date : q.departure_date), who: 'Passenger' }; },
     passport: {

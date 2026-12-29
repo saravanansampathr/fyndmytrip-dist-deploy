@@ -27,7 +27,10 @@ export function splitPhone(value: string, fallback: Country = INDIA): { country:
   return { country: fallback, digits: v.replace(/\D/g, '') };
 }
 
-export const joinPhone = (c: Country, digits: string) => (digits ? c.dial_code + digits.replace(/\D/g, '') : '');
+// Full international form with no spaces, e.g. +919876543210 (the same as the
+// website); a leading 0 typed out of habit (098...) is the local trunk prefix
+// and is dropped.
+export const joinPhone = (c: Country, digits: string) => { const d = digits.replace(/\D/g, '').replace(/^0+/, ''); return d ? c.dial_code + d : ''; };
 
 export function PhoneField({ label = 'Mobile number', value, onChange, testID = 'phone', optional }: {
   label?: string; value: string; onChange: (v: string) => void; testID?: string; optional?: boolean;

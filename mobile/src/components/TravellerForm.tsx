@@ -20,8 +20,8 @@ const pretty = (v: string) => v.replace(/_/g, ' ');
 
 // No gender question on the booking page (Saravanan, Dec 29: "Prefix is
 // sufficient"). The title decides it, the same list and mapping as the
-// website: Mr and Master are male, Mrs, Ms and Miss female, Dr says neither
-// (sent empty where the supplier allows it; bus titles have no Dr).
+// website: adults Mr, Mrs, Ms; children Master, Miss. Mr and Master are
+// male, Mrs, Ms and Miss female.
 export const TITLE_GENDER: Record<string, string> = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
 export const genderFromTitle = (title?: string) => TITLE_GENDER[String(title || '')] || '';
 const SHOWN = (f: TravellerField) => f[0] !== 'gender';
@@ -47,7 +47,7 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
     const t = typeOf(i);
     if (!t) return fields;
     return fields.map((f) => {
-      if (f[0] === 'title' && f[3]) return [f[0], f[1], f[2], t === 'adult' ? ['Mr', 'Mrs', 'Ms', 'Dr'] : ['Master', 'Miss'], f[4]] as TravellerField;
+      if (f[0] === 'title' && f[3]) return [f[0], f[1], f[2], t === 'adult' ? ['Mr', 'Mrs', 'Ms'] : ['Master', 'Miss'], f[4]] as TravellerField;
       if (f[0] === 'dob' && t !== 'adult') return ['dob', 'Date of birth', 'date'] as TravellerField;
       return f;
     });
