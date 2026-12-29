@@ -13,7 +13,14 @@ for flow in mobile/e2e/device/*.yaml; do
   n=$(basename "$flow" .yaml)
   "$HOME/.maestro/bin/maestro" test --format junit --output "$OUT/$n.xml" --test-output-dir "$OUT/$n" "$flow" > "$OUT/$n.log" 2>&1
   c=$?; echo "$n=$c" >> "$OUT/steps.txt"; tail -25 "$OUT/$n.log"
-  [ "$c" = 0 ] || code=1
+  if [ "$c" != 0 ]; then
+    code=1
+    echo "--- screen at failure (text on screen) ---"
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -oE '(text|resource-id|content-desc)="[^"]+"' | head -60
+    adb exec-out screencap -p > "$OUT/$n-failure.png" 2>/dev/null || true
+    echo "--- app log (last lines) ---"
+    adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|com.fyndmytrip" | tail -40
+  fi
 done
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION|Unhandled JS Exception|ReactNativeJS.*TypeError|AndroidRuntime: Process: com.fyndmytrip" "$OUT/logcat.txt" > "$OUT/crash.txt"; then

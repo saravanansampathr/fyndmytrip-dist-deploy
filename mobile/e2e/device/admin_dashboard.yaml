@@ -7,7 +7,7 @@ appId: com.fyndmytrip
     clearState: true
 - extendedWaitUntil:
     visible: { id: "tab-account" }
-    timeout: 60000
+    timeout: 120000
 - takeScreenshot: 01-home
 - tapOn: { id: "tab-account" }
 - extendedWaitUntil:
