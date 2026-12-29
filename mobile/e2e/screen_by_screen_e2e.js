@@ -245,11 +245,15 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
   });
 
   // ---------- Admin: test mode row ----------
-  await check('admin sees the Test mode (demo fares) row; customers do not', async (page) => {
+  await check('admin sees Show test fares (demo) at the top of Account; customers do not', async (page) => {
     await inlineSignIn(page, '/account', 'acct-login', 'admin@fyndmytrip.com');
     await visible(page, 'acct-name', 20000);
     await visible(page, 'acct-test-on', 5000);
-    return {};
+    // Found at once: the switch sits above Wallet, not below Sign out.
+    const sw = await page.locator(tid('acct-test-on')).boundingBox();
+    const wal = await page.locator(tid('acct-wallet')).boundingBox();
+    if (!sw || !wal || sw.y > wal.y) throw new Error('the test-fares switch is not at the top of Account');
+    return { switch_y: Math.round(sw.y), wallet_y: Math.round(wal.y) };
   });
 
   // ---------- Other screens ----------

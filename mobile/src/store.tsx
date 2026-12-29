@@ -13,6 +13,7 @@ import { fx } from './money';
 import { C } from './theme';
 import { isPartner } from './roles';
 import { APP_NAME, TEST_AVAILABLE, TEST_MODE, WHITE_LABEL, applyTestMode } from './config';
+import { clearPass } from './botPass';
 
 export const flow: {
   offers: Record<string, any[]>;
@@ -94,7 +95,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setTestMode = useCallback(async (on: boolean) => {
     await prefs.set(TEST_KEY, on ? '1' : '0');
     setToken(null); setRawUser(null); setHasSession(false);
-    applyTestMode(on); setTestModeState(TEST_MODE);
+    applyTestMode(on); clearPass(); setTestModeState(TEST_MODE);
     setReady(false); setBoot((b) => b + 1);
   }, []);
   useEffect(() => {
