@@ -82,6 +82,7 @@ class PaymentGatewayConfigController extends Controller
         ]);
 
         $tenantId = $this->resolveTenantId($user, $data['target'] ?? 'own');
+        $this->refuseLiveKeysOffLive($data['gateway'], array_filter($data['credentials'], fn ($v) => $v !== null && $v !== ''));
 
         $config = PaymentGatewayConfig::query()->updateOrCreate(
             ['tenant_id' => $tenantId, 'gateway' => $data['gateway']],
@@ -116,6 +117,7 @@ class PaymentGatewayConfigController extends Controller
             $incoming = array_filter($data['credentials'], fn ($v) => $v !== null && $v !== '');
             $data['credentials_encrypted'] = array_merge($existing, $incoming);
             unset($data['credentials']);
+            $this->refuseLiveKeysOffLive($paymentGatewayConfig->gateway, $data['credentials_encrypted']);
         }
 
         $paymentGatewayConfig->update($data);
@@ -200,5 +202,22 @@ class PaymentGatewayConfigController extends Controller
             'configured_keys' => array_keys($config->credentials_encrypted ?? []),
             'updated_at' => $config->updated_at,
         ];
+    }
+
+    /**
+     * Demo and test servers take test keys only (Dec 29 2026): live keys there
+     * would take real money for test bookings. The live API is the one place
+     * live keys belong (config security.live_api_hosts).
+     */
+    protected function refuseLiveKeysOffLive(string $gateway, array $credentials): void
+    {
+        if (config('security.is_live_api')) {
+            return;
+        }
+        $probe = new PaymentGatewayConfig(['gateway' => $gateway]);
+        $probe->credentials_encrypted = $credentials;
+        if (app(\App\Domains\Payments\Services\GatewayClient::class)->isLive($probe)) {
+            abort(response()->json(['message' => 'This is a test server: enter test keys only (Razorpay rzp_test_..., Cashfree mode test). Live keys go on the live site.', 'errors' => ['credentials' => ['Test keys only on this server.']]], 422));
+        }
     }
 }

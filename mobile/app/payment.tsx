@@ -98,12 +98,17 @@ export default function Payment() {
   const methods = Object.keys(METHODS).filter((m) => m !== 'fmt_wallet' || (wallet && !b.is_international && bal >= total));
   const offer = flow.booking?.offer;
 
+  // The payment window closed without success: the attempts go on the booking; the gateway's reason comes back.
+  async function closed(txn: number, how: string, fallback: string): Promise<string> {
+    try { return (await api('POST', `/payments/checkout/${Number(txn)}/closed`, { how })).data?.message || fallback; } catch { return fallback; }
+  }
+
   async function gateway(): Promise<Record<string, any>> {
     const c = (await api('POST', '/payments/checkout', { booking_id: Number(id), method, currency: charging() })).data;
     if (c.mode === 'razorpay') {
       const r: any = await new Promise((ok) => { rzpDone.current = ok; setRzp(c); });
       setRzp(null);
-      if (!r.ok) throw new Error(r.error || 'Payment was not completed.');
+      if (!r.ok) throw new Error(await closed(c.transaction_id, /cancelled/i.test(String(r.error || '')) ? 'dismissed' : 'failed', r.error || 'Payment was not completed.'));
       return { razorpay_payment_id: r.data.razorpay_payment_id, razorpay_order_id: r.data.razorpay_order_id, razorpay_signature: r.data.razorpay_signature, fmt_checked: true };
     }
     // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page, then ask the API whether it was paid.
@@ -118,7 +123,7 @@ export default function Payment() {
         if (s.paid) return { fmt_checked: true };
         await sleep(2000);
       }
-      throw new Error('Payment was not completed. Your booking is still on hold, so you can pay again.');
+      throw new Error(await closed(c.transaction_id, 'dismissed', 'Payment was not completed. Your booking is still on hold, so you can pay again.'));
     }
     return { fmt_checked: true }; // simulated: no gateway keys set
   }
@@ -222,6 +227,16 @@ export default function Payment() {
               </View>
             ))}
           </Card>
+        ) : null}
+        {charges?.test_server && ['test', 'simulated'].includes(String(charges.methods?.find((x: any) => x.method === method)?.mode)) ? (
+          <View style={[st.feeBox, { backgroundColor: '#fffbeb', borderColor: '#fcd34d' }]} testID="test-pay-help">
+            <Ionicons name="flask-outline" size={18} color="#92400e" />
+            <Text style={{ flex: 1, color: '#78350f', fontSize: 12.5 }}>
+              {charges.methods.find((x: any) => x.method === method)?.mode === 'test'
+                ? 'Test payment, no real money. Card: 4100 2800 0000 1007 (Visa) or 5500 6700 0000 1002, any future expiry and CVV, then Success or Failure. UPI: success@razorpay or failure@razorpay. Net banking or wallet: any bank, then Success or Failure. Close the window to stop midway.'
+                : 'Test site without gateway test keys: this method is paid at once without a payment window.'}
+            </Text>
+          </View>
         ) : null}
         {payCharge > 0 ? (
           <View style={st.feeBox} testID="pay-charge-note">

@@ -485,3 +485,4 @@ input:focus,select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .pm-tag{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:#9a3412;margin-top:2px}.pm-tag.free{color:#15803d}
 .pay-offers{margin:12px 0;padding:12px;border:1px dashed #a7f3d0;border-radius:10px;background:#f0fdf4}.pay-offers h3{display:flex;gap:6px;align-items:center;font-size:14px;margin:0 0 8px}
 .pay-offers ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.pay-offers li{font-size:13px;line-height:1.4}.offer-code{font-weight:700;background:#fff;border:1px solid #bbf7d0;border-radius:6px;padding:1px 6px}
+.pay-test{margin:10px 0;padding:10px 12px;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb;color:#78350f;font-size:12.5px;line-height:1.5}.pay-test[hidden]{display:none}.pay-test ul{margin:6px 0 0 16px;padding:0}

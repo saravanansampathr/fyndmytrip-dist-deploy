@@ -15,6 +15,11 @@ function loadScript(src) {
 }
 
 /** Returns the extra fields to send with POST .../pay once the customer has paid. */
+// The payment window closed without success: the attempts go on the booking; returns the plain reason.
+async function closed(txn, how, fallback) {
+  try { return (await api('POST', `/payments/checkout/${Number(txn)}/closed`, { how })).data?.message || fallback; } catch { return fallback; }
+}
+
 export async function gatewayCheckout(bookingId, method, currency) {
   const c = (await api('POST', '/payments/checkout', { booking_id: Number(bookingId), method, currency })).data;
   if (c.mode === 'razorpay') {
@@ -24,8 +29,9 @@ export async function gatewayCheckout(bookingId, method, currency) {
         key: c.key_id, order_id: c.order_id, amount: c.amount, currency: c.currency, name: c.name, description: c.description, prefill: c.prefill,
         // A payment charge or a code tied to one method: only that method shows in Razorpay.
         ...(c.lock_method ? { method: c.lock_method } : {}),
-        handler: ok, modal: { ondismiss: () => bad(new Error('Payment was cancelled. Your booking is still on hold, so you can pay again.')) },
+        handler: ok, modal: { ondismiss: async () => bad(new Error(await closed(c.transaction_id, 'dismissed', 'Payment was cancelled. Your booking is still on hold, so you can pay again.'))) },
       });
+      rz.on?.('payment.failed', () => { closed(c.transaction_id, 'failed', ''); });
       rz.open();
     });
     return { razorpay_payment_id: res.razorpay_payment_id, razorpay_order_id: res.razorpay_order_id, razorpay_signature: res.razorpay_signature, fmt_checked: true };
@@ -46,7 +52,7 @@ export async function gatewayCheckout(bookingId, method, currency) {
           else if (w.closed && n > 2) {
             clearInterval(t);
             const s2 = (await api('GET', `/payments/checkout/${c.transaction_id}/status`)).data;
-            s2.paid ? ok() : bad(new Error('Payment was not completed. Your booking is still on hold, so you can pay again.'));
+            s2.paid ? ok() : bad(new Error(await closed(c.transaction_id, 'dismissed', 'Payment was not completed. Your booking is still on hold, so you can pay again.')));
           }
         } catch { /* keep polling */ }
         if (n > 400) { clearInterval(t); bad(new Error('Payment timed out.')); }
