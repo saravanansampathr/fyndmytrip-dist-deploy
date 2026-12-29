@@ -79,6 +79,20 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     check(`${view.label}: profile ${view.label === 'phone' ? 'fills the screen' : 'opens as a side panel'}`, box && (view.label === 'phone' ? box.width >= vw - 1 : box.width <= 600 && box.x > 0), JSON.stringify(box));
     await p.screenshot({ path: `${OUT}/shots/profile-account-${view.label}.png` }).catch(() => {});
 
+    // Full history (Dec 29): summary figures, then every tab answers with a table or "Nothing here yet".
+    const hist = panel(p).locator('section', { hasText: 'Full history' });
+    await hist.scrollIntoViewIfNeeded().catch(() => {});
+    let histText = '';
+    for (let i = 0; i < 20 && !/Wallet balance/.test(histText); i++) { await p.waitForTimeout(250); histText = await hist.innerText().catch(() => ''); }
+    check(`${view.label}: account profile shows full history (bookings, paid, refunded, wallet, credit)`, /Booked value/.test(histText) && /Refunded/.test(histText) && /Wallet balance/.test(histText) && /Credit used/.test(histText), histText.slice(0, 300));
+    for (const tab of ['Bookings', 'Wallet', 'Payments', 'Refunds', 'Cancellations', 'Money sent in', 'Commission']) {
+      await hist.locator('button[role=tab]', { hasText: new RegExp('^' + tab + '$') }).click();
+      let tt = '';
+      for (let i = 0; i < 20 && (!tt || /Loading/.test(tt)); i++) { await p.waitForTimeout(200); tt = await hist.locator('.pf-hist').innerText().catch(() => ''); }
+      check(`${view.label}: history tab "${tab}" answers`, !/Loading|did not work/i.test(tt) && tt.length > 0, tt.slice(0, 160));
+    }
+    await p.screenshot({ path: `${OUT}/shots/profile-history-${view.label}.png` }).catch(() => {});
+
     if (view.label === 'desktop') {
       // Edit the support phone.
       await panel(p).locator('button.pf-lnk', { hasText: 'Edit' }).first().click();

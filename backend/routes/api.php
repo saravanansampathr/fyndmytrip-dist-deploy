@@ -380,6 +380,10 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'user'])->whereNumber('target');
         Route::delete('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'deleteUser'])->whereNumber('target');
         Route::get('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'traveller'])->whereNumber('passenger');
+        // Full history behind each profile (bookings, wallet, payments, refunds, cancellations, deposits, commission, API keys).
+        Route::get('/admin/profiles/accounts/{tenant}/history', [\App\Http\Controllers\Api\ProfileController::class, 'accountHistory'])->whereNumber('tenant');
+        Route::get('/admin/profiles/users/{target}/history', [\App\Http\Controllers\Api\ProfileController::class, 'userHistory'])->whereNumber('target');
+        Route::get('/admin/profiles/travellers/{passenger}/history', [\App\Http\Controllers\Api\ProfileController::class, 'travellerHistory'])->whereNumber('passenger');
         Route::put('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
