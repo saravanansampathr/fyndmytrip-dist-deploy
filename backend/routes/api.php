@@ -656,8 +656,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/flights/bookings/{booking}/ticket.pdf', [FlightBookingController::class, 'ticketPdf']);
         Route::get('/flights/bookings/{booking}/seatmap', [FlightBookingController::class, 'seatMap']);
         Route::post('/flights/bookings/{booking}/extras', [FlightBookingController::class, 'extras']);
-        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon']);
-        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon']);
+        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon'])->middleware('booking.lock');
+        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon'])->middleware('booking.lock');
         Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
 

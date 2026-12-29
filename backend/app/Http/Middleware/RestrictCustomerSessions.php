@@ -64,7 +64,6 @@ class RestrictCustomerSessions
         [['GET'], '#^flights/ancillary-catalog$#'],
         [['GET', 'POST'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings$#'],
         [['GET', 'POST', 'DELETE'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings/\d+(/[a-z.\-]+)?$#'],
-        [['POST'], '#^inventory/(hotels|buses)/\d+/bookings$#'],
         [['POST'], '#^packages/[^/]+/bookings$#'],
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^visa/\d+/applications$#'],

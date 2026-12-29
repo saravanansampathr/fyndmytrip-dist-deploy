@@ -64,6 +64,11 @@ class MyBookingCancellationController extends Controller
         if ($booking->isImported()) {
             return false;
         }
+        // Paid visa fees are non-refundable (owner's rule): support helps instead.
+        // Non-refundable fares can still be cancelled; the quote shows ₹0 back.
+        if ($booking->status !== Booking::STATUS_HELD && $booking->module === Booking::MODULE_VISA) {
+            return false;
+        }
 
         // Once the trip has started it can no longer be cancelled online.
         return $booking->travel_date_start === null || ! $booking->travel_date_start->isBefore(now()->startOfDay());
@@ -155,7 +160,11 @@ class MyBookingCancellationController extends Controller
         // A guest can't spend cashback (no account), so none is kept back from their refund.
         $cashback = $booking->createdBy?->is_guest
             ? BigDecimal::zero()
-            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));
+            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'))
+                // Payment-offer cashback (card, UPI, wallet offers) is kept back too
+                // (audit 29 Dec 2026, ACC-3 / SEC-3).
+                ->plus((string) (\App\Domains\PaymentOffers\Models\PaymentOfferClaim::query()
+                    ->where('booking_id', $booking->id)->where('status', 'credited')->sum('amount') ?: '0'));
         $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);
         if ($refund->isNegative()) {
             $refund = BigDecimal::zero();
@@ -201,6 +210,7 @@ class MyBookingCancellationController extends Controller
             $booking->isImported() => 'This booking was made on our old website. Please raise a support ticket and our team will cancel it for you.',
             in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true) => 'This booking is already cancelled.',
             $booking->status === Booking::STATUS_FAILED => 'This booking did not go through, so there is nothing to cancel.',
+            $booking->module === Booking::MODULE_VISA && in_array($booking->status, self::CANCELLABLE, true) => 'Visa embassy fees and our service charge are non-refundable once paid. Please raise a support ticket if you need help with your application.',
             in_array($booking->status, self::CANCELLABLE, true) => 'This trip has already started, so it can no longer be cancelled online. Please raise a support ticket.',
             default => 'This booking cannot be cancelled online.',
         };

@@ -12,7 +12,7 @@ class BookingResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $showMargin = self::canSeeMargin($request);
+        $showMargin = self::canSeeBookingMargin($request);
 
         return [
             'id' => $this->id,
@@ -36,7 +36,7 @@ class BookingResource extends JsonResource
             'gross_amount' => (string) $this->gross_amount,
             // The supplier cost and the margin earned on it are never sent to
             // a traveller (customers, sub-agents, staff users) — only to
-            // people who run margins (see canSeeMargin()). Search results
+            // people with the accounts level (see canSeeBookingMargin()). Search results
             // already withheld them; the booking itself used to leak them.
             'supplier_net_amount' => $this->when($showMargin, fn () => (string) $this->supplier_net_amount),
             'markup_amount' => $this->when($showMargin, fn () => (string) $this->markup_amount),
@@ -127,11 +127,33 @@ class BookingResource extends JsonResource
         ];
     }
 
-    /** Super admin (pricing.view_margin) and anyone who manages margin rules. */
+    /**
+     * Catalogue cost (visa and holiday net prices, markup %): super admin
+     * (pricing.view_margin) and our own staff who manage margin rules.
+     * Partners and agents also hold markup.manage (for their own markup),
+     * but must never see FyndMyTrip's cost (audit 29 Dec 2026, SEC-5).
+     */
     public static function canSeeMargin(Request $request): bool
     {
         $user = $request->user();
 
-        return $user !== null && ($user->hasPermission('pricing.view_margin') || $user->hasPermission('markup.manage'));
+        return $user !== null && (
+            $user->hasPermission('pricing.view_margin')
+            || ($user->hasPermission('markup.manage') && $user->isPlatformStaff())
+        );
+    }
+
+    /**
+     * Supplier cost and our margin on a booking: super admins and logins with
+     * the "Booking accounts" right only (owner's rule, 26 Dec 2026). The same
+     * level the booking activity and accounts pages use.
+     */
+    public static function canSeeBookingMargin(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user !== null
+            && \App\Domains\BookingAccounts\Services\BookingActivityService::levelFor($user)
+                === \App\Domains\BookingAccounts\Services\BookingActivityService::LEVEL_ACCOUNTS;
     }
 }

@@ -273,6 +273,26 @@ class Booking extends Model
         return ! empty($this->imported_from);
     }
 
+    /**
+     * Paid money that does not come back on cancellation:
+     *  - visa: embassy fee and our service charge are both non-refundable
+     *    (owner's rule, 20 Dec 2026);
+     *  - a fare the supplier confirmed as non-refundable. For these only the
+     *    airline-refunded taxes, minus our fee, go back, and support claims
+     *    them from the supplier by hand (owner's no-show rule, 29 Dec 2026).
+     * Audit 29 Dec 2026, ACC-2 / ACC-5.
+     */
+    public function isNonRefundable(): bool
+    {
+        if ($this->module === self::MODULE_VISA) {
+            return true;
+        }
+
+        return $this->segments->contains(
+            fn ($segment) => ($segment->raw_supplier_payload['is_refundable'] ?? null) === false
+        );
+    }
+
     /** Booking::CHANNEL_* for a booking made under this tenant — see the CHANNEL_* constants' docblock. */
     public static function channelForTenant(?Tenant $tenant): string
     {

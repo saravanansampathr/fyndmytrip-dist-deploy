@@ -933,6 +933,13 @@ class FlightBookingController extends Controller
 
     public function removeCoupon(Request $request, Booking $booking)
     {
+        // Same rule as applyCoupon: once paid, the price is fixed. Removing a
+        // coupon later would raise total_amount and so the refund (audit
+        // 29 Dec 2026, SEC-2 / ACC-1).
+        if ($booking->status !== Booking::STATUS_HELD) {
+            return response()->json(['message' => "A coupon can only be removed while a booking is 'held'; it is currently '{$booking->status}'."], 409);
+        }
+
         $booking->coupon_code = null;
         $booking->discount_amount = '0.00';
         $booking->total_amount = $booking->recalculateTotal();
@@ -990,7 +997,7 @@ class FlightBookingController extends Controller
             'owner_id' => $user->id,
         ]);
 
-        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {
+        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)
             return response()->json([
                 'message' => 'Wallet amount exceeds your available balance.',
                 'wallet_balance' => (string) $wallet->balance,

@@ -162,6 +162,9 @@ class PaymentChargesAndOffersTest extends TestCase
 
         // Paid with PhonePe: no Paytm cashback.
         $this->postJson("/api/flights/bookings/{$b->id}/pay", ['method' => 'wallet'])->assertOk();
+        // Cashback comes out of our margin (audit 29 Dec 2026, ACC-3): give the
+        // test fare ₹500 of margin so the ₹150 cashback fits.
+        $b->refresh()->forceFill(['supplier_net_amount' => (string) ((float) $b->gross_amount - 500)])->saveQuietly();
         $txn = PaymentTransaction::withoutTenantScope()->where('booking_id', $b->id)->where('status', 'success')->firstOrFail();
         $raw = $txn->raw_gateway_response;
         $raw['paid_with'] = ['method' => 'wallet', 'provider' => 'phonepe', 'source' => 'razorpay'];

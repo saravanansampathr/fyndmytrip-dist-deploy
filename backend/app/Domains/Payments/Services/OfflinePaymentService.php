@@ -30,6 +30,8 @@ class OfflinePaymentService
     public function submit(User $submittedBy, Wallet $wallet, array $data, array $attachments = []): OfflinePaymentRequest
     {
         return DB::transaction(function () use ($submittedBy, $wallet, $data, $attachments) {
+            abort_if($this->sameReferenceExists((string) $data['transaction_ref_number']), 422,
+                'A payment with this bank reference has already been sent for checking. Please contact support if it was a different transfer.');
             $request = OfflinePaymentRequest::query()->create([
                 'tenant_id' => $wallet->tenant_id,
                 'wallet_id' => $wallet->id,
@@ -83,6 +85,9 @@ class OfflinePaymentService
             abort_unless($locked->isPending(), 422, 'This request has already been reviewed.');
             $request->setRawAttributes($locked->getAttributes(), true);
 
+            abort_if($this->sameReferenceExists((string) $request->transaction_ref_number, $request->id, [OfflinePaymentRequest::STATUS_APPROVED]), 422,
+                'Another payment with this bank reference was already approved. Check the bank statement before crediting it again.');
+
             $wallet = Wallet::withoutTenantScope()->lockForUpdate()->findOrFail($request->wallet_id);
 
             $entry = $this->walletService->credit(
@@ -103,6 +108,27 @@ class OfflinePaymentService
 
             return $request;
         });
+    }
+
+    /**
+     * One bank reference (UTR / UPI ref / cheque no.) is one receipt: it can't
+     * be sent for checking or approved twice, from any account (audit
+     * 29 Dec 2026, SEC-6). Spaces and case are ignored.
+     *
+     * @param array<int, string>|null $statuses defaults to pending + approved
+     */
+    public function sameReferenceExists(string $reference, ?int $exceptId = null, ?array $statuses = null): bool
+    {
+        $normalised = strtoupper(preg_replace('/\s+/', '', $reference) ?? '');
+        if ($normalised === '') {
+            return false;
+        }
+
+        return OfflinePaymentRequest::withoutTenantScope()
+            ->whereIn('status', $statuses ?? [OfflinePaymentRequest::STATUS_PENDING, OfflinePaymentRequest::STATUS_APPROVED])
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->whereRaw("UPPER(REPLACE(transaction_ref_number, ' ', '')) = ?", [$normalised])
+            ->exists();
     }
 
     public function reject(OfflinePaymentRequest $request, User $reviewer, string $reason): OfflinePaymentRequest

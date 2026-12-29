@@ -61,12 +61,10 @@ class ReportSummaryService
         // comes straight out of the platform's own margin, not the supplier's
         // net — same reasoning Booking::recalculateTotal()'s docblock gives
         // for building total_amount up from gross_amount + extras - discount.
-        $netProfitAmount = BigDecimal::of((string) $totals->markup_amount)
-            ->minus((string) $totals->commission_amount)
-            ->minus((string) $totals->discount_amount)
-            // Loyalty points used at checkout cost the platform the same way.
-            ->minus((string) $totals->loyalty_discount)
-            ->toScale(2, RoundingMode::HALF_UP);
+        // Audit 29 Dec 2026 (ACC-9): net profit counts only bookings that were
+        // kept (not cancelled or refunded), and takes out the GST that sits
+        // inside our markup, since that is owed to the government, not ours.
+        $netProfitAmount = $this->netProfit(clone $paidQuery);
 
         $profitMarginPct = ((float) $totals->total_amount) > 0
             ? number_format(((float) (string) $netProfitAmount) / ((float) $totals->total_amount) * 100, 2, '.', '')
@@ -396,5 +394,35 @@ class ReportSummaryService
         }
 
         return $query;
+    }
+
+    /**
+     * Profit we keep: markup less the GST inside it, less commission,
+     * coupon and points, on bookings that were not cancelled or refunded.
+     * Cancellation fees kept and gateway costs are not in this figure yet.
+     */
+    protected function netProfit(\Illuminate\Database\Eloquent\Builder $paidQuery): string
+    {
+        $tax = app(\App\Domains\Settings\Services\TaxService::class);
+        $profit = BigDecimal::zero();
+        $paidQuery
+            ->whereNotIn('status', [Booking::STATUS_CANCELLED, Booking::STATUS_REFUNDED, Booking::STATUS_REFUND_PROCESSING])
+            ->select(['id', 'module', 'markup_amount', 'commission_amount', 'discount_amount', 'loyalty_discount'])
+            ->orderBy('id')
+            ->chunk(500, function ($rows) use (&$profit, $tax) {
+                foreach ($rows as $b) {
+                    $markup = BigDecimal::of((string) ($b->markup_amount ?? '0'));
+                    $rate = $tax->gstRate((string) $b->module);
+                    $gst = $markup->isPositive() && $rate > 0
+                        ? $markup->minus($markup->dividedBy(BigDecimal::of((string) (1 + $rate / 100)), 4, RoundingMode::HALF_UP))
+                        : BigDecimal::zero();
+                    $profit = $profit->plus($markup)->minus($gst)
+                        ->minus((string) ($b->commission_amount ?? '0'))
+                        ->minus((string) ($b->discount_amount ?? '0'))
+                        ->minus((string) ($b->loyalty_discount ?? '0'));
+                }
+            });
+
+        return (string) $profit->toScale(2, RoundingMode::HALF_UP);
     }
 }

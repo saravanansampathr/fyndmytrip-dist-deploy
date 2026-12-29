@@ -197,12 +197,26 @@ class PaymentOfferService
                 return;
             }
             $paidWith = ($txn->raw_gateway_response ?? [])['paid_with'] ?? ['method' => $txn->method];
+            // One cashback offer per booking, and never more than the margin
+            // left after the coupon and points (audit 29 Dec 2026, ACC-3).
+            $alreadyCredited = PaymentOfferClaim::query()->where('booking_id', $booking->id)->where('status', 'credited')->exists();
+            $room = (float) (string) $booking->promotionRoomLeft();
             foreach ($this->liveFor($booking, $user)->where('kind', 'cashback') as $offer) {
                 if (PaymentOfferClaim::query()->where('payment_offer_id', $offer->id)->where('booking_id', $booking->id)->exists()) {
                     continue;
                 }
                 [$ok, $why] = $this->matches($offer, $paidWith);
-                $amount = $ok ? $offer->rewardOn((float) $txn->amount) : 0.0;
+                if ($ok && $alreadyCredited) {
+                    [$ok, $why] = [false, 'Only one cashback offer applies to a booking.'];
+                }
+                $amount = $ok ? min($offer->rewardOn((float) $txn->amount), $room) : 0.0;
+                if ($ok && $amount <= 0) {
+                    [$ok, $why] = [false, 'No room left for cashback on this booking after other savings.'];
+                }
+                if ($ok) {
+                    $alreadyCredited = true;
+                    $room -= $amount;
+                }
                 DB::transaction(function () use ($offer, $booking, $user, $txn, $paidWith, $ok, $why, $amount) {
                     $entry = null;
                     if ($ok && $amount > 0) {
