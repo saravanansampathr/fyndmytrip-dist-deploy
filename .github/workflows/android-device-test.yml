@@ -81,8 +81,14 @@ jobs:
             DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
           sleep 4 && curl -sf http://127.0.0.1:8010/api/health > /dev/null
       - name: Install Maestro
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The release zip from Maestro's own GitHub releases (no script piped to a shell).
         run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
+          gh release download --repo mobile-dev-inc/maestro --pattern maestro.zip --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-dist"
+          mkdir -p "$HOME/.maestro" && rm -rf "$HOME/.maestro/bin" && ln -s "$HOME/.maestro-dist/maestro/bin" "$HOME/.maestro/bin"
+          "$HOME/.maestro/bin/maestro" --version
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Enable KVM
         run: |
