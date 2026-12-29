@@ -13,7 +13,7 @@ b7efd8d963f78ca70bcbc089e30fb83b4e750b52e4218b1a7d66b40879c086fc  ./site/layers/
 c55b3b3e79dcaace1045bb29275e9c9c2622f4e90791082038f09dcf7357be38  ./site/layers/trip_tools.old.js
 589038cab463c9f2676351e1b392bef0ce99523d149556a3155699fa7774939e  ./site/name_bundle.py
 15e103fa1e2e523d0cc62aa13a1ea00f72858059bda7595bce0be27007311342  ./site/phone/dial-table.json
-ca135368faaab5cd7d6d0ad888470e1fcd20bd87c64e711e165e09f6a46fa73f  ./site/phone/fmt-phone.src.js
+9451e20e882154a3a41be5d739dae23ba095374e84ab4ea6418459ad3959a646  ./site/phone/fmt-phone.src.js
 602d4adaf5d573b53b6891a255bda87953478246ae04f5e25fdcdbc0ee078a91  ./site/phone/patch_phone.py
 0799eff5aff77279d75b3b2fa55b041581993fb2f56e6567a067a9993773984c  ./site/profile/fmt-profile.src.js
 a2b2f596ea23cbb96f67be8ccf1c4ee3b053850275bb84aaf58068d444d78390  ./site/profile/patch_profile.py

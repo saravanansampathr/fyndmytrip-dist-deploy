@@ -98,10 +98,14 @@
     if (el.type === 'hidden' || el.type === 'password' || el.type === 'email' || el.readOnly || el.disabled) return false;
     if (!(el.type === 'tel' || el.type === 'text' || el.type === 'number' || el.type === '')) return false;
     // The portal's own picker: a dial-code button right before the box.
+    // Its button can still be empty while the country list loads, so a button
+    // right before the box is enough.
     var prev = el.previousElementSibling;
-    if (prev && /\+\d/.test(prev.textContent || '')) return false;
+    if (prev && (/\+\d/.test(prev.textContent || '') || prev.tagName === 'BUTTON' || prev.querySelector('button'))) return false;
     if (el.parentElement && el.parentElement.querySelector('button') && /\+\d{1,4}/.test(el.parentElement.textContent || '')) return false;
     var t = labelText(el);
+    // "Email or mobile" sign-in boxes take either: leave them as typed.
+    if (/e-?mail|login|user\s*(name|id)/i.test(t)) return false;
     return (el.type === 'tel' || PHONE_RE.test(t)) && !NOT_RE.test(t.replace(PHONE_RE, ''));
   }
 
