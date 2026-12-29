@@ -15,6 +15,7 @@ import { isPartner, ROLE_LABEL } from '../roles';
 import { REPLACES_OLD_APP, WEBSITE_URL } from '../config';
 import { Button, Card, H2, Input, Muted, Segmented } from './ui';
 import { C } from '../theme';
+import { PhoneField } from './PhoneField';
 
 export type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'otp';
 export type AuthWho = 'customer' | 'partner';
@@ -139,7 +140,7 @@ export function AuthFields({ flow }: { flow: AuthFlow }) {
           {f.otpSent ? <Input label="6-digit code" icon="keypad-outline" value={f.code} onChangeText={(v) => f.setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} testID="a-otp-code" /> : null}
           {f.otpSent && f.need2fa ? <Input label="Code from your authenticator app" icon="shield-checkmark-outline" value={f.tfa} onChangeText={f.setTfa} keyboardType="number-pad" maxLength={11} testID="a-otp-2fa" /> : null}
         </> : <Input label="Email" icon="mail-outline" value={f.email} onChangeText={f.setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="a-email" />}
-        {mode === 'register' ? <Input label="Mobile (optional)" icon="call-outline" value={f.phone} onChangeText={f.setPhone} keyboardType="phone-pad" placeholder="+91" testID="a-phone" /> : null}
+        {mode === 'register' ? <PhoneField label="Mobile" optional value={f.phone} onChange={f.setPhone} testID="a-phone" /> : null}
         {mode === 'reset' ? <Input label="Reset code from the email" icon="keypad-outline" value={f.code} onChangeText={f.setCode} autoCapitalize="characters" autoComplete="one-time-code" maxLength={12} testID="a-reset-code" /> : null}
         {mode !== 'forgot' && mode !== 'otp' ? <Input label={mode === 'register' || mode === 'reset' ? 'Choose a password (8+ characters)' : 'Password'} icon="lock-closed-outline" value={f.password} onChangeText={f.setPassword} secureTextEntry autoComplete={mode === 'login' ? 'current-password' : 'new-password'} testID="a-password" onSubmitEditing={f.submit} returnKeyType="go" /> : null}
         {f.need2fa && mode === 'login' ? <Input label="6-digit code" icon="keypad-outline" value={f.code} onChangeText={f.setCode} keyboardType="number-pad" maxLength={8} testID="a-2fa" /> : null}

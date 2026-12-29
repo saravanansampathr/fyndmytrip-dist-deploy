@@ -221,11 +221,26 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await page.locator(tid('result-card')).first().waitFor({ timeout: 40000 });
     await page.locator(tid('result-card')).first().click();
     await visible(page, 'to-payment', 20000);
+    // No gender question: the title decides it (Mrs -> female).
+    if (await page.locator(tid('p0-gender')).count()) throw new Error('the booking page still asks for gender');
+    await click(page, 'p0-title-Mrs');
     await fill(page, 'p0-first_name', 'Meera');
     await fill(page, 'p0-last_name', 'Iyer');
     await fill(page, 'c-email', 'meera@example.com');
-    await fill(page, 'c-phone', '+919800000009');
+    // Mobile in two parts: country code list, then the number.
+    if (!/IN \+91/.test(await page.locator(tid('c-phone-dial')).innerText())) throw new Error('India is not the default country code');
+    await click(page, 'c-phone-country');
+    await fill(page, 'c-phone-search', 'United Kingdom');
+    await click(page, 'c-phone-opt-GB');
+    await fill(page, 'c-phone', '7700900123');
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/flights\/bookings$/.test(r.url()) && !!r.postData(), { timeout: 20000 }).catch(() => null);
     await click(page, 'to-payment');
+    const req = await sent;
+    if (!req) throw new Error('no booking request seen');
+    const body = req ? JSON.parse(req.postData() || '{}') : {};
+    const pax = (body.passengers || [])[0] || {};
+    if (pax.gender !== 'female') throw new Error(`title Mrs sent gender ${pax.gender}`);
+    if (body.contact_phone !== '+447700900123') throw new Error(`mobile sent as ${body.contact_phone}`);
     await visible(page, 'pay-total', 25000);
     const total = await page.locator(tid('pay-total')).first().innerText();
     // B2B: the agent's own markup and a discount for the traveller, before paying.
@@ -241,7 +256,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await visible(page, 'done-status', 40000);
     const status = await page.locator(tid('done-status')).first().innerText();
     const noFare = await page.getByText('Ticket without fare').count();
-    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0 };
+    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0, sentGender: pax.gender, sentMobile: body.contact_phone, holdUrl: req && req.url() };
   });
 
   // ---------- Admin: test mode row ----------
