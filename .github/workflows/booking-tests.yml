@@ -82,6 +82,7 @@ jobs:
           run dec26-analytics-ads-tags node e2e/tracking_e2e.js
           run dec27-agent-price node e2e/agent_price_e2e.js
           run dec28-profile-pages node e2e/profile_e2e.js
+          run dec28-payment-charges-offers node e2e/payment_offers_e2e.js
       - name: Pass/fail report
         if: always()
         run: python3 e2e/booking_report.py "$RESULTS_DIR" | tee -a "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"

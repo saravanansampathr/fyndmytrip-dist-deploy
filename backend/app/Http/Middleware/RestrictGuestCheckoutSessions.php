@@ -27,7 +27,10 @@ class RestrictGuestCheckoutSessions
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^payments/checkout$#'],
         [['GET'], '#^payments/checkout/[^/]+/status$#'],
+        [['POST'], '#^payments/checkout/\d+/closed$#'],
         [['GET'], '#^payments/quote$#'],
+        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).
+        [['GET'], '#^payments/(charges|offers)$#'],
         [['GET'], '#^bookings/\d+/invoice\.pdf$#'],
         // Find my booking: the guest views and cancels their own booking.
         [['GET'], '#^my-bookings/\d+/cancellation-quote$#'],

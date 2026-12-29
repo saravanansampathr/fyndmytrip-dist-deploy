@@ -33,7 +33,10 @@ class RestrictCustomerSessions
         // Card / UPI payment for own bookings (each checks the booking is theirs).
         [['POST'], '#^payments/checkout$#'],
         [['GET'], '#^payments/quote$#'],
+        // Payment page extras: charge per method, bank / wallet / UPI offers (Dec 28 2026).
+        [['GET'], '#^payments/(charges|offers)$#'],
         [['GET'], '#^payments/checkout/\d+/status$#'],
+        [['POST'], '#^payments/checkout/\d+/closed$#'],
         // Wallet, rewards, fare alerts.
         [['GET'], '#^wallet(/statement)?$#'],
         [['POST'], '#^wallet/topup$#'],

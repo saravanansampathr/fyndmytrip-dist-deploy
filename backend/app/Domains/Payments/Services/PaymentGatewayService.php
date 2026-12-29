@@ -107,6 +107,12 @@ class PaymentGatewayService
      */
     public static function assertLiveKeysAllowed(GatewayClient $client, \App\Domains\Payments\Models\PaymentGatewayConfig $config, PaymentTransaction $transaction): void
     {
+        // Demo and test servers never take real money (Dec 29 2026): live keys saved there before the check existed are not used.
+        if ($client->isLive($config) && ! config('security.is_live_api')) {
+            \App\Support\Security\SecurityEvents::record('live_keys_off_live', ['booking_id' => $transaction->booking_id, 'gateway' => $config->gateway, 'config_id' => $config->id], request()?->user()?->id, $transaction->tenant_id);
+
+            throw new \App\Domains\Payments\Exceptions\PaymentNotVerifiedException('This test site has live payment keys. Payment is stopped so no real money is taken: put test keys in Payment gateways.');
+        }
         if ($client->isLive($config) || config('security.allow_simulated_payments') || (! app()->isProduction() && ! config('security.is_live_api'))) {
             return;
         }
@@ -161,6 +167,8 @@ class PaymentGatewayService
                 'collected_by' => $this->collectorOf($config),
             ]);
             app(GatewaySettlementService::class)->record($transaction->fresh(), $tenant);
+            // Paid the way the charge and offers assumed? (UPI / RuPay debit charge refunded, offer cashback.)
+            app(\App\Domains\PaymentOffers\Services\AfterPaymentService::class)->handle($transaction->fresh(), $config, $paymentId);
 
             return $transaction;
         }
@@ -179,7 +187,7 @@ class PaymentGatewayService
         $own ??= app(GatewaySettlementService::class)->useOwnGatewayFor($tenant, $this->baseAmount($transaction));
         $chargeCurrency ??= request()->input('currency');
         // International card markup (or none, for any other method).
-        app(CardFeeService::class)->apply($transaction, $method, $chargeCurrency, $own);
+        app(CardFeeService::class)->apply($transaction, $method, $chargeCurrency, $own, $gateway);
         $transaction->refresh();
         $charge = app(CurrencyService::class)->chargeFor((string) $transaction->amount, $chargeCurrency);
         $collectedBy = $own ? GatewaySettlementService::BY_PARTNER : GatewaySettlementService::BY_PLATFORM;
@@ -194,6 +202,7 @@ class PaymentGatewayService
             'collected_by' => $collectedBy,
         ]);
         app(GatewaySettlementService::class)->record($transaction->fresh(), $tenant, simulated: true);
+        app(\App\Domains\PaymentOffers\Services\AfterPaymentService::class)->handle($transaction->fresh(), null, null);
 
         return $transaction;
     }
@@ -215,7 +224,9 @@ class PaymentGatewayService
         // International card markup, only when our gateway takes the money
         // (a partner's own gateway keeps the partner's own pricing).
         $ownCollects = $config ? $this->collectorOf($config) === GatewaySettlementService::BY_PARTNER : $own;
-        $cardFee = app(CardFeeService::class)->apply($transaction, $method, $currency, $ownCollects);
+        // A code that only works with one payment method (bank, wallet or UPI offer).
+        app(\App\Domains\PaymentOffers\Services\PaymentOfferService::class)->assertMethodAllowed($booking, $method);
+        $cardFee = app(CardFeeService::class)->apply($transaction, $method, $currency, $ownCollects, $gateway);
         $transaction->refresh();
         if (! $config) {
             if (! config('security.allow_simulated_payments')) {
@@ -246,7 +257,9 @@ class PaymentGatewayService
         $result = $client->openCheckout($config, $transaction->fresh(), $context);
         $transaction->update(['gateway_order_id' => $result['order_id']]);
 
-        return $result + ['gateway' => $gateway, 'live' => $client->isLive($config)] + $this->priceInfo($transaction->fresh(), $currency, $cardFee);
+        // Keep the gateway's page to the method the charge was worked out for (see fmt-pay-offers.js).
+        return $result + ['gateway' => $gateway, 'live' => $client->isLive($config), 'lock_method' => \App\Domains\PaymentOffers\Services\AfterPaymentService::lockFor($transaction->fresh(), $method)]
+            + $this->priceInfo($transaction->fresh(), $currency, $cardFee);
     }
 
     /**
@@ -267,7 +280,7 @@ class PaymentGatewayService
         $ownCollects = $config ? $this->collectorOf($config) === GatewaySettlementService::BY_PARTNER : $own;
         $currencies = app(CurrencyService::class);
         $chargeCurrency = $currencies->chargeFor($base, $currency)['currency'];
-        $fee = app(CardFeeService::class)->quote($booking, $method, $chargeCurrency, $base, $ownCollects);
+        $fee = app(CardFeeService::class)->quote($booking, $method, $chargeCurrency, $base, $ownCollects, $gateway);
         $card = \Brick\Math\BigDecimal::of($base)->plus($fee['fee']);
         $charge = $currencies->chargeFor((string) $card, $currency);
         $walletPart = $transaction ? (string) $transaction->wallet_amount : '0.00';
@@ -281,7 +294,9 @@ class PaymentGatewayService
             'card_amount' => (string) $card->toScale(2),
             'card_fee' => $fee['fee'],
             'card_fee_percent' => $fee['percent'],
-            'card_fee_label' => (float) $fee['fee'] > 0 ? 'International card fee' : null,
+            'card_fee_label' => (float) $fee['fee'] > 0 ? ($fee['label'] ?? 'International card fee') : null,
+            'card_fee_kind' => $fee['kind'] ?? null,
+            'free_reason' => $fee['free_reason'] ?? null,
             'wallet_amount' => $walletPart,
             'booking_total' => (string) $bookingTotal->toScale(2),
             'charge_currency' => $charge['currency'],

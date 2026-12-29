@@ -5,12 +5,12 @@ import React from 'react';
 import { Linking, Modal, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-export type RzpOptions = { key_id: string; order_id: string; amount: number; currency: string; name?: string; description?: string; prefill?: any };
+export type RzpOptions = { key_id: string; order_id: string; amount: number; currency: string; name?: string; description?: string; prefill?: any; lock_method?: Record<string, boolean> | null };
 
 export function RazorpaySheet({ opts, onDone }: { opts: RzpOptions | null; onDone: (r: { ok: boolean; data?: any; error?: string }) => void }) {
   if (!opts) return null;
   // Escaped for an inline <script>: a name like "</script><script>…" stays text.
-  const cfg = JSON.stringify({ key: opts.key_id, order_id: opts.order_id, amount: opts.amount, currency: opts.currency, name: opts.name, description: opts.description, prefill: opts.prefill || {} }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
+  const cfg = JSON.stringify({ key: opts.key_id, order_id: opts.order_id, amount: opts.amount, currency: opts.currency, name: opts.name, description: opts.description, prefill: opts.prefill || {}, ...(opts.lock_method ? { method: opts.lock_method } : {}) }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#fff">
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>

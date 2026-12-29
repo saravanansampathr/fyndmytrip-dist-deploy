@@ -47,6 +47,9 @@ export default function Payment() {
   // customer's currency, shown before paying (GET /payments/quote).
   const [quote, setQuote] = useState<any>(null);
   const payBase = svc.payBase || (svc.base as string);
+  // Payment charge on each method (when switched on) and bank / card / wallet offers (Dec 28).
+  const [charges, setCharges] = useState<any>(null);
+  const [offers, setOffers] = useState<any[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -59,6 +62,8 @@ export default function Payment() {
         if (bk.status !== 'held') { router.replace({ pathname: '/done', params: { svc: svc.key, id: String(id) } }); return; }
         setB(bk); loaded = bk;
       } catch (e: any) { setErr(e.message); }
+      try { setCharges((await api('GET', `/payments/charges?booking_id=${Number(id)}`)).data); } catch { /* charges off */ }
+      try { setOffers((await api('GET', `/payments/offers?booking_id=${Number(id)}`)).data || []); } catch { /* no offers */ }
       if (user) {
         try {
           const w = (await api('GET', '/wallet')).data;
@@ -77,7 +82,10 @@ export default function Payment() {
 
   const total = Number(b.total_amount);
   const cardFee = method === 'international_card' && quote ? Number(quote.card_fee || 0) : 0;
-  const payTotal = cardFee > 0 ? Number(quote.booking_total) : total;
+  const chargeRow = (m: string) => (charges?.customer_pays && m !== 'fmt_wallet' && m !== 'international_card' ? charges.methods?.find((x: any) => x.method === m) : null);
+  const chargeOf = (m: string) => Number(chargeRow(m)?.charge || 0);
+  const payCharge = chargeOf(method);
+  const payTotal = cardFee > 0 ? Number(quote.booking_total) : payCharge > 0 ? Number(chargeRow(method)?.booking_total || total + payCharge) : total;
   async function pick(m: string) {
     setMethod(m);
     setQuote(null);
@@ -90,12 +98,17 @@ export default function Payment() {
   const methods = Object.keys(METHODS).filter((m) => m !== 'fmt_wallet' || (wallet && !b.is_international && bal >= total));
   const offer = flow.booking?.offer;
 
+  // The payment window closed without success: the attempts go on the booking; the gateway's reason comes back.
+  async function closed(txn: number, how: string, fallback: string): Promise<string> {
+    try { return (await api('POST', `/payments/checkout/${Number(txn)}/closed`, { how })).data?.message || fallback; } catch { return fallback; }
+  }
+
   async function gateway(): Promise<Record<string, any>> {
     const c = (await api('POST', '/payments/checkout', { booking_id: Number(id), method, currency: charging() })).data;
     if (c.mode === 'razorpay') {
       const r: any = await new Promise((ok) => { rzpDone.current = ok; setRzp(c); });
       setRzp(null);
-      if (!r.ok) throw new Error(r.error || 'Payment was not completed.');
+      if (!r.ok) throw new Error(await closed(c.transaction_id, /cancelled/i.test(String(r.error || '')) ? 'dismissed' : 'failed', r.error || 'Payment was not completed.'));
       return { razorpay_payment_id: r.data.razorpay_payment_id, razorpay_order_id: r.data.razorpay_order_id, razorpay_signature: r.data.razorpay_signature, fmt_checked: true };
     }
     // Stripe, PayU, Cashfree and CCAvenue: the gateway's own page, then ask the API whether it was paid.
@@ -110,7 +123,7 @@ export default function Payment() {
         if (s.paid) return { fmt_checked: true };
         await sleep(2000);
       }
-      throw new Error('Payment was not completed. Your booking is still on hold, so you can pay again.');
+      throw new Error(await closed(c.transaction_id, 'dismissed', 'Payment was not completed. Your booking is still on hold, so you can pay again.'));
     }
     return { fmt_checked: true }; // simulated: no gateway keys set
   }
@@ -186,7 +199,7 @@ export default function Payment() {
           {methods.map((m) => (
             <Pressable key={m} testID={`pm-${m}`} accessibilityRole="radio" accessibilityState={{ checked: method === m }} onPress={() => pick(m)} style={[st.pm, method === m && st.pmOn]}>
               <View style={[st.pmIc, method === m && { backgroundColor: C.primarySoft }]}><Ionicons name={METHODS[m][1]} size={20} color={method === m ? C.primary : C.navy} /></View>
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{METHODS[m][0]}</Text>{m === 'fmt_wallet' || m === 'upi' ? <Tag text={m === 'upi' ? 'Fastest' : 'Instant'} tone="ok" /> : null}</View><Muted>{m === 'fmt_wallet' ? `${METHODS[m][2]} · ${money(bal)} available` : METHODS[m][2]}</Muted></View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Text style={{ fontWeight: '700', color: C.ink, fontSize: 15 }}>{METHODS[m][0]}</Text>{m === 'fmt_wallet' || m === 'upi' ? <Tag text={m === 'upi' ? 'Fastest' : 'Instant'} tone="ok" /> : null}</View><Muted>{m === 'fmt_wallet' ? `${METHODS[m][2]} · ${money(bal)} available` : METHODS[m][2]}</Muted>{chargeRow(m) ? <Text testID={`pm-charge-${m}`} style={{ fontSize: 12, fontWeight: '600', color: chargeOf(m) > 0 ? '#9a3412' : '#15803d' }}>{chargeOf(m) > 0 ? `+ ${money(chargeOf(m), b.currency)} ${String(charges.label || 'payment charge').toLowerCase()}` : 'No extra charge'}</Text> : null}</View>
               <Ionicons name={method === m ? 'radio-button-on' : 'radio-button-off'} size={20} color={method === m ? C.primary : '#94a3b8'} />
             </Pressable>
           ))}
@@ -203,6 +216,36 @@ export default function Payment() {
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/cancellation-policy`)}>cancellation policy</Text> and{' '}
           <Text style={{ color: C.primary }} onPress={() => WebBrowser.openBrowserAsync(`${WEBSITE_URL}/privacy-policy`)}>privacy policy</Text>. Traveller names must match their ID.
         </Text>
+        {offers.length ? (
+          <Card>
+            <H2>Offers for you</H2>
+            {offers.slice(0, 6).map((o: any) => (
+              <View key={o.id} testID={`offer-${o.id}`} style={{ paddingVertical: 6, borderTopWidth: 1, borderColor: C.line }}>
+                <Text style={{ fontWeight: '700', color: C.ink }}>{o.title}{o.value_text ? `  ·  ${o.value_text}` : ''}</Text>
+                {o.how ? <Muted>{o.how}</Muted> : null}
+                {o.code ? <Text style={{ fontWeight: '700', color: C.primary }}>Code: {o.code}</Text> : null}
+              </View>
+            ))}
+          </Card>
+        ) : null}
+        {charges?.test_server && ['test', 'simulated'].includes(String(charges.methods?.find((x: any) => x.method === method)?.mode)) ? (
+          <View style={[st.feeBox, { backgroundColor: '#fffbeb', borderColor: '#fcd34d' }]} testID="test-pay-help">
+            <Ionicons name="flask-outline" size={18} color="#92400e" />
+            <Text style={{ flex: 1, color: '#78350f', fontSize: 12.5 }}>
+              {charges.methods.find((x: any) => x.method === method)?.mode === 'test'
+                ? 'Test payment, no real money. Card: 4100 2800 0000 1007 (Visa) or 5500 6700 0000 1002, any future expiry and CVV, then Success or Failure. UPI: success@razorpay or failure@razorpay. Net banking or wallet: any bank, then Success or Failure. Close the window to stop midway.'
+                : 'Test site without gateway test keys: this method is paid at once without a payment window.'}
+            </Text>
+          </View>
+        ) : null}
+        {payCharge > 0 ? (
+          <View style={st.feeBox} testID="pay-charge-note">
+            <Ionicons name="card-outline" size={18} color="#9a3412" />
+            <Text style={{ flex: 1, color: '#7c2d12', fontSize: 13 }}>
+              {`${charges.label || 'Payment charge'} of ${money(payCharge, b.currency)} (incl. GST) is added for this method. UPI has no extra charge.`}{chargeRow(method)?.note ? ` ${chargeRow(method).note}` : ''}
+            </Text>
+          </View>
+        ) : null}
         {method === 'international_card' && quote ? (
           <View style={st.feeBox} testID="card-fee-note">
             <Ionicons name="globe-outline" size={18} color="#9a3412" />

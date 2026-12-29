@@ -418,16 +418,23 @@ export async function payment(root, ctx) {
   // Loyalty points: how many this booking may use (capped per service in admin) and what it earns.
   let pts = null;
   if (auth.member) { try { pts = (await api('GET', `/loyalty/bookings/${ctx.id}`)).data; } catch { /* points off */ } }
+  // Payment charge on each method (when switched on) and the bank / card / wallet offers (Dec 28).
+  let charges = null, offers = [];
+  try { charges = (await api('GET', `/payments/charges?booking_id=${Number(ctx.id)}`)).data; } catch { /* charges off */ }
+  try { offers = (await api('GET', `/payments/offers?booking_id=${Number(ctx.id)}`)).data || []; } catch { /* no offers */ }
+  const chargeOf = (m) => { const r = charges?.methods?.find((x) => x.method === m); return r && Number(r.charge) > 0 ? Number(r.charge) : 0; };
   const total = Number(booking.total_amount);
   const bal = wallet ? Number(wallet.balance ?? wallet.available_balance ?? 0) : 0;
   const methods = Object.keys(METHODS).filter((m) => m !== 'fmt_wallet' || (wallet && !booking.is_international && bal >= total));
   const offer = saved?.offer;
   const sum = `<div class="pay-sum"><h3>Booking summary</h3><p><b>${esc(offer ? svc.title(offer) : svc.label)}</b></p><dl><dt>Booking ID</dt><dd>${esc(booking.booking_code || booking.booking_reference)}</dd><dt>Travel date</dt><dd>${esc(fmtDate(booking.travel_date_start || ''))}</dd><dt>Travellers</dt><dd>${booking.passenger_count}</dd><dt>Base fare</dt><dd>${money(booking.gross_amount, booking.currency)}</dd>${Number(booking.extras_amount) ? `<dt>Extras</dt><dd>${money(booking.extras_amount)}</dd>` : ''}${Number(booking.discount_amount) ? `<dt>Discount</dt><dd>−${money(booking.discount_amount)}</dd>` : ''}${Number(booking.loyalty_discount) ? `<dt>Points used (${Number(booking.loyalty_points_used).toLocaleString('en-IN')})</dt><dd>−${money(booking.loyalty_discount)}</dd>` : ''}<dt class="tot">Total payable</dt><dd class="tot">${money(total, booking.currency)}</dd></dl>${wallet ? `<p class="muted small">Wallet balance: ${money(bal)}</p>` : ''}${pointsBox(pts)}${trust()}</div>`;
-  const opt = (m, type) => { const [l, ic, d] = METHODS[m]; return type === 'radio' ? `<label class="pm"><input type="radio" name="pm" value="${m}">${icon(ic, 22)}<span><b>${l}</b><small>${d}</small></span></label>` : `<button type="button" class="pm" data-pm="${m}">${icon(ic, type === 'tile' ? 30 : 20)}<b>${l}</b><small>${d}</small></button>`; };
+  const tag = (m) => { if (!charges?.customer_pays || m === 'fmt_wallet' || m === 'international_card') return ''; const c = chargeOf(m); return c > 0 ? `<em class="pm-tag" data-pm-tag="${m}">+ ${money(c, booking.currency)} ${esc(charges.label || 'payment charge').toLowerCase()}</em>` : `<em class="pm-tag free" data-pm-tag="${m}">No extra charge</em>`; };
+  const opt = (m, type) => { const [l, ic, d] = METHODS[m]; return type === 'radio' ? `<label class="pm"><input type="radio" name="pm" value="${m}">${icon(ic, 22)}<span><b>${l}</b><small>${d}</small>${tag(m)}</span></label>` : `<button type="button" class="pm" data-pm="${m}">${icon(ic, type === 'tile' ? 30 : 20)}<b>${l}</b><small>${d}</small>${tag(m)}</button>`; };
   const payBtn = `<button class="btn btn-primary btn-lg btn-pay ota-cta" data-pay disabled>${icon('lock', 18)} Pay ${money(total, booking.currency)}</button>`;
   // Guests have no wallet: offer sign-in instead (a new hold is made under the account).
   const walletLogin = auth.member ? '' : `<p class="wallet-login">${icon('wallet', 18)} <span>Have an account? <button type="button" class="link" data-wallet-login>Sign in to use your wallet balance</button></span></p>`;
-  const secure = `<p class="card-fee" data-card-fee hidden role="status" aria-live="polite"></p>` + walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
+  const offersBox = offers.length ? `<div class="pay-offers" data-pay-offers><h3>${icon('tag', 18)} Offers for you</h3><ul>${offers.slice(0, 6).map((o) => `<li data-offer="${o.id}"><b>${esc(o.title)}</b>${o.value_text ? ` <span class="muted small">${esc(o.value_text)}</span>` : ''}<br><span class="small">${esc(o.how || '')}</span>${o.code ? ` <code class="offer-code">${esc(o.code)}</code>` : ''}${o.terms ? `<details class="small"><summary>Terms</summary>${esc(o.terms)}</details>` : ''}</li>`).join('')}</ul></div>` : '';
+  const secure = `<p class="card-fee" data-card-fee hidden role="status" aria-live="polite"></p><div class="pay-test" data-pay-test hidden></div>` + offersBox + walletLogin + consent() + `<p class="secure">${icon('lock', 16)} Payments are processed securely by our payment partner. Your hold is kept while you pay.</p>` + (charging() !== fx.base ? `<p class="muted small" data-charge-note>Your card is charged <b>${money(total, booking.currency)}</b> (${inr(total)}) in ${charging()} at today's rate.</p>` : '');
   const v = ctx.t.layout.payment;
   let html;
   switch (v) {
@@ -451,7 +458,19 @@ export async function payment(root, ctx) {
     const chargeNote = root.querySelector('[data-charge-note]');
     if (chargeNote) chargeNote.hidden = m === 'international_card'; // the card note below gives the real amount
     if (feeEl) { feeEl.hidden = true; feeEl.innerHTML = ''; }
-    if (m !== 'international_card') { payLabel(total); return null; }
+    if (m !== 'international_card') {
+      const c = chargeOf(m);
+      if (!charges?.customer_pays || m === 'fmt_wallet' || c <= 0) { payLabel(total); return null; }
+      const row = charges.methods.find((x) => x.method === m) || {};
+      const all = Number(row.booking_total || total + c);
+      quoted = { card_fee: c, booking_total: all };
+      if (feeEl) {
+        feeEl.innerHTML = `${icon('card', 16)} <span>${esc(charges.label || 'Payment charge')} <b>${money(c, booking.currency)}</b> (incl. GST) is added for ${esc(METHODS[m][0].toLowerCase())}. Total <b>${money(all, booking.currency)}</b>. UPI has no extra charge.${row.note ? ` ${esc(row.note)}` : ''}</span>`;
+        feeEl.hidden = false;
+      }
+      payLabel(all);
+      return quoted;
+    }
     try {
       const q = (await api('GET', `/payments/quote?booking_id=${Number(ctx.id)}&method=${m}&currency=${encodeURIComponent(charging())}`)).data;
       if (chosen !== m) return null;
@@ -469,7 +488,17 @@ export async function payment(root, ctx) {
       return q;
     } catch (e) { toast(e.message); return null; }
   }
-  const choose = (m) => { chosen = m; root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; quoteFor(m); };
+  // Test site only: the gateway's test details for the chosen method (Dec 29).
+  const testHelp = (m) => {
+    const el = root.querySelector('[data-pay-test]');
+    const mode = charges?.test_server ? charges.methods?.find((x) => x.method === m)?.mode : null;
+    if (!el) return;
+    el.hidden = !(mode === 'test' || mode === 'simulated');
+    el.innerHTML = mode === 'test'
+      ? '<b>Test payment: no real money is taken.</b><ul><li><b>Card:</b> Visa 4100 2800 0000 1007, Mastercard 5500 6700 0000 1002 or RuPay 6527 6589 0000 1005, any future expiry, any CVV. Press Success or Failure on the bank page.</li><li><b>UPI:</b> success@razorpay or failure@razorpay (Cashfree: testsuccess@gocash, testfailure@gocash).</li><li><b>Net banking or wallet:</b> any bank, then Success or Failure.</li><li><b>Stop midway:</b> close the payment window; the booking stays on hold.</li></ul>'
+      : mode === 'simulated' ? '<b>Test site without gateway test keys:</b> this method is paid at once without a payment window.' : '';
+  };
+  const choose = (m) => { chosen = m; testHelp(m); root.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === m)); if (payBtnEl) payBtnEl.disabled = !m; const d = root.querySelector('[data-detail]'); if (d && m) d.innerHTML = `<b>${METHODS[m][0]}</b><p class="muted">${METHODS[m][2]}. You'll be taken through our payment partner's secure step.</p>`; quoteFor(m); };
   root.querySelectorAll('[data-pm]').forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pm); if (b.hasAttribute('data-pay-now')) pay(b); }));
   root.querySelectorAll('input[name=pm]').forEach((r) => r.addEventListener('change', () => choose(r.value)));
   root.querySelector('[data-pm-select]')?.addEventListener('change', (e) => choose(e.target.value));

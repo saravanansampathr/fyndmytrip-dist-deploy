@@ -50,7 +50,11 @@ class Cashfree implements HostedGateway
                 'customer_email' => $context['email'] ?? null, 'customer_name' => $context['name'] ?? null,
             ]),
             'order_note' => mb_substr((string) $context['description'], 0, 200),
-            'order_meta' => ['return_url' => $context['hosted_return_url'].'?order_id={order_id}'],
+            'order_meta' => array_filter([
+                'return_url' => $context['hosted_return_url'].'?order_id={order_id}',
+                // Kept to the method picked on our page when the price depends on it (payment charge, method-only code).
+                'payment_methods' => \App\Domains\PaymentOffers\Services\AfterPaymentService::cashfreeMethods($txn),
+            ]),
         ]);
         if ($res->failed()) {
             throw new RuntimeException('Cashfree: '.($res->json('message') ?? 'could not open the payment'));

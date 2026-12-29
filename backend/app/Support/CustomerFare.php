@@ -210,6 +210,15 @@ class CustomerFare
         if ($points > 0) {
             $rows[] = ['label' => 'Loyalty points ('.number_format((int) $booking->loyalty_points_used).')', 'amount' => -round($points, 2)];
         }
+        // Payment gateway charge (customer pays it, Dec 28 2026): always its own line, GST included.
+        $payCharge = \App\Domains\Payments\Services\PaymentChargeService::feeOf($booking);
+        if ($payCharge > 0) {
+            $rows[] = ['label' => app(\App\Domains\Payments\Services\PaymentChargeService::class)->settings()['label'].' (incl. GST)', 'amount' => $payCharge];
+        }
+        $offer = (float) ($booking->metadata['gateway_offer_discount'] ?? 0);
+        if ($offer > 0) {
+            $rows[] = ['label' => 'Bank / wallet offer', 'amount' => -round($offer, 2)];
+        }
         $tcs = (float) ($booking->metadata['tcs_amount'] ?? 0);
         if ($tcs > 0) {
             $rows[] = ['label' => 'TCS on overseas tour package ('.rtrim(rtrim(number_format((float) ($booking->metadata['tcs_rate'] ?? 0), 2), '0'), '.').'%)', 'amount' => round($tcs, 2)];

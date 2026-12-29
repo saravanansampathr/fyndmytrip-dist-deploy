@@ -133,6 +133,8 @@ python3 "$ROOT/tools/profile/patch_profile.py" "$TMP/out"
 python3 "$ROOT/tools/partner-keys/patch_partner_keys.py" "$TMP/out"
 # Staff sign-in code by email (Dec 28): the second sign-in step shows the API's words when the code went by email.
 python3 "$ROOT/tools/login-code/patch_login_code.py" "$TMP/out"
+# Payment charges and offers (Dec 28): charge per method on the payment step (when switched on), bank / card / wallet offers, admin pages.
+python3 "$ROOT/tools/payment-offers/patch_payment_offers.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
