@@ -104,7 +104,9 @@ async function waitTitle(p, re) { for (let i = 0; i < 40; i++) { const t = await
     for (let i = 0; i < 20 && !/Wallet balance/.test(histText); i++) { await p.waitForTimeout(250); histText = await hist.innerText().catch(() => ''); }
     check(`${view.label}: account profile shows full history (bookings, paid, refunded, wallet, credit)`, /Booked value/.test(histText) && /Refunded/.test(histText) && /Wallet balance/.test(histText) && /Credit used/.test(histText), histText.slice(0, 300));
     for (const tab of ['Bookings', 'Wallet', 'Payments', 'Refunds', 'Cancellations', 'Money sent in', 'Commission']) {
-      await hist.locator('button[role=tab]', { hasText: new RegExp('^' + tab + '$') }).click();
+      // On the test phone the tap point is off by the page zoom (see the account name above): use the keyboard there.
+      const tabBtn = hist.locator('button[role=tab]', { hasText: new RegExp('^' + tab + '$') });
+      if (view.label === 'phone') { await tabBtn.focus(); await p.keyboard.press('Enter'); } else await tabBtn.click();
       let tt = '';
       for (let i = 0; i < 20 && (!tt || /Loading/.test(tt)); i++) { await p.waitForTimeout(200); tt = await hist.locator('.pf-hist').innerText().catch(() => ''); }
       check(`${view.label}: history tab "${tab}" answers`, !/Loading|did not work/i.test(tt) && tt.length > 0, tt.slice(0, 160));
