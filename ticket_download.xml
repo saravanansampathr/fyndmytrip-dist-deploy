@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="1" time="45.336" timestamp="2026-12-30T04:19:26">
+    <testcase id="ticket_download" name="ticket_download" classname="ticket_download" file="mobile/e2e/device/ticket_download.yaml" time="45.32" timestamp="2026-12-30T04:19:26" status="ERROR">
+      <failure>Element not found: Id matching regex: p0-last_name</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
