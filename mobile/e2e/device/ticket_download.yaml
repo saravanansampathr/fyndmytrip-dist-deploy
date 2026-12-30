@@ -13,8 +13,9 @@ appId: com.fyndmytrip
     visible: { id: "svc-flight" }
     timeout: 120000
 - tapOn: { id: "svc-flight" }
-- extendedWaitUntil:
-    visible: { id: "search-btn" }
+- scrollUntilVisible:
+    element: { id: "search-btn" }
+    direction: DOWN
     timeout: 20000
 - tapOn: { id: "search-btn" }
 - extendedWaitUntil:
