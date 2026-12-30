@@ -112,8 +112,14 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
     await page.locator(tid('quick-refundable')).click();
     c = await cards(page); if (!c.length || c.some((t) => !/Free cancellation/.test(t))) throw new Error('free cancellation');
     await clearAll(page);
-    await openFilters(page); await page.locator(tid('fc-meal-Room only')).click(); await apply(page);
-    c = await cards(page); if (!c.length || c.some((t) => !/Room Only/i.test(t))) throw new Error('room only');
+    // The test hotels' meal plans change with the date (not every hotel runs
+    // every room type), so pick whichever meal chip is there.
+    await openFilters(page);
+    const chip = page.locator('[data-testid^="fc-meal-"]').first();
+    const mealId = await chip.getAttribute('data-testid'); const mealLabel = mealId.replace('fc-meal-', '');
+    await chip.click(); await apply(page);
+    const want = mealLabel === 'Room only' ? /Room Only/i : new RegExp(mealLabel.split(' ')[0], 'i');
+    c = await cards(page); if (!c.length || c.some((t) => !want.test(t))) throw new Error('meal ' + mealLabel);
     await clearAll(page);
     await sortBy(page, 'stars');
     const stars = (await page.locator(tid('result-card')).evaluateAll((els) => els.map((e) => (e.querySelector('[aria-label$=" star"]') || {}).getAttribute?.('aria-label') || '')));
