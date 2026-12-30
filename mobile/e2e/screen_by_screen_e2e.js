@@ -255,10 +255,18 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await click(page, 'pay-btn');
     await visible(page, 'done-status', 40000);
     const status = await page.locator(tid('done-status')).first().innerText();
-    const noFare = await page.getByText('Ticket without fare').count();
+    const noFare = await page.locator(tid('dl-doc-no-fare')).count();
+    if (!noFare) throw new Error('no "without fare" download for the agent');
+    // After paying: change the customer's price (markup) on the confirmation, then download.
+    await visible(page, 'agent-price', 15000);
+    const m2 = Number(await page.locator(tid('agent-markup')).first().inputValue() || 0);
+    await fill(page, 'agent-markup', String(m2 + 100));
+    await click(page, 'agent-price-save');
+    await page.waitForTimeout(1500);
+    const priceAfter = await page.locator(tid('agent-customer-price')).first().innerText();
     // Ticket and invoice download right after booking (Dec 30: 401 on a phone).
     const files = {};
-    for (const id of ['dl-doc', 'dl-invoice']) {
+    for (const id of ['dl-doc', 'dl-doc-no-fare', 'dl-invoice']) {
       const dl = page.waitForEvent('download', { timeout: 20000 });
       await click(page, id);
       const d = await dl;
@@ -267,7 +275,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
       if (head !== '%PDF-') throw new Error(`${id} did not give a PDF (${head})`);
       files[id] = d.suggestedFilename();
     }
-    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0, files, sentGender: pax.gender, sentMobile: body.contact_phone, holdUrl: req && req.url() };
+    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0, priceAfter, files, sentGender: pax.gender, sentMobile: body.contact_phone, holdUrl: req && req.url() };
   });
 
   // ---------- Admin: test mode row ----------
