@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="1" time="79.519" timestamp="2026-12-30T05:03:34">
+    <testcase id="admin_dashboard" name="admin_dashboard" classname="admin_dashboard" file="mobile/e2e/device/admin_dashboard.yaml" time="79.486" timestamp="2026-12-30T05:03:34" status="ERROR">
+      <failure>Assertion is false: id: partner-name is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

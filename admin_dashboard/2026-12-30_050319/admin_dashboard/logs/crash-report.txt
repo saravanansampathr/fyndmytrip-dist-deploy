@@ -1,0 +1,26 @@
+12-30 05:04:25.186 E/AndroidRuntime( 5647): Process: com.fyndmytrip, PID: 5647
+12-30 05:04:25.186 E/AndroidRuntime( 5647): com.facebook.react.common.JavascriptException: TypeError: Object is not a function, stack:
+12-30 05:04:25.186 E/AndroidRuntime( 5647): onScroll@1:1497851
+12-30 05:04:25.186 E/AndroidRuntime( 5647): _handleScroll@1:1355132
+12-30 05:04:25.186 E/AndroidRuntime( 5647): invoke@1:487526
+12-30 05:04:25.186 E/AndroidRuntime( 5647): dispatch@1:486937
+12-30 05:04:25.186 E/AndroidRuntime( 5647): [EventTarget[dispatch]]@1:489120
+12-30 05:04:25.186 E/AndroidRuntime( 5647): dispatchTrustedEvent@1:490615
+12-30 05:04:25.186 E/AndroidRuntime( 5647): dispatchNativeEvent@1:540653
+12-30 05:04:25.186 E/AndroidRuntime( 5647): anonymous@1:1299564
+12-30 05:04:25.186 E/AndroidRuntime( 5647): batchedUpdatesImpl@1:653470
+12-30 05:04:25.186 E/AndroidRuntime( 5647): batchedUpdates$1@1:550506
+12-30 05:04:25.186 E/AndroidRuntime( 5647): dispatchEvent@1:550970
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(r8-map-id-6f4cc3fc8a47ed27974ef3b5d18f3f5d625292d091a0530691be1f6f65bd78b4:104)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at com.facebook.jni.NativeRunnable.run(Native Method)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(r8-map-id-6f4cc3fc8a47ed27974ef3b5d18f3f5d625292d091a0530691be1f6f65bd78b4:4)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at android.os.Looper.loop(Looper.java:294)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(r8-map-id-6f4cc3fc8a47ed27974ef3b5d18f3f5d625292d091a0530691be1f6f65bd78b4:29)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.a(r8-map-id-6f4cc3fc8a47ed27974ef3b5d18f3f5d625292d091a0530691be1f6f65bd78b4:1)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at lk1.run(r8-map-id-6f4cc3fc8a47ed27974ef3b5d18f3f5d625292d091a0530691be1f6f65bd78b4:461)
+12-30 05:04:25.186 E/AndroidRuntime( 5647): 	at java.lang.Thread.run(Thread.java:1012)
+
