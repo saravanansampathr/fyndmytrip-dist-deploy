@@ -50,7 +50,7 @@ appId: com.fyndmytrip
 - hideKeyboard
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: 01-booking-form
-- scrollUntilVisible: { element: { id: "to-payment" }, direction: DOWN }
+
 - tapOn: { id: "to-payment" }
 - extendedWaitUntil:
     visible: { id: "pay-btn" }
