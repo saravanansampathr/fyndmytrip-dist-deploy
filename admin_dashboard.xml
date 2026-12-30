@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="0" time="65.517" timestamp="2026-12-30T05:50:03">
+    <testcase id="admin_dashboard" name="admin_dashboard" classname="admin_dashboard" file="mobile/e2e/device/admin_dashboard.yaml" time="65.48" timestamp="2026-12-30T05:50:03" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
