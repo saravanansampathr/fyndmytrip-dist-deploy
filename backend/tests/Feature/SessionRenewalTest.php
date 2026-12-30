@@ -55,4 +55,46 @@ class SessionRenewalTest extends TestCase
         $this->withToken($tok)->postJson('/api/auth/refresh')->assertOk()->assertJsonPath('refreshed', false);
         $this->assertNotNull(PersonalAccessToken::findToken($tok));
     }
+
+    public function test_agents_get_30_days_in_the_app_and_staff_hours_on_the_website(): void
+    {
+        $master = $this->createMasterTenant();
+        $agent = $this->createUserForTenant($master, User::ROLE_AGENT, ['email' => 'agent1@example.test']);
+
+        $app = $this->withHeader('X-Client', 'fyndmytrip-app')->postJson('/api/auth/login', ['email' => 'agent1@example.test', 'password' => 'password'])->assertOk()->json('token');
+        $row = PersonalAccessToken::findToken($app);
+        $this->assertSame('api-app', $row->name);
+        $this->assertTrue($row->expires_at->gt(now()->addDays(29)), 'agent app login lasts 30 days');
+
+        $this->flushHeaders();
+        $web = $this->postJson('/api/auth/login', ['email' => 'agent1@example.test', 'password' => 'password'])->assertOk()->json('token');
+        $row = PersonalAccessToken::findToken($web);
+        $this->assertSame('api', $row->name);
+        $this->assertTrue($row->expires_at->lt(now()->addHours(13)), 'agent website login keeps the staff hours');
+    }
+
+    public function test_staff_and_admin_keep_12_hours_in_the_app_too(): void
+    {
+        $master = $this->createMasterTenant();
+        foreach ([User::ROLE_STAFF, User::ROLE_SUPER_ADMIN] as $role) {
+            $u = $this->createUserForTenant($master, $role);
+            $row = PersonalAccessToken::findToken($u->issueApiToken('api', true));
+            $this->assertTrue($row->expires_at->lt(now()->addHours(13)), "$role app login keeps 12 hours");
+        }
+    }
+
+    public function test_an_agent_app_login_is_renewed_but_a_website_one_is_not(): void
+    {
+        $master = $this->createMasterTenant();
+        $agent = $this->createUserForTenant($master, User::ROLE_AGENT);
+        $app = $agent->issueApiToken('api', true);
+        $web = $agent->issueApiToken('api');
+        foreach ([$app, $web] as $t) {
+            PersonalAccessToken::query()->whereKey((int) explode('|', $t)[0])->update(['created_at' => now()->subHours(30)]);
+        }
+
+        $this->withToken($app)->postJson('/api/auth/refresh')->assertOk()->assertJsonPath('refreshed', true);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($web)->postJson('/api/auth/refresh')->assertOk()->assertJsonPath('refreshed', false);
+    }
 }

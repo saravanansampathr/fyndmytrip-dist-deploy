@@ -141,7 +141,7 @@ class AuthController extends Controller
 
         $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
         $candidates = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $site, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request), $onlyTenantId);
+            ->candidates($data['email'], $site, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()), $onlyTenantId);
 
         // Check a dummy hash for unknown emails too, so response time does
         // not reveal which email addresses have accounts.
@@ -241,7 +241,7 @@ class AuthController extends Controller
         // Only one-time-code sign-ins are marked (the log never mentions passwords).
         \App\Support\Security\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role] + ($method === 'otp' ? ['method' => 'otp'] : []), $user->id, $user->tenant_id);
 
-        $token = $user->issueApiToken();
+        $token = $user->issueApiToken('api', \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()));
 
         return response()->json([
             'user' => new UserResource($user),
@@ -445,7 +445,7 @@ class AuthController extends Controller
         }
         $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
         $access = app(\App\Domains\Tenancy\Services\BrandAccess::class);
-        $app = \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request);
+        $app = \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request());
 
         return $via === 'email'
             ? $access->candidates($id, $site, $app, $onlyTenantId)
@@ -461,23 +461,26 @@ class AuthController extends Controller
 
     /**
      * Stay signed in while the app is used (Dec 30): once a day the phone app
-     * swaps its login for a fresh one of the same length (Security settings),
-     * for the roles in security.renew_session_roles. Guest checkout sessions,
-     * partner API keys and other named tokens are never renewed.
+     * swaps its login for a fresh one of the same length. Customers (roles in
+     * security.renew_session_roles) and agents' app logins ('api-app') are
+     * renewed; staff and admin logins keep their fixed hours. Guest checkout
+     * sessions, partner API keys and other named tokens are never renewed.
      */
     public function refresh(Request $request)
     {
         $user = $request->user();
         $current = $user->currentAccessToken();
         $roles = (array) (app(\App\Domains\Settings\Services\SettingsService::class)->get('security')['renew_session_roles'] ?? []);
-        if ($user->is_guest || ! $current instanceof \Laravel\Sanctum\PersonalAccessToken || $current->name !== 'api'
-            || ! in_array($user->role, $roles, true)
-            || ($current->created_at && $current->created_at->gt(now()->subDay()))) {
+        $renews = $current instanceof \Laravel\Sanctum\PersonalAccessToken && (
+            ($current->name === 'api' && in_array($user->role, $roles, true) && $user->role === User::ROLE_CUSTOMER)
+            || ($current->name === 'api-app' && ($user->role === User::ROLE_CUSTOMER || in_array($user->role, User::PARTNER_LOGIN_ROLES, true)))
+        );
+        if ($user->is_guest || ! $renews || ($current->created_at && $current->created_at->gt(now()->subDay()))) {
             return response()->json(['refreshed' => false]);
         }
 
         $token = DB::transaction(function () use ($user, $current) {
-            $token = $user->issueApiToken('api');
+            $token = $user->issueApiToken($current->name);
             $current->delete();
 
             return $token;
@@ -582,7 +585,7 @@ class AuthController extends Controller
 
         // The account this site's sign-in would use (same rules as login).
         $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()))->first();
 
         if ($user) {
             $code = strtoupper(Str::random(8));
@@ -631,7 +634,7 @@ class AuthController extends Controller
         ]);
 
         $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()))->first();
         $record = $user ? DB::table('password_reset_tokens')
             ->where('tenant_id', $user->tenant_id)
             ->where('email', $user->email)

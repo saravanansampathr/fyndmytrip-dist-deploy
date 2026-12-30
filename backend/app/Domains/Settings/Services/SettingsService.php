@@ -81,6 +81,8 @@ class SettingsService
                 // How long a login stays valid before signing in again.
                 'staff_session_hours' => 12,
                 'customer_session_days' => 30,
+                // Agents and partner logins in the phone app only (Dec 30).
+                'app_partner_session_days' => 30,
                 // Roles whose login renews itself while they keep using the
                 // app or website (Dec 30): signed out only after a full
                 // session length without use. Staff and agents stay on a fixed

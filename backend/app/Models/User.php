@@ -70,17 +70,28 @@ class User extends Authenticatable
         'engagement_opt_out' => 'boolean',
     ];
 
+    /** Agents and other partner logins (B2B), not FyndMyTrip's own staff. */
+    public const PARTNER_LOGIN_ROLES = [self::ROLE_AGENT, self::ROLE_SUB_AGENT, self::ROLE_PARTNER_ADMIN, self::ROLE_STAFF_USER];
+
     /**
      * A login token that expires after the session length set in admin
-     * (Security settings): shorter for staff and agents, longer for
-     * customers.
+     * (Security settings): customers in days, staff and admins in hours.
+     * Agents and other partner logins in the phone app get the app length in
+     * days (Saravanan, Dec 30: "Agents 30 days in app not in desktop or
+     * mobileweb"); on the website they get the staff hours. App tokens are
+     * named 'api-app' so a renewal knows where they came from.
      */
-    public function issueApiToken(string $name = 'api'): string
+    public function issueApiToken(string $name = 'api', bool $fromApp = false): string
     {
         $security = app(\App\Domains\Settings\Services\SettingsService::class)->get('security');
-        $expiresAt = $this->role === self::ROLE_CUSTOMER
-            ? now()->addDays(max(1, (int) $security['customer_session_days']))
-            : now()->addHours(max(1, (int) $security['staff_session_hours']));
+        if ($fromApp && $name === 'api') {
+            $name = 'api-app';
+        }
+        $expiresAt = match (true) {
+            $this->role === self::ROLE_CUSTOMER => now()->addDays(max(1, (int) $security['customer_session_days'])),
+            $name === 'api-app' && in_array($this->role, self::PARTNER_LOGIN_ROLES, true) => now()->addDays(max(1, (int) ($security['app_partner_session_days'] ?? 30))),
+            default => now()->addHours(max(1, (int) $security['staff_session_hours'])),
+        };
 
         return $this->createToken($name, ['*'], $expiresAt)->plainTextToken;
     }
