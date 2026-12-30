@@ -23,9 +23,16 @@ def show(rev, path):
 def edits_for(path, old, new):
     a, b = old.splitlines(keepends=True), new.splitlines(keepends=True)
     out = []
+    # Changes close together become one edit, so no edit's anchor holds lines another edit changes.
+    blocks = []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == 'equal':
             continue
+        if blocks and i1 - blocks[-1][2] < 12:
+            blocks[-1] = ('replace', blocks[-1][1], i2, blocks[-1][3], j2)
+        else:
+            blocks.append((tag, i1, i2, j1, j2))
+    for tag, i1, i2, j1, j2 in blocks:
         # The marker must not be found anywhere in the old file, even inside a longer line,
         # or apply_edits.php would think the edit is already done.
         added = [l for l in b[j1:j2] if len(l.strip()) > 12 and l.strip() not in old and new.count(l) == 1]

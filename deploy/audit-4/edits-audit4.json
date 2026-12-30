@@ -1,0 +1,86 @@
+[
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "use App\\Domains\\Booking\\Models\\Booking;\nuse App\\Domains\\Settings\\Services\\SettingsService;\nuse App\\Models\\User;\nuse App\\Support\\Security\\SecurityEvents;\n",
+  "text": "use App\\Domains\\Booking\\Models\\Booking;\nuse App\\Domains\\Settings\\Services\\SettingsService;\nuse App\\Domains\\Audit\\Models\\AuditLog;\nuse App\\Models\\User;\nuse App\\Support\\Security\\SecurityEvents;\n",
+  "marker": "use App\\Domains\\Audit\\Models\\AuditLog;"
+ },
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "                'check_note' => $note !== null ? mb_substr($note, 0, 500) : null]);\n            $this->record('money_checked', $a, $by);\n\n            return $within;\n",
+  "text": "                'check_note' => $note !== null ? mb_substr($note, 0, 500) : null]);\n            $this->record('money_checked', $a, $by);\n            if ($within) { // done on the checker's own limit: counts toward their daily total\n                SecurityEvents::record('money_within_limit', ['label' => mb_substr((string) $a->summary, 0, 200), 'kind' => $a->kind, 'amount' => (string) $a->amount,\n                    'limit' => $this->limitFor($by, $a->kind), 'by' => $by->email, 'request_id' => $a->id], $by->id, $a->tenant_id);\n            }\n\n            return $within;\n",
+  "marker": "if ($within) { // done on the checker's own limit: counts toward their daily total"
+ },
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "    }\n\n    public function withinLimit(User $user, string $kind, string $amount): bool\n    {\n        if ($user->isSuperAdmin() || ! $user->isPlatformStaff()) {\n            return false;\n        }\n        $limit = $this->limitFor($user, $kind);\n\n        return $limit !== null && abs((float) $amount) <= $limit;\n    }\n\n",
+  "text": "    }\n\n    /**\n     * The most a staff login may do on their own in any 24 hours, added up\n     * (rupees, or points for loyalty points). Null = no daily total, only the\n     * per-action limit. Without it five ₹49,999 approvals in a day all pass a\n     * ₹50,000 limit (audit SEC-7, 30 Dec 2026).\n     */\n    public function dailyLimitFor(User $user, string $kind): ?float\n    {\n        $key = $kind === 'loyalty_points' ? 'daily_points' : 'daily_amount';\n        $v = ((array) ($user->money_limits ?? []))[$key] ?? null;\n\n        return $v === null ? null : (float) $v;\n    }\n\n    /** What this login did on their own in the last 24 hours, in the unit of $kind. */\n    public function usedToday(User $user, string $kind): float\n    {\n        $points = $kind === 'loyalty_points';\n\n        return (float) AuditLog::query()->where('user_id', $user->id)->where('action', 'money_within_limit')\n            ->where('created_at', '>=', now()->subDay())->get(['changes'])\n            ->filter(fn ($row) => (($row->changes['kind'] ?? '') === 'loyalty_points') === $points)\n            ->sum(fn ($row) => abs((float) ($row->changes['amount'] ?? 0)));\n    }\n\n    public function withinLimit(User $user, string $kind, string $amount): bool\n    {\n        if ($user->isSuperAdmin() || ! $user->isPlatformStaff()) {\n            return false;\n        }\n        $limit = $this->limitFor($user, $kind);\n        if ($limit === null || abs((float) $amount) > $limit) {\n            return false;\n        }\n        $daily = $this->dailyLimitFor($user, $kind);\n\n        return $daily === null || $this->usedToday($user, $kind) + abs((float) $amount) <= $daily;\n    }\n\n",
+  "marker": "* The most a staff login may do on their own in any 24 hours, added up"
+ },
+ {
+  "file": "app/Domains/Audit/Services/AuditTrail.php",
+  "anchor": "        \\App\\Domains\\Pricing\\Models\\GroupPriceSlab::class => 'Group price',\n        \\App\\Domains\\Holiday\\Models\\HolidayPackageRate::class => 'Holiday rate',\n    ];\n\n",
+  "text": "        \\App\\Domains\\Pricing\\Models\\GroupPriceSlab::class => 'Group price',\n        \\App\\Domains\\Holiday\\Models\\HolidayPackageRate::class => 'Holiday rate',\n        // Money settings and records (audit ACC-20, 30 Dec 2026).\n        \\App\\Domains\\Payments\\Models\\PaymentChargeRule::class => 'Payment charge',\n        \\App\\Domains\\Payments\\Models\\CardFeeRule::class => 'Card fee rule',\n        \\App\\Domains\\PaymentOffers\\Models\\PaymentOffer::class => 'Payment offer',\n        \\App\\Domains\\Visa\\Models\\VisaProduct::class => 'Visa price',\n        \\App\\Domains\\Visa\\Models\\VisaCountryFee::class => 'Visa fee',\n        \\App\\Domains\\BookingAccounts\\Models\\SupplierSettlement::class => 'Supplier settlement',\n        \\App\\Domains\\Booking\\Models\\RefundTransaction::class => 'Refund',\n    ];\n\n",
+  "marker": "// Money settings and records (audit ACC-20, 30 Dec 2026)."
+ },
+ {
+  "file": "app/Domains/Commission/Models/CommissionCredit.php",
+  "anchor": "class CommissionCredit extends Model\n{\n    public $timestamps = false;\n\n",
+  "text": "class CommissionCredit extends Model\n{\n    use \\App\\Support\\Ledger\\AppendOnly;\n\n    /** Filled in once when the credit is reversed (CommissionService::reverseCommission). */\n    protected array $appendOnlyFillLater = ['reversed_at', 'reversed_amount', 'reversal_ledger_entry_id'];\n\n    public $timestamps = false;\n\n",
+  "marker": "use \\App\\Support\\Ledger\\AppendOnly;"
+ },
+ {
+  "file": "app/Domains/PaymentOffers/Services/AfterPaymentService.php",
+  "anchor": "        $booking->metadata = array_filter($meta, fn ($v) => $v !== null);\n        $booking->total_amount = $booking->recalculateTotal();\n        $booking->saveQuietly();\n\n        $label = PaymentOfferService::METHOD_LABELS[$actual] ?? ($actual === 'rupay_debit' ? 'RuPay debit card' : $actual);\n",
+  "text": "        $booking->metadata = array_filter($meta, fn ($v) => $v !== null);\n        $booking->total_amount = $booking->recalculateTotal();\n        \\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // charge refunded: total changes\n\n        $label = PaymentOfferService::METHOD_LABELS[$actual] ?? ($actual === 'rupay_debit' ? 'RuPay debit card' : $actual);\n",
+  "marker": "\\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // charge refunded: total changes"
+ },
+ {
+  "file": "app/Domains/PaymentOffers/Services/AfterPaymentService.php",
+  "anchor": "        $booking->metadata = $meta;\n        $booking->total_amount = $booking->recalculateTotal();\n        $booking->saveQuietly();\n        \\App\\Domains\\PaymentOffers\\Models\\PaymentOfferClaim::query()->firstOrCreate(\n            ['payment_offer_id' => $offer->id, 'booking_id' => $booking->id],\n",
+  "text": "        $booking->metadata = $meta;\n        $booking->total_amount = $booking->recalculateTotal();\n        \\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // gateway offer: total changes\n        \\App\\Domains\\PaymentOffers\\Models\\PaymentOfferClaim::query()->firstOrCreate(\n            ['payment_offer_id' => $offer->id, 'booking_id' => $booking->id],\n",
+  "marker": "\\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // gateway offer: total changes"
+ },
+ {
+  "file": "app/Domains/Payments/Services/CardFeeService.php",
+  "anchor": "        $booking->metadata = $meta;\n        $booking->total_amount = $booking->recalculateTotal();\n        $booking->saveQuietly();\n    }\n}\n",
+  "text": "        $booking->metadata = $meta;\n        $booking->total_amount = $booking->recalculateTotal();\n        \\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // card fee or payment charge set\n    }\n}\n",
+  "marker": "\\App\\Domains\\Audit\\Services\\BookingMoneyTrail::saveQuietly($booking); // card fee or payment charge set"
+ },
+ {
+  "file": "app/Domains/Settings/Models/InvoiceDocument.php",
+  "anchor": "class InvoiceDocument extends Model\n{\n    public const TYPE_INVOICE = 'invoice';\n\n",
+  "text": "class InvoiceDocument extends Model\n{\n    use \\App\\Support\\Ledger\\AppendOnly;\n\n    public const TYPE_INVOICE = 'invoice';\n\n",
+  "marker": "use \\App\\Support\\Ledger\\AppendOnly;"
+ },
+ {
+  "file": "app/Domains/Wallet/Models/WalletLedgerEntry.php",
+  "anchor": "class WalletLedgerEntry extends Model\n{\n    public $timestamps = false;\n\n",
+  "text": "class WalletLedgerEntry extends Model\n{\n    use \\App\\Support\\Ledger\\AppendOnly;\n\n    public $timestamps = false;\n\n",
+  "marker": "use \\App\\Support\\Ledger\\AppendOnly;"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MoneyApprovalController.php",
+  "anchor": "                'enabled' => $this->approvals->enabled(),\n                'you' => ['can_check' => $this->approvals->canCheck($user), 'can_approve' => $user->isSuperAdmin(), 'id' => $user->id,\n                    'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points')],\n            ],\n        ]);\n",
+  "text": "                'enabled' => $this->approvals->enabled(),\n                'you' => ['can_check' => $this->approvals->canCheck($user), 'can_approve' => $user->isSuperAdmin(), 'id' => $user->id,\n                    'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points'),\n                    'daily_amount_limit' => $this->approvals->dailyLimitFor($user, 'refund'), 'used_today' => $this->approvals->usedToday($user, 'refund')],\n            ],\n        ]);\n",
+  "marker": "'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points'),"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MoneyApprovalController.php",
+  "anchor": "            'amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],\n            'points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],\n        ]);\n        $before = $this->checkerRow($user);\n\n        if (array_key_exists('can_check', $data)) {\n            $o = (array) ($user->permission_overrides ?? []);\n            $grant = array_values(array_diff((array) ($o['grant'] ?? []), ['money.check']));\n            $revoke = array_values(array_diff((array) ($o['revoke'] ?? []), ['money.check']));\n            $data['can_check'] ? $grant[] = 'money.check' : $revoke[] = 'money.check';\n            $user->permission_overrides = ['grant' => $grant, 'revoke' => $revoke];\n        }\n        if (array_key_exists('amount_limit', $data) || array_key_exists('points_limit', $data)) {\n            $limits = (array) ($user->money_limits ?? []);\n            foreach (['amount_limit' => 'amount', 'points_limit' => 'points'] as $in => $key) {\n                if (array_key_exists($in, $data)) {\n                    $limits[$key] = $data[$in] === null ? null : (float) $data[$in];\n                }\n            }\n            $user->money_limits = array_filter($limits, fn ($v) => $v !== null) ?: null;\n        }\n        $user->save();\n\n        $after = $this->checkerRow($user->fresh());\n        SecurityEvents::record('money_limit_changed', ['label' => $user->email, 'target_user_id' => $user->id,\n            'before' => array_intersect_key($before, array_flip(['can_check', 'amount_limit', 'points_limit'])),\n            'after' => array_intersect_key($after, array_flip(['can_check', 'amount_limit', 'points_limit'])),\n            'by' => $acting->email], $acting->id, $user->tenant_id);\n\n",
+  "text": "            'amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],\n            'points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],\n            'daily_amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000000'],\n            'daily_points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000000'],\n        ]);\n        $before = $this->checkerRow($user);\n\n        if (array_key_exists('can_check', $data)) {\n            $o = (array) ($user->permission_overrides ?? []);\n            $grant = array_values(array_diff((array) ($o['grant'] ?? []), ['money.check']));\n            $revoke = array_values(array_diff((array) ($o['revoke'] ?? []), ['money.check']));\n            $data['can_check'] ? $grant[] = 'money.check' : $revoke[] = 'money.check';\n            $user->permission_overrides = ['grant' => $grant, 'revoke' => $revoke];\n        }\n        $keys = ['amount_limit' => 'amount', 'points_limit' => 'points', 'daily_amount_limit' => 'daily_amount', 'daily_points_limit' => 'daily_points'];\n        if (array_intersect_key($data, $keys)) {\n            $limits = (array) ($user->money_limits ?? []);\n            foreach ($keys as $in => $key) {\n                if (array_key_exists($in, $data)) {\n                    $limits[$key] = $data[$in] === null ? null : (float) $data[$in];\n                }\n            }\n            $user->money_limits = array_filter($limits, fn ($v) => $v !== null) ?: null;\n        }\n        $user->save();\n\n        $after = $this->checkerRow($user->fresh());\n        SecurityEvents::record('money_limit_changed', ['label' => $user->email, 'target_user_id' => $user->id,\n            'before' => array_intersect_key($before, array_flip(['can_check', 'amount_limit', 'points_limit', 'daily_amount_limit', 'daily_points_limit'])),\n            'after' => array_intersect_key($after, array_flip(['can_check', 'amount_limit', 'points_limit', 'daily_amount_limit', 'daily_points_limit'])),\n            'by' => $acting->email], $acting->id, $user->tenant_id);\n\n",
+  "marker": "'daily_amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000000'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MoneyApprovalController.php",
+  "anchor": "            'amount_limit' => $this->approvals->limitFor($u, 'refund'),\n            'points_limit' => $this->approvals->limitFor($u, 'loyalty_points'),\n        ];\n    }\n",
+  "text": "            'amount_limit' => $this->approvals->limitFor($u, 'refund'),\n            'points_limit' => $this->approvals->limitFor($u, 'loyalty_points'),\n            'daily_amount_limit' => $this->approvals->dailyLimitFor($u, 'refund'),\n            'daily_points_limit' => $this->approvals->dailyLimitFor($u, 'loyalty_points'),\n        ];\n    }\n",
+  "marker": "'daily_amount_limit' => $this->approvals->dailyLimitFor($u, 'refund'),"
+ },
+ {
+  "file": "app/Providers/AppServiceProvider.php",
+  "anchor": "        }\n\n        $this->configureRateLimits();\n\n",
+  "text": "        }\n\n        // Every change to a booking's money, old and new (Admin > Audit log, \"Booking money\").\n        \\App\\Domains\\Booking\\Models\\Booking::updated(fn ($b) => app(\\App\\Domains\\Audit\\Services\\BookingMoneyTrail::class)->recordUpdated($b));\n\n        $this->configureRateLimits();\n\n",
+  "marker": "// Every change to a booking's money, old and new (Admin > Audit log, \"Booking money\")."
+ }
+]
