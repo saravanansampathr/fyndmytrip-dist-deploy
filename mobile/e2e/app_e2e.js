@@ -173,6 +173,13 @@ async function payAndConfirm(page, method) {
     const r = await payAndConfirm(page, 'upi');
     await shot(page, '11-confirmed');
     if (!/Base Fare/.test(r.summary)) throw new Error('no Base Fare line');
+    // Dec 30: the guest downloads the ticket and invoice right after booking.
+    for (const id of ['dl-doc', 'dl-invoice']) {
+      const dl = page.waitForEvent('download', { timeout: 20000 });
+      await click(page, id);
+      const head = require('fs').readFileSync(await (await dl).path()).subarray(0, 5).toString();
+      if (head !== '%PDF-') throw new Error(`guest ${id} did not give a PDF (${head})`);
+    }
     // a guest is never signed in: My Trips asks to sign in; the search is in Recent
     await page.goto(APP + '/');
     await page.locator(tid('recent-card')).first().waitFor({ timeout: 10000 });
