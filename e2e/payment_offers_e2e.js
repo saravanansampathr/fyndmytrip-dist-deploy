@@ -23,7 +23,9 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail).slice(0, 300) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + detail)); };
 const d = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const near = (a, b) => Math.abs(Number(a) - Number(b)) < 0.02;
-const gross = (fare) => Math.round((fare / (1 - 0.02 * 1.18) - fare) * 100) / 100;
+// Same as PaymentChargeService::gross(): the total is rounded up to 4 places, then the charge up to 2.
+const gross = (fare) => { const total = Math.ceil((fare / (1 - 0.02 * 1.18)) * 1e4 - 1e-6) / 1e4; return Math.ceil((total - fare) * 100 - 1e-6) / 100; };
+const rupees = (v) => [Math.floor(v), Math.round(v)].map((n) => n.toLocaleString('en-IN'));
 
 async function call(method, p, token, body) {
   const r = await fetch(API + '/api' + p, { method, headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -139,7 +141,7 @@ const noSideScroll = (p) => p.evaluate(() => document.documentElement.scrollWidt
     const dlg = p.locator('[data-po-dialog]');
     await dlg.waitFor({ timeout: 10000 }).catch(() => {});
     const txt = await dlg.innerText().catch(() => '');
-    check('portal: asks before paying with the charge', await dlg.isVisible() && txt.includes(fee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), `${fee} in ${txt}`);
+    check('portal: asks before paying with the charge', await dlg.isVisible() && txt.includes(fee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), `${fee} in ${txt.replace(/\s+/g, ' ')}`);
     await p.screenshot({ path: path.join(OUT, '4-portal-charge-dialog.png') });
     await p.click('[data-po-dialog] .po-no'); await settle(p);
     const held = (await call('GET', `/flights/bookings/${bk.id}`, cust.token)).j.data;
@@ -180,7 +182,7 @@ const noSideScroll = (p) => p.evaluate(() => document.documentElement.scrollWidt
     check('storefront: UPI adds nothing', await p.locator('[data-card-fee]').isHidden());
     await pick('credit_card');
     const nt = await p.locator('[data-card-fee]').innerText().catch(() => '');
-    check('storefront: credit card shows the charge and new total', /Payment charge/.test(nt) && nt.includes(fee.toLocaleString('en-IN', { maximumFractionDigits: 2 }).split('.')[0]), `${fee} in ${nt}`);
+    check('storefront: credit card shows the charge and new total', /Payment charge/.test(nt) && rupees(fee).some((r) => nt.includes(`₹${r}`)), `${fee} in ${nt}`);
     check('storefront (phone): no sideways scroll', await noSideScroll(p));
     await p.screenshot({ path: path.join(OUT, '6-storefront-payment-phone.png'), fullPage: true });
     await p.locator('[data-pay]').first().click();
