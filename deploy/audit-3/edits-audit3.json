@@ -1,0 +1,68 @@
+[
+ {
+  "file": "app/Domains/Payments/Services/GatewayClient.php",
+  "anchor": "            $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->get(\"https://api.razorpay.com/v1/payments/{$paymentId}\");\n            $this->ensureOk($res, 'Razorpay');\n            // Less than the order only when one of our own Razorpay Offers took it off (recorded by AfterPaymentService).\n            $offerCut = \\App\\Domains\\PaymentOffers\\Services\\PaymentOfferService::gatewayOffer('razorpay', $res->json('offer_id')) !== null;\n            if ($res->json('order_id') !== $txn->gateway_order_id || ((int) $res->json('amount') < $expected && ! $offerCut)\n                || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))\n",
+  "text": "            $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->get(\"https://api.razorpay.com/v1/payments/{$paymentId}\");\n            $this->ensureOk($res, 'Razorpay');\n            // Less than the order only when one of our own Razorpay Offers took it off (recorded by\n            // AfterPaymentService), and by no more than that offer gives on this amount, plus ₹1 for\n            // rounding: a wrongly set offer on Razorpay's side can't let a far smaller payment through.\n            $offer = \\App\\Domains\\PaymentOffers\\Services\\PaymentOfferService::gatewayOffer('razorpay', $res->json('offer_id'));\n            $offerCut = $offer !== null\n                && $expected - (int) $res->json('amount') <= (int) round($offer->rewardOn($expected / 100) * 100) + 100;\n            if ($res->json('order_id') !== $txn->gateway_order_id || ((int) $res->json('amount') < $expected && ! $offerCut)\n                || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))\n",
+  "marker": "// AfterPaymentService), and by no more than that offer gives on this amount, plus ₹1 for"
+ },
+ {
+  "file": "app/Domains/Tenancy/Models/Tenant.php",
+  "anchor": "        return array_replace_recursive($this->config ?? [], $patch);\n    }\n}\n",
+  "text": "        return array_replace_recursive($this->config ?? [], $patch);\n    }\n\n    /**\n     * Partners whose custom domain is checked: dns_status verified, which only\n     * the DNS check (WhiteLabelController::verifyDns) or our own subdomains set.\n     * A domain that was only typed in reserves nothing and opens nothing:\n     * no visitors, no CORS origin, no payment return (audit SEC-12, 30 Dec 2026).\n     */\n    public function scopeWithCheckedDomain($query, string $host)\n    {\n        return $query->where('custom_domain', $host)->where('dns_status', self::DNS_VERIFIED);\n    }\n}\n",
+  "marker": "* Partners whose custom domain is checked: dns_status verified, which only"
+ },
+ {
+  "file": "app/Http/Controllers/Api/AuthController.php",
+  "anchor": "\n        // A new email or mobile number decides where reset links and sign-in\n        // codes go. For business logins it needs the current password, so a\n        // stolen session cannot quietly take the account over for good.\n        $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)\n            || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);\n",
+  "text": "\n        // A new email or mobile number decides where reset links and sign-in\n        // codes go, so it needs proof that the account owner is asking, not\n        // someone holding a stolen session: the current password, or (for\n        // travellers, many of whom sign in with codes only) a code sent to the\n        // email or mobile already on the account (POST /auth/profile/contact-code).\n        $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)\n            || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);\n",
+  "marker": "// codes go, so it needs proof that the account owner is asking, not"
+ },
+ {
+  "file": "app/Http/Controllers/Api/AuthController.php",
+  "anchor": "        $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)\n            || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);\n        if ($changesContact && $user->role !== User::ROLE_CUSTOMER) {\n            $pw = (string) $request->input('current_password', '');\n            if (! $user->password_hash || ! Hash::check($pw, $user->password_hash)) {\n                throw ValidationException::withMessages([\n                    'current_password' => ['Enter your current password to change your email or mobile number, or ask your admin to change it.'],\n                ]);\n            }\n            \\App\\Support\\Security\\SecurityEvents::record('contact_changed', ['email' => $user->email, 'new_email' => $data['email'] ?? $user->email], $user->id, $user->tenant_id);\n        }\n",
+  "text": "        $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)\n            || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);\n        if ($changesContact) {\n            $this->confirmContactChange($request, $user);\n            \\App\\Support\\Security\\SecurityEvents::record('contact_changed', ['email' => $user->email, 'new_email' => $data['email'] ?? $user->email], $user->id, $user->tenant_id);\n        }\n",
+  "marker": "if ($changesContact) {"
+ },
+ {
+  "file": "app/Http/Controllers/Api/AuthController.php",
+  "anchor": "\n        return new UserResource($user->fresh());\n    }\n\n",
+  "text": "\n        return new UserResource($user->fresh());\n    }\n\n    /** Throws unless the request carries the current password, or for a traveller a valid contact code. */\n    protected function confirmContactChange(Request $request, User $user): void\n    {\n        $pw = (string) $request->input('current_password', '');\n        if ($pw !== '' && $user->password_hash && Hash::check($pw, $user->password_hash)) {\n            return;\n        }\n        $isTraveller = $user->role === User::ROLE_CUSTOMER;\n        $code = (string) $request->input('contact_code', '');\n        if ($isTraveller && $code !== '' && app(\\App\\Domains\\Auth\\Services\\LoginOtpService::class)->verify(collect([$user]), $code)) {\n            return;\n        }\n\n        throw ValidationException::withMessages([\n            'current_password' => [$isTraveller\n                ? 'To change your email or mobile number, enter your current password, or the code we send to the email or mobile already on your account.'\n                : 'Enter your current password to change your email or mobile number, or ask your admin to change it.'],\n        ])->status(422);\n    }\n\n    /**\n     * Sends a traveller a one-time code to the email (and mobile, if any)\n     * already on the account, to confirm a change of email or mobile number\n     * without the password. Same limits as the sign-in code.\n     */\n    public function sendContactCode(Request $request)\n    {\n        $user = $request->user();\n        abort_unless($user->role === User::ROLE_CUSTOMER, 403, 'Use your current password to change your email or mobile number.');\n\n        $gapKey = 'contact-code-gap:'.$user->id;\n        if (RateLimiter::tooManyAttempts($gapKey, 1)) {\n            $s = RateLimiter::availableIn($gapKey);\n\n            return response()->json(['message' => \"Please wait {$s} seconds before asking for another code.\", 'resend_after' => $s], 429);\n        }\n        RateLimiter::hit($gapKey, max(1, (int) config('security.otp_login.resend_seconds')));\n\n        $sent = app(\\App\\Domains\\Auth\\Services\\LoginOtpService::class)->issue($user, null, $user->phone ? 'phone' : 'email', $request->ip());\n        abort_if(! $sent, 422, 'We could not send a code just now. Please try again, or use your password.');\n\n        return response()->json([\n            'message' => 'We sent a code to the email or mobile already on your account.',\n            'sent_to' => array_values($sent),\n            'resend_after' => (int) config('security.otp_login.resend_seconds'),\n        ]);\n    }\n\n",
+  "marker": "/** Throws unless the request carries the current password, or for a traveller a valid contact code. */"
+ },
+ {
+  "file": "app/Http/Controllers/Api/PaymentCheckoutController.php",
+  "anchor": "            in_array($origin, (array) config('cors.allowed_origins', []), true)\n            || $host === parse_url((string) config('app.frontend_url'), PHP_URL_HOST)\n            || Tenant::query()->where('custom_domain', $host)->exists()\n        );\n\n",
+  "text": "            in_array($origin, (array) config('cors.allowed_origins', []), true)\n            || $host === parse_url((string) config('app.frontend_url'), PHP_URL_HOST)\n            || Tenant::query()->withCheckedDomain($host)->exists()\n        );\n\n",
+  "marker": "|| Tenant::query()->withCheckedDomain($host)->exists()"
+ },
+ {
+  "file": "app/Http/Controllers/Api/WhiteLabelController.php",
+  "anchor": "            'dns_verified_at' => $matched ? now() : null,\n        ]);\n\n        return response()->json([\n",
+  "text": "            'dns_verified_at' => $matched ? now() : null,\n        ]);\n        \\Illuminate\\Support\\Facades\\Cache::forget('security:tenant-domains'); // CORS list picks the change up now\n\n        return response()->json([\n",
+  "marker": "\\Illuminate\\Support\\Facades\\Cache::forget('security:tenant-domains'); // CORS list picks the change up now"
+ },
+ {
+  "file": "app/Http/Middleware/AllowTenantOrigins.php",
+  "anchor": "        try {\n            return Cache::remember('security:tenant-domains', 300, fn () => Tenant::query()\n                ->whereNotNull('custom_domain')->where('status', Tenant::STATUS_ACTIVE)\n                ->pluck('custom_domain')->map(fn ($d) => strtolower(trim($d)))->filter()->values()->all());\n        } catch (\\Throwable) {\n",
+  "text": "        try {\n            return Cache::remember('security:tenant-domains', 300, fn () => Tenant::query()\n                ->whereNotNull('custom_domain')->where('status', Tenant::STATUS_ACTIVE)->where('dns_status', Tenant::DNS_VERIFIED)\n                ->pluck('custom_domain')->map(fn ($d) => strtolower(trim($d)))->filter()->values()->all());\n        } catch (\\Throwable) {\n",
+  "marker": "->whereNotNull('custom_domain')->where('status', Tenant::STATUS_ACTIVE)->where('dns_status', Tenant::DNS_VERIFIED)"
+ },
+ {
+  "file": "app/Http/Middleware/ResolveTenant.php",
+  "anchor": "        // fyndmytrip.com or another partner's subdomain).\n        $tenant = \\App\\Support\\Security\\PartnerDomain::canResolve($host)\n            ? Tenant::query()->where('custom_domain', $host)->first()\n            : null;\n\n",
+  "text": "        // fyndmytrip.com or another partner's subdomain).\n        $tenant = \\App\\Support\\Security\\PartnerDomain::canResolve($host)\n            ? Tenant::query()->withCheckedDomain($host)->first()\n            : null;\n\n",
+  "marker": "? Tenant::query()->withCheckedDomain($host)->first()"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictCustomerSessions.php",
+  "anchor": "        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n        [['PUT'], '#^auth/profile$#'],\n        [['POST'], '#^auth/change-password$#'],\n        [['GET', 'POST'], '#^auth/two-factor(/(setup|confirm|recovery-codes|disable))?$#'],\n",
+  "text": "        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n        [['PUT'], '#^auth/profile$#'],\n        [['POST'], '#^auth/profile/contact-code$#'],\n        [['POST'], '#^auth/change-password$#'],\n        [['GET', 'POST'], '#^auth/two-factor(/(setup|confirm|recovery-codes|disable))?$#'],\n",
+  "marker": "[['POST'], '#^auth/profile/contact-code$#'],"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');\n        Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');\n        Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');\n        // Privacy: consent, download my data, delete my account.\n",
+  "text": "        Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');\n        Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');\n        Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');\n        Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');\n        // Privacy: consent, download my data, delete my account.\n",
+  "marker": "Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');"
+ }
+]
