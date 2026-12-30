@@ -16,6 +16,8 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            // Extra connect tries when the shared MySQL server is full (App\Database\RetryingMySqlConnector).
+            'connect_retries' => (int) env('DB_CONNECT_RETRIES', 4),
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),

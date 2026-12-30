@@ -18,6 +18,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Caches each account's inventory switches for one request.
         $this->app->scoped(\App\Domains\Tenancy\Services\InventoryAccessService::class);
+
+        // MySQL: wait and try again when the shared database server is full
+        // (see App\Database\RetryingMySqlConnector, 30 Dec 2026).
+        $this->app->bind('db.connector.mysql', fn () => new \App\Database\RetryingMySqlConnector);
     }
 
     /**
