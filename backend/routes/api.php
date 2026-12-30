@@ -883,14 +883,14 @@ Route::prefix('partner/v1')->group(function () {
             Route::get('/bookings', [\App\Http\Controllers\Api\PartnerApiController::class, 'index']);
             Route::get('/bookings/{booking}', [\App\Http\Controllers\Api\PartnerApiController::class, 'show'])->whereNumber('booking');
             Route::get('/bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancellationQuote'])->whereNumber('booking');
-            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
+            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking')->middleware(['partner.idempotent', 'booking.lock']);
         });
 
         foreach (\App\Http\Controllers\Api\PartnerApiController::MODULES as $service => [$module]) {
             Route::middleware("partner.api:{$module}")->group(function () use ($service) {
                 Route::post("/{$service}/search", [\App\Http\Controllers\Api\PartnerApiController::class, 'search'])->defaults('service', $service);
-                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service)->middleware('hold.limit');
-                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware('booking.lock');
+                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service)->middleware(['partner.idempotent', 'hold.limit']);
+                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware(['partner.idempotent', 'booking.lock']);
             });
         }
     });

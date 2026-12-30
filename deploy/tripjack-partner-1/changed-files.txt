@@ -1,0 +1,11 @@
+app/Domains/Auth/Models/ApiPartnerCredential.php
+app/Domains/Suppliers/Adapters/TripJackFlightSupplierAdapter.php
+app/Http/Controllers/Api/ApiPartnerCredentialController.php
+app/Http/Controllers/Api/PartnerApiController.php
+app/Http/Middleware/AuthenticatePartnerApi.php
+app/Http/Resources/ApiPartnerCredentialResource.php
+bootstrap/app.php
+config/suppliers.php
+docs/partner-api.openapi.json
+routes/api.php
+routes/console.php

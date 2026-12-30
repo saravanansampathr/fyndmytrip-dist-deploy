@@ -29,6 +29,9 @@ Schedule::command(\App\Console\Commands\ExpireHeldBookings::class)->everyFiveMin
 Schedule::command(\App\Console\Commands\TicketingDeadlineAlerts::class)->hourly()->withoutOverlapping();
 Schedule::call(fn () => app(\App\Domains\Webhooks\Services\WebhookDispatcher::class)->retryDue())
     ->everyMinute()->name('webhooks-retry')->withoutOverlapping();
+// Partner API: forget Idempotency-Keys older than a day (config/partner_api.php).
+Schedule::call(fn () => \App\Http\Middleware\EnsurePartnerIdempotency::prune())
+    ->dailyAt('03:10')->name('partner-idempotency-prune')->withoutOverlapping();
 Schedule::command(\App\Console\Commands\KycExpiryReminders::class)->dailyAt('09:00')->withoutOverlapping();
 
 // Phase 3 jobs (same single cron entry).
@@ -59,3 +62,7 @@ Schedule::command(\App\Console\Commands\PruneAssistantConversations::class)->dai
 
 // Booking accounts: remind suppliers about refunds past their due date (and tell staff).
 Schedule::command('accounts:supplier-refund-reminders')->dailyAt('10:00');
+
+// TripJack hotels: refresh TripJack's city list weekly (does nothing until a
+// TripJack key is saved). Reads TripJack's content API only.
+Schedule::command(\App\Console\Commands\SyncTripJackHotelCities::class)->weeklyOn(1, '04:10')->withoutOverlapping();
