@@ -125,8 +125,8 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
       await chip.click(); await apply(page);
       const want = mealLabel === 'Room only' ? /Room Only/i : new RegExp(mealLabel.split(' ')[0], 'i');
       c = await cards(page); if (!c.length || c.some((t) => !want.test(t))) throw new Error('meal ' + mealLabel);
+      await clearAll(page);
     } else { await apply(page); }
-    await clearAll(page);
     await sortBy(page, 'stars');
     const stars = (await page.locator(tid('result-card')).evaluateAll((els) => els.map((e) => (e.querySelector('[aria-label$=" star"]') || {}).getAttribute?.('aria-label') || '')));
     const s = stars.map((x) => parseInt(x, 10) || 0); if (!sorted(s, true)) throw new Error('star sort ' + s);
