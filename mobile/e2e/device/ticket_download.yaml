@@ -28,16 +28,21 @@ appId: com.fyndmytrip
 - scrollUntilVisible: { element: { id: "p0-first_name" }, direction: DOWN }
 - tapOn: { id: "p0-first_name" }
 - inputText: "Asha"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "p0-last_name" }, direction: DOWN }
 - tapOn: { id: "p0-last_name" }
 - inputText: "Raman"
 - hideKeyboard
 - scrollUntilVisible: { element: { id: "c-email" }, direction: DOWN }
 - tapOn: { id: "c-email" }
 - inputText: "asha.device@example.com"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "c-phone" }, direction: DOWN }
 - tapOn: { id: "c-phone" }
 - inputText: "9800000009"
 - hideKeyboard
 - takeScreenshot: 01-booking-form
+- scrollUntilVisible: { element: { id: "to-payment" }, direction: DOWN }
 - tapOn: { id: "to-payment" }
 - extendedWaitUntil:
     visible: { id: "pay-btn" }
