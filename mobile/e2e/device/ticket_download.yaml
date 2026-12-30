@@ -1,0 +1,59 @@
+# Android phone test (Dec 30): a guest books a test flight, pays, and
+# downloads the ticket and the invoice. 1.1.4 showed an error here.
+appId: com.fyndmytrip
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: { id: "svc-flight" }
+    timeout: 120000
+- tapOn: { id: "svc-flight" }
+- extendedWaitUntil:
+    visible: { id: "search-btn" }
+    timeout: 20000
+- tapOn: { id: "search-btn" }
+- extendedWaitUntil:
+    visible: { id: "result-card" }
+    timeout: 60000
+- tapOn: { id: "result-card", index: 0 }
+- extendedWaitUntil:
+    visible: { id: "to-payment" }
+    timeout: 30000
+- scrollUntilVisible: { element: { id: "p0-first_name" }, direction: DOWN }
+- tapOn: { id: "p0-first_name" }
+- inputText: "Asha"
+- tapOn: { id: "p0-last_name" }
+- inputText: "Raman"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "c-email" }, direction: DOWN }
+- tapOn: { id: "c-email" }
+- inputText: "asha.device@example.com"
+- tapOn: { id: "c-phone" }
+- inputText: "9800000009"
+- hideKeyboard
+- takeScreenshot: 01-booking-form
+- tapOn: { id: "to-payment" }
+- extendedWaitUntil:
+    visible: { id: "pay-btn" }
+    timeout: 40000
+- takeScreenshot: 02-payment
+- tapOn: { id: "pay-btn" }
+- extendedWaitUntil:
+    visible: { id: "done-status" }
+    timeout: 60000
+- takeScreenshot: 03-confirmed
+- scrollUntilVisible: { element: { id: "dl-doc" }, direction: DOWN }
+- tapOn: { id: "dl-doc" }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 04-after-ticket-download
+- assertNotVisible: { text: "Download failed.*" }
+- assertVisible: { text: ".*ticket.pdf.*|Share.*|.*PDF.*" }
+- back
+- extendedWaitUntil:
+    visible: { id: "dl-invoice" }
+    timeout: 15000
+- tapOn: { id: "dl-invoice" }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 05-after-invoice-download
+- assertNotVisible: { text: "Download failed.*" }
+- assertVisible: { text: ".*invoice.pdf.*|Share.*|.*PDF.*" }
