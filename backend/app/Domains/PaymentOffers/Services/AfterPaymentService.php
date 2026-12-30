@@ -159,7 +159,7 @@ class AfterPaymentService
         $meta['pay_charge_refund'] = ['amount' => $over, 'paid_with' => $actual, 'refund_id' => $refundId, 'error' => $error, 'at' => now()->toIso8601String()];
         $booking->metadata = array_filter($meta, fn ($v) => $v !== null);
         $booking->total_amount = $booking->recalculateTotal();
-        $booking->saveQuietly();
+        \App\Domains\Audit\Services\BookingMoneyTrail::saveQuietly($booking); // charge refunded: total changes
 
         $label = PaymentOfferService::METHOD_LABELS[$actual] ?? ($actual === 'rupay_debit' ? 'RuPay debit card' : $actual);
         BookingEvent::log($booking->id, $error ? BookingEvent::TYPE_REFUND_FAILED : BookingEvent::TYPE_REFUND_INITIATED,
@@ -183,7 +183,7 @@ class AfterPaymentService
         $meta['gateway_offer'] = ['offer_id' => $paidWith['offer_id'], 'payment_offer_id' => $offer->id, 'title' => $offer->title];
         $booking->metadata = $meta;
         $booking->total_amount = $booking->recalculateTotal();
-        $booking->saveQuietly();
+        \App\Domains\Audit\Services\BookingMoneyTrail::saveQuietly($booking); // gateway offer: total changes
         \App\Domains\PaymentOffers\Models\PaymentOfferClaim::query()->firstOrCreate(
             ['payment_offer_id' => $offer->id, 'booking_id' => $booking->id],
             ['user_id' => $booking->created_by_user_id, 'payment_transaction_id' => $txn->id, 'amount' => $discount, 'status' => 'discounted', 'paid_with' => $paidWith],

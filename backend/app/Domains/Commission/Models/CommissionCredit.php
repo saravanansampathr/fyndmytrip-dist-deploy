@@ -13,6 +13,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CommissionCredit extends Model
 {
+    use \App\Support\Ledger\AppendOnly;
+
+    /** Filled in once when the credit is reversed (CommissionService::reverseCommission). */
+    protected array $appendOnlyFillLater = ['reversed_at', 'reversed_amount', 'reversal_ledger_entry_id'];
+
     public $timestamps = false;
 
     protected $fillable = [

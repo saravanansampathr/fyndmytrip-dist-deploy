@@ -56,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // Every change to a booking's money, old and new (Admin > Audit log, "Booking money").
+        \App\Domains\Booking\Models\Booking::updated(fn ($b) => app(\App\Domains\Audit\Services\BookingMoneyTrail::class)->recordUpdated($b));
+
         $this->configureRateLimits();
 
         // White-label domains allowed by CORS are cached; refresh on change.

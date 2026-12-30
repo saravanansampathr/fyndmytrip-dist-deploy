@@ -45,6 +45,14 @@ class AuditTrail
         \App\Domains\Corporate\Models\TripRequest::class => 'Trip request',
         \App\Domains\Pricing\Models\GroupPriceSlab::class => 'Group price',
         \App\Domains\Holiday\Models\HolidayPackageRate::class => 'Holiday rate',
+        // Money settings and records (audit ACC-20, 30 Dec 2026).
+        \App\Domains\Payments\Models\PaymentChargeRule::class => 'Payment charge',
+        \App\Domains\Payments\Models\CardFeeRule::class => 'Card fee rule',
+        \App\Domains\PaymentOffers\Models\PaymentOffer::class => 'Payment offer',
+        \App\Domains\Visa\Models\VisaProduct::class => 'Visa price',
+        \App\Domains\Visa\Models\VisaCountryFee::class => 'Visa fee',
+        \App\Domains\BookingAccounts\Models\SupplierSettlement::class => 'Supplier settlement',
+        \App\Domains\Booking\Models\RefundTransaction::class => 'Refund',
     ];
 
     protected const SECRET = '/(secret|password|token|api_key|apikey|private|credential|auth_key|access_key|recovery)/i';

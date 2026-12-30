@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class WalletLedgerEntry extends Model
 {
+    use \App\Support\Ledger\AppendOnly;
+
     public $timestamps = false;
 
     public const CREDIT = 'credit';

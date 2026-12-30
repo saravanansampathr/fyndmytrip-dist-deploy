@@ -6,6 +6,7 @@ use App\Domains\Approvals\Exceptions\MoneyActionFailed;
 use App\Domains\Approvals\Models\MoneyApproval;
 use App\Domains\Booking\Models\Booking;
 use App\Domains\Settings\Services\SettingsService;
+use App\Domains\Audit\Models\AuditLog;
 use App\Models\User;
 use App\Support\Security\SecurityEvents;
 use Illuminate\Http\JsonResponse;
@@ -119,6 +120,10 @@ class MoneyApprovalService
             $a->update(['status' => MoneyApproval::STATUS_PENDING_FINAL, 'checked_by_user_id' => $by->id, 'checked_at' => now(),
                 'check_note' => $note !== null ? mb_substr($note, 0, 500) : null]);
             $this->record('money_checked', $a, $by);
+            if ($within) { // done on the checker's own limit: counts toward their daily total
+                SecurityEvents::record('money_within_limit', ['label' => mb_substr((string) $a->summary, 0, 200), 'kind' => $a->kind, 'amount' => (string) $a->amount,
+                    'limit' => $this->limitFor($by, $a->kind), 'by' => $by->email, 'request_id' => $a->id], $by->id, $a->tenant_id);
+            }
 
             return $within;
         });
@@ -214,14 +219,43 @@ class MoneyApprovalService
         return $v === null ? null : (float) $v;
     }
 
+    /**
+     * The most a staff login may do on their own in any 24 hours, added up
+     * (rupees, or points for loyalty points). Null = no daily total, only the
+     * per-action limit. Without it five ₹49,999 approvals in a day all pass a
+     * ₹50,000 limit (audit SEC-7, 30 Dec 2026).
+     */
+    public function dailyLimitFor(User $user, string $kind): ?float
+    {
+        $key = $kind === 'loyalty_points' ? 'daily_points' : 'daily_amount';
+        $v = ((array) ($user->money_limits ?? []))[$key] ?? null;
+
+        return $v === null ? null : (float) $v;
+    }
+
+    /** What this login did on their own in the last 24 hours, in the unit of $kind. */
+    public function usedToday(User $user, string $kind): float
+    {
+        $points = $kind === 'loyalty_points';
+
+        return (float) AuditLog::query()->where('user_id', $user->id)->where('action', 'money_within_limit')
+            ->where('created_at', '>=', now()->subDay())->get(['changes'])
+            ->filter(fn ($row) => (($row->changes['kind'] ?? '') === 'loyalty_points') === $points)
+            ->sum(fn ($row) => abs((float) ($row->changes['amount'] ?? 0)));
+    }
+
     public function withinLimit(User $user, string $kind, string $amount): bool
     {
         if ($user->isSuperAdmin() || ! $user->isPlatformStaff()) {
             return false;
         }
         $limit = $this->limitFor($user, $kind);
+        if ($limit === null || abs((float) $amount) > $limit) {
+            return false;
+        }
+        $daily = $this->dailyLimitFor($user, $kind);
 
-        return $limit !== null && abs((float) $amount) <= $limit;
+        return $daily === null || $this->usedToday($user, $kind) + abs((float) $amount) <= $daily;
     }
 
     /** What the list and the 202 answer show (never the stored bank details). */
