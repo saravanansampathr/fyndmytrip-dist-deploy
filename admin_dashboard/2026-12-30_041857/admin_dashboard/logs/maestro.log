@@ -1,0 +1,146 @@
+04:19:06.914 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+04:19:06.919 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+04:19:06.921 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+04:19:06.921 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+04:19:06.922 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.fyndmytrip" with clear state RUNNING
+04:19:06.923 [ INFO] maestro.Maestro.clearAppState$lambda$9: Clearing app state com.fyndmytrip
+04:19:08.504 [DEBUG] maestro.Maestro.setPermissionInternal: Failed to set permission android.permission.READ_EXTERNAL_STORAGE for app com.fyndmytrip: shell command failed (exit -1): 
+Exception occurred while executing 'grant':
+java.lang.SecurityException: Package com.fyndmytrip has not requested permission android.permission.READ_EXTERNAL_STORAGE
+	at com.android.server.pm.permission.PermissionManagerServiceImpl.grantRuntimePermissionInternal(PermissionManagerServiceImpl.java:1423)
+	at com.android.server.pm.permission.PermissionManagerServiceImpl.grantRuntimePermission(PermissionManagerServiceImpl.java:1337)
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:551)
+	at android.permission.PermissionManager.grantRuntimePermission(PermissionManager.java:609)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:2672)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:291)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:38)
+	at com.android.server.pm.PackageManagerService$IPackageManagerImpl.onShellCommand(PackageManagerService.java:6350)
+	at android.os.Binder.shellCommand(Binder.java:1068)
+	at android.os.Binder.onTransact(Binder.java:888)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:4352)
+	at com.android.server.pm.PackageManagerService$IPackageManagerImpl.onTransact(PackageManagerService.java:6334)
+	at android.os.Binder.execTransactInternal(Binder.java:1344)
+	at android.os.Binder.execTransact(Binder.java:1275)
+
+04:19:08.826 [DEBUG] maestro.Maestro.setPermissionInternal: Failed to set permission android.permission.WRITE_EXTERNAL_STORAGE for app com.fyndmytrip: shell command failed (exit -1): 
+Exception occurred while executing 'grant':
+java.lang.SecurityException: Package com.fyndmytrip has not requested permission android.permission.WRITE_EXTERNAL_STORAGE
+	at com.android.server.pm.permission.PermissionManagerServiceImpl.grantRuntimePermissionInternal(PermissionManagerServiceImpl.java:1423)
+	at com.android.server.pm.permission.PermissionManagerServiceImpl.grantRuntimePermission(PermissionManagerServiceImpl.java:1337)
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:551)
+	at android.permission.PermissionManager.grantRuntimePermission(PermissionManager.java:609)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:2672)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:291)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:38)
+	at com.android.server.pm.PackageManagerService$IPackageManagerImpl.onShellCommand(PackageManagerService.java:6350)
+	at android.os.Binder.shellCommand(Binder.java:1068)
+	at android.os.Binder.onTransact(Binder.java:888)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:4352)
+	at com.android.server.pm.PackageManagerService$IPackageManagerImpl.onTransact(PackageManagerService.java:6334)
+	at android.os.Binder.execTransactInternal(Binder.java:1344)
+	at android.os.Binder.execTransact(Binder.java:1275)
+
+04:19:08.945 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app com.fyndmytrip
+04:19:08.946 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping com.fyndmytrip app during launch
+04:19:09.394 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.fyndmytrip" with clear state COMPLETED
+04:19:09.395 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when ".*isn't responding" is visible RUNNING
+04:19:19.797 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+04:19:19.797 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when ".*isn't responding" is visible SKIPPED
+04:19:19.800 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: tab-account is visible RUNNING
+04:19:21.643 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: tab-account is visible COMPLETED
+04:19:21.644 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 01-home RUNNING
+04:19:21.647 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:19:21.650 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:19:22.329 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 01-home COMPLETED
+04:19:22.330 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: tab-account RUNNING
+04:19:23.592 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=, Account, hintText=, ignoreBoundsFiltering=false, resource-id=tab-account, clickable=true, bounds=[864,2171][1080,2331], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[TreeNode(attributes={text=, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[942,2189][1000,2250], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), TreeNode(attributes={text=Account, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[917,2262][1026,2304], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false)], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=864, y=2171, width=216, height=160))
+04:19:25.350 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:19:25.358 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (972, 2251) using hierarchy based logic for wait
+04:19:26.919 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:19:26.920 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: tab-account COMPLETED
+04:19:26.920 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: a-email is visible RUNNING
+04:19:27.229 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: a-email is visible COMPLETED
+04:19:27.233 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: a-email RUNNING
+04:19:27.862 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=Email, hintText=, ignoreBoundsFiltering=false, resource-id=a-email, clickable=true, bounds=[199,901][957,969], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.EditText, important-for-accessibility=true, error=}, children=[], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=199, y=901, width=758, height=68))
+04:19:29.301 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:19:29.302 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (578, 935) using hierarchy based logic for wait
+04:19:33.281 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:19:33.281 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: a-email COMPLETED
+04:19:33.281 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text admin@fyndmytrip.com RUNNING
+04:19:33.282 [ INFO] maestro.Maestro.inputText: Inputting text: admin@fyndmytrip.com
+04:19:38.845 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text admin@fyndmytrip.com COMPLETED
+04:19:38.846 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: a-password RUNNING
+04:19:39.238 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=Password, hintText=, ignoreBoundsFiltering=false, resource-id=a-password, clickable=true, bounds=[199,1085][878,1153], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.EditText, important-for-accessibility=true, error=}, children=[], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=199, y=1085, width=679, height=68))
+04:19:40.597 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:19:40.598 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (538, 1119) using hierarchy based logic for wait
+04:19:42.778 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:19:42.779 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: a-password COMPLETED
+04:19:42.779 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text password RUNNING
+04:19:42.780 [ INFO] maestro.Maestro.inputText: Inputting text: password
+04:19:45.248 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text password COMPLETED
+04:19:45.249 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Hide Keyboard RUNNING
+04:19:45.251 [ INFO] maestro.Maestro.hideKeyboard$lambda$13: Hiding Keyboard
+04:19:46.352 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Hide Keyboard COMPLETED
+04:19:46.353 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: a-submit RUNNING
+04:19:46.443 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=Sign in, hintText=, ignoreBoundsFiltering=false, resource-id=a-submit, clickable=true, bounds=[84,1204][996,1341], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.Button, important-for-accessibility=true, error=}, children=[TreeNode(attributes={text=Sign in, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[474,1243][606,1300], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false)], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=84, y=1204, width=912, height=137))
+04:19:47.769 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:19:47.771 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (540, 1272) using hierarchy based logic for wait
+04:19:49.288 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:19:49.288 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: a-submit COMPLETED
+04:19:49.288 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: acct-name is visible RUNNING
+04:19:49.349 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: acct-name is visible COMPLETED
+04:19:49.349 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 02-admin-signed-in RUNNING
+04:19:49.350 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:19:49.351 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:19:49.547 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 02-admin-signed-in COMPLETED
+04:19:49.547 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: tab-partner RUNNING
+04:19:49.646 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=, Dashboard, hintText=, ignoreBoundsFiltering=false, resource-id=tab-partner, clickable=true, bounds=[216,2171][432,2331], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[TreeNode(attributes={text=, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[294,2189][352,2250], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), TreeNode(attributes={text=Dashboard, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[253,2262][394,2304], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false)], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=216, y=2171, width=216, height=160))
+04:19:50.853 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:19:50.854 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (324, 2251) using hierarchy based logic for wait
+04:19:52.302 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:19:52.302 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: tab-partner COMPLETED
+04:19:52.303 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: partner-name is visible RUNNING
+04:19:53.215 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: partner-name is visible COMPLETED
+04:19:53.216 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 03-dashboard RUNNING
+04:19:53.216 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:19:53.217 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:19:53.438 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 03-dashboard COMPLETED
+04:19:53.438 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Scroll vertically RUNNING
+04:19:53.439 [ INFO] maestro.Maestro.scrollVertical: Scrolling vertically
+04:19:55.258 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Scroll vertically COMPLETED
+04:19:55.259 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Swiping in UP direction in 600 ms RUNNING
+04:19:57.293 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Swiping in UP direction in 600 ms COMPLETED
+04:19:57.294 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Swiping in UP direction in 600 ms RUNNING
+04:19:59.112 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Swiping in UP direction in 600 ms COMPLETED
+04:19:59.112 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 04-dashboard-scrolled RUNNING
+04:19:59.113 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:19:59.114 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:19:59.698 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 04-dashboard-scrolled COMPLETED
+04:19:59.698 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Swiping in DOWN direction in 600 ms RUNNING
+04:20:02.691 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Swiping in DOWN direction in 600 ms COMPLETED
+04:20:02.693 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Swiping in DOWN direction in 600 ms RUNNING
+04:20:05.843 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Swiping in DOWN direction in 600 ms COMPLETED
+04:20:05.843 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: partner-name is visible RUNNING
+04:20:06.345 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: partner-name is visible COMPLETED
+04:20:06.346 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: tab-home RUNNING
+04:20:06.714 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=, Home, hintText=, ignoreBoundsFiltering=false, resource-id=tab-home, clickable=true, bounds=[0,2171][216,2331], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[TreeNode(attributes={text=, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[78,2189][136,2250], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), TreeNode(attributes={text=Home, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[69,2262][147,2304], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false)], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=0, y=2171, width=216, height=160))
+04:20:08.058 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:20:08.059 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (108, 2251) using hierarchy based logic for wait
+04:20:09.329 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:20:09.329 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: tab-home COMPLETED
+04:20:09.330 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Swiping in UP direction in 600 ms RUNNING
+04:20:11.016 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Swiping in UP direction in 600 ms COMPLETED
+04:20:11.017 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: tab-partner RUNNING
+04:20:11.125 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=, Dashboard, hintText=, ignoreBoundsFiltering=false, resource-id=tab-partner, clickable=true, bounds=[216,2171][432,2331], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[TreeNode(attributes={text=, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[294,2189][352,2250], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), TreeNode(attributes={text=Dashboard, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[253,2262][394,2304], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false)], clickable=true, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=216, y=2171, width=216, height=160))
+04:20:12.316 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+04:20:12.317 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (324, 2251) using hierarchy based logic for wait
+04:20:13.187 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+04:20:13.187 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: tab-partner COMPLETED
+04:20:13.187 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that id: partner-name is visible RUNNING
+04:20:13.317 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that id: partner-name is visible COMPLETED
+04:20:13.318 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 05-dashboard-again RUNNING
+04:20:13.318 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:20:13.318 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:20:13.522 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 05-dashboard-again COMPLETED
