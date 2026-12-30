@@ -26,21 +26,29 @@ appId: com.fyndmytrip
     visible: { id: "to-payment" }
     timeout: 30000
 - scrollUntilVisible: { element: { id: "p0-first_name" }, direction: DOWN }
+- waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "p0-first_name" }
 - inputText: "Asha"
 - hideKeyboard
+- waitForAnimationToEnd: { timeout: 3000 }
 - scrollUntilVisible: { element: { id: "p0-last_name" }, direction: DOWN }
+- waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "p0-last_name" }
 - inputText: "Raman"
 - hideKeyboard
+- waitForAnimationToEnd: { timeout: 3000 }
 - scrollUntilVisible: { element: { id: "c-email" }, direction: DOWN }
+- waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "c-email" }
 - inputText: "asha.device@example.com"
 - hideKeyboard
+- waitForAnimationToEnd: { timeout: 3000 }
 - scrollUntilVisible: { element: { id: "c-phone" }, direction: DOWN }
+- waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "c-phone" }
 - inputText: "9800000009"
 - hideKeyboard
+- waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: 01-booking-form
 - scrollUntilVisible: { element: { id: "to-payment" }, direction: DOWN }
 - tapOn: { id: "to-payment" }
