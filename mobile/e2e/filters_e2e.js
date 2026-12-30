@@ -114,12 +114,18 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
     await clearAll(page);
     // The test hotels' meal plans change with the date (not every hotel runs
     // every room type), so pick whichever meal chip is there.
+    // When every hotel shown has the same meal plan the Meals group has no
+    // choice to offer; then there is nothing to filter.
     await openFilters(page);
-    const chip = page.locator('[data-testid^="fc-meal-"]').first();
-    const mealId = await chip.getAttribute('data-testid'); const mealLabel = mealId.replace('fc-meal-', '');
-    await chip.click(); await apply(page);
-    const want = mealLabel === 'Room only' ? /Room Only/i : new RegExp(mealLabel.split(' ')[0], 'i');
-    c = await cards(page); if (!c.length || c.some((t) => !want.test(t))) throw new Error('meal ' + mealLabel);
+    const chips = page.locator('[data-testid^="fc-meal-"]');
+    let mealLabel = '';
+    if (await chips.count() > 1) {
+      const chip = chips.first();
+      mealLabel = (await chip.getAttribute('data-testid')).replace('fc-meal-', '');
+      await chip.click(); await apply(page);
+      const want = mealLabel === 'Room only' ? /Room Only/i : new RegExp(mealLabel.split(' ')[0], 'i');
+      c = await cards(page); if (!c.length || c.some((t) => !want.test(t))) throw new Error('meal ' + mealLabel);
+    } else { await apply(page); }
     await clearAll(page);
     await sortBy(page, 'stars');
     const stars = (await page.locator(tid('result-card')).evaluateAll((els) => els.map((e) => (e.querySelector('[aria-label$=" star"]') || {}).getAttribute?.('aria-label') || '')));
