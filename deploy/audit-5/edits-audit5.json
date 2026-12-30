@@ -1,0 +1,98 @@
+[
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "        'loyalty_points' => 'Add or remove loyalty points',\n        'refund' => 'Refund a booking',\n        'failed_booking_refund' => 'Refund a paid booking that failed',\n        'settlement_paid' => 'Mark a partner settlement as paid',\n",
+  "text": "        'loyalty_points' => 'Add or remove loyalty points',\n        'refund' => 'Refund a booking',\n        'passenger_refund' => 'Refund travellers cancelled on their own',\n        'failed_booking_refund' => 'Refund a paid booking that failed',\n        'settlement_paid' => 'Mark a partner settlement as paid',\n",
+  "marker": "'passenger_refund' => 'Refund travellers cancelled on their own',"
+ },
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "                return 'Refund #'.$refund->id.' ('.$refund->method.') started.';\n\n            case 'failed_booking_refund':\n                $booking = Booking::withoutTenantScope()->findOrFail($a->subject_id);\n",
+  "text": "                return 'Refund #'.$refund->id.' ('.$refund->method.') started.';\n\n            case 'passenger_refund':\n                $c = \\App\\Domains\\Booking\\Models\\PassengerCancellation::query()->findOrFail($a->subject_id);\n                $c = app(\\App\\Domains\\Booking\\Services\\PassengerCancellationService::class)->confirm($c, $by, (string) $p['amount'], $p['note'] ?? null);\n\n                return 'Travellers cancelled; refund #'.($c->refund_transaction_id ?? '-').' made.';\n\n            case 'failed_booking_refund':\n                $booking = Booking::withoutTenantScope()->findOrFail($a->subject_id);\n",
+  "marker": "case 'passenger_refund':"
+ },
+ {
+  "file": "app/Domains/Booking/Models/BookingPassenger.php",
+  "anchor": "        'last_name',\n        'passenger_type',\n        'dob',\n        // Plain numeric age — Bus/Cab/Hotel's passenger-details step\n",
+  "text": "        'last_name',\n        'passenger_type',\n        // Cancelled on its own while the rest of the booking travels (PassengerCancellationService).\n        'cancellation_id',\n        'cancelled_at',\n        'dob',\n        // Plain numeric age — Bus/Cab/Hotel's passenger-details step\n",
+  "marker": "// Cancelled on its own while the rest of the booking travels (PassengerCancellationService)."
+ },
+ {
+  "file": "app/Domains/Booking/Models/RefundTransaction.php",
+  "anchor": "        'failure_reason',\n        'completed_at',\n    ];\n\n",
+  "text": "        'failure_reason',\n        'completed_at',\n        // Set for the refund of some travellers only: the booking itself stays as it is.\n        'passenger_cancellation_id',\n    ];\n\n",
+  "marker": "// Set for the refund of some travellers only: the booking itself stays as it is."
+ },
+ {
+  "file": "app/Domains/Booking/Services/RefundService.php",
+  "anchor": "\n    /**\n     * What was paid for the booking (wallet debits + successful card/UPI\n     * payments) less refunds already made or in progress.\n",
+  "text": "\n    /**\n     * The refund for some travellers only (PassengerCancellationService::confirm):\n     * same checks and money paths as initiate(), but the booking keeps its\n     * status because the other travellers still travel.\n     */\n    public function initiatePartial(Booking $booking, User $actingUser, string $method, string $amount, \\App\\Domains\\Booking\\Models\\PassengerCancellation $cancellation, ?string $notes = null): RefundTransaction\n    {\n        abort_unless(in_array($method, [RefundTransaction::METHOD_WALLET, RefundTransaction::METHOD_GATEWAY], true), 422, 'A traveller refund goes to the wallet or back to the card / UPI.');\n        $this->assertRefundable($booking, $actingUser, $method, $amount);\n\n        $refund = RefundTransaction::query()->create([\n            'booking_id' => $booking->id,\n            'cancellation_policy_id' => $this->cancellationPolicyService->bestPolicyFor($booking)?->id,\n            'method' => $method,\n            'requested_amount' => $amount,\n            'currency' => $booking->currency,\n            'previous_booking_status' => $booking->status,\n            'initiated_by_user_id' => $actingUser->id,\n            'notes' => $notes,\n            'passenger_cancellation_id' => $cancellation->id,\n        ]);\n        BookingEvent::log($booking->id, BookingEvent::TYPE_REFUND_INITIATED, \"Traveller refund started via {$method} for {$refund->currency} {$amount}.\", $actingUser);\n        app(\\App\\Domains\\BookingAccounts\\Services\\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);\n\n        if ($method === RefundTransaction::METHOD_WALLET) {\n            $this->completeWalletRefund($refund, $booking, $actingUser);\n        } else {\n            try {\n                $reference = app(\\App\\Domains\\Payments\\Services\\PaymentGatewayService::class)->refundToSource($booking, (float) $amount);\n                if ($reference) {\n                    $this->markCompleted($refund, $booking, $actingUser, $reference, 'Refunded to the original payment method.');\n                }\n            } catch (\\Throwable $e) {\n                \\Illuminate\\Support\\Facades\\Log::warning(\"Automatic gateway refund for booking {$booking->id} (travellers) failed: \".$e->getMessage());\n                $refund->update(['notes' => trim(($refund->notes ? $refund->notes.' ' : '').'Automatic refund failed: '.$e->getMessage())]);\n            }\n        }\n\n        return $refund->fresh();\n    }\n\n    /**\n     * What was paid for the booking (wallet debits + successful card/UPI\n     * payments) less refunds already made or in progress.\n",
+  "marker": "* The refund for some travellers only (PassengerCancellationService::confirm):"
+ },
+ {
+  "file": "app/Domains/Booking/Services/RefundService.php",
+  "anchor": "            ]);\n\n            $this->statusService->transition($booking, $refund->previous_booking_status, $actingUser, \"Refund failed: {$reason}\");\n\n            BookingEvent::log(\n",
+  "text": "            ]);\n\n            if (! $refund->passenger_cancellation_id) {\n                $this->statusService->transition($booking, $refund->previous_booking_status, $actingUser, \"Refund failed: {$reason}\");\n            }\n\n            BookingEvent::log(\n",
+  "marker": "if (! $refund->passenger_cancellation_id) {"
+ },
+ {
+  "file": "app/Domains/Booking/Services/RefundService.php",
+  "anchor": "        ]);\n\n        $this->statusService->transition($booking, Booking::STATUS_REFUNDED, $actingUser, \"Refund completed ({$refund->method}).\");\n\n        BookingEvent::log(\n",
+  "text": "        ]);\n\n        // A refund for some travellers only leaves the booking as it is.\n        if (! $refund->passenger_cancellation_id) {\n            $this->statusService->transition($booking, Booking::STATUS_REFUNDED, $actingUser, \"Refund completed ({$refund->method}).\");\n        }\n\n        BookingEvent::log(\n",
+  "marker": "// A refund for some travellers only leaves the booking as it is."
+ },
+ {
+  "file": "app/Domains/Commission/Services/CommissionService.php",
+  "anchor": "            $walletId = WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id');\n            $wallet = $walletId ? Wallet::withoutTenantScope()->find($walletId) : null;\n\n            try {\n                if (! $wallet) {\n                    throw new \\RuntimeException('partner wallet not found');\n                }\n                $entry = $this->walletService->debit(\n                    $wallet,\n                    (string) $credit->amount,\n                    WalletLedgerEntry::REF_ADJUSTMENT,\n                    $booking->id,\n",
+  "text": "            $walletId = WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id');\n            $wallet = $walletId ? Wallet::withoutTenantScope()->find($walletId) : null;\n            // Part may already have come back when some travellers were cancelled on their own.\n            $due = BigDecimal::of((string) $credit->amount)->minus((string) ($booking->metadata['commission_reversed_partial'] ?? '0'));\n            if ($due->isLessThanOrEqualTo(0)) {\n                $credit->update(['reversed_at' => now(), 'reversed_amount' => $credit->amount, 'reversal_ledger_entry_id' => null]);\n                $booking->update(['commission_amount' => 0]);\n\n                return null;\n            }\n\n            try {\n                if (! $wallet) {\n                    throw new \\RuntimeException('partner wallet not found');\n                }\n                $entry = $this->walletService->debit(\n                    $wallet,\n                    (string) $due->toScale(2),\n                    WalletLedgerEntry::REF_ADJUSTMENT,\n                    $booking->id,\n",
+  "marker": "// Part may already have come back when some travellers were cancelled on their own."
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageBookingController.php",
+  "anchor": "            'contact_email' => $this->mask((string) $booking->contact_email),\n            'can_cancel' => MyBookingCancellationController::canCancel($booking, $booking->createdBy),\n            'ticket_path' => $paid && isset($documents[$booking->module]) ? sprintf($documents[$booking->module], $booking->id) : null,\n            'invoice_path' => $paid ? sprintf('bookings/%d/invoice.pdf', $booking->id) : null,\n",
+  "text": "            'contact_email' => $this->mask((string) $booking->contact_email),\n            'can_cancel' => MyBookingCancellationController::canCancel($booking, $booking->createdBy),\n            'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $booking->createdBy),\n            'travellers' => PassengerCancellationController::travellerRows($booking),\n            'ticket_path' => $paid && isset($documents[$booking->module]) ? sprintf($documents[$booking->module], $booking->id) : null,\n            'invoice_path' => $paid ? sprintf('bookings/%d/invoice.pdf', $booking->id) : null,\n",
+  "marker": "'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $booking->createdBy),"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ManageTripController.php",
+  "anchor": "            'invoice_url' => $lists->invoiceUrlFor($b),\n            'can_cancel' => MyBookingCancellationController::canCancel($b, $user),\n            'travellers' => $b->passengers->map(fn ($p) => [\n                'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)\n                'name' => trim(($p->title ? $p->title.' ' : '').($p->first_name ? $p->first_name.' '.$p->last_name : $p->name)),\n                'type' => $p->passenger_type,\n                'seat' => $p->seat_number,\n            ])->values(),\n            'flights' => $b->module === Booking::MODULE_FLIGHT ? $this->flightTools($b) : [],\n",
+  "text": "            'invoice_url' => $lists->invoiceUrlFor($b),\n            'can_cancel' => MyBookingCancellationController::canCancel($b, $user),\n            'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($b, $user),\n            'travellers' => $b->passengers->map(fn ($p) => [\n                'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)\n                'name' => trim(($p->title ? $p->title.' ' : '').($p->first_name ? $p->first_name.' '.$p->last_name : $p->name)),\n                'type' => $p->passenger_type,\n                'seat' => $p->seat_number,\n                'cancelled' => $p->cancelled_at !== null,\n                'cancel_requested' => $p->cancellation_id !== null && $p->cancelled_at === null,\n            ])->values(),\n            'flights' => $b->module === Booking::MODULE_FLIGHT ? $this->flightTools($b) : [],\n",
+  "marker": "'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($b, $user),"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "                ->plus((string) (\\App\\Domains\\PaymentOffers\\Models\\PaymentOfferClaim::query()\n                    ->where('booking_id', $booking->id)->where('status', 'credited')->sum('amount') ?: '0'));\n        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);\n        if ($refund->isNegative()) {\n            $refund = BigDecimal::zero();\n",
+  "text": "                ->plus((string) (\\App\\Domains\\PaymentOffers\\Models\\PaymentOfferClaim::query()\n                    ->where('booking_id', $booking->id)->where('status', 'credited')->sum('amount') ?: '0'));\n        // Travellers already cancelled on their own were refunded then: only the rest counts now.\n        $left = app(\\App\\Domains\\Booking\\Services\\PassengerCancellationService::class)->remainingShare($booking);\n        $policyRefund = BigDecimal::of($quote['refund_amount'])->multipliedBy($left)->toScale(2, RoundingMode::HALF_UP);\n        $refund = $policyRefund->minus($cashback);\n        if ($refund->isNegative()) {\n            $refund = BigDecimal::zero();\n",
+  "marker": "// Travellers already cancelled on their own were refunded then: only the rest counts now."
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingsController.php",
+  "anchor": "                    ? (self::PAY_PATHS[$booking->module] ?? null) : null,\n                'can_cancel' => MyBookingCancellationController::canCancel($booking, $user),\n            ];\n        });\n",
+  "text": "                    ? (self::PAY_PATHS[$booking->module] ?? null) : null,\n                'can_cancel' => MyBookingCancellationController::canCancel($booking, $user),\n                'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $user),\n                'travellers' => PassengerCancellationController::travellerRows($booking),\n            ];\n        });\n",
+  "marker": "'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $user),"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictCustomerSessions.php",
+  "anchor": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n",
+  "text": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n        // Cancel some travellers of an own booking (Dec 30 2026).\n        [['GET'], '#^my-bookings/\\d+/travellers/cancel-quote$#'],\n        [['POST'], '#^my-bookings/\\d+/travellers/cancel$#'],\n        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n",
+  "marker": "// Cancel some travellers of an own booking (Dec 30 2026)."
+ },
+ {
+  "file": "app/Http/Middleware/RestrictGuestCheckoutSessions.php",
+  "anchor": "        [['POST'], '#^my-bookings/\\d+/cancel$#'],\n        [['GET'], '#^manage-booking/\\d+$#'],\n    ];\n\n",
+  "text": "        [['POST'], '#^my-bookings/\\d+/cancel$#'],\n        [['GET'], '#^manage-booking/\\d+$#'],\n        // ... or cancels some of its travellers (Dec 30 2026).\n        [['GET'], '#^my-bookings/\\d+/travellers/cancel-quote$#'],\n        [['POST'], '#^my-bookings/\\d+/travellers/cancel$#'],\n    ];\n\n",
+  "marker": "// ... or cancels some of its travellers (Dec 30 2026)."
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund'])->middleware('booking.lock');\n        Route::post('/reports/bookings/{booking}/refunds/{refund}/fail', [ReportsController::class, 'failRefund']);\n        Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);\n        Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);\n",
+  "text": "        Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund'])->middleware('booking.lock');\n        Route::post('/reports/bookings/{booking}/refunds/{refund}/fail', [ReportsController::class, 'failRefund']);\n        Route::get('/reports/traveller-cancellations', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'index']);\n        Route::post('/reports/traveller-cancellations/{id}/confirm', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'confirm'])->whereNumber('id');\n        Route::post('/reports/traveller-cancellations/{id}/reject', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'reject'])->whereNumber('id');\n        Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);\n        Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);\n",
+  "marker": "Route::get('/reports/traveller-cancellations', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'index']);"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::get('/manage-booking/{booking}', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'show'])->whereNumber('booking');\n        Route::post('/my-bookings/{booking}/cancel', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');\n        // Manage trip: web check-in / flight status links, refund tracker, change requests.\n        // Quotations (agents, partners, staff): build, share, track.\n",
+  "text": "        Route::get('/manage-booking/{booking}', [\\App\\Http\\Controllers\\Api\\ManageBookingController::class, 'show'])->whereNumber('booking');\n        Route::post('/my-bookings/{booking}/cancel', [\\App\\Http\\Controllers\\Api\\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');\n        // Cancel some travellers (Dec 30): the booker asks, staff confirm the refund with the supplier.\n        Route::get('/my-bookings/{booking}/travellers/cancel-quote', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'quote'])->whereNumber('booking');\n        Route::post('/my-bookings/{booking}/travellers/cancel', [\\App\\Http\\Controllers\\Api\\PassengerCancellationController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');\n        // Manage trip: web check-in / flight status links, refund tracker, change requests.\n        // Quotations (agents, partners, staff): build, share, track.\n",
+  "marker": "// Cancel some travellers (Dec 30): the booker asks, staff confirm the refund with the supplier."
+ }
+]
