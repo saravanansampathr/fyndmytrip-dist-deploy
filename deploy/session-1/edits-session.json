@@ -1,0 +1,44 @@
+[
+ {
+  "file": "app/Models/User.php",
+  "anchor": "\n    /**\n     * A login token that expires after the session length set in admin\n     * (Security settings): shorter for staff and agents, longer for\n     * customers.\n     */\n    public function issueApiToken(string $name = 'api'): string\n    {\n        $security = app(\\App\\Domains\\Settings\\Services\\SettingsService::class)->get('security');\n        $expiresAt = $this->role === self::ROLE_CUSTOMER\n            ? now()->addDays(max(1, (int) $security['customer_session_days']))\n            : now()->addHours(max(1, (int) $security['staff_session_hours']));\n\n",
+  "text": "\n    /** Agents and other partner logins (B2B), not FyndMyTrip's own staff. */\n    public const PARTNER_LOGIN_ROLES = [self::ROLE_AGENT, self::ROLE_SUB_AGENT, self::ROLE_PARTNER_ADMIN, self::ROLE_STAFF_USER];\n\n    /**\n     * A login token that expires after the session length set in admin\n     * (Security settings): customers in days, staff and admins in hours.\n     * Agents and other partner logins in the phone app get the app length in\n     * days (Saravanan, Dec 30: \"Agents 30 days in app not in desktop or\n     * mobileweb\"); on the website they get the staff hours. App tokens are\n     * named 'api-app' so a renewal knows where they came from.\n     */\n    public function issueApiToken(string $name = 'api', bool $fromApp = false): string\n    {\n        $security = app(\\App\\Domains\\Settings\\Services\\SettingsService::class)->get('security');\n        if ($fromApp && $name === 'api') {\n            $name = 'api-app';\n        }\n        $expiresAt = match (true) {\n            $this->role === self::ROLE_CUSTOMER => now()->addDays(max(1, (int) $security['customer_session_days'])),\n            $name === 'api-app' && in_array($this->role, self::PARTNER_LOGIN_ROLES, true) => now()->addDays(max(1, (int) ($security['app_partner_session_days'] ?? 30))),\n            default => now()->addHours(max(1, (int) $security['staff_session_hours'])),\n        };\n\n",
+  "marker": "    /** Agents and other partner logins (B2B), not FyndMyTrip's own staff. */"
+ },
+ {
+  "file": "app/Domains/Settings/Services/SettingsService.php",
+  "anchor": "                'customer_session_days' => 30,\n                // Roles that must set up two-factor login.\n",
+  "text": "                'customer_session_days' => 30,\n                // Agents and partner logins in the phone app only (Dec 30).\n                'app_partner_session_days' => 30,\n                // Roles whose login renews itself while they keep using the\n                // app or website (Dec 30): signed out only after a full\n                // session length without use. Staff and agents stay on a fixed\n                // session until the super admin adds them here.\n                'renew_session_roles' => [\\App\\Models\\User::ROLE_CUSTOMER],\n                // Roles that must set up two-factor login.\n",
+  "marker": "                // Agents and partner logins in the phone app only (Dec 30)."
+ },
+ {
+  "file": "app/Http/Controllers/Api/AdminSettingsController.php",
+  "anchor": "                'customer_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],\n                'require_2fa_roles' => ['sometimes', 'array'],\n",
+  "text": "                'customer_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],\n                'app_partner_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],\n                'renew_session_roles' => ['sometimes', 'array'],\n                'renew_session_roles.*' => ['string', Rule::in([User::ROLE_CUSTOMER, User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER])],\n                'require_2fa_roles' => ['sometimes', 'array'],\n",
+  "marker": "                'app_partner_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],"
+ },
+ {
+  "file": "app/Http/Controllers/Api/AuthController.php",
+  "anchor": "        \\App\\Support\\Security\\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role] + ($method === 'otp' ? ['method' => 'otp'] : []), $user->id, $user->tenant_id);\n\n        $token = $user->issueApiToken();\n\n        return response()->json([\n",
+  "text": "        \\App\\Support\\Security\\SecurityEvents::record('login_ok', ['email' => $user->email, 'role' => $user->role] + ($method === 'otp' ? ['method' => 'otp'] : []), $user->id, $user->tenant_id);\n\n        $token = $user->issueApiToken('api', \\App\\Domains\\Tenancy\\Services\\BrandAccess::isAppRequest(request()));\n\n        return response()->json([\n",
+  "marker": "        $token = $user->issueApiToken('api', \\App\\Domains\\Tenancy\\Services\\BrandAccess::isAppRequest(request()));"
+ },
+ {
+  "file": "app/Http/Controllers/Api/AuthController.php",
+  "anchor": "\n    public function me(Request $request)\n",
+  "text": "\n    /**\n     * Stay signed in while the app is used (Dec 30): once a day the phone app\n     * swaps its login for a fresh one of the same length. Customers (roles in\n     * security.renew_session_roles) and agents' app logins ('api-app') are\n     * renewed; staff and admin logins keep their fixed hours. Guest checkout\n     * sessions, partner API keys and other named tokens are never renewed.\n     */\n    public function refresh(Request $request)\n    {\n        $user = $request->user();\n        $current = $user->currentAccessToken();\n        $roles = (array) (app(\\App\\Domains\\Settings\\Services\\SettingsService::class)->get('security')['renew_session_roles'] ?? []);\n        $renews = $current instanceof \\Laravel\\Sanctum\\PersonalAccessToken && (\n            ($current->name === 'api' && in_array($user->role, $roles, true) && $user->role === User::ROLE_CUSTOMER)\n            || ($current->name === 'api-app' && ($user->role === User::ROLE_CUSTOMER || in_array($user->role, User::PARTNER_LOGIN_ROLES, true)))\n        );\n        if ($user->is_guest || ! $renews || ($current->created_at && $current->created_at->gt(now()->subDay()))) {\n            return response()->json(['refreshed' => false]);\n        }\n\n        $token = DB::transaction(function () use ($user, $current) {\n            $token = $user->issueApiToken($current->name);\n            $current->delete();\n\n            return $token;\n        });\n\n        return response()->json(['refreshed' => true, 'token' => $token, 'user' => new UserResource($user)]);\n    }\n\n    public function me(Request $request)\n",
+  "marker": "     * Stay signed in while the app is used (Dec 30): once a day the phone app"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictCustomerSessions.php",
+  "anchor": "        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n        [['PUT'], '#^auth/profile$#'],\n",
+  "text": "        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout|refresh)$#'],\n        [['PUT'], '#^auth/profile$#'],\n",
+  "marker": "        [['GET', 'POST'], '#^auth/(me|logout|refresh)$#'],"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');\n        Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');\n",
+  "text": "        Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');\n        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:10,1,post-auth-refresh')->name('auth.refresh');\n        Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');\n",
+  "marker": "        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:10,1,post-auth-refresh')->name('auth.refresh');"
+ }
+]

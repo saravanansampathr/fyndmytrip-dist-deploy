@@ -2,8 +2,6 @@
 
 namespace App\Domains\Settings\Services;
 
-use App\Models\User;
-
 use App\Domains\Settings\Models\AppSetting;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -87,7 +85,7 @@ class SettingsService
                 // app or website (Dec 30): signed out only after a full
                 // session length without use. Staff and agents stay on a fixed
                 // session until the super admin adds them here.
-                'renew_session_roles' => [User::ROLE_CUSTOMER],
+                'renew_session_roles' => [\App\Models\User::ROLE_CUSTOMER],
                 // Roles that must set up two-factor login.
                 'require_2fa_roles' => [],
                 // Roles that also enter a 6-digit code sent to their email after

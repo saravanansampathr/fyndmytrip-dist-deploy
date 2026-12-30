@@ -141,7 +141,7 @@ class AuthController extends Controller
 
         $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
         $candidates = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $site, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()), $onlyTenantId);
+            ->candidates($data['email'], $site, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request), $onlyTenantId);
 
         // Check a dummy hash for unknown emails too, so response time does
         // not reveal which email addresses have accounts.
@@ -445,7 +445,7 @@ class AuthController extends Controller
         }
         $site = $request->attributes->get('resolved_tenant') ?? app(\App\Domains\Tenancy\Services\TenantContext::class)->get();
         $access = app(\App\Domains\Tenancy\Services\BrandAccess::class);
-        $app = \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request());
+        $app = \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request);
 
         return $via === 'email'
             ? $access->candidates($id, $site, $app, $onlyTenantId)
@@ -585,7 +585,7 @@ class AuthController extends Controller
 
         // The account this site's sign-in would use (same rules as login).
         $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()))->first();
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
 
         if ($user) {
             $code = strtoupper(Str::random(8));
@@ -634,7 +634,7 @@ class AuthController extends Controller
         ]);
 
         $user = app(\App\Domains\Tenancy\Services\BrandAccess::class)
-            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest(request()))->first();
+            ->candidates($data['email'], $tenant, \App\Domains\Tenancy\Services\BrandAccess::isAppRequest($request))->first();
         $record = $user ? DB::table('password_reset_tokens')
             ->where('tenant_id', $user->tenant_id)
             ->where('email', $user->email)
