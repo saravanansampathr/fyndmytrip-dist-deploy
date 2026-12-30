@@ -27,6 +27,7 @@ class RestrictCustomerSessions
         // Own account, privacy and two-factor login.
         [['GET', 'POST'], '#^auth/(me|logout)$#'],
         [['PUT'], '#^auth/profile$#'],
+        [['POST'], '#^auth/profile/contact-code$#'],
         [['POST'], '#^auth/change-password$#'],
         [['GET', 'POST'], '#^auth/two-factor(/(setup|confirm|recovery-codes|disable))?$#'],
         [['GET', 'PUT', 'POST'], '#^privacy(/(consent|export|delete-account))?$#'],

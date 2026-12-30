@@ -76,7 +76,7 @@
       if (e && e.response && e.response.status === 403 && d && d.two_factor_setup_required && location.pathname !== '/account-security') {
         location.assign('/account-security');
       }
-      if (needsPassword(e)) return askPassword(e.config);
+      if (needsPassword(e)) return askPassword(e.config, ((e.response.data.errors || {}).current_password || [])[0]);
       return Promise.reject(e);
     });
     return true;
@@ -89,7 +89,10 @@
     var body = typeof c.data === 'string' ? JSON.parse(c.data || '{}') : (c.data || {});
     return !!(r.data && r.data.errors && r.data.errors.current_password) && !body.current_password;
   }
-  function askPassword(config) {
+  // Travellers may confirm with a code sent to the email or mobile already on
+  // the account instead (many sign in with codes and have no password).
+  function askPassword(config, firstError) {
+    var traveller = /code we send/i.test(firstError || '');
     return new Promise(function (resolve, reject) {
       var wrap = document.createElement('div');
       wrap.setAttribute('role', 'dialog');
@@ -98,9 +101,10 @@
       wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
       wrap.innerHTML = '<form class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">' +
         '<h2 id="fmt-pw-title" class="text-base font-semibold text-slate-900">Confirm it\'s you</h2>' +
-        '<p class="mt-1 text-sm text-slate-600">Enter your current password to change your email or mobile number.</p>' +
-        '<label class="mt-4 block text-sm font-medium text-slate-700" for="fmt-pw">Current password</label>' +
+        '<p class="mt-1 text-sm text-slate-600">' + (traveller ? 'Enter your current password, or a code we send to the email or mobile already on your account.' : 'Enter your current password to change your email or mobile number.') + '</p>' +
+        '<label class="mt-4 block text-sm font-medium text-slate-700" for="fmt-pw">' + (traveller ? 'Current password or code' : 'Current password') + '</label>' +
         '<input id="fmt-pw" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">' +
+        (traveller ? '<button type="button" data-code class="mt-2 text-sm font-medium text-sky-700 underline">Send me a code instead</button><p data-sent class="mt-1 hidden text-sm text-emerald-700"></p>' : '') +
         '<p data-err class="mt-2 hidden text-sm text-rose-600"></p>' +
         '<div class="mt-4 flex justify-end gap-2">' +
         '<button type="button" data-cancel class="rounded-lg px-3 py-2 text-sm text-slate-700">Cancel</button>' +
@@ -109,6 +113,19 @@
       var form = wrap.querySelector('form'), input = wrap.querySelector('input'), err = wrap.querySelector('[data-err]');
       input.focus();
       function close() { wrap.remove(); }
+      var codeBtn = wrap.querySelector('[data-code]'), sent = wrap.querySelector('[data-sent]');
+      if (codeBtn) codeBtn.addEventListener('click', function () {
+        codeBtn.disabled = true;
+        window.FMTApi.post('/auth/profile/contact-code').then(function (r) {
+          sent.textContent = (r.data && r.data.message) || 'Code sent.';
+          sent.classList.remove('hidden'); err.classList.add('hidden');
+          input.type = 'text'; input.setAttribute('inputmode', 'numeric'); input.setAttribute('autocomplete', 'one-time-code'); input.value = ''; input.focus();
+          setTimeout(function () { codeBtn.disabled = false; }, ((r.data && r.data.resend_after) || 60) * 1000);
+        }, function (e3) {
+          codeBtn.disabled = false;
+          err.textContent = errText(e3); err.classList.remove('hidden');
+        });
+      });
       wrap.querySelector('[data-cancel]').addEventListener('click', function () {
         close();
         reject({ response: { status: 422, data: { message: 'Email and mobile were not changed.' } }, config: config });
@@ -117,6 +134,7 @@
         ev.preventDefault();
         var body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : Object.assign({}, config.data);
         body.current_password = input.value;
+        if (traveller && /^\d{6}$/.test(input.value.trim())) body.contact_code = input.value.trim();
         window.FMTApi.request(Object.assign({}, config, { data: body })).then(function (r) { close(); resolve(r); }, function (e2) {
           var m = e2 && e2.response && e2.response.data;
           err.textContent = (m && m.errors && m.errors.current_password && m.errors.current_password[0]) || errText(e2);

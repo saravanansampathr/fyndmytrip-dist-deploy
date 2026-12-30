@@ -181,7 +181,7 @@ class PaymentCheckoutController extends Controller
         $allowed = $host && (
             in_array($origin, (array) config('cors.allowed_origins', []), true)
             || $host === parse_url((string) config('app.frontend_url'), PHP_URL_HOST)
-            || Tenant::query()->where('custom_domain', $host)->exists()
+            || Tenant::query()->withCheckedDomain($host)->exists()
         );
 
         return ($allowed ? $origin : rtrim((string) config('app.frontend_url'), '/')).'/payment-return.html';

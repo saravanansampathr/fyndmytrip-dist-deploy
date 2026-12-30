@@ -125,7 +125,7 @@ class ResolveTenant
         // (an old row saved before PartnerDomain checks existed cannot take
         // fyndmytrip.com or another partner's subdomain).
         $tenant = \App\Support\Security\PartnerDomain::canResolve($host)
-            ? Tenant::query()->where('custom_domain', $host)->first()
+            ? Tenant::query()->withCheckedDomain($host)->first()
             : null;
 
         if ($tenant) {

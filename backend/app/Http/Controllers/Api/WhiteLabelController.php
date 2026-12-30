@@ -358,6 +358,7 @@ class WhiteLabelController extends Controller
             'dns_status' => $matched ? Tenant::DNS_VERIFIED : Tenant::DNS_PENDING,
             'dns_verified_at' => $matched ? now() : null,
         ]);
+        \Illuminate\Support\Facades\Cache::forget('security:tenant-domains'); // CORS list picks the change up now
 
         return response()->json([
             'data' => new TenantResource($tenant->fresh()),

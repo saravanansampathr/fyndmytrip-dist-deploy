@@ -186,4 +186,15 @@ class Tenant extends Model
     {
         return array_replace_recursive($this->config ?? [], $patch);
     }
+
+    /**
+     * Partners whose custom domain is checked: dns_status verified, which only
+     * the DNS check (WhiteLabelController::verifyDns) or our own subdomains set.
+     * A domain that was only typed in reserves nothing and opens nothing:
+     * no visitors, no CORS origin, no payment return (audit SEC-12, 30 Dec 2026).
+     */
+    public function scopeWithCheckedDomain($query, string $host)
+    {
+        return $query->where('custom_domain', $host)->where('dns_status', self::DNS_VERIFIED);
+    }
 }

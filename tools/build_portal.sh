@@ -139,6 +139,8 @@ python3 "$ROOT/tools/login-code/patch_login_code.py" "$TMP/out"
 python3 "$ROOT/tools/payment-offers/patch_payment_offers.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
+# Holidays page filter boxes get their own names for screen readers (Dec 30).
+python3 "$ROOT/tools/a11y/patch_holiday_filter_names.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"
