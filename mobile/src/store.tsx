@@ -105,6 +105,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const t = await secure.get(tokenKey());
       const u = await secure.get(userKey());
       if (t) { setToken(t); setHasSession(true); try { setRawUser(u ? JSON.parse(u) : null); } catch { /* ignore */ } }
+      // Stay signed in while the app is used (Dec 30): the API swaps a login
+      // older than a day for a fresh one of the full length, for the roles the
+      // admin allows (Security settings). Never for a guest checkout session;
+      // an older API without this simply answers 404 and nothing changes.
+      let guest = false; try { guest = !!(u && JSON.parse(u)?.is_guest); } catch { /* unreadable: treat as signed in */ }
+      if (t && !guest) {
+        api('POST', '/auth/refresh').then(async (r) => {
+          if (r?.refreshed && r.token) { setToken(r.token); await secure.set(tokenKey(), r.token); if (r.user) { setRawUser(r.user); await secure.set(userKey(), JSON.stringify(r.user)); } }
+        }).catch(() => { /* offline or older API: keep the login */ });
+      }
       try { const r = await api('GET', '/whitelabel/current'); if (r?.data) setBrand(r.data); } catch { /* offline: still open */ }
       try {
         const tz = getCalendars()[0]?.timeZone || '';

@@ -25,7 +25,7 @@ class RestrictCustomerSessions
     /** [methods, path pattern relative to /api]. */
     public const ALLOWED = [
         // Own account, privacy and two-factor login.
-        [['GET', 'POST'], '#^auth/(me|logout)$#'],
+        [['GET', 'POST'], '#^auth/(me|logout|refresh)$#'],
         [['PUT'], '#^auth/profile$#'],
         [['POST'], '#^auth/change-password$#'],
         [['GET', 'POST'], '#^auth/two-factor(/(setup|confirm|recovery-codes|disable))?$#'],

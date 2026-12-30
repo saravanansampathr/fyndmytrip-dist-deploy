@@ -110,6 +110,8 @@ class AdminSettingsController extends Controller
                 'login_lockout_minutes' => ['sometimes', 'integer', 'min:1', 'max:1440'],
                 'staff_session_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
                 'customer_session_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
+                'renew_session_roles' => ['sometimes', 'array'],
+                'renew_session_roles.*' => ['string', Rule::in([User::ROLE_CUSTOMER, User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER])],
                 'require_2fa_roles' => ['sometimes', 'array'],
                 'require_2fa_roles.*' => ['string', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_STAFF, User::ROLE_PARTNER_ADMIN, User::ROLE_AGENT, User::ROLE_SUB_AGENT, User::ROLE_STAFF_USER])],
                 'email_code_roles' => ['sometimes', 'array'],

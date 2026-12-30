@@ -459,6 +459,33 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logged out.']);
     }
 
+    /**
+     * Stay signed in while the app is used (Dec 30): once a day the phone app
+     * swaps its login for a fresh one of the same length (Security settings),
+     * for the roles in security.renew_session_roles. Guest checkout sessions,
+     * partner API keys and other named tokens are never renewed.
+     */
+    public function refresh(Request $request)
+    {
+        $user = $request->user();
+        $current = $user->currentAccessToken();
+        $roles = (array) (app(\App\Domains\Settings\Services\SettingsService::class)->get('security')['renew_session_roles'] ?? []);
+        if ($user->is_guest || ! $current instanceof \Laravel\Sanctum\PersonalAccessToken || $current->name !== 'api'
+            || ! in_array($user->role, $roles, true)
+            || ($current->created_at && $current->created_at->gt(now()->subDay()))) {
+            return response()->json(['refreshed' => false]);
+        }
+
+        $token = DB::transaction(function () use ($user, $current) {
+            $token = $user->issueApiToken('api');
+            $current->delete();
+
+            return $token;
+        });
+
+        return response()->json(['refreshed' => true, 'token' => $token, 'user' => new UserResource($user)]);
+    }
+
     public function me(Request $request)
     {
         return new UserResource($request->user());
