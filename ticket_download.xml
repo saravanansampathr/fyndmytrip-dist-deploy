@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="1" time="117.126" timestamp="2026-12-30T04:32:32">
+    <testcase id="ticket_download" name="ticket_download" classname="ticket_download" file="mobile/e2e/device/ticket_download.yaml" time="117.107" timestamp="2026-12-30T04:32:32" status="ERROR">
+      <failure>Assertion is false: id: done-status is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
