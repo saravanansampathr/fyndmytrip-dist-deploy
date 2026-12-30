@@ -48,6 +48,8 @@ appId: com.fyndmytrip
     visible: { id: "pay-btn" }
     timeout: 40000
 - takeScreenshot: 02-payment
+- scrollUntilVisible: { element: { id: "pm-upi" }, direction: DOWN }
+- tapOn: { id: "pm-upi" }
 - tapOn: { id: "pay-btn" }
 - extendedWaitUntil:
     visible: { id: "done-status" }
