@@ -6,6 +6,12 @@ set -u
 OUT="$1"; APK="$2"
 mkdir -p "$OUT"
 adb reverse tcp:8010 tcp:8010
+# A slow emulator can show "System UI / Launcher isn't responding": hide
+# those dialogs (an app crash is still caught from the log below) and give
+# the phone a moment to settle after boot.
+adb shell settings put global hide_error_dialogs 1 || true
+sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 adb install -r "$APK"
 adb logcat -c
 code=0

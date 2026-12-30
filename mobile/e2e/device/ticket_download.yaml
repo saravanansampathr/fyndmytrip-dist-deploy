@@ -4,6 +4,11 @@ appId: com.fyndmytrip
 ---
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: { id: "svc-flight" }
     timeout: 120000
