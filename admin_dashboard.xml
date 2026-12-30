@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="1" time="124.251" timestamp="2026-12-30T03:43:38">
+    <testcase id="admin_dashboard" name="admin_dashboard" classname="admin_dashboard" file="mobile/e2e/device/admin_dashboard.yaml" time="124.231" timestamp="2026-12-30T03:43:38" status="ERROR">
+      <failure>Assertion is false: id: tab-account is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

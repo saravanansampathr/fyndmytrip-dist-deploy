@@ -1,0 +1,34 @@
+
+   INFO  Server running on [http://127.0.0.1:8010].  
+
+  Press Ctrl+C to stop the server
+
+  2026-12-30 03:41:28 /api/health ................................ ~ 500.39ms
+  2026-12-30 03:43:43 /api/platform-settings/public ................ ~ 0.12ms
+  2026-12-30 03:43:43 /api/whitelabel/current ...................... ~ 0.02ms
+  2026-12-30 03:43:43 /api/currency-rates .............................. ~ 1s
+  2026-12-30 03:43:44 /api/coupons/active .......................... ~ 0.04ms
+  2026-12-30 03:43:44 /api/packages .............................. ~ 500.58ms
+  2026-12-30 03:43:44 /api/account/services ........................ ~ 0.03ms
+  2026-12-30 03:43:44 /api/coupons/active .......................... ~ 0.16ms
+  2026-12-30 03:43:45 /api/coupons/active .......................... ~ 0.10ms
+  2026-12-30 03:43:46 /img/destinations/kashmir.svg ................ ~ 0.09ms
+  2026-12-30 03:43:46 /img/destinations/bali.svg ................... ~ 0.11ms
+  2026-12-30 03:43:46 /img/destinations/goa.svg .................... ~ 0.25ms
+  2026-12-30 03:43:46 /img/destinations/kerala.svg ................. ~ 0.38ms
+  2026-12-30 03:43:46 /img/destinations/dubai.svg .................. ~ 0.01ms
+  2026-12-30 03:43:46 /img/destinations/phuket.svg ................. ~ 0.01ms
+  2026-12-30 03:45:57 /api/whitelabel/current ...................... ~ 0.12ms
+  2026-12-30 03:45:57 /api/platform-settings/public ................ ~ 0.32ms
+  2026-12-30 03:45:57 /api/currency-rates .......................... ~ 0.04ms
+  2026-12-30 03:45:57 /api/packages .............................. ~ 500.36ms
+  2026-12-30 03:45:57 /api/coupons/active .......................... ~ 0.03ms
+  2026-12-30 03:45:57 /api/account/services ........................ ~ 0.18ms
+  2026-12-30 03:45:57 /api/coupons/active .......................... ~ 0.17ms
+  2026-12-30 03:45:58 /api/coupons/active .......................... ~ 0.01ms
+  2026-12-30 03:45:58 /img/destinations/phuket.svg ................. ~ 0.13ms
+  2026-12-30 03:45:58 /img/destinations/dubai.svg .................. ~ 0.32ms
+  2026-12-30 03:45:58 /img/destinations/bali.svg ................... ~ 0.44ms
+  2026-12-30 03:45:58 /img/destinations/kashmir.svg .............. ~ 500.66ms
+  2026-12-30 03:45:58 /img/destinations/goa.svg .................... ~ 0.03ms
+  2026-12-30 03:45:58 /img/destinations/kerala.svg ................. ~ 0.02ms
