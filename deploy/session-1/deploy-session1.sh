@@ -36,9 +36,14 @@ case "${2:-}" in
   backup)
     mkdir -p "$B" && chmod 700 "$B"
     [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $EDIT_FILES; gzip -t "$B/api.tgz"; }
+    if [ ! -f "$B/db.sql.gz" ]; then
+      CNF=$(mktemp); DB=$(cd "$API" && "$PHP" "$TOP/tools/write_mycnf.php" "$CNF")
+      mysqldump --defaults-extra-file="$CNF" --single-transaction --quick --no-tablespaces "$DB" | gzip > "$B/db.sql.gz"; rm -f "${CNF:?}"
+      echo "db.sql.gz last line: $(zcat "$B/db.sql.gz" | tail -1)"
+    fi
     chmod 600 "$B"/*; ls -la "$B"; echo BACKUP-OK;;
   apply)
-    [ -f "$B/api.tgz" ] || { echo "RUN backup FIRST"; exit 1; }
+    [ -f "$B/api.tgz" ] && [ -f "$B/db.sql.gz" ] || { echo "RUN backup FIRST"; exit 1; }
     "$PHP" "$U/apply_edits.php" "$API" apply "$EDITS" | tail -1
     for f in $EDIT_FILES; do "$PHP" -l "$API/$f" >/dev/null || { echo "PHP ERROR in $f: restoring api.tgz"; tar xzf "$B/api.tgz" -C "$API"; exit 1; }; done
     (cd "$API" && "$PHP" artisan optimize:clear >/dev/null) && echo "api caches cleared"
