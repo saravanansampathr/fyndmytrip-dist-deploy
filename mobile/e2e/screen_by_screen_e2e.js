@@ -256,7 +256,18 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
     await visible(page, 'done-status', 40000);
     const status = await page.locator(tid('done-status')).first().innerText();
     const noFare = await page.getByText('Ticket without fare').count();
-    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0, sentGender: pax.gender, sentMobile: body.contact_phone, holdUrl: req && req.url() };
+    // Ticket and invoice download right after booking (Dec 30: 401 on a phone).
+    const files = {};
+    for (const id of ['dl-doc', 'dl-invoice']) {
+      const dl = page.waitForEvent('download', { timeout: 20000 });
+      await click(page, id);
+      const d = await dl;
+      const fp = await d.path();
+      const head = require('fs').readFileSync(fp).subarray(0, 5).toString();
+      if (head !== '%PDF-') throw new Error(`${id} did not give a PDF (${head})`);
+      files[id] = d.suggestedFilename();
+    }
+    return { total, customerPrice, status, ticketWithoutFareButton: noFare > 0, files, sentGender: pax.gender, sentMobile: body.contact_phone, holdUrl: req && req.url() };
   });
 
   // ---------- Admin: test mode row ----------
