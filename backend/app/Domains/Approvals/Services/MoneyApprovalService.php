@@ -42,6 +42,7 @@ class MoneyApprovalService
         'credit_limit' => 'Change a credit limit',
         'loyalty_points' => 'Add or remove loyalty points',
         'refund' => 'Refund a booking',
+        'passenger_refund' => 'Refund travellers cancelled on their own',
         'failed_booking_refund' => 'Refund a paid booking that failed',
         'settlement_paid' => 'Mark a partner settlement as paid',
     ];
@@ -304,6 +305,12 @@ class MoneyApprovalService
                 $refund = app(\App\Domains\Booking\Services\RefundService::class)->initiate($booking, $by, (string) $p['method'], (string) $p['amount'], (array) ($p['details'] ?? []));
 
                 return 'Refund #'.$refund->id.' ('.$refund->method.') started.';
+
+            case 'passenger_refund':
+                $c = \App\Domains\Booking\Models\PassengerCancellation::query()->findOrFail($a->subject_id);
+                $c = app(\App\Domains\Booking\Services\PassengerCancellationService::class)->confirm($c, $by, (string) $p['amount'], $p['note'] ?? null);
+
+                return 'Travellers cancelled; refund #'.($c->refund_transaction_id ?? '-').' made.';
 
             case 'failed_booking_refund':
                 $booking = Booking::withoutTenantScope()->findOrFail($a->subject_id);

@@ -155,6 +155,8 @@ class MyBookingsController extends Controller
                 'pay_path' => $booking->status === Booking::STATUS_HELD && (int) $booking->created_by_user_id === (int) $user->id
                     ? (self::PAY_PATHS[$booking->module] ?? null) : null,
                 'can_cancel' => MyBookingCancellationController::canCancel($booking, $user),
+                'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $user),
+                'travellers' => PassengerCancellationController::travellerRows($booking),
             ];
         });
 

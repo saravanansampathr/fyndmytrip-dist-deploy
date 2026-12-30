@@ -133,6 +133,14 @@ class CommissionService
 
             $walletId = WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id');
             $wallet = $walletId ? Wallet::withoutTenantScope()->find($walletId) : null;
+            // Part may already have come back when some travellers were cancelled on their own.
+            $due = BigDecimal::of((string) $credit->amount)->minus((string) ($booking->metadata['commission_reversed_partial'] ?? '0'));
+            if ($due->isLessThanOrEqualTo(0)) {
+                $credit->update(['reversed_at' => now(), 'reversed_amount' => $credit->amount, 'reversal_ledger_entry_id' => null]);
+                $booking->update(['commission_amount' => 0]);
+
+                return null;
+            }
 
             try {
                 if (! $wallet) {
@@ -140,7 +148,7 @@ class CommissionService
                 }
                 $entry = $this->walletService->debit(
                     $wallet,
-                    (string) $credit->amount,
+                    (string) $due->toScale(2),
                     WalletLedgerEntry::REF_ADJUSTMENT,
                     $booking->id,
                     "Commission reversed: booking {$booking->booking_reference} was ".($reason ?? 'cancelled'),

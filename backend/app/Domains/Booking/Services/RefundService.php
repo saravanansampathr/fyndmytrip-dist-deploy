@@ -149,6 +149,47 @@ class RefundService
     }
 
     /**
+     * The refund for some travellers only (PassengerCancellationService::confirm):
+     * same checks and money paths as initiate(), but the booking keeps its
+     * status because the other travellers still travel.
+     */
+    public function initiatePartial(Booking $booking, User $actingUser, string $method, string $amount, \App\Domains\Booking\Models\PassengerCancellation $cancellation, ?string $notes = null): RefundTransaction
+    {
+        abort_unless(in_array($method, [RefundTransaction::METHOD_WALLET, RefundTransaction::METHOD_GATEWAY], true), 422, 'A traveller refund goes to the wallet or back to the card / UPI.');
+        $this->assertRefundable($booking, $actingUser, $method, $amount);
+
+        $refund = RefundTransaction::query()->create([
+            'booking_id' => $booking->id,
+            'cancellation_policy_id' => $this->cancellationPolicyService->bestPolicyFor($booking)?->id,
+            'method' => $method,
+            'requested_amount' => $amount,
+            'currency' => $booking->currency,
+            'previous_booking_status' => $booking->status,
+            'initiated_by_user_id' => $actingUser->id,
+            'notes' => $notes,
+            'passenger_cancellation_id' => $cancellation->id,
+        ]);
+        BookingEvent::log($booking->id, BookingEvent::TYPE_REFUND_INITIATED, "Traveller refund started via {$method} for {$refund->currency} {$amount}.", $actingUser);
+        app(\App\Domains\BookingAccounts\Services\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);
+
+        if ($method === RefundTransaction::METHOD_WALLET) {
+            $this->completeWalletRefund($refund, $booking, $actingUser);
+        } else {
+            try {
+                $reference = app(\App\Domains\Payments\Services\PaymentGatewayService::class)->refundToSource($booking, (float) $amount);
+                if ($reference) {
+                    $this->markCompleted($refund, $booking, $actingUser, $reference, 'Refunded to the original payment method.');
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Automatic gateway refund for booking {$booking->id} (travellers) failed: ".$e->getMessage());
+                $refund->update(['notes' => trim(($refund->notes ? $refund->notes.' ' : '').'Automatic refund failed: '.$e->getMessage())]);
+            }
+        }
+
+        return $refund->fresh();
+    }
+
+    /**
      * What was paid for the booking (wallet debits + successful card/UPI
      * payments) less refunds already made or in progress.
      */
@@ -208,7 +249,9 @@ class RefundService
                 'completed_at' => now(),
             ]);
 
-            $this->statusService->transition($booking, $refund->previous_booking_status, $actingUser, "Refund failed: {$reason}");
+            if (! $refund->passenger_cancellation_id) {
+                $this->statusService->transition($booking, $refund->previous_booking_status, $actingUser, "Refund failed: {$reason}");
+            }
 
             BookingEvent::log(
                 $booking->id,
@@ -258,7 +301,10 @@ class RefundService
             'completed_at' => now(),
         ]);
 
-        $this->statusService->transition($booking, Booking::STATUS_REFUNDED, $actingUser, "Refund completed ({$refund->method}).");
+        // A refund for some travellers only leaves the booking as it is.
+        if (! $refund->passenger_cancellation_id) {
+            $this->statusService->transition($booking, Booking::STATUS_REFUNDED, $actingUser, "Refund completed ({$refund->method}).");
+        }
 
         BookingEvent::log(
             $booking->id,

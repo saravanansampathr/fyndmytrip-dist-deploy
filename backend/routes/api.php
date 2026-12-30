@@ -503,6 +503,9 @@ Route::middleware('tenant')->group(function () {
         Route::post('/reports/bookings/{booking}/refunds', [ReportsController::class, 'initiateRefund'])->middleware('booking.lock');
         Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund'])->middleware('booking.lock');
         Route::post('/reports/bookings/{booking}/refunds/{refund}/fail', [ReportsController::class, 'failRefund']);
+        Route::get('/reports/traveller-cancellations', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'index']);
+        Route::post('/reports/traveller-cancellations/{id}/confirm', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'confirm'])->whereNumber('id');
+        Route::post('/reports/traveller-cancellations/{id}/reject', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'reject'])->whereNumber('id');
         Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);
         Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);
         Route::get('/reports/payments', [ReportsController::class, 'payments']);
@@ -605,6 +608,9 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
         Route::get('/manage-booking/{booking}', [\App\Http\Controllers\Api\ManageBookingController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
+        // Cancel some travellers (Dec 30): the booker asks, staff confirm the refund with the supplier.
+        Route::get('/my-bookings/{booking}/travellers/cancel-quote', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'quote'])->whereNumber('booking');
+        Route::post('/my-bookings/{booking}/travellers/cancel', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
         Route::get('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'index']);

@@ -24,6 +24,9 @@ class RestrictCustomerSessions
 {
     /** [methods, path pattern relative to /api]. */
     public const ALLOWED = [
+        // Cancel some travellers of an own booking (Dec 30 2026).
+        [['GET'], '#^my-bookings/\d+/travellers/cancel-quote$#'],
+        [['POST'], '#^my-bookings/\d+/travellers/cancel$#'],
         // Own account, privacy and two-factor login.
         [['GET', 'POST'], '#^auth/(me|logout)$#'],
         [['PUT'], '#^auth/profile$#'],

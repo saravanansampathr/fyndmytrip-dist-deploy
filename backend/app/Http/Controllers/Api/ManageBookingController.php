@@ -143,6 +143,8 @@ class ManageBookingController extends Controller
             'lead_traveller' => $vars['customer_name'],
             'contact_email' => $this->mask((string) $booking->contact_email),
             'can_cancel' => MyBookingCancellationController::canCancel($booking, $booking->createdBy),
+            'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($booking, $booking->createdBy),
+            'travellers' => PassengerCancellationController::travellerRows($booking),
             'ticket_path' => $paid && isset($documents[$booking->module]) ? sprintf($documents[$booking->module], $booking->id) : null,
             'invoice_path' => $paid ? sprintf('bookings/%d/invoice.pdf', $booking->id) : null,
         ];

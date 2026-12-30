@@ -165,7 +165,10 @@ class MyBookingCancellationController extends Controller
                 // (audit 29 Dec 2026, ACC-3 / SEC-3).
                 ->plus((string) (\App\Domains\PaymentOffers\Models\PaymentOfferClaim::query()
                     ->where('booking_id', $booking->id)->where('status', 'credited')->sum('amount') ?: '0'));
-        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);
+        // Travellers already cancelled on their own were refunded then: only the rest counts now.
+        $left = app(\App\Domains\Booking\Services\PassengerCancellationService::class)->remainingShare($booking);
+        $policyRefund = BigDecimal::of($quote['refund_amount'])->multipliedBy($left)->toScale(2, RoundingMode::HALF_UP);
+        $refund = $policyRefund->minus($cashback);
         if ($refund->isNegative()) {
             $refund = BigDecimal::zero();
         }

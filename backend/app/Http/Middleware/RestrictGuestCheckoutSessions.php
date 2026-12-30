@@ -36,6 +36,9 @@ class RestrictGuestCheckoutSessions
         [['GET'], '#^my-bookings/\d+/cancellation-quote$#'],
         [['POST'], '#^my-bookings/\d+/cancel$#'],
         [['GET'], '#^manage-booking/\d+$#'],
+        // ... or cancels some of its travellers (Dec 30 2026).
+        [['GET'], '#^my-bookings/\d+/travellers/cancel-quote$#'],
+        [['POST'], '#^my-bookings/\d+/travellers/cancel$#'],
     ];
 
     public function handle(Request $request, Closure $next): Response
