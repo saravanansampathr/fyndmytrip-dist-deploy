@@ -1,0 +1,2 @@
+admin_dashboard=0
+ticket_download=1
