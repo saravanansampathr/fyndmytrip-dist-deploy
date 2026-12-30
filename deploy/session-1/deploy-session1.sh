@@ -1,8 +1,9 @@
 #!/bin/bash
 # FyndMyTrip session 1 (Dec 30 2026). API only, no database migration, no website change.
-#  - Agents and partner logins in the phone app stay signed in 30 days, renewed daily while
-#    they use it (Security > app_partner_session_days). On the website they keep the staff
-#    hours, like staff and admins everywhere (Security > staff_session_hours, 12).
+#  - Agents (agent, sub-agent, partner owner) in the phone app stay signed in 30 days,
+#    renewed daily while they use it (Security > app_partner_session_days). On the website
+#    they keep the staff hours. Staff (ours and agency staff) and admins are signed out
+#    after 12 hours everywhere, app and website (Security > staff_session_hours).
 #  - Customers stay signed in 30 days from their last use of the app (Security >
 #    renew_session_roles, customer by default).
 #  - New: POST /api/auth/refresh (the 1.1.5 app calls it once a day). Guest checkout

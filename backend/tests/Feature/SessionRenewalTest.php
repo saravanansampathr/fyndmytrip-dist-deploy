@@ -76,7 +76,8 @@ class SessionRenewalTest extends TestCase
     public function test_staff_and_admin_keep_12_hours_in_the_app_too(): void
     {
         $master = $this->createMasterTenant();
-        foreach ([User::ROLE_STAFF, User::ROLE_SUPER_ADMIN] as $role) {
+        // Agency staff logins too (Dec 30: "for staff auto 12 hours, Only agents, pax have 30 days").
+        foreach ([User::ROLE_STAFF, User::ROLE_SUPER_ADMIN, User::ROLE_STAFF_USER] as $role) {
             $u = $this->createUserForTenant($master, $role);
             $row = PersonalAccessToken::findToken($u->issueApiToken('api', true));
             $this->assertTrue($row->expires_at->lt(now()->addHours(13)), "$role app login keeps 12 hours");
