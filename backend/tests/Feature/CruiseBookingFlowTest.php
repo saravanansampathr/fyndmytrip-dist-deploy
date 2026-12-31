@@ -259,7 +259,7 @@ class CruiseBookingFlowTest extends TestCase
         $this->assertNotEmpty($line);
         $this->assertSame(['Test Cruise Line'], array_values(array_unique(array_column($line, 'carrier_or_provider'))));
 
-        $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => now()->subMonth()->format('Y-m')])
+        $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => now()->subMonthNoOverflow()->format('Y-m')])
             ->assertStatus(422);
         $this->postJson('/api/cruises/search', ['destination' => 'Kochi', 'sail_month' => $month, 'nights' => '2-5'])
             ->assertStatus(422);

@@ -77,7 +77,9 @@ class ManageBookingTest extends TestCase
         $date = now()->addDays(12)->toDateString();
         $offer = $this->postJson('/api/flights/search', [
             'origin' => 'DEL', 'destination' => 'BOM', 'departure_date' => $date,
-        ])->assertOk()->json('data.legs.0.offers.0');
+        ])->assertOk()->json('data.legs.0.offers');
+        // Mock fares are refundable or not by the search date; this booking is cancelled for a refund.
+        $offer = collect($offer)->firstWhere('is_refundable', true) ?? $offer[0];
         $hold = $this->postJson('/api/flights/guest-bookings', [
             'legs' => [['supplier_code' => $offer['supplier_code'], 'external_id' => $offer['external_id'], 'segments' => $offer['segments']]],
             'travel_date' => $date,

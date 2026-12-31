@@ -37,6 +37,12 @@ trait BooksEveryService
     /** Book this airline / operator / hotel instead of the cheapest offer. */
     protected ?string $pickCarrier = null;
 
+    /**
+     * Book the first refundable offer. Mock fares are refundable or not by the
+     * search date, so a test that expects a refund on cancelling sets this.
+     */
+    protected bool $preferRefundable = false;
+
     /** Moves every trip a day later per booking so mock buses never fill up. */
     protected int $dayShift = 0;
 
@@ -50,6 +56,13 @@ trait BooksEveryService
                 }
             }
             $this->fail("No offer from {$this->pickCarrier}");
+        }
+        if ($this->preferRefundable) {
+            foreach ($offers as $o) {
+                if (! empty($o['is_refundable'])) {
+                    return $o;
+                }
+            }
         }
 
         return $offers[0];
