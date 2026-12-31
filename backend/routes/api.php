@@ -592,6 +592,12 @@ Route::middleware('tenant')->group(function () {
         Route::post('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/downloads/{download}/file', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'file'])->whereNumber('download');
 
+        // gaps-5 (Dec 31 2026): partner earnings, GSTR-2B match, suggested credit limits.
+        Route::get('/my-earnings', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'earnings']);
+        Route::get('/gst-match', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'gstMatch']);
+        Route::post('/gst-match', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'gstMatch'])->middleware('throttle:20,1');
+        Route::get('/credit-suggestions', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'creditSuggestions']);
+
         // Staff mailbox (Dec 31 2026): each login's own webmail inside the portal (MailboxController).
         Route::prefix('mailbox')->controller(\App\Http\Controllers\Api\MailboxController::class)->group(function () {
             Route::get('/settings', 'settings');

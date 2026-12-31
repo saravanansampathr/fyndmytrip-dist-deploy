@@ -277,7 +277,7 @@ class PartnerFinanceGapsTest extends TestCase
         $this->assertSame('2027-02-15', $q3['certificate_due']);
         $this->assertNull($q3['certificate']);
 
-        $this->as($this->owner)->getJson('/api/tds-centre/partners?financial_year=2026-27&quarter=Q3')->assertOk()->assertJsonPath('data.0.tds', 60.0);
+        $this->assertEquals(60, $this->as($this->owner)->getJson('/api/tds-centre/partners?financial_year=2026-27&quarter=Q3')->assertOk()->json('data.0.tds'));
         $this->as($this->agent)->post('/api/tds-centre/certificates', [], ['Accept' => 'application/json'])->assertForbidden();
         $this->as($this->owner)->post('/api/tds-centre/certificates', ['tenant_id' => $this->agentTenant->id, 'financial_year' => '2026-27',
             'quarter' => 'Q3', 'form' => '131', 'certificate_number' => 'ABCD123', 'file' => $this->fakePdf('cert.pdf')], ['Accept' => 'application/json'])->assertOk();

@@ -29,6 +29,7 @@ Disallow: /commission-rules
 Disallow: /corporate
 Disallow: /credit-bills
 Disallow: /credit-management
+Disallow: /credit-suggestions
 Disallow: /cruises/checkout
 Disallow: /customer-journeys
 Disallow: /dashboard
@@ -38,6 +39,7 @@ Disallow: /gateway-settings
 Disallow: /group-bookings
 Disallow: /group-desk
 Disallow: /gst-claims
+Disallow: /gst-match
 Disallow: /holiday-pricing
 Disallow: /hotel-group-bookings
 Disallow: /hotels/checkout
@@ -54,6 +56,7 @@ Disallow: /mobile-app
 Disallow: /money-approvals
 Disallow: /my-account
 Disallow: /my-bookings
+Disallow: /my-earnings
 Disallow: /my-payments
 Disallow: /my-reviews
 Disallow: /my-travellers

@@ -19,7 +19,8 @@
  * what the API answers. A 202 "sent for approval" answer is shown by fmt-money-approvals.js.
  *
  *   FMTGaps.mount(el, 'gst-claims' | 'credit-bills' | 'tds-centre' | 'account-managers' | 'dashboard' | 'deposit'
- *                 | 'booking-finder' | 'download-centre' | 'partner-staff' | 'markup-types' | 'mailbox')
+ *                 | 'booking-finder' | 'download-centre' | 'partner-staff' | 'markup-types' | 'mailbox'
+ *                 | 'my-earnings' | 'gst-match' | 'credit-suggestions')
  */
 (function () {
   'use strict';
@@ -791,6 +792,90 @@
     }
   }
 
+  /* ---------------- gaps-5: My earnings, GST input match, suggested credit limits ---------------- */
+  function staffTenantBox(root, onPick) {
+    if (!isStaff()) return false;
+    var box = document.createElement('div'); box.className = 'fg-card fg-row';
+    box.innerHTML = '<label>Partner account ID <input class="fg-in" id="fg-tid" type="number" min="1" style="width:120px"></label><button type="button" class="fg-btn sec" id="fg-tgo">Open</button>';
+    root.querySelector('.fg').insertBefore(box, root.querySelector('#fg-m'));
+    box.querySelector('#fg-tgo').onclick = function () { onPick(box.querySelector('#fg-tid').value); };
+    return true;
+  }
+
+  function myEarnings(root) {
+    var t = new Date(), from = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-01', to = t.toISOString().slice(0, 10), tenant = null;
+    root.innerHTML = '<div class="fg"><h1>My earnings</h1><p class="fg-lead">What you really made on each booking: your markup to the customer plus the commission we credited after TDS. TDS is shown so you can claim it back in your income tax return.</p><div id="fg-m"></div>'
+      + '<div class="fg-card fg-row"><label>From<input class="fg-in" id="fg-f" type="date" value="' + from + '"></label><label>To<input class="fg-in" id="fg-t" type="date" value="' + to + '"></label><button type="button" class="fg-btn sec" id="fg-go">Show</button><button type="button" class="fg-btn sec" id="fg-csv">Download CSV</button></div><div id="fg-body"></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), q = function (s) { return root.querySelector(s); };
+    var params = function () { return { from: q('#fg-f').value, to: q('#fg-t').value, tenant_id: tenant || undefined }; };
+    var staff = staffTenantBox(root, function (id) { tenant = id; load(); });
+    q('#fg-go').onclick = load;
+    q('#fg-csv').onclick = function () { download('/my-earnings', Object.assign({ format: 'csv' }, params()), 'earnings.csv'); };
+    function load() {
+      body.innerHTML = '<p>Loading…</p>';
+      api().get('/my-earnings', { params: params() }).then(function (r) {
+        var T = r.data.totals, months = Object.keys(r.data.by_month || {});
+        body.innerHTML = '<div class="fg-kpi"><div><span>Net earning</span><b>' + money(T.net_earning) + '</b></div><div><span>Your markup</span><b>' + money(T.markup) + '</b></div><div><span>Commission after TDS</span><b>' + money(T.commission_net) + '</b></div>'
+          + '<div><span>TDS to claim in your tax return</span><b>' + money(T.tds) + '</b></div>' + (r.data.gst_claim_on ? '<div><span>GST you can claim on commission</span><b>' + money(T.gst_on_commission) + '</b></div>' : '')
+          + '<div><span>Customers paid</span><b>' + money(T.customer_paid) + '</b></div><div><span>Margin</span><b>' + (T.margin_percent == null ? '-' : T.margin_percent + '%') + '</b></div><div><span>Bookings</span><b>' + T.bookings + '</b></div></div>'
+          + (months.length > 1 ? '<div class="fg-card"><b>By month</b><table><tbody>' + months.map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="fg-num">' + money(r.data.by_month[k]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '')
+          + '<div class="fg-card fg-scroll"><table><thead><tr><th>Booking</th><th>Date</th><th>Service</th><th class="fg-num">Customer paid</th><th class="fg-num">Your cost</th><th class="fg-num">Markup</th><th class="fg-num">Commission</th><th class="fg-num">TDS</th><th class="fg-num">Net</th><th class="fg-num">Margin</th></tr></thead><tbody>'
+          + (r.data.data.length ? r.data.data.map(function (b) {
+            return '<tr><td>' + esc(b.booking) + (b.status === 'cancelled' || b.status === 'refunded' ? ' <span class="fg-tag fg-bad">' + esc(b.status) + '</span>' : '') + '</td><td>' + day(b.date) + '</td><td>' + esc(b.module) + '</td><td class="fg-num">' + money(b.customer_paid) + '</td><td class="fg-num">' + money(b.your_cost) + '</td><td class="fg-num">' + money(b.markup) + '</td><td class="fg-num">' + money(b.commission_net) + '</td><td class="fg-num">' + money(b.tds) + '</td><td class="fg-num"><b>' + money(b.net_earning) + '</b></td><td class="fg-num">' + (b.margin_percent == null ? '' : b.margin_percent + '%') + '</td></tr>';
+          }).join('') : '<tr><td colspan="10">No bookings in this period.</td></tr>') + '</tbody></table></div>';
+      }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    if (!staff) load(); else body.innerHTML = '<p>Enter the partner account ID to see its earnings.</p>';
+  }
+
+  function gstMatch(root) {
+    var tenant = null;
+    root.innerHTML = '<div class="fg"><h1>GST input credit match</h1><p class="fg-lead">Our GST invoices and credit notes to you for a month, with the tax split. Upload your GSTR-2B (JSON from the GST portal, or the Excel saved as CSV) to see which input credit you can take now and which is still missing.</p><div id="fg-m"></div>'
+      + '<div class="fg-card fg-row"><label>Month<input class="fg-in" id="fg-mo" type="month" value="' + lastMonth() + '"></label><button type="button" class="fg-btn sec" id="fg-go">Show our invoices</button><label>Your GSTR-2B file<input class="fg-in" id="fg-file" type="file" accept=".json,.csv"></label><button type="button" class="fg-btn" id="fg-up">Match</button></div><div id="fg-body"></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), q = function (s) { return root.querySelector(s); };
+    var staff = staffTenantBox(root, function (id) { tenant = id; load(); });
+    q('#fg-go').onclick = function () { load(); };
+    q('#fg-up').onclick = function () {
+      var f = q('#fg-file').files[0]; if (!f) { msgBox(m, 'Pick your GSTR-2B file first.'); return; }
+      var fd = new FormData(); fd.append('month', q('#fg-mo').value); fd.append('file', f); if (tenant) fd.append('tenant_id', tenant);
+      api().post('/gst-match', fd).then(function (r) { show(r.data); }).catch(function (e) { msgBox(m, errText(e)); });
+    };
+    function load() { api().get('/gst-match', { params: { month: q('#fg-mo').value, tenant_id: tenant || undefined } }).then(function (r) { show(r.data); }).catch(function (e) { msgBox(m, errText(e)); }); }
+    var LABEL = { matched: ['In your 2B', 'fg-ok'], amount_differs: ['Tax differs', 'fg-wait'], missing_in_2b: ['Not in your 2B yet', 'fg-bad'] };
+    function show(d) {
+      msgBox(m, d.meta.note || '');
+      var S = d.summary;
+      body.innerHTML = '<div class="fg-card"><small>Our GSTIN ' + esc(d.meta.our_gstin || 'not set') + ' · your GSTIN ' + esc(d.meta.your_gstin || 'not set') + ' · ' + (d.meta.inter_state ? 'IGST' : 'CGST + SGST') + '</small></div>'
+        + (S ? '<div class="fg-kpi"><div><span>Matched</span><b>' + S.matched + '</b></div><div><span>Tax you can claim now</span><b>' + money(S.tax_matched) + '</b></div><div><span>Tax differs</span><b>' + S.amount_differs + '</b></div><div><span>Not in your 2B yet</span><b>' + S.missing_in_2b + ' (' + money(S.tax_missing) + ')</b></div></div>' : '')
+        + '<div class="fg-card fg-scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Booking</th><th class="fg-num">Taxable</th><th class="fg-num">IGST</th><th class="fg-num">CGST</th><th class="fg-num">SGST</th>' + (S ? '<th>In GSTR-2B</th>' : '') + '</tr></thead><tbody>'
+        + (d.data.length ? d.data.map(function (x) {
+          var st = x.match ? LABEL[x.match] : null;
+          return '<tr><td>' + esc(x.number) + (x.type === 'credit_note' ? ' <small>(credit note)</small>' : '') + '</td><td>' + day(x.date) + '</td><td>' + esc(x.booking || '') + '</td><td class="fg-num">' + money(x.taxable_value) + '</td><td class="fg-num">' + money(x.igst) + '</td><td class="fg-num">' + money(x.cgst) + '</td><td class="fg-num">' + money(x.sgst) + '</td>'
+            + (S ? '<td><span class="fg-tag ' + st[1] + '">' + st[0] + '</span>' + (x.in_2b && x.match === 'amount_differs' ? '<br><small>2B shows ' + money(x.in_2b.total_tax) + '</small>' : '') + '</td>' : '') + '</tr>';
+        }).join('') : '<tr><td colspan="8">No invoices from us in this month.</td></tr>') + '</tbody></table></div>'
+        + (d.extra_in_2b && d.extra_in_2b.length ? '<div class="fg-card"><b>In your 2B under our GSTIN but not in our list for this month</b><ul>' + d.extra_in_2b.map(function (x) { return '<li>' + esc(x.number) + ': ' + money(Number(x.igst) + Number(x.cgst) + Number(x.sgst)) + '</li>'; }).join('') + '</ul><small>Usually an invoice of another month. Raise a support ticket if it is not.</small></div>' : '');
+    }
+    if (!staff) load(); else body.innerHTML = '<p>Enter the partner account ID.</p>';
+  }
+
+  function creditSuggestions(root) {
+    root.innerHTML = '<div class="fg"><h1>Suggested credit limits</h1><p class="fg-lead" id="fg-how"></p><div id="fg-m"></div><div class="fg-card fg-row"><input class="fg-in" id="fg-s" placeholder="Search partner name or email" style="width:260px"><button type="button" class="fg-btn sec" id="fg-csv">Download CSV</button><a href="/credit-management">Change a limit on Credit management</a></div><div id="fg-body"><p>Loading…</p></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), t;
+    root.querySelector('#fg-s').oninput = function () { clearTimeout(t); var v = this.value; t = setTimeout(function () { load(v); }, 400); };
+    root.querySelector('#fg-csv').onclick = function () { download('/credit-suggestions', { format: 'csv', search: root.querySelector('#fg-s').value || undefined }, 'credit-suggestions.csv'); };
+    function load(search) {
+      api().get('/credit-suggestions', { params: { search: search || undefined } }).then(function (r) {
+        root.querySelector('#fg-how').textContent = r.data.meta.how;
+        body.innerHTML = '<div class="fg-card fg-scroll"><table><thead><tr><th>Partner</th><th class="fg-num">Limit now</th><th class="fg-num">Booked a month</th><th class="fg-num">Paid on time</th><th class="fg-num">Most days late</th><th class="fg-num">Overdue now</th><th class="fg-num">Suggested</th><th>Why</th></tr></thead><tbody>'
+          + (r.data.data.length ? r.data.data.map(function (x) {
+            var ch = x.change == null ? '' : (x.change > 0 ? ' <span class="fg-tag fg-ok">+' + money(x.change) + '</span>' : (x.change < 0 ? ' <span class="fg-tag fg-wait">' + money(x.change) + '</span>' : ''));
+            return '<tr><td>' + esc(x.name) + '<br><small>' + esc(x.account || '') + ' · ' + esc(x.credit_terms || '') + '</small></td><td class="fg-num">' + money(x.current_limit) + '</td><td class="fg-num">' + money(x.average_month) + '</td><td class="fg-num">' + (x.paid_on_time_percent == null ? '-' : x.paid_on_time_percent + '%') + '</td><td class="fg-num">' + x.most_days_late + '</td><td class="fg-num">' + money(x.overdue_now) + '</td><td class="fg-num"><b>' + (x.suggested_limit == null ? '-' : money(x.suggested_limit)) + '</b>' + ch + '</td><td><small>' + esc(x.reason) + '</small></td></tr>';
+          }).join('') : '<tr><td colspan="8">No partners with credit or bookings yet.</td></tr>') + '</tbody></table></div>';
+      }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    load();
+  }
+
   /* ---------------- Code to confirm a new login (gaps-4) ----------------
      The server answers 422 {verification_code_required} when a partner admin adds a login;
      ask for the emailed code and send the same request again with it. */
@@ -812,7 +897,7 @@
   }
   codeInterceptor();
 
-  var PAGES = { mailbox: mailbox, 'partner-staff': partnerStaff, 'markup-types': markupTypes, 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
+  var PAGES = { 'my-earnings': myEarnings, 'gst-match': gstMatch, 'credit-suggestions': creditSuggestions, mailbox: mailbox, 'partner-staff': partnerStaff, 'markup-types': markupTypes, 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
   window.FMTGaps = {
     mount: function (el, page) {
       if (!el || !PAGES[page]) return;

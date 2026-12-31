@@ -8,6 +8,7 @@
   - gaps-4: /partner-staff (Staff roles and limits, after Tenants), margin by traveller type above Margin rules,
     and the code prompt when a partner admin adds a login (fmt-gaps.js)
   - staff mailbox: /mailbox (each login's own webmail), menu item before Manage bookings
+  - gaps-5: /my-earnings and /gst-match (partners), /credit-suggestions (staff), after Account managers
   - dashboard: low balance banner and account manager card above the dashboard
   - offline payments: the fuller deposit form above the list
   - seo/pages.json: the new paths in routes and private (the server answers 404 for paths it doesn't list)
@@ -25,12 +26,13 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
 CHECK = '--check' in sys.argv[2:]
-ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers', '/booking-finder', '/download-centre', '/partner-staff', '/mailbox']
+ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers', '/booking-finder', '/download-centre', '/partner-staff', '/mailbox', '/my-earnings', '/gst-match', '/credit-suggestions']
 WALLET_ROLES = '[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`,`staff_user`,`api_user`]'
+PARTNER_ROLES = '[`partner_admin`,`agent`,`sub_agent`,`staff_user`,`api_user`]'
 
 COMPONENT = (
     '/* ===== Partner finance gaps-1 (fmt-gaps.js) ===== */'
-    'function FmtGapsPage({page:p}){kY({"gst-claims":`GST on commission`,"credit-bills":`Credit bills`,"tds-centre":`TDS centre`,"account-managers":`Account managers`,"booking-finder":`Manage bookings`,"download-centre":`Download centre`,"partner-staff":`Staff roles and limits`,"mailbox":`Mailbox`}[p]||`FyndMyTrip`);'
+    'function FmtGapsPage({page:p}){kY({"gst-claims":`GST on commission`,"credit-bills":`Credit bills`,"tds-centre":`TDS centre`,"account-managers":`Account managers`,"booking-finder":`Manage bookings`,"download-centre":`Download centre`,"partner-staff":`Staff roles and limits`,"mailbox":`Mailbox`,"my-earnings":`My earnings`,"gst-match":`GST input credit match`,"credit-suggestions":`Suggested credit limits`}[p]||`FyndMyTrip`);'
     'let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
     'return(0,U.jsx)(`div`,{ref:r,"data-testid":`fmt-gaps-`+p})}'
     'function FmtGapsSlot({page:p}){let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
@@ -54,7 +56,10 @@ EDITS = [
      f",{{to:`/credit-bills`,label:`Credit bills`,icon:`📑`,roles:{WALLET_ROLES}}}"
      f",{{to:`/gst-claims`,label:`GST on commission`,icon:`🧾`,roles:{WALLET_ROLES}}}"
      f",{{to:`/tds-centre`,label:`TDS centre`,icon:`📄`,roles:{WALLET_ROLES}}}"
-     ",{to:`/account-managers`,label:`Account managers`,icon:`🤝`,roles:[`super_admin`,`staff`]}"),
+     ",{to:`/account-managers`,label:`Account managers`,icon:`🤝`,roles:[`super_admin`,`staff`]}"
+     f",{{to:`/my-earnings`,label:`My earnings`,icon:`💰`,roles:{PARTNER_ROLES}}}"
+     f",{{to:`/gst-match`,label:`GST input credit match`,icon:`🧮`,roles:{PARTNER_ROLES}}}"
+     ",{to:`/credit-suggestions`,label:`Suggested credit limits`,icon:`📈`,roles:[`super_admin`,`staff`]}"),
     ("{to:`/bookings-desk`,label:`Bookings desk`,icon:`🗂️`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]}",
      f"{{to:`/booking-finder`,label:`Manage bookings`,icon:`🔎`,roles:{WALLET_ROLES}}},"
      "{to:`/bookings-desk`,label:`Bookings desk`,icon:`🗂️`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]}"
