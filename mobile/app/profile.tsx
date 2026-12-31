@@ -21,6 +21,7 @@ import { openProfile } from '../src/nav';
 import { Button, Card, Choice, Empty, H1, H2, Input, Muted, Row, SkeletonCards, Tag } from '../src/components/ui';
 import { C } from '../src/theme';
 import ProfileHistory from '../src/components/ProfileHistory';
+import { PhoneField } from '../src/components/PhoneField';
 
 type Kind = 'account' | 'user' | 'traveller';
 const PATH: Record<Kind, string> = { account: 'accounts', user: 'users', traveller: 'travellers' };
@@ -237,7 +238,7 @@ function Login({ d, edit, setEdit, reload, toast }: P) {
           <View>
             <Input label="Name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} testID="profile-name" />
             <Input label="Email" value={f.email} onChangeText={(v) => setF({ ...f, email: v })} autoCapitalize="none" keyboardType="email-address" testID="profile-email" />
-            <Input label="Phone" value={f.phone} onChangeText={(v) => setF({ ...f, phone: v })} keyboardType="phone-pad" testID="profile-phone" />
+            <PhoneField label="Mobile" value={f.phone || ''} onChange={(v) => setF({ ...f, phone: v })} testID="profile-phone" />
             <Choice label="Status" value={f.status} options={[['active', 'Active'], ['suspended', 'Suspended'], ['deactivated', 'Deactivated'], ['invited', 'Invited']]} onChange={(v) => setF({ ...f, status: v })} testID="profile-status-choice" />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Save" onPress={save} busy={busy} style={{ flex: 1 }} testID="profile-save" />

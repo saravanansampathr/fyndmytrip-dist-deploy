@@ -276,6 +276,7 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:10,1,post-auth-refresh')->name('auth.refresh');
         Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');
         Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');
         Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
