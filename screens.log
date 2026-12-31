@@ -1,0 +1,28 @@
+saved 00-home
+saved 01-flight-a-search
+saved 01-flight-b-results
+saved 01-flight-c-details
+saved 02-hotel-a-search
+saved 02-hotel-b-results
+saved 02-hotel-c-details
+saved 03-bus-a-search
+saved 03-bus-b-results
+saved 03-bus-c-details
+saved 04-cab-a-search
+saved 04-cab-b-results
+saved 04-cab-c-details
+saved 05-holiday-a-search
+saved 05-holiday-b-results
+saved 05-holiday-c-details
+saved 06-cruise-a-search
+FAIL cruise locator.waitFor: Timeout 1000ms exceeded.
+saved 07-activity-a-search
+saved 07-activity-b-results
+saved 07-activity-c-details
+saved 08-insurance-a-search
+saved 08-insurance-b-results
+saved 08-insurance-c-details
+saved 09-visa-a-search
+saved 09-visa-b-results
+saved 09-visa-c-details
+8 of 9 services captured
