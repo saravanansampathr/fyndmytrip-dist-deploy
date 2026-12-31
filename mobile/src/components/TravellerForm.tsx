@@ -15,6 +15,8 @@ import { Button, Card, Choice, DateField, H2, Input, Muted } from './ui';
 import { C } from '../theme';
 import { PassportScan } from './PassportScan';
 import { PhoneField } from './PhoneField';
+import { SingleNameBox, lockedBox } from './SingleNameBox';
+import * as single from '../singleName';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
@@ -92,7 +94,7 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
       const why = t && paxr.typeProblem(t, people[i].dob, first, last);
       if (why) { toast(`${heading(i)}: ${why}`); return false; }
     }
-    const bad = paxr.problem(people, rules);
+    const bad = (svc.key === 'flight' ? single.problem(people) : null) || paxr.problem(people, rules);
     if (bad) { toast(bad); return false; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { toast('Please enter a valid contact email.'); return false; }
     const guest = !user;
@@ -140,7 +142,9 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
               ? <Choice key={name} label={label} value={p[name]} options={opts.map((o) => [o, pretty(o)])} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
               : type === 'date'
                 ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} {...(typeOf(i) && name === 'dob' ? paxr.typeLimits(typeOf(i)!, first, last) : paxr.limits(name, last))} />
-                : <Input key={name} label={label} value={p[name]} onChangeText={(v) => set(i, name, v)} testID={`p${i}-${name}`} keyboardType={type === 'number' ? 'number-pad' : 'default'} autoCapitalize={name.includes('passport') || name === 'document_number' ? 'characters' : 'words'} />)}
+                : <Input key={name} label={label} value={p[name]} onChangeText={(v) => set(i, name, v)} testID={`p${i}-${name}`} keyboardType={type === 'number' ? 'number-pad' : 'default'} autoCapitalize={name.includes('passport') || name === 'document_number' ? 'characters' : 'words'}
+                  editable={!(svc.key === 'flight' && (name === 'first_name' || name === 'last_name') && lockedBox(p, pick?.offer, name === 'first_name' ? 'first' : 'last'))} />)}
+            {svc.key === 'flight' && pick ? <SingleNameBox p={p} i={i} offer={pick.offer} onChange={(patch) => setPeople((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)))} /> : null}
           </Card>
         ))}
 

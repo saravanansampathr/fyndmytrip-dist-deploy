@@ -90,6 +90,7 @@ jobs:
           run sign-in-and-booking-rework node e2e/rework_e2e.js
           run sort-and-filters node e2e/filters_e2e.js
           run passport node e2e/passport_e2e.js
+          run single-name-passports node e2e/single_name_e2e.js
           run sticky-header node e2e/sticky_header_e2e.js
           run tour-every-screen node e2e/screen_tour.js
       - name: Pass/fail report
