@@ -153,7 +153,7 @@ class RefundService
      * same checks and money paths as initiate(), but the booking keeps its
      * status because the other travellers still travel.
      */
-    public function initiatePartial(Booking $booking, User $actingUser, string $method, string $amount, \App\Domains\Booking\Models\PassengerCancellation $cancellation, ?string $notes = null): RefundTransaction
+    public function initiatePartial(Booking $booking, User $actingUser, string $method, string $amount, ?\App\Domains\Booking\Models\PassengerCancellation $cancellation, ?string $notes = null): RefundTransaction
     {
         abort_unless(in_array($method, [RefundTransaction::METHOD_WALLET, RefundTransaction::METHOD_GATEWAY], true), 422, 'A traveller refund goes to the wallet or back to the card / UPI.');
         $this->assertRefundable($booking, $actingUser, $method, $amount);
@@ -167,7 +167,7 @@ class RefundService
             'previous_booking_status' => $booking->status,
             'initiated_by_user_id' => $actingUser->id,
             'notes' => $notes,
-            'passenger_cancellation_id' => $cancellation->id,
+            'passenger_cancellation_id' => $cancellation?->id,
         ]);
         BookingEvent::log($booking->id, BookingEvent::TYPE_REFUND_INITIATED, "Traveller refund started via {$method} for {$refund->currency} {$amount}.", $actingUser);
         app(\App\Domains\BookingAccounts\Services\BookingMoneyNotifier::class)->refundStarted($refund, $actingUser);

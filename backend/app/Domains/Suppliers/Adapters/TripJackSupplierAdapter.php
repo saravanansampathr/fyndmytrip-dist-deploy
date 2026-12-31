@@ -37,7 +37,7 @@ use App\Domains\Suppliers\Exceptions\SupplierException;
  *
  * Switching on: docs/suppliers/tripjack.md.
  */
-class TripJackSupplierAdapter implements SupplierAdapterInterface
+class TripJackSupplierAdapter implements SupplierAdapterInterface, \App\Domains\Suppliers\Contracts\SupportsAmendments
 {
     private const BY_MODULE = [
         'flight' => TripJackFlights::class,
@@ -115,6 +115,46 @@ class TripJackSupplierAdapter implements SupplierAdapterInterface
         [$service, $parts] = TripJackRef::parse($supplierBookingRef);
 
         return $this->service($service, $credentials)->refundStatus($parts);
+    }
+
+    // ---- amendments (flights only; see TripJack\TripJackFlightAmendments) ----
+
+    public function supportsAmendment(string $supplierBookingRef, string $type): bool
+    {
+        [$service] = TripJackRef::parse($supplierBookingRef);
+
+        return $service === 'flight' && in_array(strtoupper($type), \App\Domains\Suppliers\Adapters\TripJack\TripJackFlightAmendments::TYPES, true);
+    }
+
+    public function amendmentCharges(string $supplierBookingRef, array $credentials, string $type, array $scope): array
+    {
+        return $this->amendments($supplierBookingRef, $credentials)->charges($this->flightBookingId($supplierBookingRef), $type, $scope);
+    }
+
+    public function submitAmendment(string $supplierBookingRef, array $credentials, string $type, array $scope, string $remarks): array
+    {
+        return $this->amendments($supplierBookingRef, $credentials)->submit($this->flightBookingId($supplierBookingRef), $type, $scope, $remarks);
+    }
+
+    public function amendmentDetails(string $supplierBookingRef, array $credentials, string $amendmentId): array
+    {
+        return $this->amendments($supplierBookingRef, $credentials)->details($amendmentId);
+    }
+
+    protected function amendments(string $supplierBookingRef, array $credentials): \App\Domains\Suppliers\Adapters\TripJack\TripJackFlightAmendments
+    {
+        if (! $this->supportsAmendment($supplierBookingRef, 'CANCELLATION')) {
+            throw new SupplierException(TripJackClient::CODE, 'TripJack takes amendments through the API for flights only.');
+        }
+
+        return new \App\Domains\Suppliers\Adapters\TripJack\TripJackFlightAmendments(new TripJackClient($credentials));
+    }
+
+    protected function flightBookingId(string $supplierBookingRef): string
+    {
+        [, $parts] = TripJackRef::parse($supplierBookingRef);
+
+        return (string) $parts[0];
     }
 
     /**

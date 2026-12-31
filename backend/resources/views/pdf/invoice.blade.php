@@ -169,12 +169,12 @@
     <table class="invoice-title-row">
         <tr>
             <td style="width: 50%;">
-                <div class="invoice-title">{{ !empty($creditNote) ? 'Credit Note' : ($documentTitle ?? 'Tax Invoice') }}</div>
+                <div class="invoice-title">{{ !empty($creditNote) ? ($creditNote->type === 'debit_note' ? 'Debit Note' : 'Credit Note') : ($documentTitle ?? 'Tax Invoice') }}</div>
             </td>
             <td style="width: 50%;">
                 <div class="invoice-meta">
-                    <div>{{ !empty($creditNote) ? 'Credit Note No' : 'Invoice No' }}: <strong>{{ $invoiceNumber }}</strong></div>
-                    <div>{{ !empty($creditNote) ? 'Credit Note Date' : 'Invoice Date' }}: <strong>{{ $invoiceDate }}</strong></div>
+                    <div>{{ !empty($creditNote) ? ($creditNote->type === 'debit_note' ? 'Debit Note No' : 'Credit Note No') : 'Invoice No' }}: <strong>{{ $invoiceNumber }}</strong></div>
+                    <div>{{ !empty($creditNote) ? ($creditNote->type === 'debit_note' ? 'Debit Note Date' : 'Credit Note Date') : 'Invoice Date' }}: <strong>{{ $invoiceDate }}</strong></div>
                     @if(!empty($creditNote))
                     <div>Against Invoice: <strong>{{ $originalInvoiceNumber }}</strong></div>
                     @endif
@@ -242,7 +242,7 @@
                 </tr>
             @endforeach
             <tr class="total">
-                <td>{{ !empty($creditNote) ? 'Total Amount Credited' : ($totalLabel ?? 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')') }}</td>
+                <td>{{ !empty($creditNote) ? ($creditNote->type === 'debit_note' ? 'Total Amount Charged' : 'Total Amount Credited') : ($totalLabel ?? 'Total Amount ('.strtoupper($billToLabel === 'Customer' ? 'amount paid' : 'amount payable').')') }}</td>
                 <td class="amount">{{ $booking->currency }} {{ number_format($total, 2) }}</td>
             </tr>
             @if(!empty($foreignCharge))

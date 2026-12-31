@@ -89,7 +89,7 @@ class TaxService
             return null;
         }
 
-        $alreadyCredited = (float) InvoiceDocument::query()->where('original_invoice_id', $invoice->id)->sum('amount');
+        $alreadyCredited = (float) InvoiceDocument::query()->where('original_invoice_id', $invoice->id)->where('type', InvoiceDocument::TYPE_CREDIT_NOTE)->sum('amount');
         $amount = min($amount, max(0, (float) $invoice->amount - $alreadyCredited));
         if ($amount <= 0) {
             return null;
@@ -104,11 +104,31 @@ class TaxService
         ]);
     }
 
+    /**
+     * A debit note for a charge made after the invoice, such as our fee for
+     * an amendment: $amount includes the $tax (GST on the fee). It points at
+     * the booking's invoice, issuing that first if needed.
+     */
+    public function debitNoteFor(Booking $booking, float $amount, float $tax, string $reason): ?InvoiceDocument
+    {
+        if ($amount <= 0) {
+            return null;
+        }
+        $invoice = InvoiceDocument::query()->where('booking_id', $booking->id)->where('type', InvoiceDocument::TYPE_INVOICE)->first()
+            ?? $this->invoiceFor($booking);
+
+        return $this->issue($booking, InvoiceDocument::TYPE_DEBIT_NOTE, (string) $this->settings->value('tax', 'debit_note_prefix', 'FDN'), $amount, round($tax, 2), 0.0, null, $invoice->id, [
+            'reason' => $reason,
+            'gst_rate' => (float) app(\App\Domains\Amendments\Services\AmendmentSettings::class)->get('gst_rate', 18),
+            'sac' => $invoice->details['sac'] ?? $this->sac($booking->module),
+        ]);
+    }
+
     protected function issue(Booking $booking, string $type, string $prefix, float $amount, float $tax, float $tcs, ?CarbonInterface $issuedAt, ?int $originalId, array $details): InvoiceDocument
     {
         $issuedAt ??= now();
         $fy = self::financialYear($issuedAt);
-        $prefix = substr(preg_replace('/[^A-Z0-9]/', '', strtoupper($prefix)) ?: ($type === InvoiceDocument::TYPE_INVOICE ? 'FMT' : 'FCN'), 0, 5);
+        $prefix = substr(preg_replace('/[^A-Z0-9]/', '', strtoupper($prefix)) ?: match ($type) { InvoiceDocument::TYPE_INVOICE => 'FMT', InvoiceDocument::TYPE_DEBIT_NOTE => 'FDN', default => 'FCN' }, 0, 5);
 
         return DB::transaction(function () use ($booking, $type, $prefix, $amount, $tax, $tcs, $issuedAt, $originalId, $details, $fy) {
             // Lock the series so two bookings paid at once can't take the

@@ -4,10 +4,20 @@ import { esc, icon, fx } from './ui.js';
 import { auth } from './api.js';
 import { payMarks } from './kit.js';
 
+// FyndMyTrip's own site shows its one wordmark with the TM mark (the same file as the
+// website, the emails and the tickets). Partners show their own logo, or their name.
+const FMT_HOSTS = ['fyndmytrip.com', 'www.fyndmytrip.com', 'demo.fyndmytrip.com'];
+function wordmark(b) {
+  return !b.logo_url && FMT_HOSTS.includes(location.hostname) ? '/logo.png' : null;
+}
+
 export function header(ctx) {
   const v = ctx.t.layout.header;
   const b = ctx.brand;
-  const logo = `<a class="logo" href="#/" title="${esc(b.name)}">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : `<span class="logo-mark">${esc((b.name || 'F')[0])}</span>`}<span class="logo-name">${esc(b.name)}</span></a>`;
+  const word = wordmark(b);
+  const logo = word
+    ? `<a class="logo logo-word" href="#/" title="${esc(b.name)}"><img src="${word}" alt="${esc(b.name)}"></a>`
+    : `<a class="logo" href="#/" title="${esc(b.name)}">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : `<span class="logo-mark">${esc((b.name || 'F')[0])}</span>`}<span class="logo-name">${esc(b.name)}</span></a>`;
   const svcLinks = ORDER.map((k) => `<a class="nav-svc ${ctx.svc === k ? 'on' : ''}" href="#/?s=${k}" data-svc="${k}">${icon(SERVICES[k].icon, 18)}<span>${SERVICES[k].label}</span></a>`).join('');
   const u = auth.member;
   const account = u
@@ -63,11 +73,13 @@ function footerInner(ctx) {
     <div><h4>Help</h4><a href="#/login">My account</a><span>${esc(b.support_email || 'support@fyndmytrip.com')}</span></div>
     <div><h4>Pay with</h4><span>Cards · UPI · Net banking · Wallet</span><span>${icon('lock', 16)} Secure checkout</span></div>`;
   const copy = `© ${year} ${esc(b.name)}`;
+  const word = wordmark(b);
+  const name = word ? `<img class="logo-word-foot" src="${word}" alt="${esc(b.name)}">` : `<div class="logo-name">${esc(b.name)}</div>`;
   switch (v) {
     case 'minimal': return `<footer class="ftr ftr-minimal"><div class="wrap"><span>${copy}</span><span>${ORDER.slice(0, 4).map((k) => `<a href="#/?s=${k}">${SERVICES[k].label}</a>`).join(' · ')}</span></div></footer>`;
     case 'band': return `<footer class="ftr ftr-band"><div class="band-cta"><div class="wrap"><strong>Need help with a booking?</strong><span>${esc(b.support_phone || '+91 80 4000 0000')}</span></div></div><div class="wrap ftr-cols">${cols}</div><div class="wrap ftr-copy">${copy}</div></footer>`;
-    case 'centered': return `<footer class="ftr ftr-centered"><div class="wrap"><div class="logo-name">${esc(b.name)}</div><nav>${ORDER.map((k) => `<a href="#/?s=${k}">${SERVICES[k].label}</a>`).join('')}</nav><small>${copy}</small></div></footer>`;
-    default: return `<footer class="ftr ftr-columns"><div class="wrap ftr-cols"><div><div class="logo-name">${esc(b.name)}</div><p>${esc(b.about ? String(b.about).slice(0, 140) : 'Flights, hotels, buses, cabs, holidays, cruises, activities and travel insurance in one place.')}</p></div>${cols}</div><div class="wrap ftr-copy">${copy}</div></footer>`;
+    case 'centered': return `<footer class="ftr ftr-centered"><div class="wrap">${name}<nav>${ORDER.map((k) => `<a href="#/?s=${k}">${SERVICES[k].label}</a>`).join('')}</nav><small>${copy}</small></div></footer>`;
+    default: return `<footer class="ftr ftr-columns"><div class="wrap ftr-cols"><div>${name}<p>${esc(b.about ? String(b.about).slice(0, 140) : 'Flights, hotels, buses, cabs, holidays, cruises, activities and travel insurance in one place.')}</p></div>${cols}</div><div class="wrap ftr-copy">${copy}</div></footer>`;
   }
 }
 

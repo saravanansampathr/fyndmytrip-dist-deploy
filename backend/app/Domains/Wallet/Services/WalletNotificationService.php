@@ -2,11 +2,12 @@
 
 namespace App\Domains\Wallet\Services;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
 use App\Models\User;
+use App\Domains\Tenancy\Models\Tenant;
 use App\Support\TenantMailBranding;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * "All transactions and change need to drop email to respective users, Not
@@ -41,16 +42,19 @@ class WalletNotificationService
 
         $verb = $entry->entry_type === WalletLedgerEntry::CREDIT ? 'credited' : 'debited';
         $label = self::REFERENCE_LABELS[$entry->reference_type] ?? ucfirst(str_replace('_', ' ', $entry->reference_type));
-        $branding = TenantMailBranding::resolveForTenantId($wallet->tenant_id);
+        $tenant = $wallet->tenant_id ? Tenant::query()->find($wallet->tenant_id) : null;
+        $branding = TenantMailBranding::resolve($tenant);
 
         $this->send(
             $user->email,
             "Wallet {$verb}: ₹{$entry->amount}",
-            "Your {$branding['brand_name']} wallet was {$verb} ₹{$entry->amount} ({$label})."
-                .($entry->remarks ? "\nRemarks: {$entry->remarks}" : '')
-                ."\n\nNew balance: ₹{$entry->running_balance}"
+            "Hello {$user->name},\n\nYour {$branding['brand_name']} wallet was {$verb} for a {$label}.\n\n"
+                ."Amount {$verb}: ₹{$entry->amount}\n"
+                ."New balance: ₹{$entry->running_balance}\n"
+                .'Date: '.($entry->created_at ?? now())->format('d M Y, g:i A')
+                .($entry->remarks ? "\n\nRemarks: {$entry->remarks}" : '')
                 ."\n\nIf this wasn't you, please contact support immediately.",
-            $branding,
+            $tenant,
         );
     }
 
@@ -63,8 +67,10 @@ class WalletNotificationService
             return;
         }
 
-        $branding = TenantMailBranding::resolveForTenantId($wallet->tenant_id);
-        $lines = ["Your {$branding['brand_name']} credit terms have been updated:"];
+        $tenant = $wallet->tenant_id ? Tenant::query()->find($wallet->tenant_id) : null;
+        $branding = TenantMailBranding::resolve($tenant);
+        $lines = ["Hello {$user->name},", '', "Your {$branding['brand_name']} credit terms have been updated.", ''];
+        $header = count($lines);
 
         if ($old['credit_limit'] !== (string) $wallet->credit_limit) {
             $lines[] = "Credit limit: ₹{$old['credit_limit']} → ₹{$wallet->credit_limit}";
@@ -80,15 +86,16 @@ class WalletNotificationService
             $lines[] = 'Next due date: '.($old['credit_next_due_at'] ?: '—').' → '.($wallet->credit_next_due_at?->format('d M Y') ?? '—');
         }
 
-        if (count($lines) === 1) {
+        if (count($lines) === $header) {
             return; // Nothing actually changed — no-op update, no email.
         }
 
         if ($remarks) {
-            $lines[] = "\nNote from our team: {$remarks}";
+            $lines[] = '';
+            $lines[] = "Note from our team: {$remarks}";
         }
 
-        $this->send($user->email, 'Your credit terms have been updated', implode("\n", $lines), $branding);
+        $this->send($user->email, 'Your credit terms have been updated', implode("\n", $lines), $tenant);
     }
 
     /** @return array{credit_limit: string, credit_terms: string, credit_next_due_at: string|null, credit_status: string} */
@@ -109,22 +116,12 @@ class WalletNotificationService
         return $owner instanceof User ? $owner : null;
     }
 
-    /**
-     * @param array{from_name: string, from_address: ?string, support_email: ?string} $branding
-     */
-    protected function send(string $to, string $subject, string $body, array $branding): void
+    protected function send(string $to, string $subject, string $body, ?Tenant $tenant): void
     {
         try {
-            Mail::raw($body, function ($message) use ($to, $subject, $branding) {
-                $message->to($to)->subject($subject);
-
-                if ($branding['from_address']) {
-                    $message->from($branding['from_address'], $branding['from_name']);
-                }
-                if ($branding['support_email']) {
-                    $message->replyTo($branding['support_email']);
-                }
-            });
+            BrandedMail::send($to, $subject, $body, $tenant, [
+                'event' => str_contains($subject, 'credit terms') ? 'wallet_credit' : 'wallet',
+            ]);
         } catch (\Throwable $e) {
             report($e);
         }

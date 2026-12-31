@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Holiday\Models\HolidayEnquiry;
 use App\Domains\Holiday\Models\HolidayPackage;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * Holiday enquiries: a traveller asks for a customised version of a
@@ -135,24 +135,20 @@ class HolidayEnquiryController extends Controller
     private function mailTraveller(HolidayEnquiry $e, HolidayPackage $package): void
     {
         $tenant = $package->tenant ?? app(TenantContext::class)->get();
-        $brand = \App\Support\TenantMailBranding::brandName($tenant);
-        $support = $tenant?->support_email ?? 'care@fyndmytrip.com';
-        $lines = ["Hi {$e->name},", '', "We have your request to customise {$package->name} (reference {$e->reference}).", ''];
+        $lines = ["Hi {$e->name},", '', "We have your request to customise {$package->name} (reference {$e->reference}).", '', 'Your changes:'];
         foreach ($e->changeLines() as $l) {
-            $lines[] = "  • {$l}";
+            $lines[] = "- {$l}";
         }
         if ($e->message) {
-            $lines[] = "  • Note: {$e->message}";
+            $lines[] = "- Note: {$e->message}";
         }
         $lines[] = '';
         $lines[] = 'Our holiday desk will send your revised quote shortly. You can confirm the booking once you are happy with it.';
-        $lines[] = '';
-        $lines[] = "— {$brand}";
         try {
-            Mail::raw(implode("\n", $lines), function ($m) use ($e, $package, $support, $brand) {
-                $m->to($e->email)->replyTo($support)->subject("Your customised quote request: {$package->name}")
-                    ->from(config('mail.from.address'), $brand);
-            });
+            BrandedMail::send($e->email, "Your customised quote request: {$package->name}", implode("\n", $lines), $tenant, [
+                'event' => 'holiday_customise',
+                'reply_to' => $tenant?->support_email ?: null,
+            ]);
         } catch (\Throwable $ex) {
             report($ex);
         }

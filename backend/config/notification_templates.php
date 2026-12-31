@@ -46,6 +46,15 @@ return [
         'expected_amount' => 'Supplier emails: amount expected back from the supplier',
         'due_date' => 'Supplier emails: date the supplier refund was due',
         'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',
+        'amendment_ref' => 'Amendments: our request number, e.g. AMD-270101-0042',
+        'amendment_type' => 'Amendments: what was asked (cancel, date change, name correction...)',
+        'travellers' => 'Amendments: the travellers it covers',
+        'legs' => 'Amendments: the flights or journeys it covers',
+        'request_details' => 'Amendments: what the traveller or agent asked for, line by line',
+        'quote_lines' => 'Amendments: charges, refund and what to pay, line by line',
+        'decide_url' => 'Amendments: link to accept or decline the quote',
+        'quote_valid_until' => 'Amendments: until when the quote is held',
+        'alert' => 'Amendment staff alerts: what needs a person',
         'handled_by' => 'Staff alerts: who did it',
     ],
 
@@ -64,7 +73,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Manage your booking {{booking_code}}',
-                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\n\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\n{{manage_url}}\n\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\n\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\n{{manage_url}}\n\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
         ],
         'manage_booking_sign_in' => [
@@ -80,7 +89,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Booking confirmed: {{booking_code}} · {{trip}}',
-                'body' => "Dear {{customer_name}},\n\nThank you for booking with {{brand_name}}. Your {{service}} booking is confirmed.\n\nBooking ID: {{booking_code}}\nTrip: {{trip}}\nTravel date: {{travel_date}}\nAmount paid: {{amount}}\nTicket / reference: {{ticket_numbers}}\n\nYou can download your ticket and invoice from My Trips: {{manage_url}}\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nThank you for booking with {{brand_name}}. Your {{service}} booking is confirmed.\n\nBooking ID: {{booking_code}}\nTrip: {{trip}}\nTravel date: {{travel_date}}\nAmount paid: {{amount}}\nTicket / reference: {{ticket_numbers}}\n\nYou can download your ticket and invoice from My Trips: {{manage_url}}\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: {{service}} booking {{booking_code}} confirmed for {{travel_date}}. Ref {{ticket_numbers}}. Amount {{amount}}.'],
             'whatsapp' => ['body' => "Hi {{customer_name}}, your {{service}} booking *{{booking_code}}* ({{trip}}) on {{travel_date}} is confirmed. Reference: {{ticket_numbers}}. Amount paid: {{amount}}. – {{brand_name}}"],
@@ -90,7 +99,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Booking cancelled: {{booking_code}}',
-                'body' => "Dear {{customer_name}},\n\nYour {{service}} booking {{booking_code}} ({{trip}}) has been cancelled.\n\nAny refund due will be processed as per the cancellation policy, and we will email you when it is done.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nYour {{service}} booking {{booking_code}} ({{trip}}) has been cancelled.\n\nAny refund due will be processed as per the cancellation policy, and we will email you when it is done.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: booking {{booking_code}} has been cancelled. Any refund due will follow as per policy.'],
             'whatsapp' => ['body' => 'Hi {{customer_name}}, your booking *{{booking_code}}* ({{trip}}) has been cancelled. Any refund due will follow as per the cancellation policy. – {{brand_name}}'],
@@ -131,6 +140,65 @@ return [
                 'body' => "Dear {{supplier_name}} team,\n\nWe have not yet received the refund for the cancelled booking below, which was due by {{due_date}}.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nRefund we expect: {{expected_amount}}\n\nPlease process it or reply with its status and reference number.\n\nThank you,\n{{brand_name}} accounts\n{{support_email}}",
             ],
         ],
+        'amendment_received' => [
+            'label' => 'Amendment: we have your request',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'We have your request {{amendment_ref}} for booking {{booking_code}}',
+                'body' => "Dear {{customer_name}},\n\nWe have your request to {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nRequest number: {{amendment_ref}}\nTravellers: {{travellers}}\n{{request_details}}\n\nWe are checking it with the airline or supplier now. Nothing is changed or charged until you accept the charges we send you.\n\nTrack it in My Trips: {{decide_url}}\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have your request {{amendment_ref}} ({{amendment_type}}) for booking *{{booking_code}}*. We are checking it with the supplier and will send you the charges before changing anything. – {{brand_name}}'],
+        ],
+        'amendment_quote' => [
+            'label' => 'Amendment: charges to accept',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Charges for your request {{amendment_ref}} ({{booking_code}}): please accept or decline',
+                'body' => "Dear {{customer_name}},\n\nThe airline or supplier has replied to your request to {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nTravellers: {{travellers}}\n\n{{quote_lines}}\n\nAccept or decline here: {{decide_url}}\nThe charges are held until {{quote_valid_until}}; airlines can change them after that.\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, the charges for your request {{amendment_ref}} on booking *{{booking_code}}* are ready. {{quote_lines}} Accept or decline in My Trips: {{decide_url}} – {{brand_name}}'],
+        ],
+        'amendment_completed' => [
+            'label' => 'Amendment: done',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Done: {{amendment_type}} on booking {{booking_code}} ({{amendment_ref}})',
+                'body' => "Dear {{customer_name}},\n\nYour request {{amendment_ref}} to {{amendment_type}} on booking {{booking_code}} ({{trip}}) is done.\n\nTravellers: {{travellers}}\n{{quote_lines}}\n\nYour updated booking is in My Trips: {{decide_url}}\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, your request {{amendment_ref}} ({{amendment_type}}) on booking *{{booking_code}}* is done. Details are in My Trips. – {{brand_name}}'],
+        ],
+        'amendment_rejected' => [
+            'label' => 'Amendment: not possible',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Your request {{amendment_ref}} on booking {{booking_code}} could not be done',
+                'body' => "Dear {{customer_name}},\n\nWe could not {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nReason: {{reason}}\n\nYour booking stays as it was and nothing was charged. Reply to this email or chat with us on our website if you need another option.\n\n{{brand_name}}",
+            ],
+        ],
+        'amendment_supplier_request' => [
+            'label' => 'Supplier: amendment request',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Amendment request {{amendment_ref}}: {{amendment_type}} for {{supplier_ref}}',
+                'body' => "Dear {{supplier_name}} team,\n\nPlease {{amendment_type}} on the booking below and reply with your charges and refund (or the new ticket) before you process it, unless it is free.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nOur request number: {{amendment_ref}}\nService: {{service}}, {{trip}}\nTravel date: {{travel_date}}\nTravellers: {{travellers}}\nFlights / journeys: {{legs}}\n{{request_details}}\n\nPlease keep {{amendment_ref}} in the subject when you reply.\n\nThank you,\n{{brand_name}} amendments desk\n{{support_email}}",
+            ],
+        ],
+        'amendment_supplier_reminder' => [
+            'label' => 'Supplier: amendment reminder',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Reminder: amendment {{amendment_ref}} for {{supplier_ref}} is waiting for your reply',
+                'body' => "Dear {{supplier_name}} team,\n\nWe are still waiting for your reply on the amendment below. Our customer is waiting for the charges.\n\nYour reference / PNR: {{supplier_ref}}\nOur request number: {{amendment_ref}}\nWhat we asked: {{amendment_type}}\nTravellers: {{travellers}}\n{{request_details}}\n\nPlease reply with your charges and refund, or the status.\n\nThank you,\n{{brand_name}} amendments desk\n{{support_email}}",
+            ],
+        ],
+        'amendment_staff_alert' => [
+            'label' => 'Staff alert: amendment needs a person',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Amendment {{amendment_ref}} ({{booking_code}}): {{alert}}',
+                'body' => "{{alert}}\n\nRequest: {{amendment_ref}}, {{amendment_type}}\nBooking: {{booking_code}} ({{service}}, {{trip}}), travels {{travel_date}}\nTravellers: {{travellers}}\n{{request_details}}\n\nOpen the Amendment desk in the portal to act on it.",
+            ],
+        ],
         'staff_money_step' => [
             'label' => 'Staff alert: money moved on a booking',
             'audience' => 'staff',
@@ -144,7 +212,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'We could not complete booking {{booking_code}}',
-                'body' => "Dear {{customer_name}},\n\nWe could not complete your {{service}} booking {{booking_code}} ({{trip}}). If any amount was taken, our team is already looking at it and will confirm the booking or refund you in full.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nWe could not complete your {{service}} booking {{booking_code}} ({{trip}}). If any amount was taken, our team is already looking at it and will confirm the booking or refund you in full.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: booking {{booking_code}} could not be completed. If you were charged, we will confirm or refund in full.'],
             'whatsapp' => ['body' => 'Hi {{customer_name}}, we could not complete booking *{{booking_code}}*. If you were charged, our team will confirm it or refund you in full. – {{brand_name}}'],
@@ -260,7 +328,7 @@ return [
             'audience' => 'agent',
             'email' => [
                 'subject' => 'Your {{brand_name}} partner account is ready',
-                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! The partner account for {{company_name}} is ready and you can sign in now.\n\nTo start booking, finish your business verification: upload your PAN and an ID proof (GST certificate if you have one). We usually check them within one working day.\n\nOpen my account: {{cta_url}}\n\nOnce verified you get live B2B fares, commission on every booking, a wallet for instant ticketing and your own markup.\n\nOur partner desk is here to help: {{support_email}} {{support_phone}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! The partner account for {{company_name}} is ready and you can sign in now.\n\nTo start booking, finish your business verification: upload your PAN and an ID proof (GST certificate if you have one). We usually check them within one working day.\n\nOpen my account: {{cta_url}}\n\nOnce verified you get live B2B fares, commission on every booking, a wallet for instant ticketing and your own markup.\n\nOur partner desk is here to help: {{support_email}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
             ],
         ],
         'engage_services_customer' => [

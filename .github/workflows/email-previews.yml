@@ -1,0 +1,77 @@
+# Email previews (Saravanan, 2026-12-31: every email needs a proper branded layout that
+# reads well on phone, desktop and in mail apps). Renders every email the platform sends
+# with sample data (php artisan email:previews, nothing is sent) and screenshots each one
+# on desktop, phone and phone dark mode. Results: the email-previews artifact
+# (HTML files + screenshots + problems.txt).
+name: Email previews
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'backend/resources/views/emails/**'
+      - 'backend/app/Domains/Notifications/**'
+      - 'backend/app/Console/Commands/EmailPreviews.php'
+      - 'backend/config/notification_templates.php'
+      - 'frontend/email/**'
+      - 'e2e/email_previews_shots.js'
+      - '.github/workflows/email-previews.yml'
+  pull_request:
+    paths:
+      - 'backend/resources/views/emails/**'
+      - 'backend/app/Domains/Notifications/**'
+      - 'frontend/email/**'
+  workflow_dispatch:
+
+concurrency:
+  group: email-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/e2e/ux/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/ux/package-lock.json
+      - name: Write the previews
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+          PLATFORM_SITE_URL=https://fyndmytrip.com DB_CONNECTION=sqlite DB_DATABASE=/tmp/none.sqlite php artisan email:previews ../e2e/results/email-previews
+          # Text and links keep the real website; images load from this run's copy of frontend/
+          # (the live site turns automated browsers away, and the new icons aren't live yet).
+          sed -i 's#src="https://fyndmytrip.com/#src="http://127.0.0.1:8020/#g' ../e2e/results/email-previews/*.html
+      - name: Install the browser
+        working-directory: e2e/ux
+        run: |
+          npm ci --no-audit --no-fund
+          for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ "$i" = 3 ] && exit 1; sleep 20; done
+      - name: Screenshot every email
+        run: |
+          nohup python3 e2e/spa_server.py frontend 8020 > /dev/null 2>&1 &
+          nohup python3 -m http.server 8040 --bind 127.0.0.1 --directory e2e/results/email-previews > /dev/null 2>&1 &
+          sleep 2
+          PREVIEW_URL=http://127.0.0.1:8040 OUT_DIR=e2e/results/email-shots node e2e/email_previews_shots.js
+      - name: Print the key screenshots (base64 JPEG, for reviewers who cannot download artifacts)
+        if: always()
+        run: |
+          for f in e2e/results/email-shots/key/*.jpg; do [ -f "$f" ] || continue; echo "BEGIN-IMG $(basename "$f")"; base64 -w 0 "$f"; echo; echo "END-IMG"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: email-previews
+          path: e2e/results
+          retention-days: 14

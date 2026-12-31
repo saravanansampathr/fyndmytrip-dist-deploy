@@ -74,6 +74,8 @@ Disallow: /tenants
 Disallow: /theme-preview
 Disallow: /theme-studio
 Disallow: /traveller-cancellations
+Disallow: /amendments
+Disallow: /amendment-desk
 Disallow: /verify-card
 Disallow: /wallet
 Disallow: /webhooks

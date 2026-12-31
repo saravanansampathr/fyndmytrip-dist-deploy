@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Marketing\Models\Lead;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Marketing\Services\LeadRecorder;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Domains\Visa\Models\VisaProduct;
 use App\Http\Controllers\Controller;
 use App\Support\TenantMailBranding;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * "Email me this checklist" on the Visa page: the documents for one country
@@ -43,47 +43,82 @@ class VisaChecklistController extends Controller
 
         $site = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
         $brand = TenantMailBranding::resolve($site);
-        $brandName = $brand['brand_name'] ?? config('app.name');
-        $support = trim(($brand['support_phone'] ?? '').' '.($brand['support_email'] ?? ''));
 
-        $lines = ["Hi {$data['name']},", '', "Here is the document checklist for a {$name} visa (Indian passport holders).", ''];
+        $lines = ['Hi '.self::greetingName($request, $data).',', '', "Here is the document checklist for a {$name} visa for Indian passport holders. Keep these ready before you apply.", ''];
         if ($product) {
-            $lines[] = $product->visa_type.($product->processing_time_label ? ' · processing '.$product->processing_time_label : '');
+            $lines[] = 'Visa type: '.$product->visa_type;
+            if ($product->processing_time_label) {
+                $lines[] = 'Processing time: '.$product->processing_time_label;
+            }
             $lines[] = '';
+            $lines[] = 'Documents you need:';
             foreach ((array) $product->documents_required as $d) {
-                $lines[] = "  - {$d}";
+                $lines[] = "- {$d}";
             }
         } else {
-            foreach ($country['types'] ?? [] as $t) {
-                $lines[] = '* '.$t['name'].(! empty($t['processing']) ? ' (processing '.$t['processing'].')' : '');
+            $types = $country['types'] ?? [];
+            if (count($types) === 1) {
+                $t = $types[0];
+                $lines[] = 'Visa type: '.$t['name'].(! empty($t['kind']) ? ' ('.$t['kind'].')' : '');
+                foreach (['processing' => 'Processing time', 'stay' => 'Stay allowed', 'validity' => 'Validity', 'entry' => 'Entry'] as $k => $label) {
+                    if (! empty($t[$k])) {
+                        $lines[] = "{$label}: {$t[$k]}";
+                    }
+                }
+            } elseif ($types) {
+                $lines[] = 'Visa types:';
+                foreach ($types as $t) {
+                    $lines[] = '- '.$t['name'].(! empty($t['processing']) ? ': processing '.$t['processing'] : '');
+                }
             }
             foreach ($country['docs'] ?? [] as $g) {
                 $lines[] = '';
                 $lines[] = ($g['title'] ?? 'Documents').':';
                 foreach ($g['items'] ?? [] as $it) {
-                    $lines[] = '  - '.$it['name'].(! empty($it['optional']) ? ' (if applicable)' : '').(! empty($it['note']) ? ': '.$it['note'] : '');
+                    $lines[] = '- '.$it['name'].(! empty($it['optional']) ? ' (if applicable)' : '').(! empty($it['note']) ? ': '.$it['note'] : '');
                 }
             }
         }
         $lines[] = '';
         $lines[] = 'Visa rules, fees and documents are set by each country and can change. Our visa desk confirms the latest list before you apply.';
-        if ($support !== '') {
-            $lines[] = "Questions? Reach our visa desk: {$support}.";
-        }
         $lines[] = '';
-        $lines[] = "— {$brandName}";
+        $lines[] = 'Questions? Chat with our visa desk on our website'.(! empty($brand['support_email']) ? ", or write to {$brand['support_email']}." : '.');
+
+        // The country's visa page: its own page when we sell that visa, else the visa list filtered to it.
+        $siteUrl = BrandedMail::siteUrl($site);
+        $cta = $product
+            ? ['label' => 'Apply for this visa', 'url' => $siteUrl.'/visa/'.\App\Domains\Seo\Services\SeoService::slug($name).\App\Domains\Seo\Services\SeoService::VISA_SUFFIX]
+            : ['label' => 'See visa options', 'url' => $siteUrl.'/visa?q='.rawurlencode($name)];
 
         try {
-            Mail::raw(implode("\n", $lines), function ($m) use ($data, $name, $brandName, $brand) {
-                $m->to($data['email'])->subject("{$name} visa: your document checklist")->from(config('mail.from.address'), $brandName);
-                if (! empty($brand['support_email'])) {
-                    $m->replyTo($brand['support_email']);
-                }
-            });
+            BrandedMail::send($data['email'], "{$name} visa: your document checklist", implode("\n", $lines), $site, [
+                'event' => 'visa_checklist',
+                'heading' => "Your {$name} visa checklist",
+                'cta' => $cta,
+            ]);
         } catch (\Throwable $e) {
             report($e);
         }
 
         return response()->json(['message' => "We have emailed the {$name} visa checklist to {$data['email']}."]);
+    }
+
+    /**
+     * The name to greet: a signed-in traveller's own first name when the
+     * checklist goes to their account email (what they typed in the form can
+     * be a typo), else the name typed in the form, first name, capitalised.
+     */
+    private static function greetingName(Request $request, array $data): string
+    {
+        $user = $request->user('sanctum');
+        $typed = trim((string) $data['name']);
+        if ($user && ! ($user->is_guest ?? false) && strcasecmp((string) $user->email, (string) $data['email']) === 0 && trim((string) $user->name) !== '') {
+            $typed = trim((string) $user->name);
+        }
+        // "S. Saravanan" / "Dr Asha Rao": skip initials and titles.
+        $words = array_values(array_filter(preg_split('/\s+/', $typed), fn ($w) => mb_strlen(rtrim($w, '.')) > 2 && ! preg_match('/^(mr|mrs|ms|miss|dr)\.?$/i', $w)));
+        $first = $words[0] ?? $typed;
+
+        return mb_convert_case($first, MB_CASE_TITLE, 'UTF-8');
     }
 }

@@ -214,7 +214,89 @@
     wrap.appendChild(cancelCard);
     var paxCard = travellersCard(wrap, s, b);
     if (paxCard) wrap.appendChild(paxCard);
+    if (['held', 'confirmed', 'ticketed'].indexOf(b.status) >= 0) wrap.appendChild(changesCard(wrap, s, b));
     wrap.appendChild(h('p', {}, [h('a', { href: '#', 'data-testid': 'mb-done', onclick: function (ev) { ev.preventDefault(); writeSession(null); showForm(wrap, ''); }, text: 'Finished? Close this booking on this device' })]));
+  }
+
+  // Ask for a change (31 Dec 2026): date change, name fix, baggage, meals and more.
+  // We send it to the airline or supplier and show the guest their charges to accept
+  // or decline here; nothing changes before that.
+  function changesCard(wrap, s, b) {
+    var card = h('div', { class: 'fmt-mb-card', 'data-testid': 'mb-changes' }, [h('h2', { text: 'Ask for a change' })]);
+    var body = h('div', {}, [h('p', { text: 'Loading…' })]);
+    card.appendChild(body);
+    api().get('/my-bookings/' + b.id + '/amendments', auth(s)).then(function (r) {
+      var d = r.data.data;
+      body.innerHTML = '';
+      (d.requests || []).forEach(function (a) { body.appendChild(changeRow(wrap, s, a)); });
+      if (!d.enabled) { body.appendChild(h('p', { text: 'Online changes are switched off. Please contact support.' })); return; }
+      var types = (d.options.types || []).filter(function (t) { return t.type !== 'cancellation'; });
+      if (!types.length) return;
+      var sel = h('select', { 'data-testid': 'mb-change-type' }, [h('option', { value: '', text: 'Choose what to change' })].concat(types.map(function (t) { return h('option', { value: t.type, text: t.label }); })));
+      var help = h('p', { text: '' });
+      var date = h('input', { type: 'date', style: 'display:none', 'aria-label': 'New date' });
+      var detail = h('textarea', { rows: '2', maxlength: '1000', placeholder: 'Tell us exactly what you need (for example 15 kg extra baggage, or the correct spelling of a name)' });
+      var people = [];
+      var pbox = h('div', {});
+      (d.options.travellers || []).filter(function (t) { return !t.cancelled; }).forEach(function (t) {
+        var box = h('input', { type: 'checkbox', value: String(t.id) });
+        people.push(box);
+        pbox.appendChild(h('label', { class: 'fmt-mb-check' }, [box, ' ' + t.name]));
+      });
+      sel.onchange = function () {
+        var t = types.filter(function (x) { return x.type === sel.value; })[0];
+        help.textContent = t ? t.help + ' Nothing changes or is charged until you accept the charges.' : '';
+        date.style.display = sel.value === 'date_change' ? '' : 'none';
+      };
+      var go = h('button', { class: 'fmt-mb-btn', type: 'button', 'data-testid': 'mb-change-send' }, ['Send request']);
+      go.onclick = function () {
+        if (!sel.value) { alertBox(card, 'Choose what you would like to change.'); return; }
+        var ids = people.filter(function (x) { return x.checked; }).map(function (x) { return Number(x.value); });
+        var text = detail.value.trim(), details = {};
+        if (sel.value === 'date_change') details = { new_date: date.value };
+        if (['add_baggage', 'add_meal', 'add_seat', 'special_service'].indexOf(sel.value) >= 0) details = { add_on: text };
+        if (sel.value === 'name_correction') {
+          // The guest writes the corrected name; staff check it against the passport.
+          details = { corrected_names: ids.map(function (id) { var parts = text.split(/\s+/); return { passenger_id: id, first_name: parts.shift() || '', last_name: parts.join(' ') }; }) };
+        }
+        go.disabled = true; go.textContent = 'Sending…';
+        api().post('/my-bookings/' + b.id + '/amendments', { type: sel.value, passenger_ids: ids, details: details, reason: text || undefined }, auth(s)).then(function (r2) {
+          loadBooking(wrap, s, r2.data.message);
+        }).catch(function (e) {
+          go.disabled = false; go.textContent = 'Send request';
+          alertBox(card, errText(e, 'We could not send this just now. Please contact support.'));
+        });
+      };
+      body.appendChild(sel); body.appendChild(help); body.appendChild(date);
+      if (people.length > 1) { body.appendChild(h('p', { text: 'Which travellers? (leave empty for everyone)' })); body.appendChild(pbox); }
+      body.appendChild(detail); body.appendChild(go);
+    }).catch(function () { body.innerHTML = ''; body.appendChild(h('p', { text: 'Changes can be asked for once this page reloads.' })); });
+    return card;
+  }
+
+  function changeRow(wrap, s, a) {
+    var row = h('div', { class: 'fmt-mb-grid', 'data-testid': 'mb-change-' + a.reference }, []);
+    row.appendChild(h('p', { text: a.type_label + ' (' + a.reference + '): ' + a.status_label }));
+    var q = a.quote;
+    if (q && parseFloat(q.you_get_back) > 0) row.appendChild(h('p', { text: 'You get back ' + money(a.currency, q.you_get_back) }));
+    if (q && parseFloat(q.you_pay) > 0) row.appendChild(h('p', { text: 'You pay ' + money(a.currency, q.you_pay) + (parseFloat(q.airline_or_supplier_charges) > 0 ? ' (airline charges ' + money(a.currency, q.airline_or_supplier_charges) + ')' : '') }));
+    if (a.closed_reason) row.appendChild(h('p', { text: a.closed_reason }));
+    var act = function (path, body, label) {
+      api().post('/amendments/' + a.reference + '/' + path, body, auth(s)).then(function (r) { loadBooking(wrap, s, r.data.message); })
+        .catch(function (e) { alertBox(row, errText(e, 'We could not do that just now.')); });
+    };
+    if (a.can_decide) {
+      var yes = h('button', { class: 'fmt-mb-btn', type: 'button', 'data-testid': 'mb-change-accept' }, ['Accept']);
+      yes.onclick = function () { yes.disabled = true; act('decide', { accept: true }); };
+      var no = h('button', { class: 'fmt-mb-btn sec', type: 'button' }, ['Decline']);
+      no.onclick = function () { no.disabled = true; act('decide', { accept: false }); };
+      row.appendChild(yes); row.appendChild(no);
+    } else if (a.can_withdraw) {
+      var wd = h('button', { class: 'fmt-mb-btn sec', type: 'button' }, ['Withdraw']);
+      wd.onclick = function () { wd.disabled = true; act('withdraw', {}); };
+      row.appendChild(wd);
+    }
+    return row;
   }
 
   // Cancel some travellers (Dec 30 2026): flights and buses. The guest ticks who,

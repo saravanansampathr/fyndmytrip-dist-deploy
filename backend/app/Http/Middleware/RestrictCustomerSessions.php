@@ -27,6 +27,10 @@ class RestrictCustomerSessions
         // Cancel some travellers of an own booking (Dec 30 2026).
         [['GET'], '#^my-bookings/\d+/travellers/cancel-quote$#'],
         [['POST'], '#^my-bookings/\d+/travellers/cancel$#'],
+        // Amendments (31 Dec 2026): ask for a change, answer the quote, follow it up.
+        [['GET', 'POST'], '#^my-bookings/\d+/amendments$#'],
+        [['GET'], '#^amendments(/AMD\d+)?$#'],
+        [['POST'], '#^amendments/AMD\d+/(decide|withdraw|notes)$#'],
         // Own account, privacy and two-factor login.
         [['GET', 'POST'], '#^auth/(me|logout|refresh)$#'],
         [['PUT'], '#^auth/profile$#'],

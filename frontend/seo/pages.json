@@ -129,7 +129,9 @@
         "/webhooks",
         "/wishlist",
         "/cookie-policy",
-        "/grievance-redressal"
+        "/grievance-redressal",
+        "/amendments",
+        "/amendment-desk"
     ],
     "private": [
         "/account-security",
@@ -209,7 +211,9 @@
         "/verify-card",
         "/wallet",
         "/webhooks",
-        "/wishlist"
+        "/wishlist",
+        "/amendments",
+        "/amendment-desk"
     ],
     "noindex_follow": [
         "/login",
