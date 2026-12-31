@@ -10,7 +10,8 @@ const path = require('path');
 const fs = require('fs');
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:8040';
-const API = process.env.API_URL || 'http://127.0.0.1:8010/api';
+// API_URL may be the server (CI) or the server + /api.
+const API = (process.env.API_URL || 'http://127.0.0.1:8010').replace(/\/api\/?$/, '') + '/api';
 const OUT = process.env.RESULTS_DIR || path.join(__dirname, 'results');
 const tid = (id) => `[data-testid="${id}"]`;
 fs.mkdirSync(OUT, { recursive: true });

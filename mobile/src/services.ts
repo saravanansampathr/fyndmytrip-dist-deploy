@@ -132,7 +132,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** This month and the next 17, as [YYYY-MM, "Jan 2027"]. */
 export function sailMonths(n = 18): [string, string][] {
   const d = new Date();
-  return Array.from({ length: n }, (_, i) => {
+  // Sailings start from tomorrow: on a month's last day that month has none left, so it is not offered.
+  const skip = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getMonth() !== d.getMonth() ? 1 : 0;
+  return Array.from({ length: n - skip }, (_, k) => {
+    const i = k + skip;
     const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12;
     return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`];
   });
