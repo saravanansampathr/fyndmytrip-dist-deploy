@@ -21,6 +21,9 @@ class BookingPassenger extends Model
         'name',
         'first_name',
         'last_name',
+        // Passport with only one name (no_surname / no_first_name) and that name (Dec 31 2026).
+        'name_case',
+        'passport_name',
         'passenger_type',
         // Cancelled on its own while the rest of the booking travels (PassengerCancellationService).
         'cancellation_id',

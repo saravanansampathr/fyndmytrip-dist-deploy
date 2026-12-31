@@ -143,6 +143,8 @@ python3 "$ROOT/tools/payment-offers/patch_payment_offers.py" "$TMP/out"
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
 # Holidays page filter boxes get their own names for screen readers (Dec 30).
 python3 "$ROOT/tools/a11y/patch_holiday_filter_names.py" "$TMP/out"
+# Single-name passports (Dec 31): "Passport has only one name" on flight passengers, filled per airline; Admin > Airline name rules.
+python3 "$ROOT/tools/pax-names/patch_pax_names.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"

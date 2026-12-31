@@ -440,6 +440,9 @@ class FlightBookingController extends Controller
             'passengers.*.nationality' => ['nullable', 'string', 'size:2'],
             // Optional passport upload (PassportScanController), linked below.
             'passengers.*.passport_scan_id' => ['nullable', 'uuid'],
+            // Passport with only one name: the airline's rule fills the boxes (SingleNameService).
+            'passengers.*.name_case' => ['nullable', 'in:no_surname,no_first_name'],
+            'passengers.*.passport_name' => ['nullable', 'string', 'max:100'],
         ]);
 
         // International trips need each traveller's passport: number,
@@ -572,6 +575,20 @@ class FlightBookingController extends Controller
             $legHolds[] = ['leg' => $leg, 'is_refundable' => $fareRule->isRefundable, 'net' => $legNet];
         }
 
+        // Passports with only one name: each leg's airline has its own way of
+        // filling the empty box. The booking keeps the first leg's names; each
+        // supplier hold gets its own leg's (SingleNameService).
+        $singleNames = app(\App\Domains\Travellers\Services\SingleNameService::class);
+        $legPassengers = [];
+        foreach ($data['legs'] as $legIndex => $leg) {
+            $legPassengers[$legIndex] = $singleNames->forLeg($data['passengers'], $leg['segments'] ?? []);
+        }
+        $data['passengers'] = $legPassengers[0] ?? $data['passengers'];
+        // When a later leg's airline wants another format, staff see each leg's names on the booking.
+        $singleNameLegs = collect($legPassengers)->map(fn ($pax) => array_map(fn ($p) => trim(($p['first_name'] ?? '').' / '.($p['last_name'] ?? '')), $pax))->unique()->count() > 1
+            ? collect($legPassengers)->map(fn ($pax, $i) => ['leg' => $i + 1, 'airline' => $singleNames->airlineOf($data['legs'][$i]['segments'] ?? []), 'names' => array_map(fn ($p) => trim(($p['first_name'] ?? '').' / '.($p['last_name'] ?? '')), $pax)])->values()->all()
+            : null;
+
         $booking = Booking::create([
             'tenant_id' => $tenant->id,
             'created_by_user_id' => $user->id,
@@ -595,6 +612,7 @@ class FlightBookingController extends Controller
                 'group_pricing' => $groupPricing,
                 'whatsapp_opt_in' => $data['whatsapp_opt_in'] ?? false,
                 'airline_taxes' => $airlineTaxes === [] ? null : array_map(fn ($v) => (string) $v, $airlineTaxes),
+                'single_name_legs' => $singleNameLegs,
             ], fn ($v) => $v !== null),
         ]);
 
@@ -684,7 +702,7 @@ class FlightBookingController extends Controller
                 }
             } else {
                 try {
-                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);
+                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $legPassengers[$legIndex] ?? $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);
                 } catch (SupplierException $e) {
                     $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());
 
