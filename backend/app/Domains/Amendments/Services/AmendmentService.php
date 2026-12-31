@@ -197,7 +197,9 @@ class AmendmentService
 
         if ($refundSide) {
             $cap = $this->money->refundCap($a);
-            $refund = $num('customer_refund') ?? BigDecimal::max(BigDecimal::zero(), ($supplierRefund ?? BigDecimal::zero())->minus($fee)->minus($gst));
+            // No refund figure from the supplier: what was paid for this part, less the charges.
+            $base = $supplierRefund ?? $cap->minus($charges);
+            $refund = $num('customer_refund') ?? BigDecimal::min($cap, BigDecimal::max(BigDecimal::zero(), $base->minus($fee)->minus($gst)));
             abort_if($refund->isGreaterThan($cap), 422, "The refund can be at most {$booking->currency} {$cap}.");
             $pays = $num('customer_pays') ?? BigDecimal::zero();
         } else {
