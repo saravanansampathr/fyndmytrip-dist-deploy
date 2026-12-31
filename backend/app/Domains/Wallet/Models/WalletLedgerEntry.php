@@ -34,6 +34,9 @@ class WalletLedgerEntry extends Model
     public const REF_COMMISSION_PAYOUT = 'commission_payout';
     public const REF_ADJUSTMENT = 'adjustment';
 
+    /** Interest on overdue credit, charged by staff (CreditInterestService::charge). */
+    public const REF_CREDIT_INTEREST = 'credit_interest';
+
     // Our fee for collecting a partner's customer payment on our gateway (GatewaySettlementService).
     public const REF_GATEWAY_FEE = 'gateway_fee';
     /** Verified offline bank transfer/cash deposit — see OfflinePaymentService::approve(). */
