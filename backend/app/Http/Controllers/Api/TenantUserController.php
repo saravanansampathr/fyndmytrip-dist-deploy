@@ -308,7 +308,7 @@ class TenantUserController extends Controller
         $new = (string) random_int(100000, 999999);
         \Illuminate\Support\Facades\Cache::put($key, ['hash' => hash('sha256', $new.'|'.$acting->id), 'tries' => 0], now()->addMinutes(10));
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($acting->email, 'Your code to add a login',
+            \App\Domains\Notifications\Services\BrandedMail::send($acting->email, "{$new} is your code to add a login",
                 "Hello {$acting->name},\n\nUse {$new} to add {$request->input('email')} as a login on your account. The code works for 10 minutes.\n\nIf you did not try to add a login, change your password now.",
                 $acting->tenant?->parent ?? $acting->tenant);
         } catch (\Throwable $e) {
