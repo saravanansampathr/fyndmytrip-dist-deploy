@@ -5,6 +5,8 @@
   - routes /gst-claims, /credit-bills, /tds-centre, /account-managers, /booking-finder, /download-centre (FmtGapsPage)
   - the bell in the header for every login (fmt-gaps.js mounts it itself)
   - menu: Credit bills, GST on commission, TDS centre, Manage bookings, Download centre (business logins), Account managers (staff)
+  - gaps-4: /partner-staff (Staff roles and limits, after Tenants), margin by traveller type above Margin rules,
+    and the code prompt when a partner admin adds a login (fmt-gaps.js)
   - dashboard: low balance banner and account manager card above the dashboard
   - offline payments: the fuller deposit form above the list
   - seo/pages.json: the new paths in routes and private (the server answers 404 for paths it doesn't list)
@@ -22,12 +24,12 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
 CHECK = '--check' in sys.argv[2:]
-ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers', '/booking-finder', '/download-centre']
+ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers', '/booking-finder', '/download-centre', '/partner-staff']
 WALLET_ROLES = '[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`,`staff_user`,`api_user`]'
 
 COMPONENT = (
     '/* ===== Partner finance gaps-1 (fmt-gaps.js) ===== */'
-    'function FmtGapsPage({page:p}){kY({"gst-claims":`GST on commission`,"credit-bills":`Credit bills`,"tds-centre":`TDS centre`,"account-managers":`Account managers`,"booking-finder":`Manage bookings`,"download-centre":`Download centre`}[p]||`FyndMyTrip`);'
+    'function FmtGapsPage({page:p}){kY({"gst-claims":`GST on commission`,"credit-bills":`Credit bills`,"tds-centre":`TDS centre`,"account-managers":`Account managers`,"booking-finder":`Manage bookings`,"download-centre":`Download centre`,"partner-staff":`Staff roles and limits`}[p]||`FyndMyTrip`);'
     'let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
     'return(0,U.jsx)(`div`,{ref:r,"data-testid":`fmt-gaps-`+p})}'
     'function FmtGapsSlot({page:p}){let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
@@ -41,6 +43,11 @@ EDITS = [
     ("(0,U.jsx)(H,{path:`/offline-payments`,element:(0,U.jsx)(Zoe,{})})",
      "(0,U.jsx)(H,{path:`/offline-payments`,element:(0,U.jsxs)(x.Fragment,{children:[(0,U.jsx)(FmtGapsSlot,{page:`deposit`}),(0,U.jsx)(Zoe,{})]})})"
      + ''.join(f",(0,U.jsx)(H,{{path:`{r}`,element:(0,U.jsx)(FmtGapsPage,{{page:`{r[1:]}`}})}})" for r in ROUTES)),
+    ("(0,U.jsx)(H,{path:`/markup-rules`,element:(0,U.jsx)(bae,{})})",
+     "(0,U.jsx)(H,{path:`/markup-rules`,element:(0,U.jsxs)(x.Fragment,{children:[(0,U.jsx)(FmtGapsSlot,{page:`markup-types`}),(0,U.jsx)(bae,{})]})})"),
+    ("{to:`/tenants`,label:`Tenants`,icon:`⌂`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`]}",
+     "{to:`/tenants`,label:`Tenants`,icon:`⌂`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`]}"
+     ",{to:`/partner-staff`,label:`Staff roles and limits`,icon:`🪪`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]}"),
     ("{to:`/credit-management`,label:`Credit management`,icon:`💳`,roles:[`super_admin`,`staff`]}",
      "{to:`/credit-management`,label:`Credit management`,icon:`💳`,roles:[`super_admin`,`staff`]}"
      f",{{to:`/credit-bills`,label:`Credit bills`,icon:`📑`,roles:{WALLET_ROLES}}}"

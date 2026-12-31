@@ -60,6 +60,7 @@ Disallow: /offline-bookings
 Disallow: /offline-payments
 Disallow: /partner-finance
 Disallow: /partner-gateways
+Disallow: /partner-staff
 Disallow: /passport-uploads
 Disallow: /payment-charges
 Disallow: /payment-method-routes

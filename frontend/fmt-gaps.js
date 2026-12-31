@@ -18,7 +18,8 @@
  * Every rule lives in the API (app/Http/Controllers/Api/PartnerFinance); these screens only show
  * what the API answers. A 202 "sent for approval" answer is shown by fmt-money-approvals.js.
  *
- *   FMTGaps.mount(el, 'gst-claims' | 'credit-bills' | 'tds-centre' | 'account-managers' | 'dashboard' | 'deposit')
+ *   FMTGaps.mount(el, 'gst-claims' | 'credit-bills' | 'tds-centre' | 'account-managers' | 'dashboard' | 'deposit'
+ *                 | 'booking-finder' | 'download-centre' | 'partner-staff' | 'markup-types')
  */
 (function () {
   'use strict';
@@ -548,7 +549,88 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBell); else startBell();
 
-  var PAGES = { 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
+  /* ---------------- Staff roles and limits (gaps-4) ---------------- */
+  function partnerStaff(root) {
+    var staff = isStaff();
+    root.innerHTML = '<div class="fg"><h1>Staff roles and limits</h1><p class="fg-lead">Give each login of the account a ready-made role, choose whether it sees every booking or only its own, and set how much it can book in a day. Add new logins on the Tenants page; adding one asks for a code we email to the account admin.</p>'
+      + (staff ? '<div class="fg-card fg-row"><label>Partner account ID <input class="fg-in" id="fg-t" type="number" min="1" style="width:120px"></label><button type="button" class="fg-btn sec" id="fg-tl">Open</button></div>' : '')
+      + '<div id="fg-m"></div><div id="fg-body">' + (staff ? '<p>Enter the partner account ID to see its logins.</p>' : '<p>Loading…</p>') + '</div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), tenantId = null;
+    if (staff) root.querySelector('#fg-tl').onclick = function () { tenantId = root.querySelector('#fg-t').value; load(); };
+    function load() {
+      api().get('/partner-staff', { params: { tenant_id: tenantId || undefined } }).then(function (r) {
+        var roles = r.data.meta.roles, opts = '<option value="">Rights set one by one</option>' + roles.map(function (x) { return '<option value="' + x.key + '">' + esc(x.label) + '</option>'; }).join('');
+        body.innerHTML = '<div class="fg-card"><b>' + esc(r.data.meta.account) + '</b><ul style="margin:6px 0 0 18px;font-size:13px">' + roles.map(function (x) { return '<li><b>' + esc(x.label) + ':</b> ' + esc(x.description) + '</li>'; }).join('') + '</ul></div>'
+          + '<div class="fg-card fg-scroll"><table><thead><tr><th>Login</th><th>Role</th><th>Sees</th><th class="fg-num">Daily limit (₹)</th><th class="fg-num">Booked today</th><th></th></tr></thead><tbody>'
+          + r.data.data.map(function (u) {
+            if (u.is_you) return '<tr><td>' + esc(u.name) + '<br><small>' + esc(u.email) + '</small></td><td colspan="5"><small>This is you. Another admin changes your role and limits.</small></td></tr>';
+            return '<tr data-u="' + u.id + '"><td>' + esc(u.name) + '<br><small>' + esc(u.email) + ' · ' + esc(String(u.role).replace('_', ' ')) + (u.status !== 'active' ? ' · ' + esc(u.status) : '') + '</small></td>'
+              + '<td><select class="fg-in" data-k="sub_role">' + opts.replace('value="' + (u.sub_role || '') + '"', 'value="' + (u.sub_role || '') + '" selected') + '</select></td>'
+              + '<td><select class="fg-in" data-k="bookings_scope"><option value="all"' + (u.bookings_scope === 'all' ? ' selected' : '') + '>All bookings</option><option value="own"' + (u.bookings_scope === 'own' ? ' selected' : '') + '>Own bookings</option></select></td>'
+              + '<td class="fg-num"><input class="fg-in" data-k="daily_booking_limit" type="number" min="0" step="1000" placeholder="No limit" value="' + esc(u.daily_booking_limit || '') + '" style="width:120px"></td>'
+              + '<td class="fg-num">' + money(u.booked_today) + '</td><td><button type="button" class="fg-btn sec" data-save="' + u.id + '">Save</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+        [].forEach.call(body.querySelectorAll('button[data-save]'), function (b) {
+          b.onclick = function () {
+            var row = b.closest('tr'), v = function (k) { return row.querySelector('[data-k="' + k + '"]').value; };
+            var lim = v('daily_booking_limit');
+            api().put('/partner-staff/' + b.getAttribute('data-save'), { sub_role: v('sub_role') || null, bookings_scope: v('bookings_scope'), daily_booking_limit: lim === '' ? null : Number(lim) })
+              .then(function () { msgBox(m, 'Saved.', true); load(); }).catch(function (e) { msgBox(m, errText(e)); });
+          };
+        });
+      }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    if (!staff) load();
+  }
+
+  /* ---------------- Margin by traveller type, above Margin rules (gaps-4) ---------------- */
+  function markupTypes(root) {
+    api().get('/markup-rules', { params: { per_page: 100 } }).then(function (r) {
+      var rows = (r.data.data || []).filter(function (x) { return x.rule_type === 'flat_per_pax'; });
+      if (!rows.length) { root.innerHTML = ''; return; }
+      root.innerHTML = '<div class="fg" style="max-width:none"><details class="fg-card"><summary style="font-weight:700;cursor:pointer">Per-traveller margin by traveller type (' + rows.length + ' rule' + (rows.length === 1 ? '' : 's') + ')</summary>'
+        + '<p class="fg-lead" style="margin-top:8px">A per-traveller rule charges its amount for each adult. Set a different amount for a child or an infant, or leave it blank to charge the same. Search results show the adult price; the booking adds up each traveller.</p><div id="fg-m"></div>'
+        + '<table><thead><tr><th>Rule</th><th class="fg-num">Adult (₹)</th><th class="fg-num">Child (₹)</th><th class="fg-num">Infant (₹)</th><th></th></tr></thead><tbody>'
+        + rows.map(function (x) {
+          var c = x.config || {};
+          return '<tr><td>' + esc(x.name || ('Rule ' + x.id)) + '<br><small>' + esc(x.module) + ' · ' + esc(x.applies_to_role) + '</small></td><td class="fg-num">' + esc(c.amount || '') + '</td>'
+            + '<td class="fg-num"><input class="fg-in" data-c="' + x.id + '" type="number" min="0" step="1" placeholder="Same" value="' + esc(c.child_amount != null ? c.child_amount : '') + '" style="width:100px"></td>'
+            + '<td class="fg-num"><input class="fg-in" data-i="' + x.id + '" type="number" min="0" step="1" placeholder="Same" value="' + esc(c.infant_amount != null ? c.infant_amount : '') + '" style="width:100px"></td>'
+            + '<td><button type="button" class="fg-btn sec" data-s="' + x.id + '">Save</button></td></tr>';
+        }).join('') + '</tbody></table></details></div>';
+      var m = root.querySelector('#fg-m');
+      [].forEach.call(root.querySelectorAll('button[data-s]'), function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute('data-s'), c = root.querySelector('[data-c="' + id + '"]').value, i = root.querySelector('[data-i="' + id + '"]').value;
+          api().put('/markup-rules/' + id + '/traveller-types', { child_amount: c === '' ? null : Number(c), infant_amount: i === '' ? null : Number(i) })
+            .then(function () { msgBox(m, 'Saved.', true); }).catch(function (e) { msgBox(m, errText(e)); });
+        };
+      });
+    }).catch(function () { root.innerHTML = ''; });
+  }
+
+  /* ---------------- Code to confirm a new login (gaps-4) ----------------
+     The server answers 422 {verification_code_required} when a partner admin adds a login;
+     ask for the emailed code and send the same request again with it. */
+  function codeInterceptor() {
+    var a = window.FMTApi;
+    if (!a || !a.interceptors || a.__fgCode) { if (!a) setTimeout(codeInterceptor, 200); return; }
+    a.__fgCode = true;
+    a.interceptors.response.use(null, function (err) {
+      var res = err && err.response, cfg = err && err.config;
+      if (!res || res.status !== 422 || !res.data || !res.data.verification_code_required || !cfg || (cfg.__fgTries || 0) >= 5) return Promise.reject(err);
+      var code = window.prompt((res.data.message || 'Enter the 6-digit code we emailed you.') + '\n\nCode:');
+      if (!code) return Promise.reject(err);
+      var body = cfg.data;
+      try { body = typeof body === 'string' ? JSON.parse(body) : (body || {}); } catch (e) { return Promise.reject(err); }
+      if (body instanceof FormData) body.set('verification_code', code.trim()); else body.verification_code = code.trim();
+      cfg.data = body; cfg.__fgTries = (cfg.__fgTries || 0) + 1;
+      return a.request(cfg);
+    });
+  }
+  codeInterceptor();
+
+  var PAGES = { 'partner-staff': partnerStaff, 'markup-types': markupTypes, 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
   window.FMTGaps = {
     mount: function (el, page) {
       if (!el || !PAGES[page]) return;

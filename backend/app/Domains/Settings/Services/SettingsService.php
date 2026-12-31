@@ -130,6 +130,8 @@ class SettingsService
                 // points, refunds and settlement payouts wait for a check by a
                 // login with the money.check right, then a super admin's approval.
                 'two_step_money_approval' => true,
+                // A partner admin adding a login confirms it with a code sent to its own email (gaps-4).
+                'partner_user_add_code' => true,
             ],
             // Values that used to be .env-only; applyPlatformConfig() puts
             // whatever is saved here over the config defaults at boot.

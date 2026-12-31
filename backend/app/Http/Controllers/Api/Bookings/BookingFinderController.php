@@ -125,7 +125,8 @@ class BookingFinderController extends MyBookingsController
         }
         $ids = $this->resolveTenantIds($request, $user);
 
-        return $q->when($ids !== null, fn ($x) => $x->whereIn('tenant_id', $ids));
+        return $q->when($ids !== null, fn ($x) => $x->whereIn('tenant_id', $ids))
+            ->when(! $user->isPlatformStaff() && $user->bookings_scope === 'own', fn ($x) => $x->where('created_by_user_id', $user->id));
     }
 
     protected function inScope(Request $request, User $user, int $id): Booking

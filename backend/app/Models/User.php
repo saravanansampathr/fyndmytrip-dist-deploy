@@ -65,6 +65,7 @@ class User extends Authenticatable
         'marketing_consent' => 'boolean',
         'is_guest' => 'boolean',
         'permission_overrides' => 'array',
+        'daily_booking_limit' => 'decimal:2',
         'money_limits' => 'array',
         'last_active_at' => 'datetime',
         'engagement_opt_out' => 'boolean',

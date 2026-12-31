@@ -62,6 +62,10 @@ class TenantUserController extends Controller
             'role' => ['required', 'in:'.implode(',', $allowedRoles)],
         ]);
         $this->guardPlatformRole($request->user(), $data['role']);
+        // A partner admin confirms a new login with a code sent to its own email (gaps-4, like TripJack).
+        if ($pending = $this->confirmAddWithCode($request)) {
+            return $pending;
+        }
 
         $temporaryPassword = Str::password(12);
 
@@ -271,6 +275,49 @@ class TenantUserController extends Controller
      * whichever one they're looking at. Everyone else may manage their own
      * tenant, or a tenant in the subtree below it.
      */
+    /**
+     * Partner admins (not FyndMyTrip staff) add a login only with the 6-digit code emailed
+     * to their own address. First call: the code is sent and the answer is 422 with
+     * verification_code_required. Second call: the same request with verification_code.
+     * Admin settings → security.partner_user_add_code switches it off.
+     */
+    protected function confirmAddWithCode(Request $request): ?\Illuminate\Http\JsonResponse
+    {
+        $acting = $request->user();
+        if ($acting->isPlatformStaff() || ! app(\App\Domains\Settings\Services\SettingsService::class)->value('security', 'partner_user_add_code', true)) {
+            return null;
+        }
+        $key = 'add-user-code:'.$acting->id;
+        $code = trim((string) $request->input('verification_code', ''));
+        $saved = \Illuminate\Support\Facades\Cache::get($key);
+        if ($code !== '' && is_array($saved)) {
+            if (($saved['tries'] ?? 0) >= 5) {
+                \Illuminate\Support\Facades\Cache::forget($key);
+
+                return response()->json(['message' => 'Too many wrong codes. Ask for a new one.', 'verification_code_required' => true], 422);
+            }
+            if (hash_equals((string) $saved['hash'], hash('sha256', $code.'|'.$acting->id))) {
+                \Illuminate\Support\Facades\Cache::forget($key);
+
+                return null;
+            }
+            \Illuminate\Support\Facades\Cache::put($key, ['hash' => $saved['hash'], 'tries' => ($saved['tries'] ?? 0) + 1], now()->addMinutes(10));
+
+            return response()->json(['message' => 'That code is not right. Check the latest email and try again.', 'verification_code_required' => true], 422);
+        }
+        $new = (string) random_int(100000, 999999);
+        \Illuminate\Support\Facades\Cache::put($key, ['hash' => hash('sha256', $new.'|'.$acting->id), 'tries' => 0], now()->addMinutes(10));
+        try {
+            \App\Domains\Notifications\Services\BrandedMail::send($acting->email, 'Your code to add a login',
+                "Hello {$acting->name},\n\nUse {$new} to add {$request->input('email')} as a login on your account. The code works for 10 minutes.\n\nIf you did not try to add a login, change your password now.",
+                $acting->tenant?->parent ?? $acting->tenant);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json(['message' => 'We emailed a 6-digit code to '.$acting->email.'. Enter it to add this login.', 'verification_code_required' => true], 422);
+    }
+
     protected function authorizeManage(User $actingUser, Tenant $tenant): void
     {
         if (! $actingUser->hasPermission('tenant.manage_users')) {

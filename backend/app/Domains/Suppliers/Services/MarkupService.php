@@ -116,7 +116,7 @@ class MarkupService
             }
         }
 
-        $markup = $this->amountFor($rule->rule_type, $value, $net, $passengerCount, $context);
+        $markup = $this->amountFor($rule->rule_type, $value, $net, $passengerCount, $context, $rule);
 
         // FyndMyTrip's own margin always stays (Saravanan, 2026-12-02): when
         // a partner's or agent's rule wins, FyndMyTrip's (Master's) matching
@@ -127,7 +127,7 @@ class MarkupService
         if ($ownerIndex < $rootIndex) {
             $root = $this->mostSpecific($candidates->where('tenant_id', $ancestorIds[$rootIndex]), $audience);
             if ($root) {
-                $platform = $this->amountFor($root->rule_type, BigDecimal::of($root->value()), $net, $passengerCount, $context);
+                $platform = $this->amountFor($root->rule_type, BigDecimal::of($root->value()), $net, $passengerCount, $context, $root);
                 $markup = $markup->plus($platform);
             }
         }
@@ -165,8 +165,22 @@ class MarkupService
         ];
     }
 
-    protected function amountFor(string $type, BigDecimal $value, BigDecimal $net, int $passengerCount, array $context): BigDecimal
+    protected function amountFor(string $type, BigDecimal $value, BigDecimal $net, int $passengerCount, array $context, ?MarkupRule $rule = null): BigDecimal
     {
+        // A per-traveller amount can differ by type (config child_amount / infant_amount, gaps-4,
+        // like TripJack's markup by traveller type). Without them, or without the party's types
+        // (search results price one adult), every traveller gets the rule's amount.
+        if ($type === MarkupRule::TYPE_FLAT_PER_PAX && $rule && ! empty($context['pax_types'])
+            && (isset($rule->config['child_amount']) || isset($rule->config['infant_amount']))) {
+            $t = (array) $context['pax_types'];
+            $child = BigDecimal::of((string) ($rule->config['child_amount'] ?? $value));
+            $infant = BigDecimal::of((string) ($rule->config['infant_amount'] ?? $value));
+            $adults = max(0, (int) ($t['adult'] ?? 0));
+
+            return $value->multipliedBy($adults)->plus($child->multipliedBy(max(0, (int) ($t['child'] ?? 0))))
+                ->plus($infant->multipliedBy(max(0, (int) ($t['infant'] ?? 0))));
+        }
+
         return match ($type) {
             MarkupRule::TYPE_PERCENTAGE => $net->multipliedBy($value)->dividedBy(100, 4, RoundingMode::HALF_UP),
             // 'share_booking_fee_over' => N: a per-person display price

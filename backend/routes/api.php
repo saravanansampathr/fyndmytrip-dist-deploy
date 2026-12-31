@@ -575,6 +575,10 @@ Route::middleware('tenant')->group(function () {
         Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
         Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
 
+        // Staff roles and daily limits for a partner's own logins (Dec 31 2026, gaps-4).
+        Route::get('/partner-staff', [\App\Http\Controllers\Api\PartnerStaffController::class, 'index']);
+        Route::put('/partner-staff/{user}', [\App\Http\Controllers\Api\PartnerStaffController::class, 'update']);
+
         // Manage bookings, saved filters and the download centre (Dec 31 2026, gaps-3).
         Route::get('/booking-finder', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'index']);
         Route::get('/booking-finder/counts', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'counts']);
@@ -727,6 +731,7 @@ Route::middleware('tenant')->group(function () {
         Route::apiResource('commission-rules', CommissionRuleController::class)->only(['index', 'store', 'update', 'destroy']);
         // Partner pricing and finance (PartnerFinanceController / OwnMarkupController).
         Route::get('/markup-rules/{markup_rule}/history', [MarkupRuleController::class, 'history'])->whereNumber('markup_rule');
+        Route::put('/markup-rules/{markup_rule}/traveller-types', [MarkupRuleController::class, 'travellerTypes'])->whereNumber('markup_rule');
         Route::get('/commission-rules/{commission_rule}/history', [CommissionRuleController::class, 'history'])->whereNumber('commission_rule');
         Route::get('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'index']);
         Route::post('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'store']);

@@ -532,6 +532,8 @@ class FlightBookingController extends Controller
             $legNet = (string) BigDecimal::of($fareRule->confirmedNetAmount)->multipliedBy($fareUnits)->toScale(2, RoundingMode::HALF_UP);
             $pricing = $this->markupService->applyMarkup($tenant, Booking::MODULE_FLIGHT, $role, $legNet, [
                 'passenger_count' => $passengerCount,
+                // Per-traveller margin by type (adult / child / infant), gaps-4.
+                'pax_types' => collect($data['passengers'])->countBy(fn ($p) => $p['passenger_type'] ?? 'adult')->all(),
                 'origin' => $firstSegment['origin'] ?? null,
                 'destination' => $firstSegment['destination'] ?? null,
                 // Computed straight from this leg's own codes rather than

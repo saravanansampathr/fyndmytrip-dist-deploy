@@ -121,6 +121,7 @@ class AdminSettingsController extends Controller
                 'money_actions_super_admin_only' => ['sometimes', 'boolean'],
                 'back_office_super_admin_only' => ['sometimes', 'boolean'],
                 'two_step_money_approval' => ['sometimes', 'boolean'],
+                'partner_user_add_code' => ['sometimes', 'boolean'],
             ],
             'platform' => [
                 'home_country' => ['sometimes', 'string', 'size:2'],
