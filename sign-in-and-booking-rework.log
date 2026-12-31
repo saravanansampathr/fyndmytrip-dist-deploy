@@ -1,0 +1,6 @@
+PASS sign-in screen: password eye, one-time code, terms, agent sign-up {"otp":"ok","resend":"Send a new code in 30s"}
+PASS round-trip flight with a child and an infant, end to end {"pax":"3 Travellers · Economy","title":"DEL ⇄ BOM","legText":"Onward · Tue, 12 Jan DEL → BOM ✓ SkyRath Express 06:30 · Change Return · Fri, 15 Jan BOM → DEL Choose a flight","heads":["Adult 1 (lead)","Child 1","Infant 1"],"quoted":12817,"ref":"FMTFL26123101"}
+PASS hotel: one card per hotel, choose a room {"hotels":6,"rooms":3}
+PASS customer Manage trip: itinerary, travellers, change request {"ref":"FMTFL26123102","row":"󰀝 Flights · in 10 days Confirmed DEL → BOM · MockAir Express  Demo Customer  10 Jan 2027 · FMTFL26123102 ₹4,336   ","request":"Change travel date Sent 31 Dec 2026 14:53"}
+PASS agent: 9 service tiles, add money request, wallet shows booking IDs {"tiles":9,"row":" ₹25,000 · UPI UTR1798728830249 · 31 Dec 2026 Being checked"}
+5/5 passed

@@ -1,0 +1,7 @@
+PASS home: bar stays, services follow pixel7 {"services":9}
+PASS partner dashboard: bar stays, wallet and services follow pixel7 {}
+PASS home: bar stays, services follow small {"services":9}
+PASS partner dashboard: bar stays, wallet and services follow small {}
+PASS home: bar stays, services follow iphone {"services":9}
+PASS partner dashboard: bar stays, wallet and services follow iphone {}
+6/6 passed

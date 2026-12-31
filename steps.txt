@@ -1,0 +1,7 @@
+screen-by-screen=0
+journeys=0
+sign-in-and-booking-rework=0
+sort-and-filters=0
+passport=0
+sticky-header=0
+tour-every-screen=0

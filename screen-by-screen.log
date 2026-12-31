@@ -1,0 +1,30 @@
+PASS home shows all 9 services {"services":9}
+PASS search flight: form, search button, results {"results":8,"label":"8 flights found"}
+PASS search hotel: form, search button, results {"results":6,"label":"6 hotels found"}
+PASS search bus: form, search button, results {"results":9,"label":"9 buses found"}
+PASS search cab: form, search button, results {"results":5,"label":"5 cabs found"}
+PASS search holiday: form, search button, results {"results":1,"label":"1 holiday found"}
+PASS search cruise: form, search button, results {"results":46,"label":"46 cruises found"}
+PASS search activity: form, search button, results {"results":3,"label":"3 activities found"}
+PASS search insurance: form, search button, results {"results":16,"label":"16 insurance plans found"}
+PASS search visa: form, search button, results {"results":1,"label":"1 country found"}
+PASS flight result opens Review and book (travellers form) {}
+PASS Account tab shows the sign-in form straight away (one step) {"url":"/account"}
+PASS My Trips and Wallet tabs show the form straight away {"/trips":true,"/wallet":true}
+PASS sign up (create account) from the Account tab {"email":"app.e2e.1798728683640@example.com","signedInAs":"App Test Traveller"}
+PASS sign in from the Account tab (customer) {"name":"Demo Customer"}
+PASS wrong password shows an error and stays on the form {"message":"These credentials do not match our records."}
+PASS sign in from My Trips shows the trips list {"trips":0}
+PASS sign in from Wallet shows the balance {"balance":"₹5,10,000"}
+PASS login with OTP sends a code {"message":"If this email has an account, we have sent a 6-digit code to it."}
+PASS forgot password: code by email, new password, signed in {"signedInAs":"Afynd Ops Staff"}
+PASS sign out from Account brings the form back {}
+PASS agent signs in from the Account tab (Partner / Agent) and lands on the Dashboard {}
+PASS agent: flight booking paid from wallet, ticket buttons {"total":"₹4,090","customerPrice":"₹4,390","status":"Confirmed","ticketWithoutFareButton":true,"priceAfter":"₹4,490","files":{"dl-doc":"FMTFL26123101-ticket.pdf","dl-doc-no-fare":"FMTFL26123101-ticket-no-fare.pdf","dl-invoice":"FMTFL26123101-invoice.pdf"},"sentGender":"female","sentMobile":"+447700900123","holdUrl":"http://127.0.0.1:8010/api/flights/bookings"}
+PASS admin sees Show test fares (demo) at the top of Account; customers do not {"switch_y":202,"wallet_y":299}
+PASS offers tab lists promo codes {"offers":2}
+PASS notifications screen opens {}
+PASS chat (Samira assistant) answers a message {"reply":"Hi, I'm the FyndMyTrip travel assistant. I can search flights, hotels, buses, holidays and more, check a booking, or answer visa and insurance questions. How ca"}
+PASS legal links on Account open the right pages {}
+
+28/28 passed

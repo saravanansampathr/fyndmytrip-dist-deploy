@@ -1,0 +1,15 @@
+PASS guest flight: calendar, travellers sheet, sort/filter, promo code, UPI {"pax":"2 Travellers · Economy","count":"7 of 12 flights","before":24200,"after":22830,"recent":"󰀝 DEL → BLR 13 Feb 2027 · 2 travellers","quoted":22830,"paid":22830,"ref":"FMTFL26123101","status":"Confirmed","summary":"Booking summary Prime Falcon Airways Booking ID FMTFL26123101 Travel date 13 Feb 2027 Travellers 2 Base Fare ₹20,091 Airline GST (K3) ₹936 Fuel surcharge (YQ/YR) ₹1,370 Airport & other taxes ₹1,804 Discount (FLYFIRST10) −₹1,370 Total payable ₹22,830"}
+PASS guest bus booking with seat choice {"seats":"Seats: 1C","quoted":584,"paid":584,"ref":"FMTBU26123101","status":"Confirmed","summary":"Booking summary Coastal Cruiser Lines Booking ID FMTBU26123101 Travel date 5 Jan 2027 Travellers 1 Base Fare ₹584 Total payable ₹584"}
+PASS cab needs an account for guests {"toast":"Please sign in or create an account to book cabs."}
+PASS customer hotel booking with wallet, then cancel in My Trips {"quoted":1875,"paid":1875,"ref":"FMTHO26123101","status":"Confirmed","summary":"Booking summary Highway Inn Booking ID FMTHO26123101 Travel date 10 Jan 2027 Travellers 2 Base Fare ₹1,875 Total payable ₹1,875 Wallet balance: ₹5,10,000","refund":"₹1,688","notes":3,"balance":"₹5,09,812"}
+PASS customer holiday package, pay later from My Trips {"quoted":42735,"paid":42735,"ref":"FMTHD26123101","status":"Confirmed","summary":"Booking summary Holidays Booking ID FMTHD26123101 Travel date 30 Jan 2027 Total payable ₹42,735 Wallet balance: ₹5,09,812"}
+PASS offers tab lists live promo codes {"codes":["SAVE500","FLYFIRST10"]}
+PASS currency switch to USD {"sample":"$52.03"}
+PASS sign in, account and sign out {"name":"Demo Customer"}
+PASS accounts of another brand cannot sign in {"refused":["customer@acmetravel.fyndmytrip.com","agent@acmetravel.fyndmytrip.com"]}
+PASS partner (agent) books for a customer from wallet {"quoted":4090,"paid":4090,"ref":"FMTFL26123102","status":"Confirmed","summary":"Booking summary MockAir Express Booking ID FMTFL26123102 Travel date 10 Jan 2027 Travellers 1 Base Fare ₹3,354 Airline GST (K3) ₹168 Fuel surcharge (YQ/YR) ₹245 Airport & other taxes ₹323 Total payable ₹4,090 Wallet and credit available: ₹5,00,000","rows":1,"walletBefore":"₹5,00,000","walletAfter":"₹4,95,910","count":"1"}
+PASS customer login does not show the Dashboard tab {"partnerTab":0}
+PASS only services switched on for the account are shown {"shown":["flight","hotel"]}
+PASS customer from the old app sets a password with the emailed code {"email":"oldapp1798728795459@example.test","signedInAs":"Old App User","oldAppNote":true}
+
+13/13 passed

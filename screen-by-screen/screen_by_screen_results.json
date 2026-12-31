@@ -1,0 +1,216 @@
+[
+  {
+    "name": "home shows all 9 services",
+    "ok": true,
+    "shot": "01-home-shows-all-9-services.png",
+    "ms": 1663,
+    "services": 9
+  },
+  {
+    "name": "search flight: form, search button, results",
+    "ok": true,
+    "shot": "02-search-flight-form-search-button-results.png",
+    "ms": 2749,
+    "results": 8,
+    "label": "8 flights found"
+  },
+  {
+    "name": "search hotel: form, search button, results",
+    "ok": true,
+    "shot": "03-search-hotel-form-search-button-results.png",
+    "ms": 2748,
+    "results": 6,
+    "label": "6 hotels found"
+  },
+  {
+    "name": "search bus: form, search button, results",
+    "ok": true,
+    "shot": "04-search-bus-form-search-button-results.png",
+    "ms": 2764,
+    "results": 9,
+    "label": "9 buses found"
+  },
+  {
+    "name": "search cab: form, search button, results",
+    "ok": true,
+    "shot": "05-search-cab-form-search-button-results.png",
+    "ms": 2754,
+    "results": 5,
+    "label": "5 cabs found"
+  },
+  {
+    "name": "search holiday: form, search button, results",
+    "ok": true,
+    "shot": "06-search-holiday-form-search-button-results.png",
+    "ms": 3584,
+    "results": 1,
+    "label": "1 holiday found"
+  },
+  {
+    "name": "search cruise: form, search button, results",
+    "ok": true,
+    "shot": "07-search-cruise-form-search-button-results.png",
+    "ms": 2766,
+    "results": 46,
+    "label": "46 cruises found"
+  },
+  {
+    "name": "search activity: form, search button, results",
+    "ok": true,
+    "shot": "08-search-activity-form-search-button-results.png",
+    "ms": 2747,
+    "results": 3,
+    "label": "3 activities found"
+  },
+  {
+    "name": "search insurance: form, search button, results",
+    "ok": true,
+    "shot": "09-search-insurance-form-search-button-results.png",
+    "ms": 3542,
+    "results": 16,
+    "label": "16 insurance plans found"
+  },
+  {
+    "name": "search visa: form, search button, results",
+    "ok": true,
+    "shot": "10-search-visa-form-search-button-results.png",
+    "ms": 3488,
+    "results": 1,
+    "label": "1 country found"
+  },
+  {
+    "name": "flight result opens Review and book (travellers form)",
+    "ok": true,
+    "shot": "11-flight-result-opens-review-and-book-travellers-form.png",
+    "ms": 3201
+  },
+  {
+    "name": "Account tab shows the sign-in form straight away (one step)",
+    "ok": true,
+    "shot": "12-account-tab-shows-the-sign-in-form-straight-away-one-step.png",
+    "ms": 1576,
+    "url": "/account"
+  },
+  {
+    "name": "My Trips and Wallet tabs show the form straight away",
+    "ok": true,
+    "shot": "13-my-trips-and-wallet-tabs-show-the-form-straight-away.png",
+    "ms": 1833,
+    "/trips": true,
+    "/wallet": true
+  },
+  {
+    "name": "sign up (create account) from the Account tab",
+    "ok": true,
+    "shot": "14-sign-up-create-account-from-the-account-tab.png",
+    "ms": 2454,
+    "email": "app.e2e.1798728683640@example.com",
+    "signedInAs": "App Test Traveller"
+  },
+  {
+    "name": "Demo Customer",
+    "ok": true,
+    "shot": "15-sign-in-from-the-account-tab-customer.png",
+    "ms": 2411
+  },
+  {
+    "name": "wrong password shows an error and stays on the form",
+    "ok": true,
+    "shot": "16-wrong-password-shows-an-error-and-stays-on-the-form.png",
+    "ms": 1918,
+    "message": "These credentials do not match our records."
+  },
+  {
+    "name": "sign in from My Trips shows the trips list",
+    "ok": true,
+    "shot": "17-sign-in-from-my-trips-shows-the-trips-list.png",
+    "ms": 1891,
+    "trips": 0
+  },
+  {
+    "name": "sign in from Wallet shows the balance",
+    "ok": true,
+    "shot": "18-sign-in-from-wallet-shows-the-balance.png",
+    "ms": 2419,
+    "balance": "₹5,10,000"
+  },
+  {
+    "name": "login with OTP sends a code",
+    "ok": true,
+    "shot": "19-login-with-otp-sends-a-code.png",
+    "ms": 1730,
+    "message": "If this email has an account, we have sent a 6-digit code to it."
+  },
+  {
+    "name": "forgot password: code by email, new password, signed in",
+    "ok": true,
+    "shot": "20-forgot-password-code-by-email-new-password-signed-in.png",
+    "ms": 3245,
+    "signedInAs": "Afynd Ops Staff"
+  },
+  {
+    "name": "sign out from Account brings the form back",
+    "ok": true,
+    "shot": "21-sign-out-from-account-brings-the-form-back.png",
+    "ms": 1984
+  },
+  {
+    "name": "agent signs in from the Account tab (Partner / Agent) and lands on the Dashboard",
+    "ok": true,
+    "shot": "22-agent-signs-in-from-the-account-tab-partner-agent-and-lands-.png",
+    "ms": 2475
+  },
+  {
+    "name": "agent: flight booking paid from wallet, ticket buttons",
+    "ok": true,
+    "shot": "23-agent-flight-booking-paid-from-wallet-ticket-buttons.png",
+    "ms": 10820,
+    "total": "₹4,090",
+    "customerPrice": "₹4,390",
+    "status": "Confirmed",
+    "ticketWithoutFareButton": true,
+    "priceAfter": "₹4,490",
+    "files": {
+      "dl-doc": "FMTFL26123101-ticket.pdf",
+      "dl-doc-no-fare": "FMTFL26123101-ticket-no-fare.pdf",
+      "dl-invoice": "FMTFL26123101-invoice.pdf"
+    },
+    "sentGender": "female",
+    "sentMobile": "+447700900123",
+    "holdUrl": "http://127.0.0.1:8010/api/flights/bookings"
+  },
+  {
+    "name": "admin sees Show test fares (demo) at the top of Account; customers do not",
+    "ok": true,
+    "shot": "24-admin-sees-show-test-fares-demo-at-the-top-of-account-custom.png",
+    "ms": 1927,
+    "switch_y": 202,
+    "wallet_y": 299
+  },
+  {
+    "name": "offers tab lists promo codes",
+    "ok": true,
+    "shot": "25-offers-tab-lists-promo-codes.png",
+    "ms": 1549,
+    "offers": 2
+  },
+  {
+    "name": "notifications screen opens",
+    "ok": true,
+    "shot": "26-notifications-screen-opens.png",
+    "ms": 3209
+  },
+  {
+    "name": "chat (Samira assistant) answers a message",
+    "ok": true,
+    "shot": "27-chat-samira-assistant-answers-a-message.png",
+    "ms": 3267,
+    "reply": "Hi, I'm the FyndMyTrip travel assistant. I can search flights, hotels, buses, holidays and more, check a booking, or answer visa and insurance questions. How ca"
+  },
+  {
+    "name": "legal links on Account open the right pages",
+    "ok": true,
+    "shot": "28-legal-links-on-account-open-the-right-pages.png",
+    "ms": 1563
+  }
+]

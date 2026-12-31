@@ -1,0 +1,5 @@
+PASS app: international flight offers the passport upload
+PASS app: passport fills the traveller
+PASS app: hold carries passport_scan_id and passport details
+PASS app: no sideways scroll
+PASS app: no JavaScript errors

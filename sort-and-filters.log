@@ -1,0 +1,12 @@
+PASS flight sorts: cheapest, highest, fastest, earliest, latest, best tab {"n":8}
+PASS flight nearby airports: departing and arriving airport filters, layover time {"total":30}
+PASS flight filters: non-stop, airline, slot, price, baggage, clear {"airline":"MockAir Express","maxPrice":5395,"left":5,"total":8}
+PASS hotel: star rating, meals, free cancellation, star sort {"stars":[5,5,4,4,3,2]}
+PASS bus: AC, sleeper, seat type, operator, evening {"seater":4}
+PASS cab: sheets open, cheapest sort, first chip filter {"before":5,"after":2}
+PASS holiday: sheets open, cheapest sort, first chip filter {}
+PASS cruise: sheets open, cheapest sort, first chip filter {"before":46,"after":13}
+PASS activity: sheets open, cheapest sort, first chip filter {"before":3,"after":2}
+PASS insurance: sheets open, cheapest sort, first chip filter {"before":16,"after":6}
+PASS visa: sheets open, cheapest sort, first chip filter {}
+11/11 passed
