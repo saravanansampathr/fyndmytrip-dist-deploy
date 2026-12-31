@@ -1,0 +1,50 @@
+[
+ {
+  "file": "app/Domains/Wallet/Models/WalletLedgerEntry.php",
+  "anchor": "    public const REF_ADJUSTMENT = 'adjustment';\n",
+  "text": "    public const REF_ADJUSTMENT = 'adjustment';\n\n    /** Interest on overdue credit, charged by staff (CreditInterestService::charge). */\n    public const REF_CREDIT_INTEREST = 'credit_interest';\n",
+  "marker": "REF_CREDIT_INTEREST"
+ },
+ {
+  "file": "routes/console.php",
+  "anchor": "Schedule::command(\\App\\Console\\Commands\\KycExpiryReminders::class)",
+  "text": "// Interest on overdue partner credit (Partner terms: 18% a year from the due date).\nSchedule::command(\\App\\Console\\Commands\\AccrueCreditInterest::class)->dailyAt('00:20')->withoutOverlapping();\nSchedule::command(\\App\\Console\\Commands\\KycExpiryReminders::class)",
+  "marker": "AccrueCreditInterest"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);\n",
+  "text": "        Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);\n        Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);\n        Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);\n",
+  "marker": "chargeInterest"
+ },
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "        'settlement_paid' => 'Mark a partner settlement as paid',\n    ];",
+  "text": "        'settlement_paid' => 'Mark a partner settlement as paid',\n        'credit_interest' => 'Charge or waive interest on overdue credit',\n    ];",
+  "marker": "'credit_interest' =>"
+ },
+ {
+  "file": "app/Domains/Approvals/Services/MoneyApprovalService.php",
+  "anchor": "            case 'settlement_paid':",
+  "text": "            case 'credit_interest':\n                $target = User::query()->findOrFail($a->subject_id);\n\n                return app(\\App\\Http\\Controllers\\Api\\CreditController::class)->settleInterest($target, (string) $p['action'], $by, $p['reason'] ?? null);\n\n            case 'settlement_paid':",
+  "marker": "case 'credit_interest':"
+ },
+ {
+  "file": "app/Http/Resources/WalletResource.php",
+  "anchor": "            'available_to_spend' => $this->availableToSpend(),\n",
+  "text": "            'available_to_spend' => $this->availableToSpend(),\n            // Interest built up on overdue credit and not yet charged or waived.\n            'overdue_interest' => app(\\App\\Domains\\Wallet\\Services\\CreditInterestService::class)->openSummary($this->resource),\n",
+  "marker": "overdue_interest"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CreditController.php",
+  "anchor": "use App\\Domains\\Wallet\\Models\\WalletCreditAuditLog;\n",
+  "text": "use App\\Domains\\Wallet\\Exceptions\\InsufficientBalanceException;\nuse App\\Domains\\Wallet\\Models\\WalletCreditAuditLog;\nuse App\\Domains\\Wallet\\Services\\CreditInterestService;\n",
+  "marker": "use App\\Domains\\Wallet\\Services\\CreditInterestService;"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CreditController.php",
+  "anchor": "    protected function resolveWallet(User $targetUser): Wallet",
+  "text": "    /**\n     * Charges the interest built up on a partner's overdue credit to their wallet\n     * (Partner terms: 18% a year from the due date). Money approvals apply.\n     */\n    public function chargeInterest(Request $request, User $targetUser)\n    {\n        return $this->interestAction($request, $targetUser, 'charge');\n    }\n\n    /** Lets the built-up interest go, with a reason. Money approvals apply. */\n    public function waiveInterest(Request $request, User $targetUser)\n    {\n        return $this->interestAction($request, $targetUser, 'waive');\n    }\n\n    protected function interestAction(Request $request, User $targetUser, string $action)\n    {\n        $this->authorizeManage($request->user());\n        $data = $request->validate(['reason' => [$action === 'waive' ? 'required' : 'nullable', 'string', 'max:255']]);\n        $open = app(CreditInterestService::class)->openSummary($this->resolveWallet($targetUser));\n        abort_if((float) $open['amount'] <= 0, 422, 'There is no interest to '.$action.' on this account.');\n\n        $label = ($action === 'charge' ? 'Charge' : 'Waive').' interest on overdue credit for '.$targetUser->email.': '.$open['amount'];\n        if ($pending = $this->approvals->intercept($request->user(), 'credit_interest', 'user', $targetUser->id, $targetUser->tenant_id,\n            $open['amount'], $label, ['action' => $action, 'reason' => $data['reason'] ?? null], $data['reason'] ?? null)) {\n            return $pending;\n        }\n\n        $message = $this->settleInterest($targetUser, $action, $request->user(), $data['reason'] ?? null);\n\n        return (new WalletResource($this->resolveWallet($targetUser)->fresh()))->additional(['message' => $message]);\n    }\n\n    /** Called straight away by a super admin, or by MoneyApprovalService once approved. */\n    public function settleInterest(User $targetUser, string $action, User $by, ?string $reason): string\n    {\n        $wallet = $this->resolveWallet($targetUser);\n        $interest = app(CreditInterestService::class);\n        if ($action === 'waive') {\n            return 'Interest of ₹'.$interest->waive($wallet, $by, (string) $reason).' waived.';\n        }\n        try {\n            $entry = $interest->charge($wallet, $by);\n        } catch (InsufficientBalanceException) {\n            abort(422, 'The interest is more than the credit room left on this wallet, so nothing was charged. Charge it after the partner pays in, or raise the limit first.');\n        }\n\n        return $entry ? 'Interest of ₹'.$entry->amount.' charged to the wallet.' : 'There was no interest to charge.';\n    }\n\n    protected function resolveWallet(User $targetUser): Wallet",
+  "marker": "function chargeInterest("
+ }
+]
