@@ -93,7 +93,7 @@ class AmendmentNotifier
         $base = rtrim((string) ($booking->tenant?->custom_domain ? 'https://'.$booking->tenant->custom_domain : config('app.frontend_url')), '/');
         $url = $booking->createdBy?->is_guest
             ? $base.'/manage-booking?booking='.rawurlencode((string) ($booking->booking_code ?? $booking->booking_reference))
-            : $base.'/my-trips?amendment='.rawurlencode($a->reference);
+            : $base.'/amendments?ref='.rawurlencode($a->reference);
 
         return array_merge([
             'amendment_ref' => $a->reference,

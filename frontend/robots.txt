@@ -82,3 +82,5 @@ Disallow: /*/checkout
 Disallow: /seo/
 
 Sitemap: https://demo.fyndmytrip.com/sitemap.xml
+Disallow: /amendments
+Disallow: /amendment-desk

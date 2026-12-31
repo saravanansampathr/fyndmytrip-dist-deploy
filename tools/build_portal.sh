@@ -76,6 +76,8 @@ python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 python3 "$ROOT/tools/money-approvals/patch_money_approvals.py" "$TMP/out"
 # Traveller cancellations (/traveller-cancellations): staff confirm refunds for travellers cancelled one by one.
 python3 "$ROOT/tools/traveller-cancellations/patch_traveller_cancellations.py" "$TMP/out"
+# Amendment desk (Dec 31): "Request a change" on My Trips, /amendments for bookers, /amendment-desk for staff.
+python3 "$ROOT/tools/amendments/patch_amendments.py" "$TMP/out" --rename
 # Overdue credit interest (Dec 31): Credit page Charge / Waive, partner wallet line.
 python3 "$ROOT/tools/credit-interest/patch_credit_interest.py" "$TMP/out"
 # Booking activity (/booking-activity) and Booking accounts (/booking-accounts): timeline, money statement, supplier refunds (Dec 26).

@@ -142,14 +142,46 @@ class ManageTripController extends Controller
             'status' => SupportTicket::STATUS_OPEN,
             'raised_by_user_id' => $user->id,
         ]);
+        $amendment = $this->toAmendment($b, $user, $d, $ticket);
 
         return response()->json([
+            'amendment' => $amendment ? \App\Domains\Amendments\Support\AmendmentView::customer($amendment) : null,
             'data' => $this->ticketRow($ticket),
             'message' => 'Request sent. Our team will reply with any fare difference or fee before changing anything.',
         ], 201);
     }
 
     /* ---------------------------------------------------------------- */
+
+    /**
+     * The same request on the amendment desk (31 Dec 2026), so it is sent to
+     * the supplier and followed up there. The support ticket stays for the
+     * conversation; if the desk can't take it, the ticket alone carries on.
+     */
+    protected function toAmendment(Booking $b, User $user, array $d, SupportTicket $ticket): ?\App\Domains\Amendments\Models\Amendment
+    {
+        $map = ['date_change' => 'date_change', 'add_baggage' => 'add_baggage',
+            'special_assistance' => in_array($b->module, [Booking::MODULE_FLIGHT, Booking::MODULE_CRUISE], true) ? 'special_service' : 'other'];
+        $type = $map[$d['type']] ?? 'other';
+        $details = match ($type) {
+            'date_change' => ['new_date' => $d['new_date'] ?? null],
+            'add_baggage', 'special_service' => ['add_on' => mb_substr($d['details'], 0, 300)],
+            default => [],
+        };
+        $reason = trim(implode(' ', array_filter([self::CHANGE_TYPES[$d['type']]['label'].':', $d['traveller'] ?? null ? 'Traveller '.$d['traveller'].'.' : null,
+            ! empty($d['corrected_name']) ? 'Correct name '.$d['corrected_name'].'.' : null, $d['details']])));
+        try {
+            $a = app(\App\Domains\Amendments\Services\AmendmentService::class)->request($b, $user, ['type' => $type, 'details' => $details, 'reason' => $reason],
+                \App\Domains\Amendments\Models\Amendment::SOURCE_CHANGE_REQUEST);
+            $a->update(['support_ticket_id' => $ticket->id]);
+
+            return $a;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::info("Change request on booking {$b->id} stayed a support ticket only: ".$e->getMessage());
+
+            return null;
+        }
+    }
 
     /** Every payment on the trip; the gateway's own charge (MDR) only for super admins and the accounts team. */
     protected function payments(Booking $b, User $user): array
