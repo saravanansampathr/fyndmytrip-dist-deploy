@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -242,7 +243,7 @@ class TenantUserController extends Controller
         }
         try {
             $brandName = \App\Support\TenantMailBranding::brandName($target->tenant);
-            \App\Domains\Notifications\Services\BrandedMail::send($target->email, 'Your login was changed',
+            BrandedMail::send($target->email, 'Your login was changed',
                 "Hello {$target->name},\n\n{$what} by an administrator of your account ({$acting->name}) on ".now()->format('j M Y, g:i A')." (server time).\n\nIf you did not ask for this, contact your account administrator or {$brandName} support straight away.",
                 $target->tenant, ['event' => 'login_changed']);
         } catch (\Throwable $e) {

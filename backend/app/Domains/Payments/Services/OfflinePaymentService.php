@@ -2,6 +2,7 @@
 
 namespace App\Domains\Payments\Services;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Payments\Models\OfflinePaymentRequest;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
@@ -165,7 +166,7 @@ class OfflinePaymentService
         }
 
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send(
+            BrandedMail::send(
                 $user->email,
                 'Your offline payment request was not approved',
                 "Hello {$user->name},\n\nYour offline payment claim could not be verified and was not credited to your wallet.\n\n"

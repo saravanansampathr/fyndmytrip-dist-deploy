@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domains\Kyc\Models\KycDocument;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Notifications\Services\NotificationService;
 use App\Domains\Tenancy\Models\Tenant;
 use Illuminate\Console\Command;
@@ -35,7 +36,7 @@ class KycExpiryReminders extends Command
                 if ($tenant->support_email) {
                     try {
                         // From the brand the agent works under (its partner, or FyndMyTrip).
-                        \App\Domains\Notifications\Services\BrandedMail::send($tenant->support_email, "Your {$label} {$when}",
+                        BrandedMail::send($tenant->support_email, "Your {$label} {$when}",
                             "Hello,\n\nThe {$label} on file for {$tenant->name} {$when}. Please send us the renewed document so your account stays active.",
                             $tenant->parent, ['event' => 'kyc_reminder']);
                     } catch (\Throwable $e) {

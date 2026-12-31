@@ -2,6 +2,7 @@
 
 namespace App\Domains\Reporting\Services;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Reporting\Models\ReportSchedule;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
@@ -80,7 +81,7 @@ class ReportScheduleMailer
             .'This is an automated report. Replies to this email are not monitored.';
 
         // Branded like every other email; never queued, errors go to the caller (the schedule runner).
-        \App\Domains\Notifications\Services\BrandedMail::send($recipients, $subject, $body, $schedule->tenant_id ? Tenant::query()->find($schedule->tenant_id) : null, [
+        BrandedMail::send($recipients, $subject, $body, $schedule->tenant_id ? Tenant::query()->find($schedule->tenant_id) : null, [
             'event' => 'report',
             'attachments' => [['data' => $bytes, 'name' => $filename, 'mime' => $mime]],
         ]);

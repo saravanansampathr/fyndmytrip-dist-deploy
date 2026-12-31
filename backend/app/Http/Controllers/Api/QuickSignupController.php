@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Marketing\Models\Lead;
 use App\Domains\Marketing\Services\LeadRecorder;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Services\BrandAccess;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Domains\Wallet\Models\Wallet;
@@ -177,7 +178,7 @@ class QuickSignupController extends Controller
             ."Enter it to create your account and carry on with your application.\n\n"
             .'If you did not ask for this, you can ignore this email.';
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($email, "{$code} is your {$brandName} code", $body, $site, [
+            BrandedMail::send($email, "{$code} is your {$brandName} code", $body, $site, [
                 'event' => 'signup_code',
                 'code' => $code,
                 'code_note' => 'It works once and expires in '.self::MINUTES.' minutes.',

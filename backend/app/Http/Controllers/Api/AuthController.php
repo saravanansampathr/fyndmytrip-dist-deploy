@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Wallet\Models\Wallet;
 use App\Http\Controllers\Controller;
@@ -613,7 +614,7 @@ class AuthController extends Controller
             $first = preg_split('/\s+/', trim((string) $user->name))[0] ?? '';
 
             try {
-                \App\Domains\Notifications\Services\BrandedMail::send(
+                BrandedMail::send(
                     $user->email,
                     'Your password reset code',
                     'Hi '.($first !== '' ? $first : 'there').",\n\nYour {$branding['brand_name']} password reset code is: {$code}\n\n"

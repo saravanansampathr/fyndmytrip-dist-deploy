@@ -2,6 +2,7 @@
 
 namespace App\Domains\Wallet\Services;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
 use App\Models\User;
@@ -118,7 +119,7 @@ class WalletNotificationService
     protected function send(string $to, string $subject, string $body, ?Tenant $tenant): void
     {
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($to, $subject, $body, $tenant, [
+            BrandedMail::send($to, $subject, $body, $tenant, [
                 'event' => str_contains($subject, 'credit terms') ? 'wallet_credit' : 'wallet',
             ]);
         } catch (\Throwable $e) {

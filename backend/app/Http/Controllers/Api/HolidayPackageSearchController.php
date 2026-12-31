@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Holiday\Models\HolidayPackage;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Domains\Holiday\Services\HolidayDestinations;
@@ -320,11 +321,11 @@ class HolidayPackageSearchController extends Controller
         ]);
 
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($data['email'], "Your requested details: {$package->name}", implode("\n", $lines), $tenant, [
+            BrandedMail::send($data['email'], "Your requested details: {$package->name}", implode("\n", $lines), $tenant, [
                 'event' => 'holiday_details',
                 'heading' => $package->name,
                 'reply_to' => $supportEmail,
-                'cta' => ['label' => 'View the package', 'url' => \App\Domains\Notifications\Services\BrandedMail::siteUrl($tenant).'/packages/'.rawurlencode((string) $package->slug)],
+                'cta' => ['label' => 'View the package', 'url' => BrandedMail::siteUrl($tenant).'/packages/'.rawurlencode((string) $package->slug)],
                 'attachments' => $pdf ? [['data' => $pdf, 'name' => $package->slug.'-itinerary.pdf', 'mime' => 'application/pdf']] : [],
             ]);
         } catch (\Throwable $e) {

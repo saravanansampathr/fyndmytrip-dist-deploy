@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Support\Security\SafeFile;
 use App\Support\Security\UploadGuard;
 use Illuminate\Support\Str;
@@ -312,7 +313,7 @@ class AgentApplicationController extends Controller
     {
         try {
             $brand = $app->parent_tenant_id ? Tenant::query()->find($app->parent_tenant_id) : null;
-            \App\Domains\Notifications\Services\BrandedMail::send($app->email, $subject, $body, $brand, ['event' => 'agent_application']);
+            BrandedMail::send($app->email, $subject, $body, $brand, ['event' => 'agent_application']);
         } catch (\Throwable $e) {
             report($e);
         }

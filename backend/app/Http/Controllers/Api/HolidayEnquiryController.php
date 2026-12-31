@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Holiday\Models\HolidayEnquiry;
 use App\Domains\Holiday\Models\HolidayPackage;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -144,7 +145,7 @@ class HolidayEnquiryController extends Controller
         $lines[] = '';
         $lines[] = 'Our holiday desk will send your revised quote shortly. You can confirm the booking once you are happy with it.';
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($e->email, "Your customised quote request: {$package->name}", implode("\n", $lines), $tenant, [
+            BrandedMail::send($e->email, "Your customised quote request: {$package->name}", implode("\n", $lines), $tenant, [
                 'event' => 'holiday_customise',
                 'reply_to' => $tenant?->support_email ?: null,
             ]);

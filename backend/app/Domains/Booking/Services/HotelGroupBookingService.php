@@ -3,6 +3,7 @@
 namespace App\Domains\Booking\Services;
 
 use App\Domains\Booking\Models\HotelGroupBookingRequest;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Wallet\Exceptions\InsufficientBalanceException;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
@@ -264,7 +265,7 @@ class HotelGroupBookingService
         }
 
         try {
-            \App\Domains\Notifications\Services\BrandedMail::send($email, $subject, $body, $request->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($request->tenant_id) : null, ['event' => 'group_booking']);
+            BrandedMail::send($email, $subject, $body, $request->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($request->tenant_id) : null, ['event' => 'group_booking']);
         } catch (\Throwable $e) {
             report($e);
         }

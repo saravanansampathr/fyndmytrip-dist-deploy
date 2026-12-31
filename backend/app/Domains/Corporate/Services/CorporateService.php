@@ -3,6 +3,7 @@
 namespace App\Domains\Corporate\Services;
 
 use App\Domains\Corporate\Models\TripRequest;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Models\User;
 
@@ -79,7 +80,7 @@ class CorporateService
         foreach ($users as $u) {
             if ($u && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
                 try {
-                    \App\Domains\Notifications\Services\BrandedMail::send($u->email, $subject, $body, $u->tenant, ['event' => 'corporate']);
+                    BrandedMail::send($u->email, $subject, $body, $u->tenant, ['event' => 'corporate']);
                 } catch (\Throwable $e) {
                     report($e);
                 }
