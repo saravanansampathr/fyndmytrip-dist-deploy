@@ -66,8 +66,8 @@ class BrandedEmailsTest extends TestCase
         $this->assertStringNotContainsString('tel:', $html);
         $this->assertStringContainsString('href="https://fyndmytrip.com/contact-us?chat=1" target="_blank"', $html);
         $this->assertStringContainsString('Chat with us or get help', $html);
-        // The same wordmark with TM in the header (white copy) and the footer (colour copy).
-        $this->assertStringContainsString('src="https://fyndmytrip.com/logo.png"', $html);
+        // The same wordmark with TM in the header and the footer.
+        $this->assertSame(2, substr_count($html, 'src="https://fyndmytrip.com/logo-light.png"'));
         $this->assertStringNotContainsString('— FyndMyTrip', $html);
         // Social icons: only https links the tenant saved, plus WhatsApp.
         $this->assertStringContainsString('https://fyndmytrip.com/email/social/facebook.png', $html);

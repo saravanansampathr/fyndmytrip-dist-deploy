@@ -21,9 +21,7 @@
   $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif";
   // Help goes to the website (contact page with the assistant chat open), never a phone number.
   $helpUrl = !empty($brand['site_url']) ? $brand['site_url'].'/contact-us?chat=1' : null;
-  // The same wordmark (with TM) in the header and the footer: the white copy on the navy
-  // header, the colour copy on the light footer; a partner's own logo in both places.
-  $footLogo = !empty($brand['logo_on_panel']) ? ($brand['logo_url'] ?? null) : ($brand['logo_dark_url'] ?? null);
+
   $signTeam = $team ? $name.' '.$team : 'Team '.$name;
 @endphp
 <!doctype html>
@@ -202,8 +200,13 @@
 
     {{-- Footer: social icons, safety line, company line --}}
     <tr><td class="fmt-pad fmt-foot" align="center" style="background:#f8fafc;padding:24px 32px 28px;font-family:{{ $font }};" bgcolor="#f8fafc">
-      @if($footLogo)
-      <a href="{{ $brand['site_url'] ?? '#' }}" target="_blank" rel="noopener" style="text-decoration:none;"><img src="{{ $footLogo }}" alt="{{ $name }}" height="24" style="display:block;margin:0 auto 16px;height:24px;width:auto;max-width:160px;border:0;font-family:{{ $font }};font-size:14px;font-weight:700;color:{{ $c }};"></a>
+      @if(!empty($brand['logo_url']))
+      {{-- The header's logo again, on the same colour panel, so it reads the same in light and dark mail apps. --}}
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 16px;"><tr>
+        <td style="background:{{ !empty($brand['logo_on_panel']) ? '#ffffff' : $c }};border-radius:10px;padding:8px 14px;" bgcolor="{{ !empty($brand['logo_on_panel']) ? '#ffffff' : $c }}">
+          <a href="{{ $brand['site_url'] ?? '#' }}" target="_blank" rel="noopener" style="text-decoration:none;"><img src="{{ $brand['logo_url'] }}" alt="{{ $name }}" height="22" style="display:block;height:22px;width:auto;max-width:150px;border:0;font-family:{{ $font }};font-size:14px;font-weight:700;color:#ffffff;"></a>
+        </td>
+      </tr></table>
       @endif
       @if(!empty($brand['social']))
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 16px;"><tr>
