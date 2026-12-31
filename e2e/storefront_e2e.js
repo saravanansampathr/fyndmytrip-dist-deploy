@@ -107,7 +107,7 @@ async function apiGet(p, token) {
       // fill every traveller field (stepper layout reveals steps one by one)
       const fill = async () => {
         await page.$$eval('form[data-trav] details', (ds) => ds.forEach((d) => { d.open = true; }));
-        for (const el of await page.locator('[data-pax] input:visible').all()) {
+        for (const el of await page.locator('[data-pax] input:visible:not([type=checkbox]):not([type=radio])').all()) {
           const name = await el.getAttribute('name');
           await el.fill(name === 'age' ? '31' : (name === 'passport_number' || name === 'document_number') ? 'Z' + String(1000000 + t.id) : (name === 'date_of_birth' || name === 'dob') ? '1990-04-12' : name === 'passport_expiry_date' ? new Date(Date.now() + 900 * 864e5).toISOString().slice(0, 10) : name === 'passport_issue_date' ? '2020-01-10' : name === 'nationality' ? 'Indian' : name === 'last_name' ? 'Traveller' : name === 'first_name' ? 'Asha' : 'Asha Traveller');
         }

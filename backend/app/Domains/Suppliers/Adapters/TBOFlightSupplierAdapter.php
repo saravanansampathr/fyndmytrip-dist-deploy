@@ -317,7 +317,11 @@ class TBOFlightSupplierAdapter implements SupplierAdapterInterface
      */
     protected function toTboPassenger(array $passenger): array
     {
-        [$firstName, $lastName] = $this->splitName($passenger['name'] ?? 'Traveller');
+        // First and last name as the booking sent them: for a passport with one name they are
+        // already in the airline's format (SingleNameService). A bare full name is split.
+        [$firstName, $lastName] = trim((string) ($passenger['first_name'] ?? '')) !== '' && trim((string) ($passenger['last_name'] ?? '')) !== ''
+            ? [trim((string) $passenger['first_name']), trim((string) $passenger['last_name'])]
+            : $this->splitName($passenger['name'] ?? trim(($passenger['first_name'] ?? '').' '.($passenger['last_name'] ?? '')) ?: 'Traveller');
         $isChild = ! empty($passenger['dob']) && now()->diffInYears($passenger['dob']) < 12;
 
         return [

@@ -1,3 +1,4 @@
+const { completeSearch } = require('./search_helpers');
 // End-to-end checks of the results Sort and Filter sheets against a local
 // API (see README): every sort really orders the cards, and every filter
 // really leaves only matching cards, for flights, hotels, buses and the rest.
@@ -29,8 +30,7 @@ async function check(name, fn) {
 async function results_(page, svc) {
   await page.goto(APP + '/');
   await page.locator(tid('svc-' + svc)).click({ timeout: 30000 });
-  await page.locator(tid('search-btn')).click({ timeout: 15000 });
-  await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
+  await completeSearch(page);
 }
 /** Every card's text, as rendered (FlatList on the web renders the whole short list). */
 const cards = (page) => page.locator(tid('result-card')).allInnerTexts();
@@ -74,11 +74,11 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
 
   await check('flight filters: non-stop, airline, slot, price, baggage, clear', async (page) => {
     await results_(page, 'flight');
-    const total = (await cards(page)).length;
+    const total = parseInt(await count(page), 10); // from "11 flights found": the list may render fewer cards until scrolled
     await page.locator(tid('quick-nonstop')).click();
     let c = await cards(page); if (!c.length || c.some((t) => !/Non-stop/.test(t)) || c.length >= total) throw new Error('quick non-stop ' + c.length + '/' + total);
     if (!/of/.test(await count(page))) throw new Error('count should say "x of y": ' + await count(page));
-    await clearAll(page); if ((await cards(page)).length !== total) throw new Error('clear filters');
+    await clearAll(page); { const label = await count(page); if (/ of /.test(label) || !label.startsWith(String(total) + ' ')) throw new Error(`clear filters: "${label}", ${total} before`); }
     // airline
     await openFilters(page);
     const name = (await page.locator(tid('filter-name')).first().innerText()).split('\n').find((l) => l.includes('(')).split('(')[0].trim();
@@ -112,9 +112,21 @@ const clearAll = async (page) => { await page.locator(tid('clear-filters')).clic
     await page.locator(tid('quick-refundable')).click();
     c = await cards(page); if (!c.length || c.some((t) => !/Free cancellation/.test(t))) throw new Error('free cancellation');
     await clearAll(page);
-    await openFilters(page); await page.locator(tid('fc-meal-Room only')).click(); await apply(page);
-    c = await cards(page); if (!c.length || c.some((t) => !/Room Only/i.test(t))) throw new Error('room only');
-    await clearAll(page);
+    // The test hotels' meal plans change with the date (not every hotel runs
+    // every room type), so pick whichever meal chip is there.
+    // When every hotel shown has the same meal plan the Meals group has no
+    // choice to offer; then there is nothing to filter.
+    await openFilters(page);
+    const chips = page.locator('[data-testid^="fc-meal-"]');
+    let mealLabel = '';
+    if (await chips.count() > 1) {
+      const chip = chips.first();
+      mealLabel = (await chip.getAttribute('data-testid')).replace('fc-meal-', '');
+      await chip.click(); await apply(page);
+      const want = mealLabel === 'Room only' ? /Room Only/i : new RegExp(mealLabel.split(' ')[0], 'i');
+      c = await cards(page); if (!c.length || c.some((t) => !want.test(t))) throw new Error('meal ' + mealLabel);
+      await clearAll(page);
+    } else { await apply(page); }
     await sortBy(page, 'stars');
     const stars = (await page.locator(tid('result-card')).evaluateAll((els) => els.map((e) => (e.querySelector('[aria-label$=" star"]') || {}).getAttribute?.('aria-label') || '')));
     const s = stars.map((x) => parseInt(x, 10) || 0); if (!sorted(s, true)) throw new Error('star sort ' + s);
