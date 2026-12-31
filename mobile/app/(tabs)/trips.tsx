@@ -1,7 +1,7 @@
 // My Trips (customers) / Bookings (partners): upcoming and past bookings as
 // trip cards, pull to refresh, partners can search their whole account.
 import React, { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { openProfile } from '../../src/nav';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,7 @@ import { C, SVC_COLOR, elevate } from '../../src/theme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SVC_GLYPH } from '../../src/components/ServiceIcon';
 import { openDocument } from '../../src/docs';
+import { InlineAuth } from '../../src/components/AuthForm';
 
 export default function Trips() {
   const { user, partner, ready, toast } = useApp();
@@ -44,7 +45,9 @@ export default function Trips() {
   if (!user) return (
     <View style={{ flex: 1 }}>
       <TabHeader title={title} />
-      <Empty icon="briefcase-outline" title="Your trips live here" text="Sign in to see your bookings, download tickets and invoices, pay for held bookings or cancel."><Button title="Sign in" onPress={() => router.push('/login')} testID="trips-login" /></Empty>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <InlineAuth note="Sign in to see your bookings, download tickets and invoices, pay for held bookings or cancel." testID="trips-login" />
+      </ScrollView>
     </View>
   );
 

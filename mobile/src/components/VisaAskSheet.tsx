@@ -10,6 +10,7 @@ import { api } from '../api';
 import { useApp } from '../store';
 import { WEBSITE_URL } from '../config';
 import { C, T } from '../theme';
+import { PhoneField } from './PhoneField';
 import { money } from '../money';
 import { useVisaFees, visaServiceFee, visaSplit } from '../visaFees';
 
@@ -42,7 +43,7 @@ export function VisaAskSheet({ row, onClose }: { row: any | null; onClose: () =>
         {msg ? <Text style={{ color: C.ok, fontWeight: '700', marginBottom: 12 }} testID="visa-ask-sent">{msg}</Text> : (<>
           <Input label="Full name" value={name} onChangeText={setName} testID="visa-ask-name" autoComplete="name" />
           <Input label="Email" value={email} onChangeText={setEmail} testID="visa-ask-email" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-          <Input label="Mobile with country code (optional)" value={phone} onChangeText={setPhone} testID="visa-ask-phone" keyboardType="phone-pad" placeholder="+91 98765 43210" />
+          <PhoneField label="Mobile" optional value={phone} onChange={setPhone} testID="visa-ask-phone" />
           <Pressable onPress={() => setOffers((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: offers }} testID="visa-ask-offers" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 10 }}>
             <Ionicons name={offers ? 'checkbox' : 'square-outline'} size={22} color={offers ? C.primary : C.faint} />
             <Text style={{ flex: 1, color: C.ink }}>Send me deals and offers</Text>

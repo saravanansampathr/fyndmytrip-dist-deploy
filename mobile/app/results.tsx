@@ -10,7 +10,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '../src/api';
 import { SERVICES, serviceFor, busReturnQuery, defaults, isBusRound, isMulti, isRound } from '../src/services';
-import { flow } from '../src/store';
+import { flow, useApp } from '../src/store';
+import { canOfferTestMode, useAskTestMode } from '../src/testMode';
 import { money } from '../src/money';
 import { saveRecent } from '../src/recent';
 import { Button, Empty, SkeletonCards, Tag } from '../src/components/ui';
@@ -58,6 +59,8 @@ function groupHotels(r: any, list: any[]) {
 export default function Results() {
   const { svc: key } = useLocalSearchParams<{ svc: string }>();
   const svc = serviceFor(key);
+  const { user, testMode } = useApp();
+  const askTestMode = useAskTestMode();
   const groups = groupsFor(svc.key);
   const [q, setQ] = useState<Record<string, any>>(() => flow.query[svc.key] || defaults(svc));
   const [offers, setOffers] = useState<any[] | null>(null);
@@ -171,6 +174,12 @@ export default function Results() {
   const mSub = multi ? `${dateParts(q.legs[0].departure_date).short} – ${dateParts(q.legs[q.legs.length - 1].departure_date).short} · ${pax} traveller${pax > 1 ? 's' : ''}` : '';
   const strip = dateField && leg === 0 ? Array.from({ length: 7 }, (_, i) => addDays(q[dateField.name], i - 3)).filter((d) => d >= toISO(new Date())) : [];
 
+  // The team on the live app: no live supplier is connected yet, so an empty
+  // list offers the demo site's sample fares straight away (Dec 29).
+  const testFaresOffer = canOfferTestMode(user, testMode) && !all.length ? (
+    <Button kind="soft" title="Show test fares (demo)" onPress={() => askTestMode(true, load)} testID="empty-test-mode" style={{ marginTop: 8 }} />
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack.Screen options={{
@@ -233,7 +242,7 @@ export default function Results() {
           })}
         </ScrollView>
       ) : null}
-      {err ? <Empty icon="cloud-offline-outline" title="We couldn't search right now" text={err}><Button title="Try again" onPress={load} /></Empty>
+      {err ? <Empty icon="cloud-offline-outline" title="We couldn't search right now" text={err}><Button title="Try again" onPress={load} />{testFaresOffer}</Empty>
         : offers === null ? <SkeletonCards testID="results-loading" />
         : (
           <FlatList
@@ -277,7 +286,7 @@ export default function Results() {
                 </View>
               </View>
             ) : undefined}
-            ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text={all.length ? 'Loosen a filter or two to see more options.' : 'Try another date or place.'}>{n ? <Button kind="soft" title="Clear filters" onPress={clearAll} testID="empty-clear" /> : null}</Empty>}
+            ListEmptyComponent={<Empty icon="funnel-outline" title={`No ${svc.label.toLowerCase()} match`} text={all.length ? 'Loosen a filter or two to see more options.' : 'Try another date or place.'}>{n ? <Button kind="soft" title="Clear filters" onPress={clearAll} testID="empty-clear" /> : null}{testFaresOffer}</Empty>}
             renderItem={({ item: o }) => <ResultCard svc={svc} o={o} top={top} onPress={() => choose(o)} extra={chained && leg > 0 ? picks.slice(0, leg).reduce((t, x) => t + Number(x?.gross_amount || 0), 0) : 0} extraLabel={multi ? 'all flights' : 'round trip'} />}
           />
         )}

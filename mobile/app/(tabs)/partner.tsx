@@ -5,7 +5,7 @@
 // scrolls; it picks up the wallet balance once the wallet card has scrolled
 // away, and the quick-book services follow as a compact row under it.
 import React, { useCallback, useState } from 'react';
-import { Animated, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,7 @@ import { MODULE_TO_SVC, SERVICES } from '../../src/services';
 import { statusText, statusTone } from '../../src/status';
 import { WEBSITE_URL } from '../../src/config';
 import { Button, Card, Empty, H2, Muted, SectionTitle, Segmented, Skeleton, Tag } from '../../src/components/ui';
+import { InlineAuth } from '../../src/components/AuthForm';
 import { TabHeader } from '../../src/components/Header';
 import { openSearch } from '../../src/nav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,7 +57,8 @@ export default function Partner() {
   }, [partner, range]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!partner || !user) return <View style={{ flex: 1 }}><TabHeader title="Dashboard" /><Empty icon="briefcase-outline" title="Partner area" text="Sign in with your partner account to see your wallet, sales, commission and bookings."><Button title="Partner sign in" onPress={() => router.push({ pathname: '/login', params: { who: 'partner' } })} /></Empty></View>;
+  if (!user) return <View style={{ flex: 1 }}><TabHeader title="Dashboard" /><ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"><InlineAuth who="partner" testID="partner-login" /></ScrollView></View>;
+  if (!partner) return <View style={{ flex: 1 }}><TabHeader title="Dashboard" /><Empty icon="briefcase-outline" title="Partner area" text="This is for travel agents and partners. Sign out and sign in with your partner account to see your wallet, sales, commission and bookings." /></View>;
   const t = sum?.totals;
 
   return (

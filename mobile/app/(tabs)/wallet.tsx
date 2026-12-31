@@ -1,7 +1,7 @@
 // Wallet: balance (and credit for partners) with the statement of every
 // credit and debit. Refunds from cancellations land here.
 import React, { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
@@ -11,6 +11,7 @@ import { Button, Empty, Skeleton } from '../../src/components/ui';
 import { TabHeader } from '../../src/components/Header';
 import { C, elevate, grad, shade } from '../../src/theme';
 import { PointsSummary, isCustomer } from '../../src/components/Points';
+import { InlineAuth } from '../../src/components/AuthForm';
 
 // Ledger amounts are positive; entry_type ('credit' / 'debit') gives the sign.
 const credit = (e: any) => String(e.entry_type).toLowerCase() === 'credit';
@@ -42,7 +43,9 @@ export default function Wallet() {
   if (!user) return (
     <View style={{ flex: 1 }}>
       <TabHeader title="Wallet" />
-      <Empty icon="wallet-outline" title="Your travel wallet" text="Refunds and cashback are added to your wallet, and you can pay for bookings from it in one tap. Sign in to see it."><Button title="Sign in" onPress={() => router.push('/login')} testID="wallet-login" /></Empty>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <InlineAuth note="Refunds and cashback are added to your wallet, and you can pay for bookings from it in one tap. Sign in to see it." testID="wallet-login" />
+      </ScrollView>
     </View>
   );
 

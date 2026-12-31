@@ -11,6 +11,10 @@ let current: Pass | null = null;
 let solver: (() => Promise<string | null>) | null = null;
 let pending: Promise<Pass | null> | null = null;
 
+// A pass is signed by the server that gave it: drop it when the app moves
+// between the live and demo servers (test mode).
+export const clearPass = () => { current = null; };
+
 export const setBotSolver = (fn: (() => Promise<string | null>) | null) => { solver = fn; };
 
 export function botHeaders(): Record<string, string> {

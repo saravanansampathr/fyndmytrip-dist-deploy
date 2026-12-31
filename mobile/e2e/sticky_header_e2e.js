@@ -63,7 +63,9 @@ async function check(name, phone, fn) {
       await shot(page, `${phone}-home-1-top`);
       if (!CHECK) { await scrollTo(page, 420); await shot(page, `${phone}-home-2-scrolled`); await scrollTo(page, 'end'); await shot(page, `${phone}-home-3-bottom`); return; }
       if (await opacity(page, 'home-sticky-services') > 0.05) throw new Error('service row should be hidden at the top');
-      await scrollTo(page, 420);
+      // Since Dec 23 the card holds the services and the search form; the
+      // row comes in once that whole card has scrolled away.
+      await scrollTo(page, 1400);
       await shot(page, `${phone}-home-2-scrolled`);
       if (!await visibleAtTop(page, 'home-topbar') || !await visibleAtTop(page, 'brand-logo')) throw new Error('top bar or logo scrolled away');
       if (await opacity(page, 'home-sticky-services') < 0.95) throw new Error('service row did not appear');
@@ -95,7 +97,14 @@ async function check(name, phone, fn) {
       if (!CHECK) return;
       if (!await visibleAtTop(page, 'partner-name')) throw new Error('name bar scrolled away');
       if (await opacity(page, 'partner-bar-wallet') < 0.95) throw new Error('wallet did not move into the bar');
-      if (await opacity(page, 'partner-sticky-services') < 0.95) throw new Error('quick-book row did not appear');
+      if (await opacity(page, 'partner-sticky-services') < 0.95) {
+        // A tall phone with few bookings may not scroll far enough for the
+        // row: then the quick-book tiles themselves must still be on screen.
+        const tile = await page.locator(tid('quick-flight')).first().boundingBox();
+        const vh = page.viewportSize().height;
+        if (!tile || tile.y + tile.height < 40 || tile.y > vh) throw new Error(`quick-book row did not appear and the tiles are off screen (tile at ${tile && Math.round(tile.y)}..${tile && Math.round(tile.y + tile.height)}, screen ${vh})`);
+        return { note: 'page too short to scroll the tiles away; tiles still on screen' };
+      }
       await page.locator(tid('sticky-quick-bus')).click();
       await page.locator(tid('search-btn')).waitFor({ timeout: 15000 });
       return {};

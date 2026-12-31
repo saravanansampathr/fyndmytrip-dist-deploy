@@ -10,6 +10,7 @@ import { Button, Input } from './ui';
 import { api } from '../api';
 import { useApp } from '../store';
 import { C, T } from '../theme';
+import { PhoneField } from './PhoneField';
 
 export function ItinerarySheet({ pkg, open, onClose }: { pkg: { slug: string; name?: string } | null; open: boolean; onClose: () => void }) {
   const { user } = useApp() as any;
@@ -40,7 +41,7 @@ export function ItinerarySheet({ pkg, open, onClose }: { pkg: { slug: string; na
         {msg ? <Text style={{ color: C.ok, fontWeight: '700', marginBottom: 24 }} testID="itinerary-sent">{msg}</Text> : (<>
           <Input label="Full name" value={name} onChangeText={setName} testID="itinerary-name" autoComplete="name" />
           <Input label="Email" value={email} onChangeText={setEmail} testID="itinerary-email" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-          <Input label="Mobile with country code (optional)" value={phone} onChangeText={setPhone} testID="itinerary-phone" keyboardType="phone-pad" placeholder="+91 98765 43210" />
+          <PhoneField label="Mobile" optional value={phone} onChange={setPhone} testID="itinerary-phone" />
           <Pressable onPress={() => setOffers((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: offers }} testID="itinerary-offers" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 10 }}>
             <Ionicons name={offers ? 'checkbox' : 'square-outline'} size={22} color={offers ? C.primary : C.faint} />
             <Text style={{ flex: 1, color: C.ink }}>Send me deals and offers</Text>
