@@ -7,7 +7,6 @@ use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
 use App\Domains\Wallet\Services\WalletService;
 use App\Models\User;
-use App\Support\TenantMailBranding;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -165,21 +164,15 @@ class OfflinePaymentService
             return;
         }
 
-        $branding = TenantMailBranding::resolveForTenantId($request->tenant_id);
-
         try {
-            \Illuminate\Support\Facades\Mail::raw(
-                "Your offline payment claim of ₹{$request->amount} ({$request->payment_mode}, ref {$request->transaction_ref_number}) could not be verified and was not credited to your wallet.\n\nReason: {$request->rejection_reason}\n\nIf you believe this is a mistake, please contact support with your transaction proof.",
-                function ($message) use ($user, $branding) {
-                    $message->to($user->email)->subject('Your offline payment request was not approved');
-
-                    if ($branding['from_address']) {
-                        $message->from($branding['from_address'], $branding['from_name']);
-                    }
-                    if ($branding['support_email']) {
-                        $message->replyTo($branding['support_email']);
-                    }
-                },
+            \App\Domains\Notifications\Services\BrandedMail::send(
+                $user->email,
+                'Your offline payment request was not approved',
+                "Hello {$user->name},\n\nYour offline payment claim could not be verified and was not credited to your wallet.\n\n"
+                    ."Amount: ₹{$request->amount}\nPayment mode: {$request->payment_mode}\nReference: {$request->transaction_ref_number}\n\n"
+                    ."Reason: {$request->rejection_reason}\n\nIf you believe this is a mistake, please contact support with your transaction proof.",
+                $request->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($request->tenant_id) : null,
+                ['event' => 'offline_payment'],
             );
         } catch (\Throwable $e) {
             report($e);

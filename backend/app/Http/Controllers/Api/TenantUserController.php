@@ -241,9 +241,10 @@ class TenantUserController extends Controller
             return;
         }
         try {
-            \Illuminate\Support\Facades\Mail::raw("Hello {$target->name},\n\n{$what} by an administrator of your account ({$acting->name}) on ".now()->format('j M Y, g:i A')." (server time).\n\nIf you did not ask for this, contact your account administrator or FyndMyTrip support straight away.", function ($m) use ($target) {
-                $m->to($target->email)->subject('Your login was changed');
-            });
+            $brandName = \App\Support\TenantMailBranding::brandName($target->tenant);
+            \App\Domains\Notifications\Services\BrandedMail::send($target->email, 'Your login was changed',
+                "Hello {$target->name},\n\n{$what} by an administrator of your account ({$acting->name}) on ".now()->format('j M Y, g:i A')." (server time).\n\nIf you did not ask for this, contact your account administrator or {$brandName} support straight away.",
+                $target->tenant, ['event' => 'login_changed']);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Could not email login change notice', ['user_id' => $target->id, 'error' => $e->getMessage()]);
         }

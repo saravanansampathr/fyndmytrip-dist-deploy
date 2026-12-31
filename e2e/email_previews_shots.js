@@ -9,6 +9,7 @@ const path = require('path');
 
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8040';
 const out = process.env.OUT_DIR || 'e2e/results/email-shots';
+const KEY = (process.env.KEY_EMAILS || 'fyndmytrip-visa_checklist.html,fyndmytrip-holiday_details.html,fyndmytrip-login_otp.html,fyndmytrip-password_reset.html,fyndmytrip-booking_confirmed.html,partner-visa_checklist.html').split(',');
 fs.mkdirSync(out, { recursive: true });
 
 (async () => {
@@ -35,6 +36,12 @@ fs.mkdirSync(out, { recursive: true });
       if (info.brokenImages.length) problems.push(`${f} (${v.name}): images not loading ${info.brokenImages.join(', ')}`);
       if (!info.signature) problems.push(`${f} (${v.name}): no signature`);
       await page.screenshot({ path: path.join(out, `${v.name}--${f.replace('.html', '.png')}`), fullPage: true });
+      if (KEY.includes(f)) {
+        // Small JPEG copies of the key emails: the workflow prints them into its log
+        // (artifact downloads are not reachable from every place the team works).
+        fs.mkdirSync(path.join(out, 'key'), { recursive: true });
+        await page.screenshot({ path: path.join(out, 'key', `${v.name}--${f.replace('.html', '.jpg')}`), fullPage: true, type: 'jpeg', quality: 62 });
+      }
     }
     await ctx.close();
   }

@@ -161,20 +161,20 @@ class EmailPreviews extends Command
 
     protected function samplePartner(): Tenant
     {
-        $t = new Tenant(['name' => 'Sunrise Holidays', 'support_email' => 'help@sunriseholidays.example', 'support_phone' => '+91 90000 12345', 'logo_url' => 'https://fyndmytrip.com/logo.png']);
+        $t = new Tenant(['name' => 'Sunrise Holidays', 'support_email' => 'help@sunriseholidays.example', 'support_phone' => '+91 90000 12345', 'logo_url' => rtrim((string) (config('services.platform.site_url') ?: config('app.frontend_url')), '/').'/logo.png']);
         $t->type = 'white_label';
         $t->config = ['theme' => ['primary_color' => '#0f4c5c', 'accent_color' => '#e36414'], 'social_links' => ['instagram' => 'https://www.instagram.com/']];
 
         return $t;
     }
 
-    /** Company line and address for the samples (a real tenant's come from Admin settings → Pages → Company details). */
+    /** Company name and address for the samples (a real tenant's come from Admin settings → Pages → Company details). */
     protected function withSampleCompany(array $brand, string $key): array
     {
         if ($key === 'partner') {
-            return ['brand_line' => 'Sunrise Holidays is operated by Sunrise Holidays Private Limited. Bookings run on the FyndMyTrip platform.', 'address' => 'Chennai, Tamil Nadu', 'site_url' => 'https://sunriseholidays.example', 'site_label' => 'sunriseholidays.example'] + $brand;
+            return ['legal_name' => 'Sunrise Holidays Private Limited', 'address' => 'Chennai, Tamil Nadu', 'site_url' => 'https://sunriseholidays.example', 'site_label' => 'sunriseholidays.example'] + $brand;
         }
 
-        return ['brand_line' => 'FyndMyTrip is a brand of Afynd Private Limited and a product of FyndTech, a division of Afynd Private Limited.', 'address' => '17/3A2 Gandhi Road, Alwar Thiru Nagar, Chennai 600087'] + $brand;
+        return ['legal_name' => 'Afynd Private Limited', 'address' => '17/3A2 Gandhi Road, Alwar Thiru Nagar, Chennai 600087'] + $brand;
     }
 }

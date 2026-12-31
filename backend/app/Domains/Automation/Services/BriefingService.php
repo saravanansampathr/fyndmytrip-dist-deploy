@@ -3,7 +3,6 @@
 namespace App\Domains\Automation\Services;
 
 use App\Domains\Settings\Services\SettingsService;
-use Illuminate\Support\Facades\Mail;
 
 /** The morning briefing: facts from InsightsService, optionally re-worded by the owner's own AI model. */
 class BriefingService
@@ -33,9 +32,8 @@ class BriefingService
         $b = $this->build();
         $to = array_values(array_filter((array) $this->settings->value('monitoring', 'alert_emails', []), fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
         foreach ($to as $email) {
-            Mail::raw("Good morning! Here is today's briefing.\n\n- ".implode("\n- ", $b['lines'])."\n\nMore in the portal: Admin → AI & automation.", function ($m) use ($email) {
-                $m->to($email)->subject('Your morning briefing: '.now()->format('d M Y'));
-            });
+            \App\Domains\Notifications\Services\BrandedMail::send($email, 'Your morning briefing: '.now()->format('d M Y'),
+                "Good morning! Here is today's briefing.\n\n- ".implode("\n- ", $b['lines'])."\n\nMore in the portal: Admin → AI & automation.", null, ['event' => 'briefing']);
         }
 
         return count($to);

@@ -10,7 +10,6 @@ use App\Support\TenantMailBranding;
 use App\Support\XlsxWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 /**
@@ -80,21 +79,11 @@ class ReportScheduleMailer
             .'Net profit: '.$data['totals']['net_profit_amount']."\n\n"
             .'This is an automated report. Replies to this email are not monitored.';
 
-        // Same Mail::raw + closure idiom as OfflinePaymentService/
-        // GroupBookingService::notify() — never queued, from/reply-to
-        // resolved per-tenant via TenantMailBranding exactly as those do.
-        Mail::raw($body, function ($message) use ($recipients, $subject, $branding, $bytes, $filename, $mime) {
-            $message->to($recipients)->subject($subject);
-
-            if ($branding['from_address']) {
-                $message->from($branding['from_address'], $branding['from_name']);
-            }
-            if ($branding['support_email']) {
-                $message->replyTo($branding['support_email']);
-            }
-
-            $message->attachData($bytes, $filename, ['mime' => $mime]);
-        });
+        // Branded like every other email; never queued, errors go to the caller (the schedule runner).
+        \App\Domains\Notifications\Services\BrandedMail::send($recipients, $subject, $body, $schedule->tenant_id ? Tenant::query()->find($schedule->tenant_id) : null, [
+            'event' => 'report',
+            'attachments' => [['data' => $bytes, 'name' => $filename, 'mime' => $mime]],
+        ]);
     }
 
     /** @return array{0: string, 1: string, 2: string} */

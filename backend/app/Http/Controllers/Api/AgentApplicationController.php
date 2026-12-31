@@ -18,7 +18,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -252,7 +251,7 @@ class AgentApplicationController extends Controller
                 $app->update(['status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
                 $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'verified', 'verified_at' => now()->toIso8601String()]])])->save();
             });
-            $this->mail($app->email, 'Your business is verified', "Hello {$app->contact_name},\n\nGood news: {$app->company_name} is verified. You can now book flights, hotels, buses and holidays at partner fares and earn commission on every booking.\n\nThank you.");
+            $this->mailApplicant($app, 'Your business is verified', "Hello {$app->contact_name},\n\nGood news: {$app->company_name} is verified. You can now book flights, hotels, buses and holidays at partner fares and earn commission on every booking.\n\nThank you.");
 
             return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $app->user_id], 'message' => 'Verified. The agent can book now.']);
         }
@@ -260,7 +259,7 @@ class AgentApplicationController extends Controller
         [$tenant, $agent] = DB::transaction(fn () => $this->createAgentAccount($app, $user, true, (array) ($d['expiry'] ?? [])));
         $agent->forceFill(['signup_type' => 'agent'])->save();
 
-        $this->mail($app->email, 'Your agent account is ready', "Hello {$app->contact_name},\n\nYour agent account for {$app->company_name} is approved. Sign in with {$app->email} and the password you chose when you applied.\n\nThank you.");
+        $this->mailApplicant($app, 'Your agent account is ready', "Hello {$app->contact_name},\n\nYour agent account for {$app->company_name} is approved. Sign in with {$app->email} and the password you chose when you applied.\n\nThank you.");
         app(\App\Domains\Engagement\Services\EngagementService::class)->welcome($agent);
 
         return response()->json(['data' => ['tenant_id' => $tenant->id, 'user_id' => $agent->id], 'message' => 'Approved. The agent can sign in now.']);
@@ -275,11 +274,11 @@ class AgentApplicationController extends Controller
         if ($app->tenant_id && ($tenant = Tenant::query()->find($app->tenant_id))) {
             $tenant->forceFill(['config' => array_replace_recursive($tenant->config ?? [], ['signup' => ['kyc' => 'rejected']])])->save();
             KycDocument::query()->where('tenant_id', $tenant->id)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'verified'))->update(['status' => 'rejected']);
-            $this->mail($app->email, 'About your business verification', "Hello {$app->contact_name},\n\nWe could not verify {$app->company_name} yet:\n\n{$d['reason']}\n\nSign in and open Business verification to upload the corrected documents. Your account stays open in the meantime.");
+            $this->mailApplicant($app, 'About your business verification', "Hello {$app->contact_name},\n\nWe could not verify {$app->company_name} yet:\n\n{$d['reason']}\n\nSign in and open Business verification to upload the corrected documents. Your account stays open in the meantime.");
 
             return response()->json(['message' => 'Rejected. The agent has been emailed the reason and can upload new documents.']);
         }
-        $this->mail($app->email, 'About your agent application', "Hello {$app->contact_name},\n\nWe could not approve your agent application for {$app->company_name}:\n\n{$d['reason']}\n\nYou are welcome to apply again with the corrected details.");
+        $this->mailApplicant($app, 'About your agent application', "Hello {$app->contact_name},\n\nWe could not approve your agent application for {$app->company_name}:\n\n{$d['reason']}\n\nYou are welcome to apply again with the corrected details.");
 
         return response()->json(['message' => 'Rejected. The applicant has been emailed the reason.']);
     }
@@ -308,10 +307,12 @@ class AgentApplicationController extends Controller
         return AgentApplication::query()->where('parent_tenant_id', $user->tenant_id);
     }
 
-    protected function mail(string $to, string $subject, string $body): void
+    /** From the brand the agent applied to (the partner, or FyndMyTrip). */
+    protected function mailApplicant(AgentApplication $app, string $subject, string $body): void
     {
         try {
-            Mail::raw($body, fn ($m) => $m->to($to)->subject($subject));
+            $brand = $app->parent_tenant_id ? Tenant::query()->find($app->parent_tenant_id) : null;
+            \App\Domains\Notifications\Services\BrandedMail::send($app->email, $subject, $body, $brand, ['event' => 'agent_application']);
         } catch (\Throwable $e) {
             report($e);
         }

@@ -62,6 +62,10 @@ jobs:
           nohup python3 -m http.server 8040 --bind 127.0.0.1 --directory e2e/results/email-previews > /dev/null 2>&1 &
           sleep 2
           PREVIEW_URL=http://127.0.0.1:8040 OUT_DIR=e2e/results/email-shots node e2e/email_previews_shots.js
+      - name: Print the key screenshots (base64 JPEG, for reviewers who cannot download artifacts)
+        if: always()
+        run: |
+          for f in e2e/results/email-shots/key/*.jpg; do [ -f "$f" ] || continue; echo "BEGIN-IMG $(basename "$f")"; base64 -w 0 "$f"; echo; echo "END-IMG"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

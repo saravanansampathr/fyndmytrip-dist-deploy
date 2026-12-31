@@ -23,7 +23,7 @@ use Throwable;
  *   - a one-time code ($opts['code'] or the {{otp}} value) is shown large in its own box,
  *   - marketing messages get an unsubscribe link in the footer.
  *
- * Logo, colours, contacts, social links and the company line come from the
+ * Logo, colours, contacts, social links, company name and address come from the
  * sending tenant, so a white-label partner's customers see the partner's brand.
  * The plain-text version is always sent alongside the HTML.
  */
@@ -126,13 +126,13 @@ class EmailRenderer
 
         $legal = [];
         try {
-            $legal = LegalDetails::values(LegalDetails::tenantFor($tenant));
+            // A partner's own registered office only (never the platform's under a partner's brand).
+            $owner = LegalDetails::tenantFor($tenant);
+            if ($isMaster || ($owner && $tenant && $owner->id === $tenant->id)) {
+                $legal = LegalDetails::values($owner);
+            }
         } catch (Throwable) {
             // No database (rendering a preview) or no master row yet: footer without the company line.
-        }
-        $brandLine = (string) ($legal['brand_line'] ?? '');
-        if (str_contains($brandLine, '[')) {
-            $brandLine = ''; // a company detail nobody has entered yet: leave the line out
         }
 
         $site = $isMaster ? (config('services.platform.site_url') ?: config('app.frontend_url')) : (PdfBranding::siteUrl($tenant) ?: config('app.frontend_url'));
@@ -170,7 +170,7 @@ class EmailRenderer
             'site_url' => $site,
             'site_label' => $site ? preg_replace('#^https?://(www\.)?#', '', $site) : null,
             'social' => $social,
-            'brand_line' => $brandLine,
+            // Registered office (Admin settings → Pages → Company details), under the company name.
             'address' => (string) ($legal['registered_address'] ?? ''),
         ];
     }

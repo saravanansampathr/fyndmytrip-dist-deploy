@@ -14,7 +14,6 @@ use App\Support\TenantMailBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -173,15 +172,16 @@ class QuickSignupController extends Controller
 
     private function mailCode($site, string $email, string $name, string $code): void
     {
-        $brand = TenantMailBranding::resolve($site);
-        $brandName = $brand['brand_name'] ?? config('app.name');
+        $brandName = TenantMailBranding::resolve($site)['brand_name'] ?? config('app.name');
         $body = "Hi {$name},\n\nYour {$brandName} code is {$code}. It works once and expires in ".self::MINUTES." minutes.\n\n"
             ."Enter it to create your account and carry on with your application.\n\n"
-            ."If you did not ask for this, you can ignore this email.\n\n— {$brandName}";
+            .'If you did not ask for this, you can ignore this email.';
         try {
-            Mail::raw($body, function ($m) use ($email, $brandName, $code) {
-                $m->to($email)->subject("{$code} is your {$brandName} code")->from(config('mail.from.address'), $brandName);
-            });
+            \App\Domains\Notifications\Services\BrandedMail::send($email, "{$code} is your {$brandName} code", $body, $site, [
+                'event' => 'signup_code',
+                'code' => $code,
+                'code_note' => 'It works once and expires in '.self::MINUTES.' minutes.',
+            ]);
         } catch (\Throwable $e) {
             report($e);
         }

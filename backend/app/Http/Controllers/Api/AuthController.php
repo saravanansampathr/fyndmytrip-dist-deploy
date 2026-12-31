@@ -11,7 +11,6 @@ use App\Support\TenantMailBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -611,20 +610,17 @@ class AuthController extends Controller
             );
 
             $branding = TenantMailBranding::resolve($tenant);
+            $first = preg_split('/\s+/', trim((string) $user->name))[0] ?? '';
 
             try {
-                Mail::raw(
-                    "Your {$branding['brand_name']} password reset code is: {$code}\n\nThis code expires in 60 minutes. If you didn't request this, you can ignore this email.",
-                    function ($message) use ($user, $branding) {
-                        $message->to($user->email)->subject('Your password reset code');
-
-                        if ($branding['from_address']) {
-                            $message->from($branding['from_address'], $branding['from_name']);
-                        }
-                        if ($branding['support_email']) {
-                            $message->replyTo($branding['support_email']);
-                        }
-                    },
+                \App\Domains\Notifications\Services\BrandedMail::send(
+                    $user->email,
+                    'Your password reset code',
+                    'Hi '.($first !== '' ? $first : 'there').",\n\nYour {$branding['brand_name']} password reset code is: {$code}\n\n"
+                        ."Enter it on the reset screen and choose a new password. The code expires in 60 minutes.\n\n"
+                        ."If you didn't request this, you can ignore this email. Your password stays the same.",
+                    $tenant,
+                    ['event' => 'password_reset', 'code' => $code, 'code_note' => 'The code expires in 60 minutes.'],
                 );
             } catch (\Throwable $e) {
                 report($e);

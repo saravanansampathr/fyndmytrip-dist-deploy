@@ -8,11 +8,9 @@ use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletLedgerEntry;
 use App\Domains\Wallet\Services\WalletService;
 use App\Models\User;
-use App\Support\TenantMailBranding;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * Every state transition for the staff-quoted hotel group booking flow —
@@ -265,19 +263,8 @@ class HotelGroupBookingService
             return;
         }
 
-        $branding = TenantMailBranding::resolveForTenantId($request->tenant_id);
-
         try {
-            Mail::raw($body, function ($message) use ($email, $subject, $branding) {
-                $message->to($email)->subject($subject);
-
-                if ($branding['from_address']) {
-                    $message->from($branding['from_address'], $branding['from_name']);
-                }
-                if ($branding['support_email']) {
-                    $message->replyTo($branding['support_email']);
-                }
-            });
+            \App\Domains\Notifications\Services\BrandedMail::send($email, $subject, $body, $request->tenant_id ? \App\Domains\Tenancy\Models\Tenant::query()->find($request->tenant_id) : null, ['event' => 'group_booking']);
         } catch (\Throwable $e) {
             report($e);
         }
