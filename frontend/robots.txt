@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /account-managers
 Disallow: /account-security
 Disallow: /accounting
 Disallow: /accounts
@@ -25,6 +26,7 @@ Disallow: /card-fees
 Disallow: /cashback-rules
 Disallow: /commission-rules
 Disallow: /corporate
+Disallow: /credit-bills
 Disallow: /credit-management
 Disallow: /cruises/checkout
 Disallow: /customer-journeys
@@ -33,6 +35,7 @@ Disallow: /flights/checkout
 Disallow: /gateway-settings
 Disallow: /group-bookings
 Disallow: /group-desk
+Disallow: /gst-claims
 Disallow: /holiday-pricing
 Disallow: /hotel-group-bookings
 Disallow: /hotels/checkout
@@ -70,6 +73,7 @@ Disallow: /reviews-moderation
 Disallow: /supplier-connections
 Disallow: /supplier-routing
 Disallow: /support-tickets
+Disallow: /tds-centre
 Disallow: /tenants
 Disallow: /theme-preview
 Disallow: /theme-studio
