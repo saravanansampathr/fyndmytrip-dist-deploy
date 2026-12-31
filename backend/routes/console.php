@@ -74,3 +74,5 @@ Schedule::command(\App\Console\Commands\SyncTripJackHotelCities::class)->weeklyO
 Schedule::command(\App\Console\Commands\SendLowBalanceAlerts::class)->hourlyAt(41)->withoutOverlapping();
 Schedule::command(\App\Console\Commands\BuildCommissionGstStatements::class)->monthlyOn(2, '06:00')->withoutOverlapping();
 Schedule::command(\App\Console\Commands\SendCreditStatements::class)->monthlyOn(1, '08:00')->withoutOverlapping();
+// The bell (gaps-2): old read notifications go after 90 days.
+Schedule::command(\App\Console\Commands\PruneUserNotifications::class)->dailyAt('03:40')->withoutOverlapping();

@@ -128,6 +128,8 @@ class NotificationService
     /** Sends one booking event on every channel that has a template and a recipient. */
     public function sendForBooking(string $event, Booking $booking, array $extra = []): void
     {
+        // The bell in the portal header (gaps-2): the booker and the partner account's admins.
+        $this->bell($event, $booking, $extra);
         try {
             $vars = $this->bookingVars($booking, $extra);
             $email = $booking->contact_email ?: $booking->createdBy?->email;
@@ -148,11 +150,37 @@ class NotificationService
     /** Emails the alert list set in Admin settings → Monitoring. */
     public function alertStaff(string $event, array $vars, ?int $bookingId = null): void
     {
+        // The bell too (gaps-2): every FyndMyTrip staff login sees the alert, not only the alert list.
+        $bell = app(InAppNotifier::class);
+        $what = trim((string) ($vars['reason'] ?? $vars['step'] ?? ''));
+        $bell->notify($bell->staff(), $event, $event === 'staff_money_step' ? 'Money step on '.($vars['booking_code'] ?? 'a booking') : 'Needs attention: '.($vars['booking_code'] ?? 'alert'),
+            $what !== '' ? $what : null, $bookingId ? '/booking-activity/'.$bookingId : null, $bookingId ? 'booking' : 'alert', $bookingId);
         foreach ((array) $this->settings->value('monitoring', 'alert_emails', []) as $to) {
             if (filter_var($to, FILTER_VALIDATE_EMAIL)) {
                 $this->send($event, 'email', $to, $vars, null, $bookingId);
             }
         }
+    }
+
+    /** Bell lines for the booking events customers and partners get messages about (and every amendment step). */
+    protected function bell(string $event, Booking $booking, array $extra): void
+    {
+        $name = InAppNotifier::bookingName($booking);
+        $titles = [
+            'booking_confirmed' => "{$name} is confirmed",
+            'booking_cancelled' => "{$name} was cancelled",
+            'booking_failed' => "{$name} could not be booked",
+            'payment_pending' => "Payment pending for {$name}",
+            'refund_initiated' => "Refund started for {$name}",
+            'refund_completed' => "Refund done for {$name}",
+            'trip_reminder' => "Your trip is coming up: {$name}",
+        ];
+        $title = $titles[$event] ?? (str_starts_with($event, 'amendment_') ? ucfirst(str_replace(['amendment_', '_'], ['Change request ', ' '], $event)).": {$name}" : null);
+        if ($title === null) {
+            return;
+        }
+        $body = $extra['reason'] ?? $extra['message'] ?? $extra['amount_text'] ?? null;
+        app(InAppNotifier::class)->forBooking($booking, $event, $title, is_string($body) ? $body : null);
     }
 
     public function send(string $event, string $channel, string $to, array $vars, ?Tenant $tenant, ?int $bookingId = null): ?NotificationLog

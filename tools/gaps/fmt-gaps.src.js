@@ -11,6 +11,7 @@
  *   /account-managers  FyndMyTrip staff: who looks after each partner account.
  *   dashboard          Low balance banner and the partner's account manager (above the dashboard).
  *   offline payments   The fuller deposit form (cheque, card, bank, branch, our account, booking), above the list.
+ *   header             The bell (gaps-2): unread count, latest notifications, mark read, open the page they name.
  *
  * Every rule lives in the API (app/Http/Controllers/Api/PartnerFinance); these screens only show
  * what the API answers. A 202 "sent for approval" answer is shown by fmt-money-approvals.js.
@@ -332,6 +333,76 @@
       };
     }).catch(function () { root.innerHTML = ''; });
   }
+
+  /* ---------------- The bell in the header (gaps-2) ---------------- */
+  // Every signed-in login: unread count on a bell in the top bar, a list of the
+  // latest lines, open one to go to its page, mark one or all read. Polls once a
+  // minute while the tab is visible.
+  var BELL_CSS = '.fg-bell{position:relative;border:0;background:transparent;cursor:pointer;padding:6px;border-radius:999px;line-height:0;color:inherit}.fg-bell:hover{background:rgba(15,23,42,.06)}'
+    + '.fg-bell b{position:absolute;top:0;right:0;min-width:17px;height:17px;border-radius:999px;background:#e11d48;color:#fff;font-size:11px;line-height:17px;text-align:center;padding:0 4px}'
+    + '.fg-bp{position:fixed;z-index:9998;width:min(380px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);font-size:14px;color:#0f172a}'
+    + '.fg-bp header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #f1f5f9;position:sticky;top:0;background:#fff}.fg-bp a,.fg-bp button.fg-li{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-bottom:1px solid #f8fafc;color:inherit;text-decoration:none;cursor:pointer}'
+    + '.fg-bp .un{background:#f0f9ff}.fg-bp .un strong:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#0284c7;margin-right:6px;vertical-align:middle}.fg-bp small{color:#64748b;display:block;margin-top:2px}';
+  var bellState = { btn: null, panel: null, unread: 0, timer: null };
+  function ago(iso) { var s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
+  function setBadge(n) {
+    bellState.unread = n; if (!bellState.btn) return;
+    var b = bellState.btn.querySelector('b'); if (b) b.remove();
+    if (n > 0) { b = document.createElement('b'); b.textContent = n > 99 ? '99+' : String(n); bellState.btn.appendChild(b); }
+    bellState.btn.setAttribute('aria-label', n ? 'Notifications, ' + n + ' unread' : 'Notifications');
+  }
+  function refreshCount() {
+    if (!api() || !user().id || document.hidden) return;
+    api().get('/notifications/count').then(function (r) { setBadge(r.data.data.unread); }).catch(function () {});
+  }
+  function closePanel() { if (bellState.panel) { bellState.panel.remove(); bellState.panel = null; document.removeEventListener('click', outside, true); } }
+  function outside(e) { if (bellState.panel && !bellState.panel.contains(e.target) && !bellState.btn.contains(e.target)) closePanel(); }
+  function openPanel() {
+    if (bellState.panel) { closePanel(); return; }
+    var p = document.createElement('div'); p.className = 'fg-bp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Notifications');
+    var r = bellState.btn.getBoundingClientRect();
+    p.style.top = (r.bottom + 6) + 'px'; p.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    p.innerHTML = '<header><strong>Notifications</strong><button type="button" class="fg-btn sec" id="fg-ra" style="padding:4px 10px">Mark all read</button></header><div id="fg-bl"><p style="padding:12px">Loading…</p></div>';
+    document.body.appendChild(p); bellState.panel = p;
+    setTimeout(function () { document.addEventListener('click', outside, true); }, 0);
+    p.querySelector('#fg-ra').onclick = function () { api().post('/notifications/read-all').then(function () { setBadge(0); [].forEach.call(p.querySelectorAll('.un'), function (x) { x.classList.remove('un'); }); }); };
+    api().get('/notifications').then(function (res) {
+      var rows = res.data.data, list = p.querySelector('#fg-bl');
+      setBadge(res.data.meta.unread);
+      if (!rows.length) { list.innerHTML = '<p style="padding:12px;color:#64748b">Nothing new. Bookings, payments, approvals and tickets show up here.</p>'; return; }
+      list.innerHTML = rows.map(function (n) {
+        return '<button type="button" class="fg-li' + (n.read ? '' : ' un') + '" data-id="' + n.id + '" data-link="' + esc(n.link || '') + '"><strong>' + esc(n.title) + '</strong>' + (n.body ? '<small>' + esc(n.body) + '</small>' : '') + '<small>' + esc(ago(n.created_at)) + '</small></button>';
+      }).join('');
+      list.onclick = function (e) {
+        var li = e.target.closest('.fg-li'); if (!li) return;
+        var id = li.getAttribute('data-id'), link = li.getAttribute('data-link');
+        api().post('/notifications/' + id + '/read').then(function (x) { setBadge(x.data.data.unread); }).catch(function () {});
+        li.classList.remove('un');
+        if (link && link.charAt(0) === '/' && link.charAt(1) !== '/') { closePanel(); history.pushState({}, '', link); window.dispatchEvent(new PopStateEvent('popstate')); }
+      };
+    }).catch(function (e) { p.querySelector('#fg-bl').innerHTML = '<p style="padding:12px">' + esc(errText(e)) + '</p>'; });
+  }
+  function mountBell() {
+    if (!user().id) { if (bellState.btn) { bellState.btn.remove(); bellState.btn = null; } return; }
+    var header = document.querySelector('#root header');
+    if (!header) return;
+    if (bellState.btn && header.contains(bellState.btn)) return;
+    if (!document.getElementById('fg-bell-css')) { var st = document.createElement('style'); st.id = 'fg-bell-css'; st.textContent = BELL_CSS + CSS; document.head.appendChild(st); }
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'fg-bell'; btn.setAttribute('data-testid', 'fmt-bell');
+    btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
+    btn.onclick = openPanel;
+    // Right-hand group of the top bar (the last element child), else the end of the bar.
+    var right = header.lastElementChild && header.lastElementChild !== header.firstElementChild ? header.lastElementChild : header;
+    right.insertBefore(btn, right.firstChild);
+    bellState.btn = btn; setBadge(bellState.unread); refreshCount();
+  }
+  function startBell() {
+    setInterval(mountBell, 1500);
+    bellState.timer = setInterval(refreshCount, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshCount(); });
+    window.addEventListener('popstate', closePanel);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBell); else startBell();
 
   var PAGES = { 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
   window.FMTGaps = {

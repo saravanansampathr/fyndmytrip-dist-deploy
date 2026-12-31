@@ -33,6 +33,8 @@ class KycExpiryReminders extends Command
                 }
                 $label = KycDocument::TYPES[$doc->type] ?? $doc->type;
                 $when = $doc->expires_on->isPast() ? 'expired on '.$doc->expires_on->toDateString() : 'expires on '.$doc->expires_on->toDateString();
+                $bell = app(\App\Domains\Notifications\Services\InAppNotifier::class);
+                $bell->notify($bell->accountAdmins($tenant->id), 'kyc_expiry', "Your {$label} {$when}", 'Send the renewed document so your account stays active.', '/business-verification', 'kyc_document', $doc->id);
                 if ($tenant->support_email) {
                     try {
                         // From the brand the agent works under (its partner, or FyndMyTrip).

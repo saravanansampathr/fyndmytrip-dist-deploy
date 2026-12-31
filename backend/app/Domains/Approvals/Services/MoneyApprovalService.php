@@ -343,6 +343,20 @@ class MoneyApprovalService
 
     protected function record(string $event, MoneyApproval $a, User $by): void
     {
+        // The bell (gaps-2): checkers and super admins when something waits for them, the requester when it is done.
+        $bell = app(\App\Domains\Notifications\Services\InAppNotifier::class);
+        $money = ($a->currency && $a->currency !== 'INR' ? $a->currency.' ' : '₹').number_format((float) $a->amount, 2);
+        $text = mb_substr((string) $a->summary, 0, 200).' · '.$money;
+        match ($event) {
+            'money_requested' => $bell->notify($a->status === MoneyApproval::STATUS_PENDING_FINAL ? $bell->staff()->filter(fn (User $u) => $u->isSuperAdmin())
+                : $bell->staff()->filter(fn (User $u) => $u->isSuperAdmin() || $this->canCheck($u)), 'money_approval', 'Money request waiting: '.(self::KINDS[$a->kind] ?? $a->kind), $text, '/money-approvals', 'money_approval', $a->id, $by->id),
+            'money_checked' => $bell->notify($bell->staff()->filter(fn (User $u) => $u->isSuperAdmin()), 'money_approval_checked', 'Checked, waiting for your approval', $text, '/money-approvals', 'money_approval', $a->id, $by->id),
+            'money_approved', 'money_rejected', 'money_failed' => $bell->notify(User::query()->find($a->requested_by_user_id), $event,
+                ['money_approved' => 'Approved and done', 'money_rejected' => 'Turned down', 'money_failed' => 'Could not be done'][$event].': '.(self::KINDS[$a->kind] ?? $a->kind),
+                $text.($a->rejection_reason ? ' · '.$a->rejection_reason : ''), '/money-approvals', 'money_approval', $a->id, $by->id),
+            default => null,
+        };
+
         SecurityEvents::record($event, ['label' => '#'.$a->id.' '.$a->summary, 'approval_id' => $a->id, 'kind' => $a->kind,
             'amount' => (string) $a->amount, 'status' => $a->status, 'by' => $by->email], $by->id, $a->tenant_id);
     }

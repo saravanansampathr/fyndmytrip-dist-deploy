@@ -575,6 +575,12 @@ Route::middleware('tenant')->group(function () {
         Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
         Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
 
+        // The bell in the portal header (Dec 31 2026, gaps-2): every login's own notifications.
+        Route::get('/notifications', [\App\Http\Controllers\Api\NotificationBellController::class, 'index']);
+        Route::get('/notifications/count', [\App\Http\Controllers\Api\NotificationBellController::class, 'count']);
+        Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationBellController::class, 'readAll']);
+        Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\NotificationBellController::class, 'read'])->whereNumber('notification');
+
         // Partner finance gaps from the TripJack comparison (Dec 31 2026, gaps-1):
         // credit bills with ageing, GST on commission, TDS centre, low balance alert, account manager.
         Route::get('/credit-bills', [\App\Http\Controllers\Api\PartnerFinance\CreditBillController::class, 'index']);

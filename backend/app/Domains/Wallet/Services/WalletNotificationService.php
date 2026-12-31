@@ -34,6 +34,7 @@ class WalletNotificationService
     {
         $wallet = $entry->wallet;
         $user = $this->resolveOwnerUser($wallet);
+        $this->bell($entry, $wallet, $user);
 
         // Guest checkout users have no email (see GuestCheckoutService).
         if (! $user || ! $user->email) {
@@ -61,6 +62,10 @@ class WalletNotificationService
     public function notifyCreditChange(Wallet $wallet, array $old, ?string $remarks = null): void
     {
         $user = $this->resolveOwnerUser($wallet);
+        if ($user && (string) ($old['credit_limit'] ?? '') !== (string) $wallet->credit_limit) {
+            app(\App\Domains\Notifications\Services\InAppNotifier::class)->notify($user, 'credit_limit', 'Your credit limit is now ₹'.number_format((float) $wallet->credit_limit, 2),
+                $remarks, '/credit-bills', 'wallet', $wallet->id);
+        }
 
         // Guest checkout users have no email (see GuestCheckoutService).
         if (! $user || ! $user->email) {
@@ -109,6 +114,23 @@ class WalletNotificationService
         ];
     }
 
+    /**
+     * The bell (gaps-2): a person's wallet tells its owner; an account wallet (commission,
+     * GST on commission) tells the account's admins.
+     */
+    protected function bell(WalletLedgerEntry $entry, Wallet $wallet, ?User $user): void
+    {
+        $bell = app(\App\Domains\Notifications\Services\InAppNotifier::class);
+        $people = $user ? collect([$user]) : ($wallet->owner_type === Wallet::OWNER_TENANT ? $bell->accountAdmins($wallet->owner_id) : collect());
+        if ($people->isEmpty() || $people->every(fn (User $u) => $u->role === User::ROLE_CUSTOMER && $entry->reference_type === WalletLedgerEntry::REF_BOOKING_PAYMENT)) {
+            return; // a customer paying for its own booking already gets the booking line
+        }
+        $label = self::REFERENCE_LABELS[$entry->reference_type] ?? ucfirst(str_replace('_', ' ', $entry->reference_type));
+        $verb = $entry->entry_type === WalletLedgerEntry::CREDIT ? 'added to' : 'taken from';
+        $bell->notify($people, 'wallet_'.$entry->entry_type, '₹'.number_format((float) $entry->amount, 2)." {$verb} your wallet ({$label})",
+            $entry->remarks ? mb_substr((string) $entry->remarks, 0, 200) : null, '/wallet', 'wallet_entry', $entry->id);
+    }
+
     protected function resolveOwnerUser(Wallet $wallet): ?User
     {
         $owner = $wallet->owner;
@@ -128,6 +150,7 @@ class WalletNotificationService
     }
 
     protected const REFERENCE_LABELS = [
+        'gst_claim' => 'GST on commission',
         'topup' => 'wallet top-up',
         'booking_payment' => 'booking payment',
         'refund' => 'refund',
