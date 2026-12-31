@@ -323,7 +323,8 @@ class EmailRenderer
             'badge' => $badge ? ['text' => $badge[0], 'bg' => $tone['bg'], 'fg' => $tone['fg']] : null,
             'greeting' => $greeting,
             'code' => $code !== '' ? $code : null,
-            'code_note' => $opts['code_note'] ?? (! empty($vars['minutes']) && $code !== '' ? 'It works once and expires in '.$vars['minutes'].' minutes.' : null),
+            // The admin's text usually says how long the code lasts; the box repeats it only when it doesn't.
+        'code_note' => $opts['code_note'] ?? (! empty($vars['minutes']) && $code !== '' && ! str_contains($text, 'expires') ? 'It works once and expires in '.$vars['minutes'].' minutes.' : null),
             'blocks' => $blocks,
             'cta' => $cta,
             'team' => $team,

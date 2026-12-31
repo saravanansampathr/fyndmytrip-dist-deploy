@@ -117,7 +117,7 @@ class BrandedEmailsTest extends TestCase
         }
         $otp = app(EmailRenderer::class)->render('login_otp', 'Code', NotificationService::render(config('notification_templates.events.login_otp.email.body'), $vars), $vars, $brand);
         $this->assertStringContainsString('482913</div>', $otp);
-        $this->assertStringContainsString('expires in 10 minutes', $otp);
+        $this->assertStringNotContainsString('expires in 10 minutes.</div>', $otp, 'the text already says it: no second line in the box');
         $this->assertSame(1, substr_count($otp, '482913</div>'));
     }
 
