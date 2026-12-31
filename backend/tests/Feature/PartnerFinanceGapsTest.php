@@ -76,9 +76,10 @@ class PartnerFinanceGapsTest extends TestCase
     {
         $c = CommissionCredit::query()->create(['booking_id' => $b->id, 'amount' => bcsub($gross, $tds, 2), 'gross_amount' => $gross,
             'tds_amount' => $tds, 'tds_rate' => $tds === '0' ? 0 : 2, 'pan' => 'ABCDE1234F', 'financial_year' => '2026-27']);
-        $c->forceFill(['created_at' => Carbon::parse($when), 'updated_at' => Carbon::parse($when)])->save();
+        // Money rows can't be changed through the model; back-date it in the table directly.
+        \Illuminate\Support\Facades\DB::table($c->getTable())->where('id', $c->id)->update(['created_at' => Carbon::parse($when), 'updated_at' => Carbon::parse($when)]);
 
-        return $c;
+        return $c->fresh();
     }
 
     protected function switchOn(): void
@@ -190,11 +191,11 @@ class PartnerFinanceGapsTest extends TestCase
         $ws = app(WalletService::class);
         $ws->credit($w->fresh(), '1000.00', WalletLedgerEntry::REF_TOPUP, null, 'own money');
         $e1 = $ws->debit($w->fresh(), '6000.00', WalletLedgerEntry::REF_BOOKING_PAYMENT, null, 'Booking A');
-        $e1->forceFill(['created_at' => '2026-12-01 10:00'])->save();
+        \Illuminate\Support\Facades\DB::table($e1->getTable())->where('id', $e1->id)->update(['created_at' => '2026-12-01 10:00']);
         $e2 = $ws->debit($w->fresh(), '4000.00', WalletLedgerEntry::REF_BOOKING_PAYMENT, null, 'Booking B');
-        $e2->forceFill(['created_at' => '2027-01-25 10:00'])->save();
+        \Illuminate\Support\Facades\DB::table($e2->getTable())->where('id', $e2->id)->update(['created_at' => '2027-01-25 10:00']);
         $dep = $ws->credit($w->fresh(), '3000.00', WalletLedgerEntry::REF_OFFLINE_PAYMENT, null, 'deposit');
-        $dep->forceFill(['created_at' => '2027-01-26 10:00'])->save();
+        \Illuminate\Support\Facades\DB::table($dep->getTable())->where('id', $dep->id)->update(['created_at' => '2027-01-26 10:00']);
 
         $res = $this->as($this->agent)->getJson('/api/credit-bills')->assertOk();
         // Bill A: 5,000 on credit (1,000 own money), 3,000 paid -> 2,000 left, 61 days old, overdue.

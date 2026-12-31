@@ -98,13 +98,13 @@ class BookingFinderTest extends TestCase
 
     public function test_saved_filters_are_each_logins_own(): void
     {
-        $id = $this->as($this->agent)->postJson('/api/saved-filters', ['page' => 'booking-finder', 'name' => 'Holds this week', 'filters' => ['tab' => 'on_hold', 'module' => 'flight']])
+        $id = $this->as($this->agent)->postJson('/api/saved-filters', ['screen' => 'booking-finder', 'name' => 'Holds this week', 'filters' => ['tab' => 'on_hold', 'module' => 'flight']])
             ->assertCreated()->json('data.id');
-        $this->as($this->agent)->getJson('/api/saved-filters?page=booking-finder')->assertOk()->assertJsonPath('data.0.filters.tab', 'on_hold');
-        $this->as($this->owner)->getJson('/api/saved-filters?page=booking-finder')->assertOk()->assertJsonCount(0, 'data');
+        $this->as($this->agent)->getJson('/api/saved-filters?screen=booking-finder')->assertOk()->assertJsonPath('data.0.filters.tab', 'on_hold');
+        $this->as($this->owner)->getJson('/api/saved-filters?screen=booking-finder')->assertOk()->assertJsonCount(0, 'data');
         $this->as($this->owner)->deleteJson("/api/saved-filters/{$id}")->assertOk();
-        $this->as($this->agent)->getJson('/api/saved-filters?page=booking-finder')->assertOk()->assertJsonCount(1, 'data');
-        $this->as($this->agent)->postJson('/api/saved-filters', ['page' => 'nope', 'name' => 'x', 'filters' => ['a' => 'b']])->assertStatus(422);
+        $this->as($this->agent)->getJson('/api/saved-filters?screen=booking-finder')->assertOk()->assertJsonCount(1, 'data');
+        $this->as($this->agent)->postJson('/api/saved-filters', ['screen' => 'nope', 'name' => 'x', 'filters' => ['a' => 'b']])->assertStatus(422);
     }
 
     public function test_download_centre_keeps_history_and_files_per_login(): void

@@ -418,7 +418,7 @@
       q('#fg-pm').onclick = function () { shift(-1); }; q('#fg-nm').onclick = function () { shift(1); };
     }
     function loadSaved() {
-      api().get('/saved-filters', { params: { page: 'booking-finder' } }).then(function (r) {
+      api().get('/saved-filters', { params: { screen: 'booking-finder' } }).then(function (r) {
         saved = r.data.data;
         q('#fg-saved').innerHTML = '<option value="">Saved filters</option>' + saved.map(function (f) { return '<option value="' + f.id + '">' + esc(f.name) + '</option>'; }).join('');
         q('#fg-del').style.display = 'none';
@@ -431,7 +431,7 @@
     };
     q('#fg-save').onclick = function () {
       read(); var name = (window.prompt('Name for these filters', '') || '').trim(); if (!name) return;
-      api().post('/saved-filters', { page: 'booking-finder', name: name, filters: params() }).then(function (r) { msgBox(m, r.data.message, true); loadSaved(); }).catch(function (e) { msgBox(m, errText(e)); });
+      api().post('/saved-filters', { screen: 'booking-finder', name: name, filters: params() }).then(function (r) { msgBox(m, r.data.message, true); loadSaved(); }).catch(function (e) { msgBox(m, errText(e)); });
     };
     q('#fg-del').onclick = function () { api().delete('/saved-filters/' + q('#fg-saved').value).then(function () { msgBox(m, 'Deleted.', true); loadSaved(); }); };
     q('#fg-go').onclick = function () { st.page = 1; load(); };
