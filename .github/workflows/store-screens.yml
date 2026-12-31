@@ -1,0 +1,89 @@
+# Play Store screenshots for every service (Saravanan, Dec 31): the app's web
+# build against the throwaway local API with the test suppliers, one set per
+# service (search card, results, first result). Raw screens go to the git ref
+# refs/test-results/store-screens/<run id>; e2e/store_frames.py adds the phone
+# frame and captions. Nothing is uploaded to Google Play from here.
+name: Store screenshots
+
+on:
+  push:
+    branches: ['claude/project-thread-6qxhww']
+    paths: ['mobile/e2e/store_screens_all.js', '.github/workflows/store-screens.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: store-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  store-screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      API_URL: http://127.0.0.1:8010
+      APP_URL: http://127.0.0.1:8040
+      RESULTS_DIR: ${{ github.workspace }}/mobile/e2e/results
+      E2E_DB: ${{ github.workspace }}/mobile/e2e/results/e2e.sqlite
+      BACKEND_DIR: ${{ github.workspace }}/backend
+      CACHE_STORE: file
+      FX_FIXED_RATES: USD=0.012,EUR=0.011,GBP=0.0094,AED=0.044,SAR=0.045,SGD=0.016,AUD=0.018,CAD=0.016
+      NODE_PATH: ${{ github.workspace }}/e2e/ux/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            e2e/ux/package-lock.json
+            mobile/package-lock.json
+      - name: Install API dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+      - name: Install browser test tools
+        working-directory: e2e/ux
+        run: |
+          npm ci --no-audit --no-fund
+          for i in 1 2 3 4; do npx playwright install --with-deps chromium && break; [ "$i" = 4 ] && exit 1; sleep $((i * 20)); sudo apt-get update -o Acquire::Retries=5 || true; done
+      - name: Build the app for the browser (local API)
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_BASE: http://127.0.0.1:8010/api
+          APP_LOCAL_TEST_API: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+          npx expo export --platform web --output-dir dist-web
+      - name: Start API and app
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          e2e/reset_db.sh
+          (cd backend && MAIL_MAILER=log QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false WALLET_ALLOW_FREE_TOPUP=false \
+            HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 \
+            CORS_ALLOWED_ORIGINS="$APP_URL" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          nohup python3 e2e/spa_server.py mobile/dist-web 8040 > /dev/null 2>&1 &
+          sleep 4 && curl -sf "$API_URL/api/health" > /dev/null
+      - name: Take the screenshots
+        run: |
+          mkdir -p "$RESULTS_DIR/screens"
+          (cd mobile && OUT_DIR="$RESULTS_DIR/screens" node e2e/store_screens_all.js) | tee "$RESULTS_DIR/screens.log"
+      - name: Screens on a git ref
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RESULTS_DIR" && find . -name '*.sqlite*' -delete
+          git init -q . && git checkout -q -b results
+          git -c user.name='store-screens' -c user.email='store-screens@users.noreply.github.com' add -A
+          git -c user.name='store-screens' -c user.email='store-screens@users.noreply.github.com' commit -qm "Store screenshots (run ${GITHUB_RUN_ID})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/test-results/store-screens/${GITHUB_RUN_ID}"

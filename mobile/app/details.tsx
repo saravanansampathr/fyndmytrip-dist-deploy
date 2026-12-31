@@ -171,7 +171,7 @@ export default function Details() {
                       const free = s.state === 'available' || s.state === 'female_only';
                       const on = seats.includes(s.seat_number);
                       return (
-                        <Pressable key={s.seat_number} testID={free ? 'seat-free' : undefined} disabled={!free} onPress={() => toggleSeat(s.seat_number)}
+                        <Pressable key={s.seat_number} testID={s.state === 'female_only' ? 'seat-ladies' : free ? 'seat-free' : undefined} disabled={!free} onPress={() => { if (s.state === 'female_only' && !seats.includes(s.seat_number)) toast('Ladies seat: only a female traveller can book it.'); toggleSeat(s.seat_number); }}
                           accessibilityLabel={`Seat ${s.seat_number}${free ? '' : ', booked'}${s.state === 'female_only' ? ', ladies only' : ''}`}
                           style={[st.seat, !free && st.seatTaken, s.state === 'female_only' && st.seatFem, on && st.seatOn]}>
                           <Text style={{ fontSize: 11, color: on ? '#fff' : C.ink }}>{s.seat_number}</Text>

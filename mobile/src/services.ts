@@ -129,13 +129,22 @@ export const INS_PLANS: [string, string][] = [['individual', 'Individual'], ['an
 const insEnd = (q: any) => { if (q?.plan_type !== 'annual_multi_trip' || !q.trip_start_date) return q?.trip_end_date; const d = new Date(`${q.trip_start_date}T00:00:00`); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const insPax = (q: any) => { const n = +q?.travellers || 1; return ['family', 'friends'].includes(q?.plan_type) ? Math.max(2, n) : n; };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** This month and the next 17, as [YYYY-MM, "Jan 2027"]. */
+/**
+ * This month and the next 17, as [YYYY-MM, "Jan 2027"]. On a month's last day that month has
+ * no sailings left, so the list starts on the next month (as on the website and the portal).
+ */
 export function sailMonths(n = 18): [string, string][] {
   const d = new Date();
+  if (d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) d.setDate(d.getDate() + 1);
   return Array.from({ length: n }, (_, i) => {
     const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12;
     return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`];
   });
+}
+/** The month a cruise search starts on: the next one when fewer than 5 days of this month are left. */
+export function defaultSailMonth(): string {
+  const d = new Date(), left = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(), m = sailMonths(2);
+  return left < 5 && left > 0 ? m[1][0] : m[0][0];
 }
 export const CRUISE_NIGHTS: [string, string][] = [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']];
 const fmtDay = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
@@ -195,7 +204,7 @@ export const SERVICES: Record<string, Service> = {
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', o.fare_basis ? `${o.fare_basis} fare` : ''].filter(Boolean),
     // International flights ask for date of birth and passport up front; the
     // optional passport upload fills those same fields.
-    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
+    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Master', 'Miss']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
       ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] as TravellerField[] : [['dob', 'Date of birth (optional)', 'date', null, true]] as TravellerField[])],
     paxRules: (o, q) => { const intl = chain(o).some((l) => l.is_international); return { passport: intl, dobRequired: intl, last: (o && o.ret && q.return_date) || (o && o.more && isMulti(q) ? q.legs[q.legs.length - 1].departure_date : q.departure_date), who: 'Passenger' }; },
     passport: {
@@ -340,7 +349,7 @@ export const SERVICES: Record<string, Service> = {
     fields: [
       { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
       // Dec 25: month, nights and cruise line each on their own tile; adults, children and infants.
-      { name: 'sail_month', label: 'Sail month', type: 'select', tile: true, value: () => sailMonths()[0][0], options: sailMonths() },
+      { name: 'sail_month', label: 'Sail month', type: 'select', tile: true, value: () => defaultSailMonth(), options: sailMonths() },
       { name: 'nights', label: 'Nights', type: 'select', tile: true, value: '', options: CRUISE_NIGHTS },
       ...MIX_FIELDS(12),
       {

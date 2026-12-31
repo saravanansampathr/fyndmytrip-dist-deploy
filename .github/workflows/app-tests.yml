@@ -1,0 +1,125 @@
+# App tests (Saravanan, 2026-12-28): the phone app checked screen by screen and
+# button by button before a store build — sign in, sign up, forgot password,
+# every service search, results, booking, My Trips, wallet, account, chat,
+# partner dashboard — against a throwaway local API with the test suppliers
+# (no real money, no real supplier booking).
+#
+# The app's web build runs in a phone-sized Chrome (Pixel 7). Results:
+#   - the run's summary page (pass/fail per journey),
+#   - the app-test-results artifact (screenshots + JSON),
+#   - the same files under the git ref refs/test-results/app/<branch> so they
+#     can be fetched with plain git (git fetch origin refs/test-results/app/...).
+name: App tests
+
+on:
+  push:
+    branches: ['claude/project-thread-6qxhww']
+    paths: ['mobile/**', 'backend/**', '.github/workflows/app-tests.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/app-tests.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: app-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  app-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      API_URL: http://127.0.0.1:8010
+      APP_URL: http://127.0.0.1:8040
+      RESULTS_DIR: ${{ github.workspace }}/mobile/e2e/results
+      E2E_DB: ${{ github.workspace }}/mobile/e2e/results/e2e.sqlite
+      BACKEND_DIR: ${{ github.workspace }}/backend
+      CACHE_STORE: file
+      FX_FIXED_RATES: USD=0.012,EUR=0.011,GBP=0.0094,AED=0.044,SAR=0.045,SGD=0.016,AUD=0.018,CAD=0.016
+      NODE_PATH: ${{ github.workspace }}/e2e/ux/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, gd, zip, bcmath
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            e2e/ux/package-lock.json
+            mobile/package-lock.json
+      - name: Install API dependencies
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --force
+      - name: Install browser test tools
+        working-directory: e2e/ux
+        run: |
+          npm ci --no-audit --no-fund
+          for i in 1 2 3 4; do npx playwright install --with-deps chromium && break; [ "$i" = 4 ] && exit 1; sleep $((i * 20)); sudo apt-get update -o Acquire::Retries=5 || true; done
+      - name: Build the app for the browser (local API)
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_BASE: http://127.0.0.1:8010/api
+          APP_LOCAL_TEST_API: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+          npx expo export --platform web --output-dir dist-web
+      - name: Start API and app
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          e2e/reset_db.sh
+          (cd backend && MAIL_MAILER=log QUEUE_CONNECTION=sync RATE_LIMITS_ENABLED=false WALLET_ALLOW_FREE_TOPUP=false \
+            HOLD_LIMIT_CUSTOMER_OPEN=1000 HOLD_LIMIT_CUSTOMER_HOUR=1000 HOLD_LIMIT_BUSINESS_OPEN=1000 HOLD_LIMIT_BUSINESS_HOUR=1000 HOLD_LIMIT_GUEST_HOUR=1000 \
+            CORS_ALLOWED_ORIGINS="$APP_URL" SESSION_DRIVER=file DB_CONNECTION=sqlite DB_DATABASE="$E2E_DB" nohup php artisan serve --host=127.0.0.1 --port=8010 > "$RESULTS_DIR/serve.log" 2>&1 &)
+          nohup python3 e2e/spa_server.py mobile/dist-web 8040 > /dev/null 2>&1 &
+          sleep 4 && curl -sf "$API_URL/api/health" > /dev/null
+      # Each suite starts from a fresh database; a failing suite does not stop the others.
+      - name: Run every app suite
+        run: |
+          run() { name=$1; shift; e2e/reset_db.sh > /dev/null; mkdir -p "$RESULTS_DIR/$name"; set +e; (cd mobile && RESULTS_DIR="$RESULTS_DIR/$name" OUT="$RESULTS_DIR/$name" "$@") > "$RESULTS_DIR/$name.log" 2>&1; code=$?; set -e; echo "$name=$code" >> "$RESULTS_DIR/steps.txt"; tail -3 "$RESULTS_DIR/$name.log"; grep -E "^FAIL|Error:|TimeoutError" "$RESULTS_DIR/$name.log" | head -15 || true; }
+          run screen-by-screen node e2e/screen_by_screen_e2e.js
+          run journeys node e2e/app_e2e.js
+          run sign-in-and-booking-rework node e2e/rework_e2e.js
+          run sort-and-filters node e2e/filters_e2e.js
+          run passport node e2e/passport_e2e.js
+          run sticky-header node e2e/sticky_header_e2e.js
+          run tour-every-screen node e2e/screen_tour.js
+      - name: Pass/fail report
+        if: always()
+        run: |
+          {
+            echo "## App tests"; echo
+            echo "| Suite | Result |"; echo "|---|---|"
+            while IFS='=' read -r n c; do [ "$c" = 0 ] && r='PASS' || r='FAIL'; echo "| $n | $r |"; done < "$RESULTS_DIR/steps.txt"
+            echo; for f in "$RESULTS_DIR"/*.log; do n=$(basename "$f" .log); [ "$n" = serve ] && continue; echo "### $n"; grep -E "^(PASS|FAIL)" "$f" || tail -3 "$f"; echo; done
+          } | tee "$RESULTS_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-test-results
+          path: |
+            mobile/e2e/results/**/*.json
+            mobile/e2e/results/**/*.png
+            mobile/e2e/results/*.log
+            mobile/e2e/results/report.md
+            mobile/e2e/results/steps.txt
+          retention-days: 30
+      # Same files on a git ref (not a branch), for reviewers who cannot open
+      # Actions artifacts. Replaced on every run.
+      - name: Results on a git ref
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          cd "$RESULTS_DIR" && rm -f e2e.sqlite && find . -name '*.sqlite*' -delete
+          git init -q . && git checkout -q -b results
+          git -c user.name='app-tests' -c user.email='app-tests@users.noreply.github.com' add -A
+          git -c user.name='app-tests' -c user.email='app-tests@users.noreply.github.com' commit -qm "App test results for ${GITHUB_SHA::8} (run ${GITHUB_RUN_ID})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/test-results/app/${GITHUB_REF_NAME}"

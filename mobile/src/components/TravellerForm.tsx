@@ -14,10 +14,17 @@ import { flow, useApp } from '../store';
 import { Button, Card, Choice, DateField, H2, Input, Muted } from './ui';
 import { C } from '../theme';
 import { PassportScan } from './PassportScan';
+import { PhoneField } from './PhoneField';
 
 const pretty = (v: string) => v.replace(/_/g, ' ');
 
-const TITLE_GENDER: Record<string, string> = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
+// No gender question on the booking page (Saravanan, Dec 29: "Prefix is
+// sufficient"). The title decides it, the same list and mapping as the
+// website: adults Mr, Mrs, Ms; children Master, Miss. Mr and Master are
+// male, Mrs, Ms and Miss female.
+export const TITLE_GENDER: Record<string, string> = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
+export const genderFromTitle = (title?: string) => TITLE_GENDER[String(title || '')] || '';
+const SHOWN = (f: TravellerField) => f[0] !== 'gender';
 
 export type TravellerFormHandle = { submit: () => Promise<boolean> };
 
@@ -40,7 +47,7 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
     const t = typeOf(i);
     if (!t) return fields;
     return fields.map((f) => {
-      if (f[0] === 'title' && f[3]) return [f[0], f[1], f[2], t === 'adult' ? ['Mr', 'Mrs', 'Ms', 'Dr'] : ['Master', 'Miss'], f[4]] as TravellerField;
+      if (f[0] === 'title' && f[3]) return [f[0], f[1], f[2], t === 'adult' ? ['Mr', 'Mrs', 'Ms'] : ['Master', 'Miss'], f[4]] as TravellerField;
       if (f[0] === 'dob' && t !== 'adult') return ['dob', 'Date of birth', 'date'] as TravellerField;
       return f;
     });
@@ -52,6 +59,7 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
     for (const name of pp?.hidden || []) if (!(name in p)) p[name] = '';
     // What the search card already knows (a child's age, a date of birth, room sharing).
     Object.assign(p, (pick && svc.prefill ? svc.prefill(q, i) : null) || {});
+    if ('gender' in p) p.gender = genderFromTitle(p.title);
     if (i === 0 && user && !partner) { p.name = user.name; p.first_name = user.name.split(' ')[0]; p.last_name = user.name.split(' ').slice(1).join(' '); }
     return p;
   }));
@@ -60,12 +68,11 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
   const [phone, setPhone] = useState(partner ? '' : user?.phone || '');
 
 
-  // Picking a title also picks the matching gender, as OTA forms do (it can
-  // still be changed); Dr says nothing about gender, so it leaves it alone.
+  // Picking a title sets the (hidden) gender the supplier needs.
   const set = (i: number, k: string, v: string) => setPeople((pp) => pp.map((p, j) => {
     if (j !== i) return p;
     const next = { ...p, [k]: v };
-    if (k === 'title' && 'gender' in p && TITLE_GENDER[v]) next.gender = TITLE_GENDER[v];
+    if (k === 'title' && 'gender' in p) next.gender = genderFromTitle(v);
     return next;
   }));
   const canGuest = !!svc.guest;
@@ -127,9 +134,9 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
             </View>
             {i === 0 && rules.passport ? <Muted style={{ marginBottom: 10, color: '#92400e' }}>{paxr.passportNote(last)}</Muted> : null}
             {pp ? <PassportScan module={svc.key} travelDate={pp.date(pick.query)} testID={`p${i}-passport`}
-              onConfirm={(f, scan) => setPeople((all) => all.map((x, j) => (j === i ? { ...x, ...Object.fromEntries(Object.entries(pp.fill(f, scan)).filter(([k, v]) => v != null && k in x).map(([k, v]) => [k, String(v)])) } : x)))}
+              onConfirm={(f, scan) => setPeople((all) => all.map((x, j) => (j === i ? { ...x, ...Object.fromEntries(Object.entries(pp.fill(f, scan)).filter(([k, v]) => v != null && k in x && k !== 'gender').map(([k, v]) => [k, String(v)])) } : x)))}
               onRemove={() => set(i, 'passport_scan_id', '')} /> : null}
-            {fieldsFor(i).map(([name, label, type, opts]) => type === 'select' && opts
+            {fieldsFor(i).filter(SHOWN).map(([name, label, type, opts]) => type === 'select' && opts
               ? <Choice key={name} label={label} value={p[name]} options={opts.map((o) => [o, pretty(o)])} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} />
               : type === 'date'
                 ? <DateField key={name} label={label} value={p[name]} onChange={(v) => set(i, name, v)} testID={`p${i}-${name}`} {...(typeOf(i) && name === 'dob' ? paxr.typeLimits(typeOf(i)!, first, last) : paxr.limits(name, last))} />
@@ -141,7 +148,7 @@ export const TravellerForm = forwardRef<TravellerFormHandle, { svc: Service; pic
           <H2>{partner ? "Customer's contact details" : 'Contact details'}</H2>
           <Muted style={{ marginBottom: 10 }}>{partner ? 'The ticket and updates are sent here. Use your own email to keep the ticket yourself.' : 'We send your ticket and updates here.'}</Muted>
           <Input label="Email" icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="c-email" />
-          <Input label="Mobile" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91" autoComplete="tel" testID="c-phone" />
+          <PhoneField label="Mobile" value={phone} onChange={setPhone} testID="c-phone" />
         </Card>
     </View>
   );
