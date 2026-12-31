@@ -12,6 +12,7 @@ Disallow: /admin/leads
 Disallow: /admin/visa-fees
 Disallow: /admin/visa-products
 Disallow: /ai-automation
+Disallow: /airline-name-rules
 Disallow: /analytics
 Disallow: /booking-accounts
 Disallow: /booking-activity

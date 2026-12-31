@@ -210,6 +210,8 @@ Route::middleware('tenant')->group(function () {
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
+    // How each airline wants a single-name passport filled in (AirlineNameRuleController).
+    Route::get('/flights/name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'public'])->middleware('throttle:60,1,get-flights-name-rules');
     Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
@@ -276,6 +278,7 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:10,1,post-auth-refresh')->name('auth.refresh');
         Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');
         Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');
         Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
@@ -721,6 +724,11 @@ Route::middleware('tenant')->group(function () {
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         // International card markup (Stripe): extra margin per service / currency.
         // Payment charges passed to the customer, and payment page offers (Dec 28 2026).
+        // Airline name rules (Dec 31 2026): passports with only one name.
+        Route::get('/admin/airline-name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'index']);
+        Route::post('/admin/airline-name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'store']);
+        Route::put('/admin/airline-name-rules/{airlineNameRule}', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'update'])->whereNumber('airlineNameRule');
+        Route::delete('/admin/airline-name-rules/{airlineNameRule}', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'destroy'])->whereNumber('airlineNameRule');
         Route::get('/admin/payment-charges', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'index']);
         Route::put('/admin/payment-charges/settings', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'settings']);
         Route::post('/admin/payment-charges/preview', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'preview']);

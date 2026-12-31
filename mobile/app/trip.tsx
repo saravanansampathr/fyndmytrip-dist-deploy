@@ -13,6 +13,7 @@ import { MODULE_TO_SVC, SERVICES } from '../src/services';
 import { flow, useApp } from '../src/store';
 import { fmtDate, money } from '../src/money';
 import { openDocument } from '../src/docs';
+import { AgentPrice, AGENT_PRICE_ROLES } from '../src/components/AgentPrice';
 import { statusText, statusTone } from '../src/status';
 import { WEBSITE_URL } from '../src/config';
 import { Button, Card, Choice, DateField, Empty, H1, H2, Input, ListItem, Muted, Row, Skeleton, Tag } from '../src/components/ui';
@@ -30,7 +31,7 @@ const REQ_TEXT: Record<string, string> = { open: 'Sent', in_progress: 'Being wor
 
 export default function Trip() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { toast, partner } = useApp();
+  const { toast, partner, user } = useApp();
   const [r, setR] = useState<any>(flow.trips[String(id)]);
   const [m, setM] = useState<any>(null); // manage data
   const [loading, setLoading] = useState(true);
@@ -170,9 +171,13 @@ export default function Trip() {
         <Row label={r.status === 'held' ? 'Amount to pay' : 'Amount paid'} value={money(r.total_amount, r.currency)} bold />
       </Card>
 
+      {/* B2B: change your customer's price, then download their ticket (Dec 30). */}
+      {user && AGENT_PRICE_ROLES.includes(String(user.role)) && ['ticketed', 'confirmed'].includes(String(r.status)) ? <AgentPrice bookingId={r.id} toast={toast} /> : null}
+
       {r.pdf_url || r.invoice_url || (r.can_cancel && !quote) ? (
         <View style={[{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 12 }, elevate(1)]}>
           {r.pdf_url ? <ListItem icon="download-outline" title={busy === 'pdf' ? 'Downloading…' : `Download ${r.module === 'holiday' ? 'itinerary' : 'ticket / voucher'}`} onPress={() => doc(r.pdf_url, `${ref}.pdf`, 'pdf')} testID="trip-pdf" /> : null}
+          {r.pdf_url && r.can_hide_fare ? <ListItem icon="eye-off-outline" title={busy === 'nofare' ? 'Downloading…' : 'Download without fare'} detail="For your customer: no prices on the ticket" onPress={() => doc(r.pdf_url + (r.pdf_url.includes('?') ? '&' : '?') + 'fare=0', `${ref}-no-fare.pdf`, 'nofare')} testID="trip-pdf-no-fare" /> : null}
           {r.invoice_url ? <ListItem icon="receipt-outline" title={busy === 'inv' ? 'Downloading…' : 'Download invoice'} detail="GST invoice (PDF)" onPress={() => doc(r.invoice_url, `${ref}-invoice.pdf`, 'inv')} testID="trip-invoice" /> : null}
           {r.can_cancel && !quote ? <ListItem icon="close-circle-outline" danger title={busy === 'quote' ? 'Checking refund…' : r.status === 'held' ? 'Cancel this hold' : 'Cancel booking'} detail="See your refund before you confirm" onPress={askCancel} testID="trip-cancel" last /> : null}
         </View>

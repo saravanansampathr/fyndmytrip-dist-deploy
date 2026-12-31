@@ -15,6 +15,7 @@ import { statusText } from '../src/status';
 import { Button, Card, Empty, H2, Muted, Row } from '../src/components/ui';
 import { C, grad } from '../src/theme';
 import { PointsDone } from '../src/components/Points';
+import { AgentPrice, AGENT_PRICE_ROLES } from '../src/components/AgentPrice';
 import { ServiceIcon } from '../src/components/ServiceIcon';
 
 const mask = (e?: string) => { const [a, d] = String(e || '').split('@'); return d ? a.slice(0, 2) + '•••@' + d : ''; };
@@ -72,10 +73,14 @@ export default function Done() {
           {b.travel_date_start ? <Row label="Travel date" value={fmtDate(b.travel_date_start)} /> : null}
         </Card>
         <PointsDone booking={b} />
+        {/* B2B: change the customer's price (your markup and their discount)
+            before downloading their ticket; the ticket shows the discount,
+            never the markup (Dec 30, as on the website). */}
+        {ok && user && AGENT_PRICE_ROLES.includes(String(user.role)) && b.id ? <AgentPrice bookingId={b.id} toast={toast} /> : null}
         {ok ? (
           <View style={{ gap: 10, marginBottom: 12 }}>
             {docName && svc.base ? <Button title={`Download ${docName.replace('.pdf', '')}`} icon="download-outline" busy={dl === 'doc'} onPress={() => doc(`${svc.base}/${b.id}/${docName}`, `${ref}-${docName}`)} testID="dl-doc" /> : null}
-            {svc.key === 'flight' && b.can_hide_fare ? <Button kind="ghost" title="Ticket without fare" onPress={() => doc(`${svc.base}/${b.id}/ticket.pdf?fare=0`, `${ref}-ticket-no-fare.pdf`)} /> : null}
+            {docName && svc.base && b.can_hide_fare ? <Button kind="ghost" title={`${docName.replace('.pdf', '').replace(/^./, (c) => c.toUpperCase())} without fare`} icon="eye-off-outline" onPress={() => doc(`${svc.base}/${b.id}/${docName}?fare=0`, `${ref}-${docName.replace('.pdf', '')}-no-fare.pdf`)} testID="dl-doc-no-fare" /> : null}
             <Button kind="ghost" title="Download invoice" icon="receipt-outline" onPress={() => doc(`/bookings/${b.id}/invoice.pdf`, `${ref}-invoice.pdf`)} testID="dl-invoice" />
           </View>
         ) : null}
