@@ -19,18 +19,17 @@ SOFT = (205, 208, 236)
 W, H = 1080, 1920
 FONT_DIR = Path('/usr/share/fonts/opentype/inter')
 
-# (raw file, title, line under it). Play shows up to 8 phone screenshots.
+# Play shows up to 8 phone screenshots, so two pairs share a screenshot:
+# (output name, title, line under it, raw files).
 SHOTS = [
-    ('01-flight-b-results.png', 'Flights', 'Domestic and international fares, sorted your way'),
-    ('02-hotel-b-results.png', 'Hotels', 'Stays for every budget, with clear prices'),
-    ('03-bus-c-details.png', 'Buses', 'Pick your seat and board with your e-ticket'),
-    ('04-cab-b-results.png', 'Cabs', 'Airport, city and outstation rides'),
-    ('05-holiday-b-results.png', 'Holidays', 'Ready-made packages in India and abroad'),
-    ('06-cruise-b-results.png', 'Cruises', 'Sailings by month, cabin and port'),
-    ('07-activity-b-results.png', 'Activities', 'Tours, tickets and things to do'),
-    ('08-insurance-b-results.png', 'Travel insurance', 'Compare plans before you fly'),
-    ('09-visa-b-results.png', 'Visas', 'Fees and documents for your destination'),
-    ('00-home.png', 'Every trip in one app', 'Flights, hotels, buses, cabs, holidays and more'),
+    ('01-home', 'Every trip in one app', 'Flights, hotels, buses, cabs, holidays and more', ['00-home.png']),
+    ('02-flights', 'Flights', 'Fares sorted your way', ['01-flight-b-results.png']),
+    ('03-hotels', 'Hotels', 'Stays for every budget', ['02-hotel-b-results.png']),
+    ('04-buses', 'Buses', 'Pick your seat and go', ['03-bus-b-results.png']),
+    ('05-cabs', 'Cabs', 'Airport, city and outstation rides', ['04-cab-b-results.png']),
+    ('06-holidays', 'Holidays', 'Packages in India and abroad', ['05-holiday-c-details.png']),
+    ('07-cruises-activities', 'Cruises and activities', 'Sailings, tours and things to do', ['06-cruise-b-results.png', '07-activity-b-results.png']),
+    ('08-insurance-visas', 'Insurance and visas', 'Cover and visa fees in a few taps', ['08-insurance-b-results.png', '09-visa-b-results.png']),
 ]
 
 
@@ -58,7 +57,7 @@ def wrap(draw, text, f, width):
     return lines + [cur]
 
 
-def frame(raw: Path, title: str, sub: str) -> Image.Image:
+def frame(raws, title: str, sub: str) -> Image.Image:
     bg = Image.new('RGB', (W, H), NAVY)
     d = ImageDraw.Draw(bg)
     # a soft lighter band behind the phone
@@ -75,40 +74,52 @@ def frame(raw: Path, title: str, sub: str) -> Image.Image:
         d.text(((W - lw) / 2, y), line, font=fs, fill=SOFT)
         y += 60
 
-    screen = Image.open(raw).convert('RGB')
     top = max(y + 50, 470)
-    ph = H - top + 60                       # phone runs off the bottom edge
-    sh = ph - 2 * 22
-    sw = round(screen.width * sh / screen.height)
-    screen = screen.resize((sw, sh), Image.LANCZOS)
-    pw = sw + 2 * 22
-    phone = Image.new('RGBA', (pw, ph), (0, 0, 0, 0))
-    pd = ImageDraw.Draw(phone)
-    pd.rounded_rectangle((0, 0, pw - 1, ph - 1), 70, fill=(12, 12, 24))
-    phone.paste(rounded(screen, 52), (22, 22), rounded(screen, 52))
-    x = (W - pw) // 2
-    shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle((x + 10, top + 24, x + pw + 10, top + ph + 24), 70, fill=(0, 0, 0, 110))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(26))
     out = bg.convert('RGBA')
-    out.alpha_composite(shadow)
-    out.alpha_composite(phone, (x, top))
+    n = len(raws)
+    gap = -10
+    for i, raw in enumerate(raws):
+        screen = Image.open(raw).convert('RGB')
+        bez = 22 if n == 1 else 16
+        if n == 1:
+            ph = H - top + 60                 # one phone runs off the bottom edge
+            sh = ph - 2 * bez
+            sw = round(screen.width * sh / screen.height)
+        else:
+            pw_max = 545
+            sw = pw_max - 2 * bez
+            sh = round(screen.height * sw / screen.width)
+            ph = sh + 2 * bez
+        screen = screen.resize((sw, sh), Image.LANCZOS)
+        pw = sw + 2 * bez
+        r_out, r_in = (70, 52) if n == 1 else (52, 38)
+        phone = Image.new('RGBA', (pw, ph), (0, 0, 0, 0))
+        ImageDraw.Draw(phone).rounded_rectangle((0, 0, pw - 1, ph - 1), r_out, fill=(12, 12, 24))
+        rs = rounded(screen, r_in)
+        phone.paste(rs, (bez, bez), rs)
+        if n == 1:
+            x, py = (W - pw) // 2, top
+        else:
+            x = (W - (2 * pw + gap)) // 2 + i * (pw + gap)
+            py = top + 10 + i * 110             # second phone a little lower
+        shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).rounded_rectangle((x + 10, py + 24, x + pw + 10, py + ph + 24), r_out, fill=(0, 0, 0, 110))
+        out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(26)))
+        out.alpha_composite(phone, (x, py))
     return out.convert('RGB')
 
 
 def main():
     raw_dir, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
     out_dir.mkdir(parents=True, exist_ok=True)
-    n = 0
-    for name, title, sub in SHOTS:
-        src = raw_dir / name
-        if not src.exists():
-            print('missing', name)
+    for name, title, sub, files in SHOTS:
+        srcs = [raw_dir / f for f in files]
+        missing = [f.name for f in srcs if not f.exists()]
+        if missing:
+            print('missing', ', '.join(missing), 'for', name)
             continue
-        n += 1
-        dest = out_dir / f'{n:02d}-{name.split("-")[1]}.png'
-        frame(src, title, sub).save(dest, optimize=True)
-        print('saved', dest.name)
+        frame(srcs, title, sub).save(out_dir / f'{name}.png', optimize=True)
+        print('saved', name + '.png')
 
 
 if __name__ == '__main__':

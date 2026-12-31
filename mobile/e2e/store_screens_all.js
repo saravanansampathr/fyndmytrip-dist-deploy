@@ -40,7 +40,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
   // The local test suppliers use names like "MockAir": neutral names for the store.
   const tidy = () => page.evaluate(() => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/MockAir Domestic/g, 'Skyline Air').replace(/MockAir/g, 'Skyline').replace(/MOCK-/g, '').replace(/Mock(Bus|Cab|Tours|Hotel|Cruise)/g, 'Swift $1').replace(/\bMock /g, '').replace(/\bTest /g, '')
+    for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/MockAir Domestic/g, 'Metro Domestic').replace(/MockAir/g, 'Meridian').replace(/MOCK-/g, '').replace(/Mock(Bus|Cab|Tours|Hotel|Cruise)/g, 'Swift $1').replace(/\bMock /g, '').replace(/\bTest /g, '')
       .replace(/Demo Customer/g, 'Priya Raman').replace(/, Demo\b/g, ', Priya');
   });
   const shot = async (n) => { await page.waitForTimeout(1200); await tidy(); await page.screenshot({ path: path.join(OUT, n + '.png') }); console.log('saved', n); };
