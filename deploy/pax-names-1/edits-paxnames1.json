@@ -1,0 +1,44 @@
+[
+ {
+  "file": "routes/api.php",
+  "anchor": "    Route::delete('/passport-scans/{uuid}', [\\App\\Http\\Controllers\\Api\\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');\n    Route::get('/currency-rates', [CurrencyRateController::class, 'index']);\n    Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);\n    Route::get('/visa', [VisaProductSearchController::class, 'index']);\n",
+  "text": "    Route::delete('/passport-scans/{uuid}', [\\App\\Http\\Controllers\\Api\\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');\n    Route::get('/currency-rates', [CurrencyRateController::class, 'index']);\n    // How each airline wants a single-name passport filled in (AirlineNameRuleController).\n    Route::get('/flights/name-rules', [\\App\\Http\\Controllers\\Api\\AirlineNameRuleController::class, 'public'])->middleware('throttle:60,1,get-flights-name-rules');\n    Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);\n    Route::get('/visa', [VisaProductSearchController::class, 'index']);\n",
+  "marker": "// How each airline wants a single-name passport filled in (AirlineNameRuleController)."
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        // International card markup (Stripe): extra margin per service / currency.\n        // Payment charges passed to the customer, and payment page offers (Dec 28 2026).\n        Route::get('/admin/payment-charges', [\\App\\Http\\Controllers\\Api\\PaymentChargeAdminController::class, 'index']);\n        Route::put('/admin/payment-charges/settings', [\\App\\Http\\Controllers\\Api\\PaymentChargeAdminController::class, 'settings']);\n",
+  "text": "        // International card markup (Stripe): extra margin per service / currency.\n        // Payment charges passed to the customer, and payment page offers (Dec 28 2026).\n        // Airline name rules (Dec 31 2026): passports with only one name.\n        Route::get('/admin/airline-name-rules', [\\App\\Http\\Controllers\\Api\\AirlineNameRuleController::class, 'index']);\n        Route::post('/admin/airline-name-rules', [\\App\\Http\\Controllers\\Api\\AirlineNameRuleController::class, 'store']);\n        Route::put('/admin/airline-name-rules/{airlineNameRule}', [\\App\\Http\\Controllers\\Api\\AirlineNameRuleController::class, 'update'])->whereNumber('airlineNameRule');\n        Route::delete('/admin/airline-name-rules/{airlineNameRule}', [\\App\\Http\\Controllers\\Api\\AirlineNameRuleController::class, 'destroy'])->whereNumber('airlineNameRule');\n        Route::get('/admin/payment-charges', [\\App\\Http\\Controllers\\Api\\PaymentChargeAdminController::class, 'index']);\n        Route::put('/admin/payment-charges/settings', [\\App\\Http\\Controllers\\Api\\PaymentChargeAdminController::class, 'settings']);\n",
+  "marker": "// Airline name rules (Dec 31 2026): passports with only one name."
+ },
+ {
+  "file": "app/Domains/Booking/Models/BookingPassenger.php",
+  "anchor": "        'last_name',\n        'passenger_type',\n",
+  "text": "        'last_name',\n        // Passport with only one name (no_surname / no_first_name) and that name (Dec 31 2026).\n        'name_case',\n        'passport_name',\n        'passenger_type',\n",
+  "marker": "// Passport with only one name (no_surname / no_first_name) and that name (Dec 31 2026)."
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "            // Optional passport upload (PassportScanController), linked below.\n            'passengers.*.passport_scan_id' => ['nullable', 'uuid'],\n        ]);\n\n",
+  "text": "            // Optional passport upload (PassportScanController), linked below.\n            'passengers.*.passport_scan_id' => ['nullable', 'uuid'],\n            // Passport with only one name: the airline's rule fills the boxes (SingleNameService).\n            'passengers.*.name_case' => ['nullable', 'in:no_surname,no_first_name'],\n            'passengers.*.passport_name' => ['nullable', 'string', 'max:100'],\n        ]);\n\n",
+  "marker": "// Passport with only one name: the airline's rule fills the boxes (SingleNameService)."
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "        }\n\n        $booking = Booking::create([\n            'tenant_id' => $tenant->id,\n",
+  "text": "        }\n\n        // Passports with only one name: each leg's airline has its own way of\n        // filling the empty box. The booking keeps the first leg's names; each\n        // supplier hold gets its own leg's (SingleNameService).\n        $singleNames = app(\\App\\Domains\\Travellers\\Services\\SingleNameService::class);\n        $legPassengers = [];\n        foreach ($data['legs'] as $legIndex => $leg) {\n            $legPassengers[$legIndex] = $singleNames->forLeg($data['passengers'], $leg['segments'] ?? []);\n        }\n        $data['passengers'] = $legPassengers[0] ?? $data['passengers'];\n        // When a later leg's airline wants another format, staff see each leg's names on the booking.\n        $singleNameLegs = collect($legPassengers)->map(fn ($pax) => array_map(fn ($p) => trim(($p['first_name'] ?? '').' / '.($p['last_name'] ?? '')), $pax))->unique()->count() > 1\n            ? collect($legPassengers)->map(fn ($pax, $i) => ['leg' => $i + 1, 'airline' => $singleNames->airlineOf($data['legs'][$i]['segments'] ?? []), 'names' => array_map(fn ($p) => trim(($p['first_name'] ?? '').' / '.($p['last_name'] ?? '')), $pax)])->values()->all()\n            : null;\n\n        $booking = Booking::create([\n            'tenant_id' => $tenant->id,\n",
+  "marker": "// Passports with only one name: each leg's airline has its own way of"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "                'whatsapp_opt_in' => $data['whatsapp_opt_in'] ?? false,\n                'airline_taxes' => $airlineTaxes === [] ? null : array_map(fn ($v) => (string) $v, $airlineTaxes),\n            ], fn ($v) => $v !== null),\n        ]);\n",
+  "text": "                'whatsapp_opt_in' => $data['whatsapp_opt_in'] ?? false,\n                'airline_taxes' => $airlineTaxes === [] ? null : array_map(fn ($v) => (string) $v, $airlineTaxes),\n                'single_name_legs' => $singleNameLegs,\n            ], fn ($v) => $v !== null),\n        ]);\n",
+  "marker": "'single_name_legs' => $singleNameLegs,"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "            } else {\n                try {\n                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);\n                } catch (SupplierException $e) {\n                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());\n",
+  "text": "            } else {\n                try {\n                    $hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $legPassengers[$legIndex] ?? $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);\n                } catch (SupplierException $e) {\n                    $this->statusService->transition($booking, Booking::STATUS_FAILED, $user, $e->publicMessage());\n",
+  "marker": "$hold = $this->orchestrator->hold($tenant, $leg['supplier_code'], $leg['external_id'], $legPassengers[$legIndex] ?? $data['passengers'], Booking::MODULE_FLIGHT, $legHolds[$legIndex]['net'] ?? null);"
+ }
+]
