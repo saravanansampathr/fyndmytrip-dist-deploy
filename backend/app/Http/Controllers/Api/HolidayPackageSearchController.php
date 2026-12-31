@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domains\Holiday\Models\HolidayPackage;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Domains\Holiday\Services\HolidayDestinations;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The customer-facing (in-portal) package browsing/search endpoints —
@@ -244,18 +244,22 @@ class HolidayPackageSearchController extends Controller
 
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
-        $supportPhone = $tenant?->support_phone ?? '9841811880';
-        $brandName = \App\Support\TenantMailBranding::brandName($tenant);
 
         $lines = [];
         $lines[] = "Hi {$data['name']},";
         $lines[] = '';
-        $lines[] = "Here are the full details of {$package->name}:";
-        $lines[] = $package->route_summary ?? $package->destination_city ?? '';
-        $lines[] = "{$package->duration_nights} nights / {$package->duration_days} days · ".ucfirst($package->package_type).
-            ($package->category ? " · {$package->category}" : '').
-            ($package->hotel_category ? " · {$package->hotel_category} hotels" : '');
-        $lines[] = "Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person + taxes (GST'.($package->booking_scope === \App\Domains\Holiday\Models\HolidayPackage::SCOPE_INTERNATIONAL ? ' & TCS' : '').')';
+        $lines[] = "Thank you for your interest in {$package->name}. Here are the full details".($pdf ? ', and the itinerary is attached as a PDF.' : '.');
+        $lines[] = '';
+        if ($route = $package->route_summary ?? $package->destination_city) {
+            $lines[] = "Destinations: {$route}";
+        }
+        $lines[] = "Duration: {$package->duration_nights} nights / {$package->duration_days} days";
+        $lines[] = 'Package type: '.ucfirst((string) $package->package_type).($package->category ? " · {$package->category}" : '');
+        if ($package->hotel_category) {
+            $lines[] = "Hotels: {$package->hotel_category}";
+        }
+        $lines[] = "Price: Starts from {$package->currency} ".number_format((float) ($package->from_price ?? $package->sell_price), 2).' per person';
+        $lines[] = 'Taxes: GST'.($package->booking_scope === \App\Domains\Holiday\Models\HolidayPackage::SCOPE_INTERNATIONAL ? ' and TCS' : '').' extra';
         $lines[] = '';
         foreach (self::datedPriceLines($package) as $l) {
             $lines[] = $l;
@@ -264,7 +268,7 @@ class HolidayPackageSearchController extends Controller
         if ($package->itineraryDays->count() > 0) {
             $lines[] = 'Day-wise itinerary:';
             foreach ($package->itineraryDays as $day) {
-                $lines[] = "  Day {$day->day_number}: {$day->title}".($day->description ? " — {$day->description}" : '');
+                $lines[] = "- Day {$day->day_number}: {$day->title}".($day->description ? ". {$day->description}" : '');
             }
             $lines[] = '';
         }
@@ -272,7 +276,7 @@ class HolidayPackageSearchController extends Controller
         if ($package->inclusions) {
             $lines[] = 'Inclusions:';
             foreach ($package->inclusions as $item) {
-                $lines[] = "  + {$item}";
+                $lines[] = "+ {$item}";
             }
             $lines[] = '';
         }
@@ -280,7 +284,7 @@ class HolidayPackageSearchController extends Controller
         if ($package->exclusions) {
             $lines[] = 'Exclusions:';
             foreach ($package->exclusions as $item) {
-                $lines[] = "  - {$item}";
+                $lines[] = "- {$item}";
             }
             $lines[] = '';
         }
@@ -296,14 +300,12 @@ class HolidayPackageSearchController extends Controller
         if ($package->terms) {
             $lines[] = 'Terms & conditions:';
             foreach ($package->terms as $term) {
-                $lines[] = "  - {$term}";
+                $lines[] = "- {$term}";
             }
             $lines[] = '';
         }
 
-        $lines[] = "Ready to book, or have questions? Call us on {$supportPhone} or reply to {$supportEmail}.";
-        $lines[] = '';
-        $lines[] = "— {$brandName}";
+        $lines[] = 'Ready to book, or have questions? Chat with us on our website, or reply to this email.';
 
         // Kept in the CRM's holiday enquiries so the desk can follow up.
         \App\Domains\Holiday\Models\HolidayEnquiry::query()->create([
@@ -318,15 +320,13 @@ class HolidayPackageSearchController extends Controller
         ]);
 
         try {
-            Mail::raw(implode("\n", $lines), function ($message) use ($data, $package, $supportEmail, $brandName, $pdf) {
-                $message->to($data['email'])
-                    ->replyTo($supportEmail)
-                    ->subject("Your requested details: {$package->name}")
-                    ->from(config('mail.from.address'), $brandName);
-                if ($pdf) {
-                    $message->attachData($pdf, $package->slug.'-itinerary.pdf', ['mime' => 'application/pdf']);
-                }
-            });
+            BrandedMail::send($data['email'], "Your requested details: {$package->name}", implode("\n", $lines), $tenant, [
+                'event' => 'holiday_details',
+                'heading' => $package->name,
+                'reply_to' => $supportEmail,
+                'cta' => ['label' => 'View the package', 'url' => BrandedMail::siteUrl($tenant).'/packages/'.rawurlencode((string) $package->slug)],
+                'attachments' => $pdf ? [['data' => $pdf, 'name' => $package->slug.'-itinerary.pdf', 'mime' => 'application/pdf']] : [],
+            ]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -415,7 +415,7 @@ class HolidayPackageSearchController extends Controller
         if ($deps->isNotEmpty()) {
             $lines[] = 'Departure dates:';
             foreach ($deps as $d) {
-                $lines[] = '  '.\Illuminate\Support\Carbon::parse($d['date'])->format('d M Y').": {$package->currency} ".number_format((float) $d['price'], 2).' per person'
+                $lines[] = '- '.\Illuminate\Support\Carbon::parse($d['date'])->format('d M Y').": {$package->currency} ".number_format((float) $d['price'], 2).' per person'
                     .($d['seats_left'] !== null ? " ({$d['seats_left']} seats left)" : '');
             }
             $lines[] = '';
@@ -424,7 +424,7 @@ class HolidayPackageSearchController extends Controller
         if ($months->pluck('from_price')->unique()->count() > 1) {
             $lines[] = 'Price by month (per person from):';
             foreach ($months as $m) {
-                $lines[] = "  {$m['label']}: {$package->currency} ".number_format((float) $m['from_price'], 2);
+                $lines[] = "{$m['label']}: {$package->currency} ".number_format((float) $m['from_price'], 2);
             }
             $lines[] = '';
         }

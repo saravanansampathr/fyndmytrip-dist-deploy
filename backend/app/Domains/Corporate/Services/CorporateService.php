@@ -3,9 +3,9 @@
 namespace App\Domains\Corporate\Services;
 
 use App\Domains\Corporate\Models\TripRequest;
+use App\Domains\Notifications\Services\BrandedMail;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
 
 /** Company travel policy, who approves, and the policy check on a trip request. */
 class CorporateService
@@ -80,7 +80,7 @@ class CorporateService
         foreach ($users as $u) {
             if ($u && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
                 try {
-                    Mail::raw($body, fn ($m) => $m->to($u->email)->subject($subject));
+                    BrandedMail::send($u->email, $subject, $body, $u->tenant, ['event' => 'corporate']);
                 } catch (\Throwable $e) {
                     report($e);
                 }

@@ -1,0 +1,14 @@
+[
+ {
+  "file": "js/fmt-assistant.js",
+  "anchor": " *   FMTAssistant.unmount()\n *   FMTAssistant.open(text?)      opens the window (and sends text, if given)\n */\n(function () {\n",
+  "text": " *   FMTAssistant.unmount()\n *   FMTAssistant.open(text?)      opens the window (and sends text, if given)\n *   ?chat=1 or #chat in the page address opens the window once (email \"Chat with us\" links)\n */\n(function () {\n",
+  "marker": "*   ?chat=1 or #chat in the page address opens the window once (email \"Chat with us\" links)"
+ },
+ {
+  "file": "js/fmt-assistant.js",
+  "anchor": "  (document.head || document.documentElement).appendChild(hide);\n\n  function sync() {\n    var publicPage = !!document.querySelector(OLD);\n    if (publicPage && !root) window.FMTAssistant.mount(document.body);\n    if (root) root.hidden = !publicPage || (cfg && cfg.enabled === false);\n  }\n  function boot() {\n    if (document.querySelector('script[src*=\"/assets/index-\"]')) {\n      sync();\n      new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });\n    } else {\n      window.FMTAssistant.mount(document.body); // template storefront: every page is public\n    }\n  }\n",
+  "text": "  (document.head || document.documentElement).appendChild(hide);\n\n  // A link with ?chat=1 (or #chat) opens the chat window once, for example the\n  // \"Chat with us\" button in every email (/contact-us?chat=1).\n  var askedOpen = /[?&]chat=1(&|$)/.test(location.search) || location.hash === '#chat';\n  function openIfAsked() {\n    if (askedOpen && root && !root.hidden) { askedOpen = false; toggle(true); }\n  }\n\n  function sync() {\n    var publicPage = !!document.querySelector(OLD);\n    if (publicPage && !root) window.FMTAssistant.mount(document.body);\n    if (root) root.hidden = !publicPage || (cfg && cfg.enabled === false);\n    openIfAsked();\n  }\n  function boot() {\n    if (document.querySelector('script[src*=\"/assets/index-\"]')) {\n      sync();\n      new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });\n    } else {\n      window.FMTAssistant.mount(document.body); // template storefront: every page is public\n      openIfAsked();\n    }\n  }\n",
+  "marker": "// A link with ?chat=1 (or #chat) opens the chat window once, for example the"
+ }
+]

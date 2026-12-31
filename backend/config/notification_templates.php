@@ -64,7 +64,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Manage your booking {{booking_code}}',
-                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\n\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\n{{manage_url}}\n\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Hello {{customer_name}},\n\nYou asked to manage your {{service}} booking {{booking_code}} ({{trip}}).\n\nOpen this link to see the booking, download your ticket and invoice, or cancel it:\n{{manage_url}}\n\nThe link works once and expires in {{minutes}} minutes. If you did not ask for it, you can ignore this email.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
         ],
         'manage_booking_sign_in' => [
@@ -80,7 +80,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Booking confirmed: {{booking_code}} · {{trip}}',
-                'body' => "Dear {{customer_name}},\n\nThank you for booking with {{brand_name}}. Your {{service}} booking is confirmed.\n\nBooking ID: {{booking_code}}\nTrip: {{trip}}\nTravel date: {{travel_date}}\nAmount paid: {{amount}}\nTicket / reference: {{ticket_numbers}}\n\nYou can download your ticket and invoice from My Trips: {{manage_url}}\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nThank you for booking with {{brand_name}}. Your {{service}} booking is confirmed.\n\nBooking ID: {{booking_code}}\nTrip: {{trip}}\nTravel date: {{travel_date}}\nAmount paid: {{amount}}\nTicket / reference: {{ticket_numbers}}\n\nYou can download your ticket and invoice from My Trips: {{manage_url}}\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: {{service}} booking {{booking_code}} confirmed for {{travel_date}}. Ref {{ticket_numbers}}. Amount {{amount}}.'],
             'whatsapp' => ['body' => "Hi {{customer_name}}, your {{service}} booking *{{booking_code}}* ({{trip}}) on {{travel_date}} is confirmed. Reference: {{ticket_numbers}}. Amount paid: {{amount}}. – {{brand_name}}"],
@@ -90,7 +90,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'Booking cancelled: {{booking_code}}',
-                'body' => "Dear {{customer_name}},\n\nYour {{service}} booking {{booking_code}} ({{trip}}) has been cancelled.\n\nAny refund due will be processed as per the cancellation policy, and we will email you when it is done.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nYour {{service}} booking {{booking_code}} ({{trip}}) has been cancelled.\n\nAny refund due will be processed as per the cancellation policy, and we will email you when it is done.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: booking {{booking_code}} has been cancelled. Any refund due will follow as per policy.'],
             'whatsapp' => ['body' => 'Hi {{customer_name}}, your booking *{{booking_code}}* ({{trip}}) has been cancelled. Any refund due will follow as per the cancellation policy. – {{brand_name}}'],
@@ -144,7 +144,7 @@ return [
             'audience' => 'customer',
             'email' => [
                 'subject' => 'We could not complete booking {{booking_code}}',
-                'body' => "Dear {{customer_name}},\n\nWe could not complete your {{service}} booking {{booking_code}} ({{trip}}). If any amount was taken, our team is already looking at it and will confirm the booking or refund you in full.\n\nNeed help? Email {{support_email}} or call {{support_phone}}.\n\n{{brand_name}}",
+                'body' => "Dear {{customer_name}},\n\nWe could not complete your {{service}} booking {{booking_code}} ({{trip}}). If any amount was taken, our team is already looking at it and will confirm the booking or refund you in full.\n\nNeed help? Chat with us on our website or email {{support_email}}.\n\n{{brand_name}}",
             ],
             'sms' => ['body' => '{{brand_name}}: booking {{booking_code}} could not be completed. If you were charged, we will confirm or refund in full.'],
             'whatsapp' => ['body' => 'Hi {{customer_name}}, we could not complete booking *{{booking_code}}*. If you were charged, our team will confirm it or refund you in full. – {{brand_name}}'],
@@ -260,7 +260,7 @@ return [
             'audience' => 'agent',
             'email' => [
                 'subject' => 'Your {{brand_name}} partner account is ready',
-                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! The partner account for {{company_name}} is ready and you can sign in now.\n\nTo start booking, finish your business verification: upload your PAN and an ID proof (GST certificate if you have one). We usually check them within one working day.\n\nOpen my account: {{cta_url}}\n\nOnce verified you get live B2B fares, commission on every booking, a wallet for instant ticketing and your own markup.\n\nOur partner desk is here to help: {{support_email}} {{support_phone}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
+                'body' => "Hello {{customer_name}},\n\nWelcome to {{brand_name}}! The partner account for {{company_name}} is ready and you can sign in now.\n\nTo start booking, finish your business verification: upload your PAN and an ID proof (GST certificate if you have one). We usually check them within one working day.\n\nOpen my account: {{cta_url}}\n\nOnce verified you get live B2B fares, commission on every booking, a wallet for instant ticketing and your own markup.\n\nOur partner desk is here to help: {{support_email}}\n\nTo stop these emails: {{unsubscribe_url}}\n\n{{brand_name}}",
             ],
         ],
         'engage_services_customer' => [

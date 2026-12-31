@@ -7,16 +7,20 @@
     CRM screen — WhiteLabelController) rather than hardcoded per template.
 
     Expects (all optional — the whole strip renders nothing if none are set):
+      $logo         ?string                 the same logo as the header (data: URI, with TM)
       $socialLinks  array<string, string>   e.g. ['facebook' => 'https://...']
       $qrDataUri    ?string                 base64 data: URI
       $playStoreUrl ?string
       $appStoreUrl  ?string
       $brandName    string
 --}}
-@if(!empty($socialLinks) || ($qrDataUri ?? null) || ($playStoreUrl ?? null) || ($appStoreUrl ?? null))
+@if(($logo ?? null) || !empty($socialLinks) || ($qrDataUri ?? null) || ($playStoreUrl ?? null) || ($appStoreUrl ?? null))
     <table style="width:100%; margin-top:10px; padding-top:8px; border-top:1px solid #e2e8f0;">
         <tr>
             <td style="width:36%; vertical-align:middle;">
+                @if($logo ?? null)
+                    <img src="{{ $logo }}" style="height:16px; margin-bottom:4px;" alt="{{ $brandName ?? '' }}"><br>
+                @endif
                 @if(!empty($socialLinks))
                     <div style="font-size:8px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.3px; margin-bottom:2px;">Follow {{ $brandName }}</div>
                     <div style="font-size:9px;">
