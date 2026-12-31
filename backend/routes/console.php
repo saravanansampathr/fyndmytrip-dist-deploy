@@ -34,6 +34,8 @@ Schedule::call(fn () => \App\Http\Middleware\EnsurePartnerIdempotency::prune())
     ->dailyAt('03:10')->name('partner-idempotency-prune')->withoutOverlapping();
 // Interest on overdue partner credit (Partner terms: 18% a year from the due date).
 Schedule::command(\App\Console\Commands\AccrueCreditInterest::class)->dailyAt('00:20')->withoutOverlapping();
+// Amendment desk (31 Dec 2026): chase suppliers, poll their systems, escalate.
+Schedule::command(\App\Console\Commands\AmendmentFollowUps::class)->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command(\App\Console\Commands\KycExpiryReminders::class)->dailyAt('09:00')->withoutOverlapping();
 
 // Phase 3 jobs (same single cron entry).

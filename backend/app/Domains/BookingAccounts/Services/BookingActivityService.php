@@ -204,7 +204,7 @@ class BookingActivityService
         }
 
         foreach (InvoiceDocument::query()->where('booking_id', $booking->id)->orderBy('id')->get() as $d) {
-            $add($d->issued_at ?? $d->created_at, 'document', ($d->type === 'credit_note' ? 'Credit note ' : 'Invoice ').$d->number, 'GST '.$d->tax_amount, null, 'info', (float) $d->amount);
+            $add($d->issued_at ?? $d->created_at, 'document', ($d->type === 'credit_note' ? 'Credit note ' : ($d->type === 'debit_note' ? 'Debit note ' : 'Invoice ')).$d->number, 'GST '.$d->tax_amount, null, 'info', (float) $d->amount);
         }
 
         if ($full) {

@@ -509,6 +509,25 @@ Route::middleware('tenant')->group(function () {
         Route::get('/reports/traveller-cancellations', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'index']);
         Route::post('/reports/traveller-cancellations/{id}/confirm', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'confirm'])->whereNumber('id');
         Route::post('/reports/traveller-cancellations/{id}/reject', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'reject'])->whereNumber('id');
+        // Amendment desk (31 Dec 2026): staff queue, supplier follow-up, quotes and settlement.
+        Route::get('/admin/amendments', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'index']);
+        Route::get('/admin/amendments/summary', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'summary']);
+        Route::get('/admin/amendments/staff', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'staff']);
+        Route::get('/admin/amendment-settings', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'settings']);
+        Route::put('/admin/amendment-settings', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'saveSettings']);
+        Route::get('/admin/amendments/{id}', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'show'])->whereNumber('id');
+        Route::get('/admin/bookings/{booking}/amendment-options', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'options'])->whereNumber('booking');
+        Route::post('/admin/bookings/{booking}/amendments', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'store'])->whereNumber('booking')->middleware('booking.lock');
+        Route::post('/admin/amendments/{id}/assign', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'assign'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/send', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'send'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/quote', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'quote'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/send-quote', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'sendQuote'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/decide', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'decide'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/processing', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'processing'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/poll', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'poll'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/reject', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'reject'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/notes', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'note'])->whereNumber('id');
+        Route::post('/admin/amendments/{id}/complete', [\App\Http\Controllers\Api\AmendmentDeskController::class, 'complete'])->whereNumber('id')->middleware('throttle:30,1,post-admin-amendments-complete');
         Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);
         Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);
         Route::get('/reports/payments', [ReportsController::class, 'payments']);
@@ -616,6 +635,14 @@ Route::middleware('tenant')->group(function () {
         // Cancel some travellers (Dec 30): the booker asks, staff confirm the refund with the supplier.
         Route::get('/my-bookings/{booking}/travellers/cancel-quote', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'quote'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/travellers/cancel', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
+        // Amendments (31 Dec 2026): travellers, guests and partners ask for any change; they accept or decline the supplier's quote.
+        Route::get('/my-bookings/{booking}/amendments', [\App\Http\Controllers\Api\AmendmentController::class, 'forBooking'])->whereNumber('booking');
+        Route::post('/my-bookings/{booking}/amendments', [\App\Http\Controllers\Api\AmendmentController::class, 'store'])->whereNumber('booking')->middleware(['booking.lock', 'throttle:20,1,post-my-bookings-amendments']);
+        Route::get('/amendments', [\App\Http\Controllers\Api\AmendmentController::class, 'index']);
+        Route::get('/amendments/{ref}', [\App\Http\Controllers\Api\AmendmentController::class, 'show'])->where('ref', 'AMD[0-9]+');
+        Route::post('/amendments/{ref}/decide', [\App\Http\Controllers\Api\AmendmentController::class, 'decide'])->where('ref', 'AMD[0-9]+')->middleware('throttle:20,1,post-amendments-decide');
+        Route::post('/amendments/{ref}/withdraw', [\App\Http\Controllers\Api\AmendmentController::class, 'withdraw'])->where('ref', 'AMD[0-9]+')->middleware('throttle:20,1,post-amendments-withdraw');
+        Route::post('/amendments/{ref}/notes', [\App\Http\Controllers\Api\AmendmentController::class, 'note'])->where('ref', 'AMD[0-9]+')->middleware('throttle:30,1,post-amendments-notes');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
         Route::get('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'index']);

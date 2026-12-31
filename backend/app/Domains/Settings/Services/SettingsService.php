@@ -213,6 +213,8 @@ class SettingsService
                 // Wishlist: email when a saved package gets at least this % cheaper.
                 'wishlist_drop_pct' => 3,
             ],
+            // Amendment desk (31 Dec 2026): see AmendmentSettings::DEFAULTS.
+            'amendments' => \App\Domains\Amendments\Services\AmendmentSettings::DEFAULTS,
             'trip_tools' => [
                 // My trips → Manage trip: change requests travellers may raise online.
                 'change_requests_enabled' => true,

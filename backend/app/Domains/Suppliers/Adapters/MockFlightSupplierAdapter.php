@@ -30,7 +30,7 @@ use Illuminate\Support\Str;
  * — useful for demos and tests without needing a database of fake
  * inventory.
  */
-class MockFlightSupplierAdapter implements SupplierAdapterInterface
+class MockFlightSupplierAdapter implements SupplierAdapterInterface, \App\Domains\Suppliers\Contracts\SupportsAmendments
 {
     /**
      * Fictional carriers. Each entry: [name, 2-letter code, base fare
@@ -274,6 +274,34 @@ class MockFlightSupplierAdapter implements SupplierAdapterInterface
     public function cancelBooking(string $supplierBookingRef, array $credentials): bool
     {
         return true;
+    }
+
+    // ---- amendments, for demo and tests: Rs 1,500 per traveller per flight, done at once ----
+
+    public function supportsAmendment(string $supplierBookingRef, string $type): bool
+    {
+        return in_array(strtoupper($type), ['CANCELLATION', 'VOIDED', 'FULL_REFUND'], true);
+    }
+
+    public function amendmentCharges(string $supplierBookingRef, array $credentials, string $type, array $scope): array
+    {
+        $people = 0;
+        foreach ((array) ($scope['trips'] ?? []) as $t) {
+            $people += max(1, count((array) ($t['travellers'] ?? [])));
+        }
+        $charges = strtoupper($type) === 'CANCELLATION' ? 1500 * max(1, $people) : 0;
+
+        return ['charges' => number_format($charges, 2, '.', ''), 'refund' => null, 'travellers' => [], 'raw' => ['mock' => true]];
+    }
+
+    public function submitAmendment(string $supplierBookingRef, array $credentials, string $type, array $scope, string $remarks): array
+    {
+        return ['amendment_id' => 'MOCKAMD-'.substr(md5($supplierBookingRef.$type.json_encode($scope)), 0, 10), 'raw' => ['mock' => true]];
+    }
+
+    public function amendmentDetails(string $supplierBookingRef, array $credentials, string $amendmentId): array
+    {
+        return ['status' => 'success', 'charges' => null, 'refund' => null, 'travellers' => [], 'raw' => ['mock' => true]];
     }
 
     public function getRefundStatus(string $supplierBookingRef, array $credentials): string

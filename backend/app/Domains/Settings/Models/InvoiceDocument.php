@@ -14,6 +14,9 @@ class InvoiceDocument extends Model
 
     public const TYPE_CREDIT_NOTE = 'credit_note';
 
+    /** Extra charges after the invoice, such as an amendment service fee (31 Dec 2026). */
+    public const TYPE_DEBIT_NOTE = 'debit_note';
+
     protected $fillable = [
         'booking_id', 'type', 'financial_year', 'sequence', 'number', 'original_invoice_id',
         'amount', 'tax_amount', 'tcs_amount', 'details', 'issued_at',

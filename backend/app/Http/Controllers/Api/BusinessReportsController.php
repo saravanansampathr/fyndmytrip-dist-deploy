@@ -180,7 +180,9 @@ class BusinessReportsController extends Controller
         });
 
         $inv = $lines->where('type', InvoiceDocument::TYPE_INVOICE);
-        $cn = $lines->where('type', InvoiceDocument::TYPE_CREDIT_NOTE);
+        // Credit notes (C) and debit notes (D, amendment fees) both go in cdnr / cdnur.
+        $cn = $lines->whereIn('type', [InvoiceDocument::TYPE_CREDIT_NOTE, InvoiceDocument::TYPE_DEBIT_NOTE])
+            ->map(fn ($l) => $l + ['note_type' => $l['type'] === InvoiceDocument::TYPE_DEBIT_NOTE ? 'D' : 'C']);
         $sections = [
             'b2b' => $inv->whereNotNull('buyer_gstin')->values(),
             'b2cs' => $inv->whereNull('buyer_gstin')->groupBy(fn ($l) => $l['place_of_supply'].'|'.$l['rate'])

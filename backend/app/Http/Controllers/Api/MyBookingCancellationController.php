@@ -224,7 +224,7 @@ class MyBookingCancellationController extends Controller
      * Packages, visas and our own inventory have no external supplier
      * booking. Returns false when a supplier refuses or errors.
      */
-    protected function releaseWithSupplier(Booking $booking, User $user): bool
+    public function releaseWithSupplier(Booking $booking, User $user): bool
     {
         if (in_array($booking->module, [Booking::MODULE_FLIGHT], true)) {
             app(FlightSeatMapService::class)->releaseForBooking($booking->id);
@@ -261,7 +261,7 @@ class MyBookingCancellationController extends Controller
         return true;
     }
 
-    protected function reverseCommission(Booking $booking, User $user): void
+    public function reverseCommission(Booking $booking, User $user): void
     {
         // Also done for every other cancellation route by BookingLifecycle;
         // reversing is idempotent, so this only makes the actor explicit.

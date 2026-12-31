@@ -130,15 +130,16 @@ class InvoiceController extends Controller
         // per financial year), issued the first time it's needed.
         $document = $taxService->invoiceFor($bookingModel, \Carbon\Carbon::parse($ticketedAt));
         $creditNote = null;
-        if ($request->query('document') === 'credit_note') {
+        if (in_array($request->query('document'), ['credit_note', 'debit_note'], true)) {
+            $noteType = $request->query('document');
             $creditNote = \App\Domains\Settings\Models\InvoiceDocument::query()
-                ->where('original_invoice_id', $document->id)
+                ->where('original_invoice_id', $document->id)->where('type', $noteType)
                 ->when($request->query('number'), fn ($q, $n) => $q->where('number', $n))
                 ->latest('id')->first();
-            abort_if(! $creditNote, 404, 'No credit note has been issued for this booking.');
+            abort_if(! $creditNote, 404, $noteType === 'debit_note' ? 'No debit note has been issued for this booking.' : 'No credit note has been issued for this booking.');
             $cnTax = (float) $creditNote->tax_amount;
             $cnTcs = (float) $creditNote->tcs_amount;
-            $lineItems = [['label' => 'Value credited'.(! empty($creditNote->details['reason']) ? ' ('.$creditNote->details['reason'].')' : ''), 'amount' => round((float) $creditNote->amount - $cnTax - $cnTcs, 2)]];
+            $lineItems = [['label' => ($noteType === 'debit_note' ? 'Amendment charge' : 'Value credited').(! empty($creditNote->details['reason']) ? ' ('.$creditNote->details['reason'].')' : ''), 'amount' => round((float) $creditNote->amount - $cnTax - $cnTcs, 2)]];
             foreach (app(\App\Domains\Booking\Services\GstService::class)->breakdown($bookingModel->module, $cnTax, $sellerReg, $billTo['registration_no'] ?? null, $gstRate)['lines'] as $line) {
                 $lineItems[] = $line;
             }
@@ -251,7 +252,7 @@ class InvoiceController extends Controller
                 ->latest('id')->first(),
         ])->setPaper('a4');
 
-        $filename = ($bookingModel->booking_code ?? $bookingModel->booking_reference).($creditNote ? '-credit-note.pdf' : ($documentTitle === 'Partner Invoice' ? '-partner-invoice.pdf' : ($documentTitle === 'Invoice' ? '-customer-invoice.pdf' : '-invoice.pdf')));
+        $filename = ($bookingModel->booking_code ?? $bookingModel->booking_reference).($creditNote ? ($creditNote->type === 'debit_note' ? '-debit-note-'.$creditNote->number.'.pdf' : '-credit-note.pdf') : ($documentTitle === 'Partner Invoice' ? '-partner-invoice.pdf' : ($documentTitle === 'Invoice' ? '-customer-invoice.pdf' : '-invoice.pdf')));
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }

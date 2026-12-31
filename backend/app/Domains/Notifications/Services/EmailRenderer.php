@@ -84,6 +84,13 @@ class EmailRenderer
         'briefing' => [null, ['Morning briefing', 'neutral'], 'Open', null],
         'supplier_cancellation' => [null, ['Refund request', 'warning'], 'Open', 'Accounts team'],
         'supplier_refund_reminder' => [null, ['Reminder', 'warning'], 'Open', 'Accounts team'],
+        'amendment_received' => ['We have your request', ['Change request', 'info'], 'Track my request', 'Amendments desk'],
+        'amendment_quote' => ['Charges for your request', ['Your answer needed', 'warning'], 'Accept or decline', 'Amendments desk'],
+        'amendment_completed' => ['Your change is done', ['Done', 'success'], 'View my booking', 'Amendments desk'],
+        'amendment_rejected' => ['We could not make this change', ['Not possible', 'warning'], 'View my booking', 'Amendments desk'],
+        'amendment_supplier_request' => [null, ['Amendment request', 'warning'], 'Open', 'Amendments desk'],
+        'amendment_supplier_reminder' => [null, ['Reminder', 'warning'], 'Open', 'Amendments desk'],
+        'amendment_staff_alert' => [null, ['Action needed', 'warning'], 'Open', null],
         'staff_money_step' => [null, ['Staff alert', 'neutral'], 'Open', null],
         'staff_booking_attention' => [null, ['Action needed', 'warning'], 'Open', null],
         'staff_alert' => [null, ['Action needed', 'warning'], 'Open', null],
@@ -112,7 +119,8 @@ class EmailRenderer
     public const SOCIAL = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'twitter' => 'X', 'linkedin' => 'LinkedIn', 'youtube' => 'YouTube'];
 
     /** Messages written to staff or partners' offices: no "never share your OTP" consumer line. */
-    protected const INTERNAL = ['staff_money_step', 'staff_booking_attention', 'staff_alert', 'supplier_cancellation', 'supplier_refund_reminder', 'report', 'briefing'];
+    protected const INTERNAL = ['staff_money_step', 'staff_booking_attention', 'staff_alert', 'supplier_cancellation', 'supplier_refund_reminder', 'report', 'briefing',
+        'amendment_supplier_request', 'amendment_supplier_reminder', 'amendment_staff_alert'];
 
     /**
      * Everything the layout shows about the sender: $base is TenantMailBranding::resolve()

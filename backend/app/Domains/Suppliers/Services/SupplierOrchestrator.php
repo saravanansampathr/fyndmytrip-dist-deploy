@@ -602,6 +602,41 @@ class SupplierOrchestrator
             fn () => $adapter->cancelBooking($supplierBookingRef, $credentials));
     }
 
+    /**
+     * An amendment call (charges, submit or details) for a supplier whose API
+     * takes amendments; null when it does not (the desk then emails the
+     * supplier or staff do it by hand).
+     */
+    public function amendment(Tenant $tenant, string $supplierCode, string $op, string $supplierBookingRef, array $args = []): ?array
+    {
+        [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
+        if (! $adapter instanceof \App\Domains\Suppliers\Contracts\SupportsAmendments) {
+            return null;
+        }
+        if ($op !== 'details' && ! $adapter->supportsAmendment($supplierBookingRef, (string) ($args['type'] ?? ''))) {
+            return null;
+        }
+
+        return \App\Domains\BookingAccounts\Services\SupplierCallRecorder::time('amendment_'.$op, $supplierCode, $tenant->id, $supplierBookingRef, null, fn () => match ($op) {
+            'charges' => $adapter->amendmentCharges($supplierBookingRef, $credentials, (string) $args['type'], (array) ($args['scope'] ?? [])),
+            'submit' => $adapter->submitAmendment($supplierBookingRef, $credentials, (string) $args['type'], (array) ($args['scope'] ?? []), (string) ($args['remarks'] ?? '')),
+            'details' => $adapter->amendmentDetails($supplierBookingRef, $credentials, (string) $args['amendment_id']),
+            default => throw new \InvalidArgumentException("Unknown amendment call {$op}."),
+        });
+    }
+
+    /** Whether this supplier's API can take this amendment type for this booking. */
+    public function supportsAmendment(Tenant $tenant, string $supplierCode, string $supplierBookingRef, string $type): bool
+    {
+        try {
+            [$adapter] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $adapter instanceof \App\Domains\Suppliers\Contracts\SupportsAmendments && $adapter->supportsAmendment($supplierBookingRef, $type);
+    }
+
     public function balance(Tenant $tenant, string $supplierCode): SupplierBalance
     {
         [$adapter, $credentials] = $this->resolveAdapterAndCredentials($tenant, $supplierCode);

@@ -46,6 +46,15 @@ return [
         'expected_amount' => 'Supplier emails: amount expected back from the supplier',
         'due_date' => 'Supplier emails: date the supplier refund was due',
         'step' => 'Staff alerts: what just happened (refund started, refund completed, supplier refund received)',
+        'amendment_ref' => 'Amendments: our request number, e.g. AMD-270101-0042',
+        'amendment_type' => 'Amendments: what was asked (cancel, date change, name correction...)',
+        'travellers' => 'Amendments: the travellers it covers',
+        'legs' => 'Amendments: the flights or journeys it covers',
+        'request_details' => 'Amendments: what the traveller or agent asked for, line by line',
+        'quote_lines' => 'Amendments: charges, refund and what to pay, line by line',
+        'decide_url' => 'Amendments: link to accept or decline the quote',
+        'quote_valid_until' => 'Amendments: until when the quote is held',
+        'alert' => 'Amendment staff alerts: what needs a person',
         'handled_by' => 'Staff alerts: who did it',
     ],
 
@@ -129,6 +138,65 @@ return [
             'email' => [
                 'subject' => 'Reminder: refund pending for {{supplier_ref}} ({{booking_code}})',
                 'body' => "Dear {{supplier_name}} team,\n\nWe have not yet received the refund for the cancelled booking below, which was due by {{due_date}}.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nRefund we expect: {{expected_amount}}\n\nPlease process it or reply with its status and reference number.\n\nThank you,\n{{brand_name}} accounts\n{{support_email}}",
+            ],
+        ],
+        'amendment_received' => [
+            'label' => 'Amendment: we have your request',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'We have your request {{amendment_ref}} for booking {{booking_code}}',
+                'body' => "Dear {{customer_name}},\n\nWe have your request to {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nRequest number: {{amendment_ref}}\nTravellers: {{travellers}}\n{{request_details}}\n\nWe are checking it with the airline or supplier now. Nothing is changed or charged until you accept the charges we send you.\n\nTrack it in My Trips: {{decide_url}}\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, we have your request {{amendment_ref}} ({{amendment_type}}) for booking *{{booking_code}}*. We are checking it with the supplier and will send you the charges before changing anything. – {{brand_name}}'],
+        ],
+        'amendment_quote' => [
+            'label' => 'Amendment: charges to accept',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Charges for your request {{amendment_ref}} ({{booking_code}}): please accept or decline',
+                'body' => "Dear {{customer_name}},\n\nThe airline or supplier has replied to your request to {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nTravellers: {{travellers}}\n\n{{quote_lines}}\n\nAccept or decline here: {{decide_url}}\nThe charges are held until {{quote_valid_until}}; airlines can change them after that.\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, the charges for your request {{amendment_ref}} on booking *{{booking_code}}* are ready. {{quote_lines}} Accept or decline in My Trips: {{decide_url}} – {{brand_name}}'],
+        ],
+        'amendment_completed' => [
+            'label' => 'Amendment: done',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Done: {{amendment_type}} on booking {{booking_code}} ({{amendment_ref}})',
+                'body' => "Dear {{customer_name}},\n\nYour request {{amendment_ref}} to {{amendment_type}} on booking {{booking_code}} ({{trip}}) is done.\n\nTravellers: {{travellers}}\n{{quote_lines}}\n\nYour updated booking is in My Trips: {{decide_url}}\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, your request {{amendment_ref}} ({{amendment_type}}) on booking *{{booking_code}}* is done. Details are in My Trips. – {{brand_name}}'],
+        ],
+        'amendment_rejected' => [
+            'label' => 'Amendment: not possible',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Your request {{amendment_ref}} on booking {{booking_code}} could not be done',
+                'body' => "Dear {{customer_name}},\n\nWe could not {{amendment_type}} on booking {{booking_code}} ({{trip}}).\n\nReason: {{reason}}\n\nYour booking stays as it was and nothing was charged. Reply to this email or chat with us on our website if you need another option.\n\n{{brand_name}}",
+            ],
+        ],
+        'amendment_supplier_request' => [
+            'label' => 'Supplier: amendment request',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Amendment request {{amendment_ref}}: {{amendment_type}} for {{supplier_ref}}',
+                'body' => "Dear {{supplier_name}} team,\n\nPlease {{amendment_type}} on the booking below and reply with your charges and refund (or the new ticket) before you process it, unless it is free.\n\nYour reference / PNR: {{supplier_ref}}\nOur booking ID: {{booking_code}}\nOur request number: {{amendment_ref}}\nService: {{service}}, {{trip}}\nTravel date: {{travel_date}}\nTravellers: {{travellers}}\nFlights / journeys: {{legs}}\n{{request_details}}\n\nPlease keep {{amendment_ref}} in the subject when you reply.\n\nThank you,\n{{brand_name}} amendments desk\n{{support_email}}",
+            ],
+        ],
+        'amendment_supplier_reminder' => [
+            'label' => 'Supplier: amendment reminder',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Reminder: amendment {{amendment_ref}} for {{supplier_ref}} is waiting for your reply',
+                'body' => "Dear {{supplier_name}} team,\n\nWe are still waiting for your reply on the amendment below. Our customer is waiting for the charges.\n\nYour reference / PNR: {{supplier_ref}}\nOur request number: {{amendment_ref}}\nWhat we asked: {{amendment_type}}\nTravellers: {{travellers}}\n{{request_details}}\n\nPlease reply with your charges and refund, or the status.\n\nThank you,\n{{brand_name}} amendments desk\n{{support_email}}",
+            ],
+        ],
+        'amendment_staff_alert' => [
+            'label' => 'Staff alert: amendment needs a person',
+            'audience' => 'staff',
+            'email' => [
+                'subject' => 'Amendment {{amendment_ref}} ({{booking_code}}): {{alert}}',
+                'body' => "{{alert}}\n\nRequest: {{amendment_ref}}, {{amendment_type}}\nBooking: {{booking_code}} ({{service}}, {{trip}}), travels {{travel_date}}\nTravellers: {{travellers}}\n{{request_details}}\n\nOpen the Amendment desk in the portal to act on it.",
             ],
         ],
         'staff_money_step' => [

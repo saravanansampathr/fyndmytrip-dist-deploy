@@ -46,6 +46,7 @@ class MoneyApprovalService
         'failed_booking_refund' => 'Refund a paid booking that failed',
         'settlement_paid' => 'Mark a partner settlement as paid',
         'credit_interest' => 'Charge or waive interest on overdue credit',
+        'amendment_settle' => 'Complete an amendment (refund or charge)',
     ];
 
     public function __construct(protected SettingsService $settings) {}
@@ -323,6 +324,18 @@ class MoneyApprovalService
                 $target = User::query()->findOrFail($a->subject_id);
 
                 return app(\App\Http\Controllers\Api\CreditController::class)->settleInterest($target, (string) $p['action'], $by, $p['reason'] ?? null);
+
+            case 'amendment_settle':
+                $am = \App\Domains\Amendments\Models\Amendment::query()->findOrFail($a->subject_id);
+                foreach (['customer_refund', 'customer_pays'] as $k) {
+                    if (array_key_exists($k, $p) && $p[$k] !== null) {
+                        $am->{$k} = (string) $p[$k];
+                    }
+                }
+                $am->save();
+                $am = app(\App\Domains\Amendments\Services\AmendmentService::class)->complete($am, $by, (array) ($p['opts'] ?? []));
+
+                return 'Amendment '.$am->reference.' completed.';
 
             case 'settlement_paid':
                 $s = \App\Domains\Payments\Models\GatewaySettlement::query()->findOrFail($a->subject_id);
