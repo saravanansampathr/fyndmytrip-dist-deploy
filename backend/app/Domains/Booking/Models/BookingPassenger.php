@@ -44,6 +44,10 @@ class BookingPassenger extends Model
         'document_type',
         'document_number',
         'seat_number',
+        // Per traveller (gaps-3): ticket number, PAN and EMD numbers for paid seats, meals and bags.
+        'ticket_number',
+        'pan',
+        'emd_numbers',
     ];
 
     protected $casts = [
@@ -53,6 +57,8 @@ class BookingPassenger extends Model
         'passport_issue_date' => 'date',
         'passport_expiry_date' => 'date',
         'document_number' => 'encrypted',
+        'pan' => 'encrypted',
+        'emd_numbers' => 'array',
         'created_at' => 'datetime',
     ];
 

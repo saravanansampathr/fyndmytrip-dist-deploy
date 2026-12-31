@@ -575,6 +575,19 @@ Route::middleware('tenant')->group(function () {
         Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
         Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
 
+        // Manage bookings, saved filters and the download centre (Dec 31 2026, gaps-3).
+        Route::get('/booking-finder', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'index']);
+        Route::get('/booking-finder/counts', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'counts']);
+        Route::put('/booking-finder/{booking}/travellers/{passenger}', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'updateTraveller'])->whereNumber(['booking', 'passenger']);
+        Route::put('/booking-finder/{booking}/pcc', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'updatePcc'])->whereNumber('booking');
+        Route::get('/saved-filters', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'index']);
+        Route::post('/saved-filters', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'store']);
+        Route::delete('/saved-filters/{filter}', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'destroy'])->whereNumber('filter');
+        Route::get('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'index']);
+        Route::get('/downloads/kinds', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'kinds']);
+        Route::post('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/downloads/{download}/file', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'file'])->whereNumber('download');
+
         // The bell in the portal header (Dec 31 2026, gaps-2): every login's own notifications.
         Route::get('/notifications', [\App\Http\Controllers\Api\NotificationBellController::class, 'index']);
         Route::get('/notifications/count', [\App\Http\Controllers\Api\NotificationBellController::class, 'count']);

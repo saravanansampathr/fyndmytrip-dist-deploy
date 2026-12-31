@@ -76,3 +76,5 @@ Schedule::command(\App\Console\Commands\BuildCommissionGstStatements::class)->mo
 Schedule::command(\App\Console\Commands\SendCreditStatements::class)->monthlyOn(1, '08:00')->withoutOverlapping();
 // The bell (gaps-2): old read notifications go after 90 days.
 Schedule::command(\App\Console\Commands\PruneUserNotifications::class)->dailyAt('03:40')->withoutOverlapping();
+// Download centre (gaps-3): files are kept 30 days.
+Schedule::command(\App\Console\Commands\PruneReportDownloads::class)->dailyAt('03:50')->withoutOverlapping();

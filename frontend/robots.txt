@@ -17,6 +17,7 @@ Disallow: /airline-name-rules
 Disallow: /analytics
 Disallow: /booking-accounts
 Disallow: /booking-activity
+Disallow: /booking-finder
 Disallow: /bookings-desk
 Disallow: /buses/checkout
 Disallow: /business-verification
@@ -31,6 +32,7 @@ Disallow: /credit-management
 Disallow: /cruises/checkout
 Disallow: /customer-journeys
 Disallow: /dashboard
+Disallow: /download-centre
 Disallow: /flights/checkout
 Disallow: /gateway-settings
 Disallow: /group-bookings

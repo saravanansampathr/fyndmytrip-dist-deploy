@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Partner finance pages from the TripJack comparison (Dec 31 2026, gaps-1) for the compiled portal.
+"""Pages from the TripJack comparison (Dec 31 2026, gaps-1 to gaps-3) for the compiled portal.
 
   - copies fmt-gaps.js (tools/gaps/fmt-gaps.src.js) and loads it from index.html (and seo/shell.html)
-  - routes /gst-claims, /credit-bills, /tds-centre, /account-managers (FmtGapsPage)
-  - menu: Credit bills, GST on commission, TDS centre (every login with a wallet), Account managers (staff)
+  - routes /gst-claims, /credit-bills, /tds-centre, /account-managers, /booking-finder, /download-centre (FmtGapsPage)
+  - the bell in the header for every login (fmt-gaps.js mounts it itself)
+  - menu: Credit bills, GST on commission, TDS centre, Manage bookings, Download centre (business logins), Account managers (staff)
   - dashboard: low balance banner and account manager card above the dashboard
   - offline payments: the fuller deposit form above the list
   - seo/pages.json: the new paths in routes and private (the server answers 404 for paths it doesn't list)
@@ -21,12 +22,12 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
 CHECK = '--check' in sys.argv[2:]
-ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers']
+ROUTES = ['/gst-claims', '/credit-bills', '/tds-centre', '/account-managers', '/booking-finder', '/download-centre']
 WALLET_ROLES = '[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`,`staff_user`,`api_user`]'
 
 COMPONENT = (
     '/* ===== Partner finance gaps-1 (fmt-gaps.js) ===== */'
-    'function FmtGapsPage({page:p}){kY(p===`gst-claims`?`GST on commission`:p===`credit-bills`?`Credit bills`:p===`tds-centre`?`TDS centre`:`Account managers`);'
+    'function FmtGapsPage({page:p}){kY({"gst-claims":`GST on commission`,"credit-bills":`Credit bills`,"tds-centre":`TDS centre`,"account-managers":`Account managers`,"booking-finder":`Manage bookings`,"download-centre":`Download centre`}[p]||`FyndMyTrip`);'
     'let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
     'return(0,U.jsx)(`div`,{ref:r,"data-testid":`fmt-gaps-`+p})}'
     'function FmtGapsSlot({page:p}){let r=(0,x.useRef)(null);(0,x.useEffect)(()=>{r.current&&window.FMTGaps&&window.FMTGaps.mount(r.current,p)},[p]);'
@@ -46,6 +47,10 @@ EDITS = [
      f",{{to:`/gst-claims`,label:`GST on commission`,icon:`🧾`,roles:{WALLET_ROLES}}}"
      f",{{to:`/tds-centre`,label:`TDS centre`,icon:`📄`,roles:{WALLET_ROLES}}}"
      ",{to:`/account-managers`,label:`Account managers`,icon:`🤝`,roles:[`super_admin`,`staff`]}"),
+    ("{to:`/bookings-desk`,label:`Bookings desk`,icon:`🗂️`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]}",
+     f"{{to:`/booking-finder`,label:`Manage bookings`,icon:`🔎`,roles:{WALLET_ROLES}}},"
+     "{to:`/bookings-desk`,label:`Bookings desk`,icon:`🗂️`,roles:[`super_admin`,`staff`,`partner_admin`,`agent`,`sub_agent`]}"
+     f",{{to:`/download-centre`,label:`Download centre`,icon:`⬇️`,roles:{WALLET_ROLES}}}"),
 ]
 
 

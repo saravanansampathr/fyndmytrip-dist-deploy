@@ -11,6 +11,8 @@
  *   /account-managers  FyndMyTrip staff: who looks after each partner account.
  *   dashboard          Low balance banner and the partner's account manager (above the dashboard).
  *   offline payments   The fuller deposit form (cheque, card, bank, branch, our account, booking), above the list.
+ *   /booking-finder    Manage bookings (gaps-3): tabs, filters, saved filters, calendar by travel date, download.
+ *   /download-centre   Download centre (gaps-3): report history with reference, status and file.
  *   header             The bell (gaps-2): unread count, latest notifications, mark read, open the page they name.
  *
  * Every rule lives in the API (app/Http/Controllers/Api/PartnerFinance); these screens only show
@@ -282,7 +284,16 @@
       if (am) card += '<div><div style="font-size:12px;color:#64748b">Your account manager</div><b>' + esc(am.name) + '</b><div><a href="mailto:' + esc(am.email) + '">' + esc(am.email) + '</a>' + (am.phone ? ' · <a href="tel:' + esc(am.phone) + '">' + esc(am.phone) + '</a>' : '') + '</div></div>';
       if (lb) card += '<div><div style="font-size:12px;color:#64748b">Low balance alert</div><div class="fg-row"><input class="fg-in" id="fg-lb" type="number" min="0" step="100" placeholder="Off" value="' + esc(lb.alert_below || '') + '" style="width:130px"><button type="button" class="fg-btn sec" id="fg-lbs">Save</button></div><small>We show a banner and email you once a day while you are under it.</small></div>';
       if (card) html += '<div class="fg-card fg-row" style="justify-content:space-between;gap:20px">' + card + '</div>';
+      html += '<div id="fg-holds"></div>';
       root.innerHTML = '<div class="fg" style="max-width:none">' + html + '<div id="fg-m"></div></div>';
+      // On-hold bookings (gaps-3): what still has to be paid, nearest deadline first.
+      api().get('/booking-finder', { params: { tab: 'on_hold', per_page: 10 } }).then(function (h) {
+        var rows = (h.data.data || []).slice().sort(function (a, b) { return String(a.hold_expires_at).localeCompare(String(b.hold_expires_at)); });
+        if (!rows.length) return;
+        root.querySelector('#fg-holds').innerHTML = '<div class="fg-card"><div class="fg-row" style="justify-content:space-between"><b>On hold: pay before the seats are released</b><a href="/booking-finder?tab=on_hold">All on hold</a></div><table><tbody>'
+          + rows.slice(0, 5).map(function (b) { return '<tr><td>' + esc(b.booking) + '</td><td>' + esc(b.summary) + '</td><td>' + (b.hold_expires_at ? 'Pay by ' + new Date(b.hold_expires_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '') + '</td><td class="fg-num">' + money(b.amount, b.currency) + '</td><td>' + (b.pay_path ? '<a class="fg-btn" style="text-decoration:none" href="/my-bookings">Pay now</a>' : '<a href="/manage-trip/' + b.id + '">Open</a>') + '</td></tr>'; }).join('')
+          + '</tbody></table></div>';
+      }).catch(function () {});
       var s = root.querySelector('#fg-lbs');
       if (s) s.onclick = function () {
         var v = root.querySelector('#fg-lb').value;
@@ -332,6 +343,139 @@
         }).catch(function (e) { msgBox(m, errText(e)); btn.disabled = false; });
       };
     }).catch(function () { root.innerHTML = ''; });
+  }
+
+  /* ---------------- Manage bookings (gaps-3) ---------------- */
+  var TABS = [['all', 'All'], ['on_hold', 'On hold'], ['upcoming', 'Upcoming'], ['unconfirmed', 'Not ticketed yet'], ['completed', 'Travelled'], ['cancelled', 'Cancelled'], ['refunds', 'Refunds'], ['failed', 'Failed']];
+  var SERVICES = [['', 'All services'], ['flight', 'Flights'], ['hotel', 'Hotels'], ['bus', 'Buses'], ['cab', 'Cabs'], ['holiday', 'Holidays'], ['cruise', 'Cruises'], ['activity', 'Activities'], ['insurance', 'Insurance'], ['visa', 'Visa']];
+  var STATUS_TXT = { held: ['On hold', 'fg-wait'], confirmed: ['Confirmed', 'fg-info'], ticketed: ['Ticketed', 'fg-ok'], cancelled: ['Cancelled', 'fg-bad'], failed: ['Failed', 'fg-bad'], refunded: ['Refunded', 'fg-info'], refund_processing: ['Refund in progress', 'fg-wait'] };
+  var FIELDS = ['tab', 'module', 'travel_from', 'travel_to', 'booked_from', 'booked_to', 'traveller', 'pnr', 'airline', 'search', 'exclude_status'];
+  function bookingFinder(root) {
+    var st = { f: { tab: new URLSearchParams(location.search).get('tab') || 'all' }, view: 'list', month: new Date().toISOString().slice(0, 7), page: 1 };
+    var u = user(), staffish = u.role !== 'customer';
+    root.innerHTML = '<div class="fg"><h1>Manage bookings</h1><p class="fg-lead">Every booking in one place: pick a tab, narrow it down with the filters, save the filters you use often, see bookings by travel date, and download the list.</p><div id="fg-m"></div>'
+      + '<div class="fg-tabs" id="fg-tabs"></div>'
+      + '<div class="fg-card"><div class="fg-grid">'
+      + '<label>Service<select class="fg-in" data-f="module">' + SERVICES.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>'
+      + '<label>Travel from<input class="fg-in" type="date" data-f="travel_from"></label><label>Travel to<input class="fg-in" type="date" data-f="travel_to"></label>'
+      + '<label>Booked from<input class="fg-in" type="date" data-f="booked_from"></label><label>Booked to<input class="fg-in" type="date" data-f="booked_to"></label>'
+      + '<label>Traveller name<input class="fg-in" data-f="traveller" maxlength="80"></label><label>PNR or ticket number<input class="fg-in" data-f="pnr" maxlength="40"></label>'
+      + '<label>Airline<input class="fg-in" data-f="airline" maxlength="60" placeholder="e.g. IndiGo"></label><label>Booking ID, email or phone<input class="fg-in" data-f="search" maxlength="80"></label>'
+      + '<label>Leave out<select class="fg-in" data-f="exclude_status"><option value="">Nothing</option><option value="cancelled,failed">Cancelled and failed</option><option value="cancelled,failed,refunded">Cancelled, failed and refunded</option><option value="held">On hold</option></select></label>'
+      + '</div><div class="fg-row" style="margin-top:10px"><button type="button" class="fg-btn" id="fg-go">Show</button><button type="button" class="fg-btn sec" id="fg-clr">Clear</button>'
+      + '<select class="fg-in" id="fg-saved"><option value="">Saved filters</option></select><button type="button" class="fg-btn sec" id="fg-save">Save these filters</button><button type="button" class="fg-btn sec" id="fg-del" style="display:none">Delete saved</button>'
+      + '<span style="flex:1"></span><button type="button" class="fg-btn sec" id="fg-view">Calendar</button><button type="button" class="fg-btn sec" id="fg-dl">Download</button></div></div>'
+      + '<div id="fg-body"><p>Loading…</p></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), saved = [];
+    function q(sel) { return root.querySelector(sel); }
+    function read() { [].forEach.call(root.querySelectorAll('[data-f]'), function (i) { st.f[i.getAttribute('data-f')] = i.value; }); }
+    function write() { [].forEach.call(root.querySelectorAll('[data-f]'), function (i) { i.value = st.f[i.getAttribute('data-f')] || ''; }); }
+    function params() { var p = {}; FIELDS.forEach(function (k) { if (st.f[k]) p[k] = st.f[k]; }); return p; }
+    function counts() {
+      api().get('/booking-finder/counts').then(function (r) {
+        var c = r.data.data;
+        q('#fg-tabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="fg-tab' + (st.f.tab === t[0] ? ' on' : '') + '" data-t="' + t[0] + '">' + t[1] + ' <small>' + (c[t[0]] || 0) + '</small></button>'; }).join('');
+      }).catch(function () {});
+    }
+    q('#fg-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) { st.f.tab = b.getAttribute('data-t'); st.page = 1; [].forEach.call(root.querySelectorAll('.fg-tab'), function (x) { x.classList.toggle('on', x === b); }); load(); } });
+    function load() {
+      read(); m.innerHTML = ''; body.innerHTML = '<p>Loading…</p>';
+      var p = params();
+      if (st.view === 'calendar') { p.view = 'calendar'; p.month = st.month; } else { p.page = st.page; }
+      api().get('/booking-finder', { params: p }).then(function (r) { st.view === 'calendar' ? cal(r.data.data) : list(r.data); }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    function status(s) { var x = STATUS_TXT[s] || [s, 'fg-info']; return '<span class="fg-tag ' + x[1] + '">' + esc(x[0]) + '</span>'; }
+    function list(r) {
+      var rows = r.data;
+      body.innerHTML = '<div class="fg-card fg-scroll"><table><thead><tr><th>Booking</th><th>Details</th><th>Travellers</th><th>Travel</th><th>PNR</th><th class="fg-num">Amount</th><th>Status</th><th></th></tr></thead><tbody>'
+        + (rows.length ? rows.map(function (b) {
+          var exp = b.hold_expires_at ? '<br><small>Pay by ' + new Date(b.hold_expires_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + '</small>' : '';
+          var trv = b.travellers.map(function (t) { return esc(t.name) + (t.ticket_number ? ' <small>' + esc(t.ticket_number) + '</small>' : '') + (t.emd_numbers.length ? ' <small>EMD ' + esc(t.emd_numbers.map(function (e) { return e.number; }).join(', ')) + '</small>' : '') + (t.cancelled ? ' <span class="fg-tag fg-bad">cancelled</span>' : ''); }).join('<br>');
+          var acts = (b.pay_path ? '<a class="fg-btn" style="text-decoration:none" href="/my-bookings" title="Pay from My bookings">Pay now</a> ' : '')
+            + '<a href="/manage-trip/' + b.id + '">Manage</a>' + (staffish ? ' · <a href="/booking-activity/' + b.id + '">Activity</a>' : '');
+          return '<tr><td><b>' + esc(b.booking) + '</b><br><small>' + esc(b.module) + ' · booked ' + day(String(b.booked_at).slice(0, 10)) + '</small></td><td>' + esc(b.summary) + '</td><td>' + trv + '</td><td>' + day(b.travel_date) + '</td><td>' + esc(b.pnr || '') + (b.pcc ? '<br><small>PCC ' + esc(b.pcc) + '</small>' : '') + '</td>'
+            + '<td class="fg-num">' + money(b.amount, b.currency) + '</td><td>' + status(b.status) + exp + '</td><td style="white-space:nowrap">' + acts + '</td></tr>';
+        }).join('') : '<tr><td colspan="8">No bookings match these filters.</td></tr>') + '</tbody></table></div>'
+        + '<div class="fg-row"><button type="button" class="fg-btn sec" id="fg-prev"' + (r.current_page > 1 ? '' : ' disabled') + '>Previous</button><span>Page ' + r.current_page + ' of ' + Math.max(1, r.last_page) + ' · ' + r.total + ' bookings</span><button type="button" class="fg-btn sec" id="fg-next"' + (r.current_page < r.last_page ? '' : ' disabled') + '>Next</button></div>';
+      q('#fg-prev').onclick = function () { st.page--; load(); };
+      q('#fg-next').onclick = function () { st.page++; load(); };
+    }
+    function cal(days) {
+      var first = new Date(st.month + '-01T00:00:00'), y = first.getFullYear(), mo = first.getMonth(), n = new Date(y, mo + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+      var by = {}; days.forEach(function (d) { by[d.date] = d; });
+      var cells = '';
+      for (var i = 0; i < lead; i++) cells += '<div></div>';
+      for (var dd = 1; dd <= n; dd++) {
+        var key = y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0'), d = by[key];
+        cells += '<div style="border:1px solid #e2e8f0;border-radius:8px;min-height:84px;padding:6px;background:' + (d ? '#fff' : '#f8fafc') + '"><div style="font-weight:700">' + dd + (d ? ' <span class="fg-tag fg-info">' + d.count + '</span>' : '') + '</div>'
+          + (d ? d.bookings.slice(0, 3).map(function (b) { return '<div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="/manage-trip/' + b.id + '" title="' + esc(b.summary) + '">' + esc(b.booking) + '</a></div>'; }).join('') + (d.count > 3 ? '<small>+' + (d.count - 3) + ' more</small>' : '') : '') + '</div>';
+      }
+      body.innerHTML = '<div class="fg-card"><div class="fg-row" style="justify-content:space-between;margin-bottom:8px"><button type="button" class="fg-btn sec" id="fg-pm">←</button><b>' + first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) + '</b><button type="button" class="fg-btn sec" id="fg-nm">→</button></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-size:12px;color:#64748b;margin-bottom:4px"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">' + cells + '</div></div>';
+      var shift = function (k) { var d = new Date(y, mo + k, 1); st.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); load(); };
+      q('#fg-pm').onclick = function () { shift(-1); }; q('#fg-nm').onclick = function () { shift(1); };
+    }
+    function loadSaved() {
+      api().get('/saved-filters', { params: { page: 'booking-finder' } }).then(function (r) {
+        saved = r.data.data;
+        q('#fg-saved').innerHTML = '<option value="">Saved filters</option>' + saved.map(function (f) { return '<option value="' + f.id + '">' + esc(f.name) + '</option>'; }).join('');
+        q('#fg-del').style.display = 'none';
+      }).catch(function () {});
+    }
+    q('#fg-saved').onchange = function () {
+      var f = saved.filter(function (x) { return String(x.id) === q('#fg-saved').value; })[0];
+      q('#fg-del').style.display = f ? '' : 'none';
+      if (f) { st.f = Object.assign({ tab: 'all' }, f.filters); write(); st.page = 1; counts(); load(); }
+    };
+    q('#fg-save').onclick = function () {
+      read(); var name = (window.prompt('Name for these filters', '') || '').trim(); if (!name) return;
+      api().post('/saved-filters', { page: 'booking-finder', name: name, filters: params() }).then(function (r) { msgBox(m, r.data.message, true); loadSaved(); }).catch(function (e) { msgBox(m, errText(e)); });
+    };
+    q('#fg-del').onclick = function () { api().delete('/saved-filters/' + q('#fg-saved').value).then(function () { msgBox(m, 'Deleted.', true); loadSaved(); }); };
+    q('#fg-go').onclick = function () { st.page = 1; load(); };
+    q('#fg-clr').onclick = function () { st.f = { tab: st.f.tab }; write(); st.page = 1; load(); };
+    q('#fg-view').onclick = function () { st.view = st.view === 'list' ? 'calendar' : 'list'; this.textContent = st.view === 'list' ? 'Calendar' : 'List'; load(); };
+    q('#fg-dl').onclick = function () {
+      read(); var btn = this; btn.disabled = true;
+      api().post('/downloads', { kind: 'bookings', params: params() }).then(function (r) {
+        var d = r.data.data; msgBox(m, r.data.message, true);
+        download('/downloads/' + d.id + '/file', {}, d.filename || d.reference + '.csv');
+      }).catch(function (e) { msgBox(m, errText(e)); }).then(function () { btn.disabled = false; });
+    };
+    write(); counts(); loadSaved(); load();
+  }
+
+  /* ---------------- Download centre (gaps-3) ---------------- */
+  function downloadCentre(root) {
+    root.innerHTML = '<div class="fg"><h1>Download centre</h1><p class="fg-lead">Ask for a report and it is made at once. Each one gets a reference and stays here for 30 days, so you can download it again.</p><div id="fg-m"></div>'
+      + '<div class="fg-card"><div class="fg-grid"><label>Report<select class="fg-in" id="fg-k"></select></label><label>From<input class="fg-in" type="date" id="fg-from"></label><label>To<input class="fg-in" type="date" id="fg-to"></label>'
+      + '<label id="fg-fyl" style="display:none">Financial year<input class="fg-in" id="fg-fy" value="' + fyNow() + '"></label><label id="fg-ql" style="display:none">Quarter<select class="fg-in" id="fg-qt"><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label></div>'
+      + '<p><button type="button" class="fg-btn" id="fg-make">Make the report</button></p></div><div id="fg-body"><p>Loading…</p></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#fg-body'), k = root.querySelector('#fg-k');
+    api().get('/downloads/kinds').then(function (r) { k.innerHTML = r.data.data.map(function (x) { return '<option value="' + esc(x.kind) + '">' + esc(x.label) + '</option>'; }).join(''); k.onchange(); });
+    k.onchange = function () { var tq = k.value === 'tds_quarter'; root.querySelector('#fg-fyl').style.display = tq ? '' : 'none'; root.querySelector('#fg-ql').style.display = tq ? '' : 'none'; };
+    root.querySelector('#fg-make').onclick = function () {
+      var kind = k.value, from = root.querySelector('#fg-from').value, to = root.querySelector('#fg-to').value, p = {};
+      if (kind === 'bookings') { if (from) p.booked_from = from; if (to) p.booked_to = to; }
+      else if (kind === 'tds_quarter') { p.financial_year = root.querySelector('#fg-fy').value; p.quarter = root.querySelector('#fg-qt').value; }
+      else { if (from) p.from = from; if (to) p.to = to; }
+      var btn = this; btn.disabled = true;
+      api().post('/downloads', { kind: kind, params: p }).then(function (r) { msgBox(m, r.data.message, true); load(); }).catch(function (e) { msgBox(m, errText(e)); load(); }).then(function () { btn.disabled = false; });
+    };
+    function load() {
+      api().get('/downloads').then(function (r) {
+        var rows = r.data.data;
+        body.innerHTML = '<div class="fg-card fg-scroll"><table><thead><tr><th>Reference</th><th>Report</th><th>Asked</th><th class="fg-num">Rows</th><th>Status</th><th></th></tr></thead><tbody>'
+          + (rows.length ? rows.map(function (d) {
+            return '<tr><td>' + esc(d.reference) + '</td><td>' + esc(d.label) + '<br><small>' + esc(Object.keys(d.params || {}).map(function (x) { return x.replace('_', ' ') + ': ' + d.params[x]; }).join(' · ')) + '</small></td><td>' + new Date(d.requested_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + '</td>'
+              + '<td class="fg-num">' + d.rows + '</td><td>' + (d.status === 'ready' ? '<span class="fg-tag fg-ok">Ready</span>' : '<span class="fg-tag fg-bad">Not made</span><br><small>' + esc(d.error) + '</small>') + '</td>'
+              + '<td>' + (d.status === 'ready' ? '<button type="button" class="fg-btn sec" data-d="' + d.id + '" data-n="' + esc(d.filename || d.reference) + '">Download</button>' : '') + '</td></tr>';
+          }).join('') : '<tr><td colspan="6">Nothing asked for yet.</td></tr>') + '</tbody></table></div>';
+      }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    body.addEventListener('click', function (e) { var id = e.target.getAttribute('data-d'); if (id) download('/downloads/' + id + '/file', {}, e.target.getAttribute('data-n')).then(load).catch(function (er) { msgBox(m, errText(er)); }); });
+    load();
   }
 
   /* ---------------- The bell in the header (gaps-2) ---------------- */
@@ -404,7 +548,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startBell); else startBell();
 
-  var PAGES = { 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
+  var PAGES = { 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
   window.FMTGaps = {
     mount: function (el, page) {
       if (!el || !PAGES[page]) return;
