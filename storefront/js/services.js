@@ -14,8 +14,11 @@ const clean = (p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !=
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // This month and the next 17, as [YYYY-MM, "Jan 2027"] (cruise sail month).
-// Sailings start from tomorrow: on a month's last day that month has none left, so it is not offered.
-const sailMonths = (n = 18) => { const d = new Date(); const skip = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getMonth() !== d.getMonth() ? 1 : 0; return Array.from({ length: n - skip }, (_, k) => { const i = k + skip; const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
+// A month with fewer than 5 days left has few or no sailings, so the search starts on the
+// next month then (as the portal's cruise card does); on its last day it isn't offered at all.
+const sailMonths = (n = 18) => { const d = new Date(); if (d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) d.setDate(d.getDate() + 1); return Array.from({ length: n }, (_, i) => { const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
+
+const defaultSailMonth = () => { const d = new Date(), left = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(), m = sailMonths(2); return left < 5 && left > 0 ? m[1][0] : m[0][0]; };
 
 // Dec 25 2026 (Saravanan's list, as in the portal and the app): hotel children with ages,
 // cab trip types and times, adults / children / infants for cruises and holidays, every
@@ -161,7 +164,7 @@ export const SERVICES = {
     // Search card (Dec 22): destination by city, sail month and nights.
     fields: [
       { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
-      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => sailMonths()[0][0], options: sailMonths() },
+      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => defaultSailMonth(), options: sailMonths() },
       { name: 'nights', label: 'Nights', type: 'select', value: '', options: [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']] },
       ...MIX(12),
     ],
