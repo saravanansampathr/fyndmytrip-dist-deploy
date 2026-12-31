@@ -1,5 +1,9 @@
 /* Visa list (tools/visa-list): region chips above the full country list. */
 .fvl-regions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .fvl .fsp-rl-items.is-grid>.fsp-vt{height:100%}
+/* Countries without a CRM visa start on a new row (Dec 31): the CRM visa cards carry entry, stay and
+   processing details and are much taller, so a country card sharing their row was stretched with a
+   big empty gap above its price. */
+.fvl .fsp-rl-items.is-grid>.fsp-visa+.fsp-vt{grid-column-start:1}
 .fvl .fsp-rl-items.is-list>.fsp-vt{display:grid;grid-template-columns:160px 1fr}
 @media (max-width:640px){.fvl .fsp-rl-items.is-list>.fsp-vt{grid-template-columns:110px 1fr}}

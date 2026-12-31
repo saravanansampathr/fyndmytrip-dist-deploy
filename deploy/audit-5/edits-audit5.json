@@ -73,8 +73,8 @@
  },
  {
   "file": "app/Http/Middleware/RestrictCustomerSessions.php",
-  "anchor": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n",
-  "text": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n        // Cancel some travellers of an own booking (Dec 30 2026).\n        [['GET'], '#^my-bookings/\\d+/travellers/cancel-quote$#'],\n        [['POST'], '#^my-bookings/\\d+/travellers/cancel$#'],\n        // Own account, privacy and two-factor login.\n        [['GET', 'POST'], '#^auth/(me|logout)$#'],\n",
+  "anchor": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n",
+  "text": "    /** [methods, path pattern relative to /api]. */\n    public const ALLOWED = [\n        // Cancel some travellers of an own booking (Dec 30 2026).\n        [['GET'], '#^my-bookings/\\d+/travellers/cancel-quote$#'],\n        [['POST'], '#^my-bookings/\\d+/travellers/cancel$#'],\n",
   "marker": "// Cancel some travellers of an own booking (Dec 30 2026)."
  },
  {
