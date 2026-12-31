@@ -37,12 +37,6 @@ trait BooksEveryService
     /** Book this airline / operator / hotel instead of the cheapest offer. */
     protected ?string $pickCarrier = null;
 
-    /**
-     * Book the first refundable offer. Mock fares are refundable or not by the
-     * search date, so a test that expects a refund on cancelling sets this.
-     */
-    protected bool $preferRefundable = false;
-
     /** Moves every trip a day later per booking so mock buses never fill up. */
     protected int $dayShift = 0;
 
@@ -57,15 +51,22 @@ trait BooksEveryService
             }
             $this->fail("No offer from {$this->pickCarrier}");
         }
-        if ($this->preferRefundable) {
+        return $offers[0];
+    }
+
+    /** The mock airline marks some fares non-refundable by date, and these tests cancel for a refund:
+     *  take the first refundable fare so the result doesn't depend on the day the suite runs. */
+    protected function chooseRefundableFlight(array $offers): array
+    {
+        if ($this->pickCarrier === null) {
             foreach ($offers as $o) {
-                if (! empty($o['is_refundable'])) {
+                if (($o['is_refundable'] ?? null) === true) {
                     return $o;
                 }
             }
         }
 
-        return $offers[0];
+        return $this->choose($offers);
     }
 
     protected function seedEveryService(Tenant $master): void
@@ -108,7 +109,7 @@ trait BooksEveryService
         switch ($service) {
             case 'flight':
                 $offer = $this->postJson('/api/flights/search', ['origin' => 'DEL', 'destination' => 'BOM', 'departure_date' => $d(12), 'adults' => self::PAX])->assertOk()->json('data.legs.0.offers');
-                $offer = $this->choose($offer);
+                $offer = $this->chooseRefundableFlight($offer);
                 // The results page shows the fare per adult.
                 $shown = (float) $offer['gross_amount'] * self::PAX;
                 $hold = $this->postJson('/api/flights/bookings', [

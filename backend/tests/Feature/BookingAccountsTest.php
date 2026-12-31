@@ -34,8 +34,6 @@ class BookingAccountsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Cancelling here expects a refund; mock fares are refundable or not by the search date.
-        $this->preferRefundable = true;
         Cache::flush();
         Mail::fake();
         $this->seed(RolePermissionSeeder::class);
