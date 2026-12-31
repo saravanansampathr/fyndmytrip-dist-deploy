@@ -33,7 +33,7 @@ case "${2:-}" in
   check)
     cd "$U" && sha256sum -c --quiet SHA256SUMS-audit4 && echo "upload: OK"
     [ -d "$S" ] && [ -f "$API/artisan" ] || { echo "folders $S / $API not found: stop and check"; exit 1; }
-    grep -q "withCheckedDomain" "$API/app/Domains/Tenancy/Models/Tenant.php" || { echo "audit 3 is not on this server: run it first"; exit 1; }
+    grep -q "scopeWithCheckedDomain" "$API/app/Domains/Tenancy/Models/Tenant.php" || { echo "audit 3 is not on this server: run it first"; exit 1; }
     for f in $NEW_API; do
       if [ ! -f "$API/$f" ]; then echo "api $f: new file, OK"
       elif [ "$(sha "$API/$f")" = "$(sha "$U/api/$f")" ]; then echo "api $f: already this version"
