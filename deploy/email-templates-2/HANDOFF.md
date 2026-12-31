@@ -26,7 +26,7 @@ No database change. The script sends no email.
 | API, new (or the email-templates-1 copy replaced) | `app/Domains/Notifications/Services/BrandedMail.php`, `app/Console/Commands/EmailPreviews.php` |
 | API, anchored edits | `edits-api-full.json` (40 edits, 17 files) on a server without email-templates-1, `edits-api-after1.json` (4 edits) on top of it; the script picks. Built-in senders → BrandedMail, `config/notification_templates.php` texts, `resources/views/pdf/partials/brand-footer.blade.php` |
 | Site | `email/social/*.png` (new), `fmt-assistant.js` (2 anchored edits, `edits-site.json`; new `?v=` in `index.html`, `seo/shell.html`) |
-| Storefront (`site/store`, if present) | `js/chrome.js`, `css/polish.css`, `js/fmt-assistant.js` (5 anchored edits, `edits-store.json`) |
+| Storefront (`site/store`, if present) | `js/chrome.js` (`edits-store-chrome.json`), `css/polish.css` (`edits-store-polish.json`), `js/fmt-assistant.js` (`edits-store-assistant.json`). Each file is edited only if the server has it; on live and demo the storefront has no `js/fmt-assistant.js` of its own (the site's `/fmt-assistant.js` is the one), so that one is skipped. |
 
 ## Install (demo first, then live)
 
@@ -56,6 +56,7 @@ The icons in `site/email/social/` can stay.
 ## Checked
 
 - Backend tests: 786 pass, including `tests/Feature/BrandedEmailsTest.php` (no phone number shown, chat button opening in a new tab, the same logo in header and footer, code box, visa layout, partner never shows FyndMyTrip's address or links).
+- 31 Dec, after the first demo check stopped on `store/js/fmt-assistant.js` (not on the server): storefront edits are now per file and skip a file the server doesn't have. Rehearsed again on a copy with email-templates-1 and no `store/js/fmt-assistant.js`: check, backup, apply, verify OK.
 - Rehearsal on copies of both possible servers (before email templates, and with email-templates-1): check, backup, apply, verify OK (only the website URL checks could not be reached from the test machine). In both, the installed files are identical to the branch. The `fmt-assistant.js` edits also fit the older assistant-3 copy.
 - GitHub workflow "Email previews": 51 emails × desktop, phone, phone dark mode, 0 problems.
 

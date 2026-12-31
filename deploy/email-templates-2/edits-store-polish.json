@@ -1,0 +1,8 @@
+[
+ {
+  "file": "css/polish.css",
+  "anchor": "body:has(.hdr-rail) .svc-switch{display:none!important}\n.pp-slot{grid-column:1/-1}.pp-slot:empty{display:none}\n",
+  "text": "body:has(.hdr-rail) .svc-switch{display:none!important}\n.pp-slot{grid-column:1/-1}.pp-slot:empty{display:none}\n/* FyndMyTrip's wordmark (with TM) in the header and footer, never squeezed into the square logo box */\n.logo.logo-word img{width:auto!important;height:30px!important;max-width:180px;display:block}\n.logo-word-foot{display:block;height:26px;width:auto;max-width:170px;margin-bottom:10px}\n.ftr-centered .logo-word-foot{margin:0 auto 10px}\n@media (max-width:640px){.logo.logo-word img{height:26px!important}}\n",
+  "marker": "/* FyndMyTrip's wordmark (with TM) in the header and footer, never squeezed into the square logo box */"
+ }
+]

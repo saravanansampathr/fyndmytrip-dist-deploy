@@ -21,7 +21,9 @@
 #     Platform settings -> Social links); fmt-assistant.js: ?chat=1 or #chat opens the chat
 #     (edits-site.json), new ?v= in index.html and seo/shell.html.
 #  4. Storefront (site/store, if present): FyndMyTrip's wordmark with TM in header and footer on
-#     FyndMyTrip's own hosts, and the same chat link (edits-store.json).
+#     FyndMyTrip's own hosts, and the same chat link. One edits file per storefront file
+#     (edits-store-chrome.json, edits-store-polish.json, edits-store-assistant.json); a file this
+#     server doesn't have is skipped (the storefront may load the site's own /fmt-assistant.js).
 #   bash deploy-email2.sh demo|live check|backup|apply|verify
 # Upload email2.tgz to ~/deploy-uploads/, then: mkdir -p email2 && tar xzf email2.tgz -C email2
 # Rollback: cd <top>/api && tar xzf ~/deploy-backups/email2-<env>/api.tgz && php artisan optimize:clear && php artisan view:clear
@@ -42,7 +44,10 @@ REPLACED="resources/views/emails/layout.blade.php app/Domains/Notifications/Serv
 ADDED="app/Domains/Notifications/Services/BrandedMail.php app/Console/Commands/EmailPreviews.php"
 ICONS="facebook instagram x linkedin youtube whatsapp"
 JS=fmt-assistant.js
-STORE=""; [ -f "$S/store/js/chrome.js" ] && STORE="$S/store"
+STORE=""; [ -d "$S/store" ] && STORE="$S/store"
+# storefront file -> its edits (only the files this server has)
+STORE_EDITS="js/chrome.js:edits-store-chrome.json css/polish.css:edits-store-polish.json js/$JS:edits-store-assistant.json"
+store_present() { for p in $STORE_EDITS; do [ -f "$STORE/${p%%:*}" ] && echo "$p"; done; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 artisan() { (cd "$API" && "$PHP" artisan "$@"); }
 # Which API edits: on top of email-templates-1 (BrandedMail.php is that release's), or the full set.
@@ -79,7 +84,11 @@ case "${2:-}" in
     done
     "$PHP" "$U/apply_edits.php" "$API" check "$EDITS" | tail -2 || { echo "api edits: stop and check"; exit 1; }
     "$PHP" "$U/apply_edits.php" "$S" check edits-site.json | tail -1 || { echo "site $JS: stop and check"; exit 1; }
-    if [ -n "$STORE" ]; then "$PHP" "$U/apply_edits.php" "$STORE" check edits-store.json | tail -1 || { echo "storefront: stop and check"; exit 1; }
+    if [ -n "$STORE" ]; then
+      for p in $STORE_EDITS; do
+        if [ -f "$STORE/${p%%:*}" ]; then "$PHP" "$U/apply_edits.php" "$STORE" check "${p#*:}" | tail -1 | sed "s#^#storefront ${p%%:*}: #" || { echo "storefront ${p%%:*}: stop and check"; exit 1; }
+        else echo "storefront ${p%%:*}: not on this server, skipped"; fi
+      done
     else echo "storefront: no site/store folder here, skipped"; fi
     echo "emails take the logo and icons from: $(artisan tinker --execute="echo config('services.platform.site_url') ?: config('app.frontend_url');" 2>/dev/null | tail -1)"
     echo CHECK-OK;;
@@ -88,7 +97,7 @@ case "${2:-}" in
     echo "$EDITS" > "$B/edits-used"; echo "$HAD1" > "$B/had1"
     EXIST=""; for f in $ADDED; do [ -f "$API/$f" ] && EXIST="$EXIST $f"; done
     [ -f "$B/api.tgz" ] || { tar czf "$B/api.tgz" -C "$API" $REPLACED $EDIT_FILES $EXIST; gzip -t "$B/api.tgz"; }
-    SITEF="index.html seo/shell.html $JS"; [ -n "$STORE" ] && SITEF="$SITEF store/js/chrome.js store/css/polish.css store/js/$JS"
+    SITEF="index.html seo/shell.html $JS"; [ -n "$STORE" ] && for p in $(store_present); do SITEF="$SITEF store/${p%%:*}"; done
     [ -f "$B/site.tgz" ] || { (cd "$S" && tar czf "$B/site.tgz" $SITEF); gzip -t "$B/site.tgz"; }
     if [ ! -f "$B/db.sql.gz" ]; then
       # No database change in this release; the dump is the usual safety copy.
@@ -114,7 +123,7 @@ case "${2:-}" in
     NEWV=$(sha "$S/$JS" | cut -c1-8)
     for f in index.html seo/shell.html; do [ -f "$S/$f" ] && sed -i -E "s#$JS\?v=[0-9a-f]+#$JS?v=$NEWV#g" "$S/$f"; done
     echo "site: $JS v=$NEWV"
-    [ -n "$STORE" ] && "$PHP" "$U/apply_edits.php" "$STORE" apply edits-store.json | tail -1
+    if [ -n "$STORE" ]; then for p in $(store_present); do "$PHP" "$U/apply_edits.php" "$STORE" apply "${p#*:}" | tail -1 | sed "s#^#storefront ${p%%:*}: #"; done; fi
     if command -v node >/dev/null; then
       node --check "$S/$JS" || { echo "SITE JS ERROR: restoring site.tgz"; (cd "$S" && tar xzf "$B/site.tgz"); exit 1; }
     fi
@@ -135,7 +144,11 @@ case "${2:-}" in
     rm -rf /tmp/email2-verify
     n=$("$PHP" "$U/apply_edits.php" "$S" check edits-site.json | grep -c "already done" || true); echo "site $JS edits: $n of 2 in place"; [ "$n" = 2 ] || ok=0
     NEWV=$(sha "$S/$JS" | cut -c1-8); grep -q "$JS?v=$NEWV" "$S/index.html" && echo "site: $JS new version loaded" || { echo "site: $JS version not updated"; ok=0; }
-    if [ -n "$STORE" ]; then n=$("$PHP" "$U/apply_edits.php" "$STORE" check edits-store.json | grep -c "already done" || true); echo "storefront edits: $n of 5 in place"; [ "$n" = 5 ] || ok=0; fi
+    if [ -n "$STORE" ]; then for p in $(store_present); do
+      want=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$U/${p#*:}")
+      n=$("$PHP" "$U/apply_edits.php" "$STORE" check "${p#*:}" | grep -c "already done" || true)
+      echo "storefront ${p%%:*}: $n of $want edits in place"; [ "$n" = "$want" ] || ok=0
+    done; fi
     for i in $ICONS; do
       c=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "https://$HOST/email/social/$i.png"); echo "$c https://$HOST/email/social/$i.png"
       case "$c" in "200 image/png"*) ;; *) ok=0;; esac
