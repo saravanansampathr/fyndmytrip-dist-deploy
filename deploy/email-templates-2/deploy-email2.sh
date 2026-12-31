@@ -10,11 +10,12 @@
 #       resources/views/emails/layout.blade.php, app/Domains/Notifications/Services/EmailRenderer.php,
 #       app/Domains/Notifications/Services/BrandedMail.php (new on a server without email-templates-1),
 #       app/Console/Commands/EmailPreviews.php (php artisan email:previews <dir>, new likewise)
-#  2. API, anchored edits: edits-api-full.json (39 edits in 16 files) on a server without
-#     email-templates-1, or edits-api-after1.json (3 edits) on top of it. The built-in emails
+#  2. API, anchored edits: edits-api-full.json (40 edits in 17 files) on a server without
+#     email-templates-1, or edits-api-after1.json (4 edits) on top of it. The built-in emails
 #     (visa checklist, holiday details and customise request, sign-up code, password reset,
 #     wallet, credit terms, offline payment, group bookings, partner applications, KYC reminders,
-#     corporate trips, login change, reports, briefing) send through BrandedMail; the PDF footer
+#     corporate trips, login change, reports, briefing) send through BrandedMail; the built-in
+#     message texts (config/notification_templates.php) point to the website chat, not a phone; the PDF footer
 #     strip (pdf/partials/brand-footer.blade.php) shows the header's logo.
 #  3. Site: email/social/*.png (footer icons, shown only for links saved in Admin settings ->
 #     Platform settings -> Social links); fmt-assistant.js: ?chat=1 or #chat opens the chat
