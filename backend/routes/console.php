@@ -68,3 +68,9 @@ Schedule::command('accounts:supplier-refund-reminders')->dailyAt('10:00');
 // TripJack hotels: refresh TripJack's city list weekly (does nothing until a
 // TripJack key is saved). Reads TripJack's content API only.
 Schedule::command(\App\Console\Commands\SyncTripJackHotelCities::class)->weeklyOn(1, '04:10')->withoutOverlapping();
+
+// Partner finance (Dec 31 2026, gaps-1): low balance emails hourly, GST-on-commission
+// statements on the 2nd for last month (only when switched on), credit statements on the 1st (only when switched on).
+Schedule::command(\App\Console\Commands\SendLowBalanceAlerts::class)->hourlyAt(41)->withoutOverlapping();
+Schedule::command(\App\Console\Commands\BuildCommissionGstStatements::class)->monthlyOn(2, '06:00')->withoutOverlapping();
+Schedule::command(\App\Console\Commands\SendCreditStatements::class)->monthlyOn(1, '08:00')->withoutOverlapping();

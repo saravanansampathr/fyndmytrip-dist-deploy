@@ -37,6 +37,9 @@ class WalletLedgerEntry extends Model
     /** Interest on overdue credit, charged by staff (CreditInterestService::charge). */
     public const REF_CREDIT_INTEREST = 'credit_interest';
 
+    /** GST on a partner's commission, paid against its GST invoice (CommissionGstClaimService::approve). */
+    public const REF_GST_CLAIM = 'gst_claim';
+
     // Our fee for collecting a partner's customer payment on our gateway (GatewaySettlementService).
     public const REF_GATEWAY_FEE = 'gateway_fee';
     /** Verified offline bank transfer/cash deposit — see OfflinePaymentService::approve(). */

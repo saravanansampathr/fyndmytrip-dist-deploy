@@ -551,6 +551,7 @@ Route::middleware('tenant')->group(function () {
         // reject." See OfflinePaymentController/Service.
         Route::get('/offline-payments', [OfflinePaymentController::class, 'index']);
         Route::post('/offline-payments', [OfflinePaymentController::class, 'store']);
+        Route::get('/offline-payments/form-options', [OfflinePaymentController::class, 'formOptions']);
         Route::get('/offline-payments/{offlinePayment}', [OfflinePaymentController::class, 'show']);
         Route::post('/offline-payments/{offlinePayment}/approve', [OfflinePaymentController::class, 'approve']);
         Route::post('/offline-payments/{offlinePayment}/reject', [OfflinePaymentController::class, 'reject']);
@@ -573,6 +574,26 @@ Route::middleware('tenant')->group(function () {
         Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);
         Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
         Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
+
+        // Partner finance gaps from the TripJack comparison (Dec 31 2026, gaps-1):
+        // credit bills with ageing, GST on commission, TDS centre, low balance alert, account manager.
+        Route::get('/credit-bills', [\App\Http\Controllers\Api\PartnerFinance\CreditBillController::class, 'index']);
+        Route::get('/credit-bills/overview', [\App\Http\Controllers\Api\PartnerFinance\CreditBillController::class, 'overview']);
+        Route::get('/gst-claims', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'index']);
+        Route::post('/gst-claims/build', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'build']);
+        Route::get('/gst-claims/{claim}', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'show'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/invoice', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'uploadInvoice'])->whereNumber('claim');
+        Route::get('/gst-claims/{claim}/invoice', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'invoice'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/approve', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'approve'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/reject', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'reject'])->whereNumber('claim');
+        Route::get('/tds-centre', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'index']);
+        Route::get('/tds-centre/partners', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'partners']);
+        Route::post('/tds-centre/certificates', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'upload']);
+        Route::get('/tds-centre/certificates/{certificate}', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'download'])->whereNumber('certificate');
+        Route::get('/partner-dashboard/extras', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'extras']);
+        Route::put('/wallet/low-balance-alert', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'setLowBalance']);
+        Route::get('/account-managers', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'managers']);
+        Route::put('/tenants/{tenant}/account-manager', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'setAccountManager']);
 
         // Flight group bookings, staff-quoted flow — "These group bookings
         // only shown to b2b not to b2c users." See GroupBookingController/

@@ -46,6 +46,7 @@ class MoneyApprovalService
         'failed_booking_refund' => 'Refund a paid booking that failed',
         'settlement_paid' => 'Mark a partner settlement as paid',
         'credit_interest' => 'Charge or waive interest on overdue credit',
+        'gst_claim' => 'Pay GST on commission against a partner\'s GST invoice',
     ];
 
     public function __construct(protected SettingsService $settings) {}
@@ -323,6 +324,12 @@ class MoneyApprovalService
                 $target = User::query()->findOrFail($a->subject_id);
 
                 return app(\App\Http\Controllers\Api\CreditController::class)->settleInterest($target, (string) $p['action'], $by, $p['reason'] ?? null);
+
+            case 'gst_claim':
+                $claim = \App\Domains\PartnerFinance\Models\CommissionGstClaim::query()->findOrFail($a->subject_id);
+                $claim = app(\App\Domains\PartnerFinance\Services\CommissionGstClaimService::class)->approve($claim, $by);
+
+                return 'GST of '.$claim->gst_amount.' paid into the partner wallet.';
 
             case 'settlement_paid':
                 $s = \App\Domains\Payments\Models\GatewaySettlement::query()->findOrFail($a->subject_id);

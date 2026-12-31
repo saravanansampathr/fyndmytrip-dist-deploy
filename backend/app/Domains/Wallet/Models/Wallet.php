@@ -68,12 +68,16 @@ class Wallet extends Model
         'credit_terms',
         'credit_next_due_at',
         'credit_status',
+        'low_balance_alert_below',
+        'low_balance_alerted_at',
     ];
 
     protected $casts = [
         'balance' => 'decimal:2',
         'credit_limit' => 'decimal:2',
         'credit_next_due_at' => 'date',
+        'low_balance_alert_below' => 'decimal:2',
+        'low_balance_alerted_at' => 'datetime',
     ];
 
     protected static function booted(): void

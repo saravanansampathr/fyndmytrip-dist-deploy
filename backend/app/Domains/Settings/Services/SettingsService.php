@@ -46,6 +46,12 @@ class SettingsService
             'finance' => [
                 'low_supplier_balance' => 50000,
                 'low_wallet_balance' => 5000,
+                // GST on partner commission ("Claim GST", gaps-1): off until the CA confirms.
+                'commission_gst_claim' => ['enabled' => false, 'rate' => 18],
+                // Monthly credit statement emails to partners that owe credit (1st of the month).
+                'credit_statement_emails' => false,
+                // Labels of FyndMyTrip's own bank accounts offered on the deposit form (e.g. "HDFC 1234 current").
+                'our_bank_accounts' => [],
             ],
             'tax' => [
                 // State code of the platform's own GST registration, used

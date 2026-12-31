@@ -68,6 +68,21 @@ class OfflinePaymentController extends Controller
         return OfflinePaymentRequestResource::collection($requests);
     }
 
+    /**
+     * What the deposit form offers: the payment types and FyndMyTrip's own bank
+     * accounts the partner may have paid into (Partner finance settings →
+     * Our bank accounts). Never any secret: only the labels staff typed.
+     */
+    public function formOptions(Request $request)
+    {
+        $this->authorizeView($request->user());
+
+        return response()->json(['data' => [
+            'modes' => OfflinePaymentRequest::MODES,
+            'our_bank_accounts' => array_values(array_filter((array) app(\App\Domains\Settings\Services\SettingsService::class)->value('finance', 'our_bank_accounts', []), 'is_string')),
+        ]]);
+    }
+
     public function show(Request $request, int $offlinePayment)
     {
         $offlinePaymentModel = $this->resolveForAccess($request, $request->user(), $offlinePayment);
@@ -86,6 +101,14 @@ class OfflinePaymentController extends Controller
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'transaction_ref_number' => ['required', 'string', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:1000'],
+            // Fuller deposit form (Dec 31 2026, gaps-1), like TripJack's deposit request.
+            'bank_name' => ['nullable', 'string', 'max:80'],
+            'branch' => ['nullable', 'string', 'max:80'],
+            'our_bank_account' => ['nullable', 'string', 'max:80'],
+            'cheque_number' => [Rule::requiredIf(fn () => $request->input('payment_mode') === OfflinePaymentRequest::MODE_CHEQUE), 'nullable', 'string', 'max:20'],
+            'cheque_date' => [Rule::requiredIf(fn () => $request->input('payment_mode') === OfflinePaymentRequest::MODE_CHEQUE), 'nullable', 'date'],
+            'card_last4' => [Rule::requiredIf(fn () => $request->input('payment_mode') === OfflinePaymentRequest::MODE_CARD), 'nullable', 'digits:4'],
+            'booking_reference' => ['nullable', 'string', 'max:40'],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', UploadGuard::rule(UploadGuard::DOCUMENTS)], // 5MB each
         ]);
