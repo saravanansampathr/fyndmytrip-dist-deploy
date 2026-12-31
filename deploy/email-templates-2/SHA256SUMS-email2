@@ -9,9 +9,9 @@ f8d369ddc47a52b81dc1b546f8abc915e86ea31eb2925900f49a5691d212987e  ./base1/app/Co
 6bafb44070a7426ce5ea0a806882af6b65da04a25c3343fa105fdd163348153a  ./base1/app/Domains/Notifications/Services/BrandedMail.php
 f3a0569169a6f58a76335ac1865055cd5e728fef10d28244da88a406005f881e  ./base1/app/Domains/Notifications/Services/EmailRenderer.php
 2ddb4ef6c3ca9e1edaa35b7916c8d96307e2a72e749fb4ca02743ec671e6a6aa  ./base1/resources/views/emails/layout.blade.php
-8c10333555e9b9f7ef3f5fa4ddcaaf547a28faa95a5a103047712d337fad9292  ./deploy-email2.sh
-3c8cf57f56a1e2277f622123b1c143ee8bff5f68f529dad29920cc87c3eaa9a9  ./edits-api-after1.json
-400f2c9ea8a807f6bdd9d24268f1221a459f9fb3fbc09c0706350d28b473cdff  ./edits-api-full.json
+a2113dee2b994a1c7de471c73214b2df351ee12a73499bf63e120dce2f5aa6f5  ./deploy-email2.sh
+bf09db9f6e069d80942cadff9e680291bdf97ad92a3bb9f870790abe05306bc1  ./edits-api-after1.json
+55153d8e5ef14fb7f31ae5ad0c069f226fdf8cac4475072f82d9bbcd286cb96c  ./edits-api-full.json
 b63ff296b2bebd026bdc31ea34a40b6d7b74e3c6fd6adc569051013d4ab790b2  ./edits-site.json
 c512eaffee423e37a2fca852a0dc0aeb5f90effebb3cddc63d422f7d4f620ede  ./edits-store.json
 07533699cf7bee50e74e60548900adc23acc9958edbe1d748404be569b4e1c8f  ./site/email/social/facebook.png
