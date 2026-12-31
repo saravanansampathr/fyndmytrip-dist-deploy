@@ -225,6 +225,8 @@ async function run(browser, email, svc, opts = {}) {
     const noteText = (await note.count()) ? await note.first().innerText() : '';
     check('currency: payment step says the card is charged in USD', /charged \$[\d,.]+ USD/.test(noteText), noteText || 'no charge note');
     await click(page, /International cards|UPI/); await click(page, /completed payment/);
+    // Ticketing can take a few seconds after the payment returns, as in the main booking flow above.
+    await page.getByText(/Booking confirmed/).first().waitFor({ timeout: 15000 }).catch(() => {});
     const t = await bodyText(page);
     check('currency: USD flight booking confirmed', /Booking confirmed/.test(t), t.slice(0, 200));
     check('currency: the payment call carried currency USD', /"currency":"USD"/.test(payBody || ''), payBody);
