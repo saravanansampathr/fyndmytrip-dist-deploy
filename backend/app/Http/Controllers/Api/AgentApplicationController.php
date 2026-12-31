@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domains\Notifications\Services\BrandedMail;
 use App\Support\Security\SafeFile;
 use App\Support\Security\UploadGuard;
 use Illuminate\Support\Str;
@@ -19,6 +18,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use App\Domains\Notifications\Services\BrandedMail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
