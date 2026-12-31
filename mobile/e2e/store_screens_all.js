@@ -13,6 +13,21 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:8040';
 const OUT = process.env.OUT_DIR || path.join(__dirname, '..', 'store', 'screens-all');
 fs.mkdirSync(OUT, { recursive: true });
 const tid = (id) => `[data-testid="${id}"]`;
+// A pick on the search card before searching, so the screen shows something
+// a traveller would look for (a priced visa, a month that still has sailings).
+const SETUP = {
+  visa: async (page) => {
+    await page.locator(tid('f-q')).click();
+    await page.locator(tid('f-q-search')).fill('United Arab');
+    await page.locator('[data-testid^="f-q-opt-"]').first().click();
+  },
+  cruise: async (page) => {
+    const d = new Date(); d.setMonth(d.getMonth() + 1, 1);
+    const label = d.toLocaleString('en-GB', { month: 'short' }) + ' ' + d.getFullYear();
+    await page.locator(tid('f-sail_month')).click();
+    await page.getByText(label, { exact: true }).last().click();
+  },
+};
 const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activity', 'insurance', 'visa'];
 
 (async () => {
@@ -25,7 +40,8 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
   // The local test suppliers use names like "MockAir": neutral names for the store.
   const tidy = () => page.evaluate(() => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/MockAir Domestic/g, 'Skyline Air').replace(/MockAir/g, 'Skyline').replace(/MOCK-/g, '').replace(/\bMock /g, '').replace(/\bTest /g, '');
+    for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/MockAir Domestic/g, 'Skyline Air').replace(/MockAir/g, 'Skyline').replace(/MOCK-/g, '').replace(/Mock(Bus|Cab|Tours|Hotel|Cruise)/g, 'Swift $1').replace(/\bMock /g, '').replace(/\bTest /g, '')
+      .replace(/Demo Customer/g, 'Priya Raman').replace(/, Demo\b/g, ', Priya');
   });
   const shot = async (n) => { await page.waitForTimeout(1200); await tidy(); await page.screenshot({ path: path.join(OUT, n + '.png') }); console.log('saved', n); };
   const home = async () => { await page.goto(APP + '/'); await page.locator(tid('svc-flight')).waitFor({ timeout: 30000 }); };
@@ -47,6 +63,7 @@ const SERVICES = ['flight', 'hotel', 'bus', 'cab', 'holiday', 'cruise', 'activit
       await home();
       await page.locator(tid('svc-' + s)).click();
       await page.locator(tid('search-btn')).first().waitFor({ timeout: 15000 });
+      if (SETUP[s]) { await SETUP[s](page); await page.waitForTimeout(600); }
       await shot(n + '-a-search');
       await completeSearch(page);
       await page.waitForTimeout(1500);
