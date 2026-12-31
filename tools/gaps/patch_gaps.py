@@ -77,15 +77,15 @@ def main():
     bundle = ROOT / 'assets' / main_name
     s = bundle.read_text(encoding='utf-8')
     if 'FmtGapsPage' in s:
-        print('gaps-1 site: already in', main_name)
+        print('gaps site: already in', main_name)
         return
     for old, new in EDITS:
         n = s.count(old)
         if n != 1:
-            raise SystemExit(f'gaps-1 site: anchor found {n} times (expected 1): {old[:90]}')
+            raise SystemExit(f'gaps site: anchor found {n} times (expected 1): {old[:90]}')
         s = s.replace(old, new, 1)
     if CHECK:
-        print('gaps-1 site: all', len(EDITS), 'anchors found once in', main_name, '(nothing changed)')
+        print('gaps site: all', len(EDITS), 'anchors found once in', main_name, '(nothing changed)')
         return
 
     js = (HERE / 'fmt-gaps.src.js').read_text(encoding='utf-8')
@@ -108,7 +108,7 @@ def main():
         cfg['routes'] = sorted(set(cfg.get('routes', [])) | set(ROUTES))
         cfg['private'] = sorted(set(cfg.get('private', [])) | set(ROUTES))
         pj.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding='utf-8')
-    print('gaps-1 site: patched', main_name)
+    print('gaps site: patched', main_name)
 
 
 if __name__ == '__main__':
