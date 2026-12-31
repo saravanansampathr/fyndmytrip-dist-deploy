@@ -45,7 +45,8 @@ class MoneyApprovalController extends Controller
                 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(),
                 'enabled' => $this->approvals->enabled(),
                 'you' => ['can_check' => $this->approvals->canCheck($user), 'can_approve' => $user->isSuperAdmin(), 'id' => $user->id,
-                    'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points')],
+                    'amount_limit' => $this->approvals->limitFor($user, 'refund'), 'points_limit' => $this->approvals->limitFor($user, 'loyalty_points'),
+                    'daily_amount_limit' => $this->approvals->dailyLimitFor($user, 'refund'), 'used_today' => $this->approvals->usedToday($user, 'refund')],
             ],
         ]);
     }
@@ -101,6 +102,8 @@ class MoneyApprovalController extends Controller
             'can_check' => ['sometimes', 'boolean'],
             'amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+            'daily_amount_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'daily_points_limit' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000000'],
         ]);
         $before = $this->checkerRow($user);
 
@@ -111,9 +114,10 @@ class MoneyApprovalController extends Controller
             $data['can_check'] ? $grant[] = 'money.check' : $revoke[] = 'money.check';
             $user->permission_overrides = ['grant' => $grant, 'revoke' => $revoke];
         }
-        if (array_key_exists('amount_limit', $data) || array_key_exists('points_limit', $data)) {
+        $keys = ['amount_limit' => 'amount', 'points_limit' => 'points', 'daily_amount_limit' => 'daily_amount', 'daily_points_limit' => 'daily_points'];
+        if (array_intersect_key($data, $keys)) {
             $limits = (array) ($user->money_limits ?? []);
-            foreach (['amount_limit' => 'amount', 'points_limit' => 'points'] as $in => $key) {
+            foreach ($keys as $in => $key) {
                 if (array_key_exists($in, $data)) {
                     $limits[$key] = $data[$in] === null ? null : (float) $data[$in];
                 }
@@ -124,8 +128,8 @@ class MoneyApprovalController extends Controller
 
         $after = $this->checkerRow($user->fresh());
         SecurityEvents::record('money_limit_changed', ['label' => $user->email, 'target_user_id' => $user->id,
-            'before' => array_intersect_key($before, array_flip(['can_check', 'amount_limit', 'points_limit'])),
-            'after' => array_intersect_key($after, array_flip(['can_check', 'amount_limit', 'points_limit'])),
+            'before' => array_intersect_key($before, array_flip(['can_check', 'amount_limit', 'points_limit', 'daily_amount_limit', 'daily_points_limit'])),
+            'after' => array_intersect_key($after, array_flip(['can_check', 'amount_limit', 'points_limit', 'daily_amount_limit', 'daily_points_limit'])),
             'by' => $acting->email], $acting->id, $user->tenant_id);
 
         return response()->json(['data' => $after]);
@@ -138,6 +142,8 @@ class MoneyApprovalController extends Controller
             'can_check' => $u->hasPermission('money.check'),
             'amount_limit' => $this->approvals->limitFor($u, 'refund'),
             'points_limit' => $this->approvals->limitFor($u, 'loyalty_points'),
+            'daily_amount_limit' => $this->approvals->dailyLimitFor($u, 'refund'),
+            'daily_points_limit' => $this->approvals->dailyLimitFor($u, 'loyalty_points'),
         ];
     }
 }

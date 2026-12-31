@@ -133,6 +133,14 @@ class CommissionService
 
             $walletId = WalletLedgerEntry::query()->whereKey($credit->wallet_ledger_entry_id)->value('wallet_id');
             $wallet = $walletId ? Wallet::withoutTenantScope()->find($walletId) : null;
+            // Part may already have come back when some travellers were cancelled on their own.
+            $due = BigDecimal::of((string) $credit->amount)->minus((string) ($booking->metadata['commission_reversed_partial'] ?? '0'));
+            if ($due->isLessThanOrEqualTo(0)) {
+                $credit->update(['reversed_at' => now(), 'reversed_amount' => $credit->amount, 'reversal_ledger_entry_id' => null]);
+                $booking->update(['commission_amount' => 0]);
+
+                return null;
+            }
 
             try {
                 if (! $wallet) {
@@ -140,7 +148,7 @@ class CommissionService
                 }
                 $entry = $this->walletService->debit(
                     $wallet,
-                    (string) $credit->amount,
+                    (string) $due->toScale(2),
                     WalletLedgerEntry::REF_ADJUSTMENT,
                     $booking->id,
                     "Commission reversed: booking {$booking->booking_reference} was ".($reason ?? 'cancelled'),
@@ -287,7 +295,15 @@ class CommissionService
         // this booking, so it should never exceed the booking's own markup
         // — a channel can't be paid more than the margin the booking
         // actually generated.
-        $marginCeiling = BigDecimal::of((string) $booking->markup_amount);
+        // Savings already given on the booking (coupon, points) come out of
+        // that same margin first, so together they never take the booking
+        // below cost (audit 29 Dec 2026, ACC-4).
+        $marginCeiling = BigDecimal::of((string) $booking->markup_amount)
+            ->minus((string) ($booking->discount_amount ?? '0'))
+            ->minus((string) ($booking->loyalty_discount ?? '0'));
+        if ($marginCeiling->isNegative()) {
+            $marginCeiling = BigDecimal::zero();
+        }
 
         if ($amount->isGreaterThan($marginCeiling)) {
             $amount = $marginCeiling;

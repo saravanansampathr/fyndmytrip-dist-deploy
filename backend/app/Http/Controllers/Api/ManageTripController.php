@@ -68,11 +68,14 @@ class ManageTripController extends Controller
             'pdf_url' => $lists->pdfUrlFor($b),
             'invoice_url' => $lists->invoiceUrlFor($b),
             'can_cancel' => MyBookingCancellationController::canCancel($b, $user),
+            'can_cancel_travellers' => PassengerCancellationController::canCancelTravellers($b, $user),
             'travellers' => $b->passengers->map(fn ($p) => [
                 'id' => $p->id,  // partners open the traveller's profile from here (Dec 28 2026)
                 'name' => trim(($p->title ? $p->title.' ' : '').($p->first_name ? $p->first_name.' '.$p->last_name : $p->name)),
                 'type' => $p->passenger_type,
                 'seat' => $p->seat_number,
+                'cancelled' => $p->cancelled_at !== null,
+                'cancel_requested' => $p->cancellation_id !== null && $p->cancelled_at === null,
             ])->values(),
             'flights' => $b->module === Booking::MODULE_FLIGHT ? $this->flightTools($b) : [],
             'refunds' => $b->refundTransactions->sortByDesc('id')->map(fn ($r) => $this->refundTimeline($r))->values(),

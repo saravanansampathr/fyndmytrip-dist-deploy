@@ -1,0 +1,8 @@
+38f0ff5063acf96aceab102915f0c435524defc0c345c9feb9aafc19d6432f0c  ./apply_edits.php
+b315397f11eda46a4eed287d24ea79f10e2267a0367d0cf422c1899dbbed299b  ./deploy-audit3.sh
+631e22fd9dad667d588286dc9e472b3f768b31ffb225eafe4406b5e301ee4655  ./edits-audit3.json
+77c660cae22eb6264ff95ef82c67d45e287a06db1225a58a91b994adb70b4a72  ./site/fmt-money-approvals.js.new
+8e0ae00b924ca0d4d328636e9838088a2db65eb9281b06d77d3a19b178b2cd27  ./site/fmt-money-approvals.js.old
+589038cab463c9f2676351e1b392bef0ce99523d149556a3155699fa7774939e  ./site/name_bundle.py
+d61a05596d4846457022410adb6cded1ac32f841ed11809935a9e3fc914701c6  ./site/patch_holiday_filter_names.py
+18c5941d8d192ea421d948096d4f65d65f9539252b36fe4520bb1714fb1cb605  ./tools/partner_domains.php

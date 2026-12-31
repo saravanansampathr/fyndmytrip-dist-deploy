@@ -255,6 +255,10 @@
       + '#fmt-pf form label{display:block;margin:0 0 10px;font-size:13px;color:#475569}#fmt-pf form input,#fmt-pf form select,#fmt-pf form textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;color:#0f172a;background:#fff}'
       + '#fmt-pf .pf-svc{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}#fmt-pf .pf-svc label{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:9px;margin:0;color:#0f172a}#fmt-pf .pf-svc input{width:auto;margin:0}'
       + '#fmt-pf .pf-msg{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:13px}#fmt-pf .pf-msg.ok{background:#ecfdf5;color:#065f46}#fmt-pf .pf-msg.bad{background:#fef2f2;color:#991b1b}'
+      + '#fmt-pf .pf-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#fmt-pf .pf-tabs button{min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer}#fmt-pf .pf-tabs button[aria-selected=true]{background:#1f1d5e;border-color:#1f1d5e;color:#fff}'
+      + '#fmt-pf .pf-range{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px}#fmt-pf .pf-range label{font-size:12px;color:#64748b;display:flex;flex-direction:column;gap:2px}#fmt-pf .pf-range input{padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}'
+      + '#fmt-pf .pf-hist{overflow-x:auto}#fmt-pf table.pf-tbl{width:100%;border-collapse:collapse;font-size:12.5px}#fmt-pf table.pf-tbl th{text-align:left;color:#64748b;font-weight:600;padding:6px 6px;border-bottom:1px solid #e2e8f0;white-space:nowrap}#fmt-pf table.pf-tbl td{padding:6px;border-bottom:1px dashed #e2e8f0;vertical-align:top}#fmt-pf table.pf-tbl td.n{text-align:right;white-space:nowrap}#fmt-pf .pf-cr{color:#166534}#fmt-pf .pf-dr{color:#b91c1c}'
+      + '@media (max-width:640px){#fmt-pf table.pf-tbl thead{display:none}#fmt-pf table.pf-tbl tr{display:block;padding:6px 0;border-bottom:1px dashed #e2e8f0}#fmt-pf table.pf-tbl td{display:flex;justify-content:space-between;gap:10px;border:0;padding:2px 0}#fmt-pf table.pf-tbl td::before{content:attr(data-l);color:#64748b}#fmt-pf table.pf-tbl td.n{text-align:right}}'
       + '#fmt-pf .pf-secret{font-family:ui-monospace,Menlo,monospace;background:#0f172a;color:#fff;padding:6px 10px;border-radius:8px;display:inline-block;margin-top:4px;user-select:all}';
     document.head.appendChild(s);
   }
@@ -333,7 +337,145 @@
     })));
     return s;
   }
+  // ---------- full history (Dec 29 2026): bookings, wallet, payments, refunds, cancellations, deposits, commission ----------
+  var HIST_TABS = {
+    summary: 'Summary', bookings: 'Bookings', ledger: 'Wallet', payments: 'Payments', refunds: 'Refunds',
+    cancellations: 'Cancellations', deposits: 'Money sent in', commission: 'Commission', api_keys: 'API keys'
+  };
+  var HIST_COLS = {
+    bookings: [['Booking', 'booking_code'], ['Service', 'module', SERVICE_LABEL], ['Status', 'status', {}], ['Travel', 'travel_date', 'day'], ['Total', 'total', 'money'], ['Paid', 'paid', 'money'], ['Refunded', 'refunded', 'money'], ['Booked by', 'booked_by']],
+    ledger: [['Date', 'date', 'day'], ['What', 'reason'], ['Booking', 'booking_code'], ['Amount', 'amount', 'signed'], ['Balance', 'balance_after', 'money'], ['By', 'by'], ['Note', 'note']],
+    payments: [['Date', 'date', 'day'], ['Booking', 'booking_code'], ['Paid by', 'method', {}], ['Gateway', 'gateway', {}], ['Amount', 'amount', 'money'], ['Status', 'status', {}], ['Reference', 'reference']],
+    refunds: [['Date', 'date', 'day'], ['Booking', 'booking_code'], ['Amount', 'amount', 'money'], ['To', 'method', {}], ['Status', 'status', {}], ['Done on', 'completed_at', 'day'], ['By', 'by'], ['Note', 'note']],
+    cancellations: [['Date', 'date', 'day'], ['Booking', 'booking_code'], ['Service', 'module', SERVICE_LABEL], ['Change', 'to', {}], ['By', 'by'], ['Reason', 'reason'], ['Booking total', 'total', 'money']],
+    deposits: [['Sent on', 'paid_on', 'day'], ['Mode', 'mode', {}], ['Amount', 'amount', 'money'], ['Reference', 'reference'], ['Status', 'status', {}], ['Checked on', 'reviewed_at', 'day'], ['Reason', 'reason']],
+    commission: [['Date', 'date', 'day'], ['Booking', 'booking_code'], ['Commission', 'gross', 'money'], ['TDS', 'tds', 'money'], ['Paid', 'paid', 'money'], ['Taken back', 'reversed', 'money']],
+    api_keys: [['Name', 'label'], ['Client id', 'client_id'], ['Website', 'allowed_domain'], ['Calls a minute', 'rate_limit_per_min'], ['Active', 'is_active', 'yesno'], ['Made on', 'created_at', 'day']]
+  };
+  function histTabs(kind, d) {
+    if (kind === 'traveller') return ['summary', 'bookings', 'payments', 'refunds', 'cancellations'];
+    var t = ['summary', 'bookings', 'ledger', 'payments', 'refunds', 'cancellations'];
+    if (!(kind === 'user' && d.role === 'customer')) t.push('deposits', 'commission');
+    if (kind === 'account' && d.type === 'api_partner') t.push('api_keys');
+    return t;
+  }
+  function cell(row, col) {
+    var v = row[col[1]], f = col[2];
+    if (v == null || v === '') return '—';
+    if (f === 'day') return day(v);
+    if (f === 'money') return money(v, row.currency);
+    if (f === 'yesno') return v ? 'Yes' : 'No';
+    if (f === 'signed') return (row.type === 'debit' ? '− ' : '+ ') + money(v, row.currency);
+    if (f && typeof f === 'object') return label(f, v);
+    return String(v);
+  }
+  function histTable(section, rows) {
+    var cols = HIST_COLS[section];
+    var t = h('table', { className: 'pf-tbl' });
+    t.appendChild(h('thead', null, h('tr', null, cols.map(function (c) { return h('th', { text: c[0] }); }))));
+    t.appendChild(h('tbody', null, rows.map(function (r) {
+      return h('tr', null, cols.map(function (c) {
+        var td = h('td', { 'data-l': c[0], className: /money|signed/.test(String(c[2])) ? 'n' : null });
+        if (c[1] === 'booking_code' && (r.booking_id || r.id) && r[c[1]]) {
+          td.appendChild(link(r[c[1]], function () { go('/manage-trip/' + (r.booking_id || r.id)); }));
+        } else {
+          td.textContent = cell(r, c);
+          if (c[2] === 'signed') td.className = 'n ' + (r.type === 'debit' ? 'pf-dr' : 'pf-cr');
+        }
+        return td;
+      }));
+    })));
+    return t;
+  }
+  function histSummary(sm) {
+    var w = sm.wallet || {}, dep = sm.deposits || {}, com = sm.commission || {};
+    var nums = [
+      ['Bookings', (sm.bookings || 0).toLocaleString('en-IN')], ['Booked value', money(sm.booked_value)], ['Paid', money(sm.paid_online)],
+      ['Refunded', money(sm.refunded)], ['Refunds pending', money(sm.refunds_pending)], ['Cancelled', (sm.cancelled || 0).toLocaleString('en-IN')],
+      ['Wallet balance', money(w.balance)], ['Credit limit', money(w.credit_limit)], ['Credit used', money(w.credit_used)],
+      ['Wallet in', money(w.credits)], ['Wallet out', money(w.debits)], ['Money sent in', money(dep.approved)]
+    ];
+    if (dep.pending) nums.push(['Waiting for check', money(dep.pending)]);
+    if (com.earned || com.reversed) nums.push(['Commission', money(com.earned)], ['Commission taken back', money(com.reversed)], ['TDS', money(com.tds)]);
+    var box = h('div', null, h('div', { className: 'pf-nums' }, nums.map(function (n) { return h('div', { className: 'pf-num' }, h('b', { text: n[1] }), h('span', { text: n[0] })); })));
+    var lines = [];
+    if (w.next_due_at) lines.push('Credit due on ' + day(w.next_due_at));
+    if (sm.last_booking_at) lines.push('Last booking ' + day(sm.last_booking_at));
+    if (lines.length) box.appendChild(h('p', { className: 'pf-muted', text: lines.join(' · ') }));
+    return box;
+  }
+  function csv(section, rows) {
+    var cols = HIST_COLS[section];
+    var q = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    return [cols.map(function (c) { return q(c[0]); }).join(',')].concat(rows.map(function (r) {
+      return cols.map(function (c) { var v = r[c[1]]; return q(c[2] === 'signed' ? (r.type === 'debit' ? -v : v) : v); }).join(',');
+    })).join('\r\n');
+  }
+  function historySection(kind, d) {
+    var s = sec('Full history');
+    var tabs = histTabs(kind, d), state = { section: 'summary', page: 1, from: '', to: '' };
+    var bar = h('div', { className: 'pf-tabs', role: 'tablist' });
+    var from = h('input', { type: 'date', 'aria-label': 'From' }), to = h('input', { type: 'date', 'aria-label': 'To' });
+    var range = h('div', { className: 'pf-range' }, h('label', null, 'From', from), h('label', null, 'To', to),
+      h('button', { type: 'button', className: 'pf-btn', text: 'Apply', on: { click: function () { state.from = from.value; state.to = to.value; state.page = 1; show(); } } }));
+    var out = h('div', { className: 'pf-hist', 'aria-live': 'polite' });
+    var buttons = {};
+    tabs.forEach(function (t) {
+      buttons[t] = h('button', { type: 'button', role: 'tab', text: HIST_TABS[t], on: { click: function () { state.section = t; state.page = 1; show(); } } });
+      bar.appendChild(buttons[t]);
+    });
+    function params(page) {
+      var p = { section: state.section, page: page };
+      if (state.from) p.from = state.from;
+      if (state.to) p.to = state.to;
+      return { params: p };
+    }
+    function show() {
+      tabs.forEach(function (t) { buttons[t].setAttribute('aria-selected', t === state.section ? 'true' : 'false'); });
+      out.innerHTML = '';
+      out.appendChild(h('p', { className: 'pf-muted', text: 'Loading…' }));
+      api().get(url(kind, d.id) + '/history', params(state.page)).then(function (r) {
+        var data = r.data.data || {};
+        out.innerHTML = '';
+        if (state.section === 'summary') { out.appendChild(histSummary(data.summary || {})); return; }
+        var rows = data.rows || [];
+        if (!rows.length) { out.appendChild(h('p', { className: 'pf-muted', text: 'Nothing here yet.' })); return; }
+        out.appendChild(histTable(state.section, rows));
+        if (data.total != null) {
+          var last = Math.max(1, Math.ceil(data.total / (data.per_page || 25)));
+          out.appendChild(h('div', { className: 'pf-row' },
+            h('span', { className: 'pf-muted', text: 'Page ' + state.page + ' of ' + last + ' · ' + data.total.toLocaleString('en-IN') + ' in all' }),
+            state.page > 1 ? h('button', { type: 'button', className: 'pf-btn', text: 'Newer', on: { click: function () { state.page--; show(); } } }) : null,
+            state.page < last ? h('button', { type: 'button', className: 'pf-btn', text: 'Older', on: { click: function () { state.page++; show(); } } }) : null,
+            h('button', { type: 'button', className: 'pf-btn', text: 'Download (CSV)', on: { click: function (ev) { download(ev.currentTarget, last); } } })));
+        }
+      }).catch(function (e) { out.innerHTML = ''; msg(out, errText(e)); });
+    }
+    // Every page of the open tab (up to 40 pages, 1,000 rows) as one spreadsheet file.
+    function download(btn, last) {
+      busy(btn, true);
+      var all = [], section = state.section, n = Math.min(last, 40);
+      var next = function (p) {
+        if (p > n) {
+          var blob = new Blob(['\ufeff' + csv(section, all)], { type: 'text/csv;charset=utf-8' });
+          var a = h('a', { href: URL.createObjectURL(blob), download: (d.name || kind).replace(/[^\w-]+/g, '-') + '-' + section + '.csv' });
+          document.body.appendChild(a); a.click(); a.remove();
+          busy(btn, false);
+          return;
+        }
+        api().get(url(kind, d.id) + '/history', params(p)).then(function (r) { all = all.concat((r.data.data || {}).rows || []); next(p + 1); })
+          .catch(function (e) { busy(btn, false); msg(out, errText(e)); });
+      };
+      next(1);
+    }
+    s.appendChild(bar);
+    s.appendChild(range);
+    s.appendChild(out);
+    show();
+    return s;
+  }
   function extra(kind, d, body) {
+    try { body.appendChild(historySection(kind, d)); } catch (e) { /* history never hides the profile */ }
     sections[kind].forEach(function (fn) {
       try { var el = fn(d, api(), load); if (el) body.appendChild(el); } catch (e) { /* a broken add-on never hides the profile */ }
     });
@@ -615,12 +757,14 @@
   }
   function editTraveller(d, holder) {
     var det = d.details || {}, out = h('div'), f = h('form', { novalidate: true });
-    var gender = h('select', { name: 'gender' }, ['', 'male', 'female', 'other'].map(function (g) { return h('option', { value: g, text: g ? label({}, g) : '—', selected: (det.gender || '') === g }); }));
-    f.appendChild(h('label', null, 'Title', h('input', { name: 'title', value: det.title || '', maxlength: 10 })));
+    // Prefix only (owner's rule, 29 Dec 2026): gender follows the prefix.
+    var titles = ['', 'Mr', 'Mrs', 'Ms', 'Master', 'Miss'];
+    if (det.title && titles.indexOf(det.title) < 0) titles.push(det.title);
+    var title = h('select', { name: 'title' }, titles.map(function (t) { return h('option', { value: t, text: t || '—', selected: (det.title || '') === t }); }));
+    f.appendChild(h('label', null, 'Title', title));
     f.appendChild(h('label', null, 'First name', h('input', { name: 'first_name', value: det.first_name || '', maxlength: 100 })));
     f.appendChild(h('label', null, 'Last name', h('input', { name: 'last_name', value: det.last_name || '', maxlength: 100 })));
     f.appendChild(h('label', null, 'Date of birth', h('input', { name: 'dob', type: 'date', value: det.dob || '' })));
-    f.appendChild(h('label', null, 'Gender', gender));
     f.appendChild(h('label', null, 'Nationality', h('input', { name: 'nationality', value: det.nationality || '', maxlength: 60 })));
     f.appendChild(h('label', null, 'Passport number (leave empty to keep ' + (det.passport_number || 'none') + ')', h('input', { name: 'passport_number', value: '', maxlength: 20, autocomplete: 'off' })));
     f.appendChild(h('label', null, 'Passport expiry', h('input', { name: 'passport_expiry_date', type: 'date', value: det.passport_expiry_date || '' })));
@@ -631,11 +775,13 @@
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var body = {};
-      ['title', 'first_name', 'last_name', 'dob', 'gender', 'nationality', 'passport_number', 'passport_expiry_date', 'passport_country'].forEach(function (k) {
+      ['title', 'first_name', 'last_name', 'dob', 'nationality', 'passport_number', 'passport_expiry_date', 'passport_country'].forEach(function (k) {
         var v = f.elements[k].value.trim(), was = det[k] == null ? '' : String(det[k]);
         if (k === 'passport_number') { if (v) body[k] = v.toUpperCase(); return; }
         if (v !== was) body[k] = v === '' && k !== 'first_name' ? null : v;
       });
+      var genderOf = { Mr: 'male', Master: 'male', Mrs: 'female', Ms: 'female', Miss: 'female' };
+      if ('title' in body && genderOf[body.title]) body.gender = genderOf[body.title];
       if (!Object.keys(body).length) { load(); return; }
       busy(save, true);
       api().put(url('traveller', d.id), body).then(load).catch(function (e) { busy(save, false); msg(out, errText(e)); });

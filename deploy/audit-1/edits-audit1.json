@@ -1,0 +1,200 @@
+[
+ {
+  "file": "app/Domains/Booking/Models/Booking.php",
+  "anchor": "    }\n\n    /** Booking::CHANNEL_* for a booking made under this tenant — see the CHANNEL_* constants' docblock. */\n    public static function channelForTenant(?Tenant $tenant): string\n",
+  "text": "    }\n\n    /**\n     * Paid money that does not come back on cancellation:\n     *  - visa: embassy fee and our service charge are both non-refundable\n     *    (owner's rule, 20 Dec 2026);\n     *  - a fare the supplier confirmed as non-refundable. For these only the\n     *    airline-refunded taxes, minus our fee, go back, and support claims\n     *    them from the supplier by hand (owner's no-show rule, 29 Dec 2026).\n     * Audit 29 Dec 2026, ACC-2 / ACC-5.\n     */\n    public function isNonRefundable(): bool\n    {\n        if ($this->module === self::MODULE_VISA) {\n            return true;\n        }\n\n        return $this->segments->contains(\n            fn ($segment) => ($segment->raw_supplier_payload['is_refundable'] ?? null) === false\n        );\n    }\n\n    /** Booking::CHANNEL_* for a booking made under this tenant — see the CHANNEL_* constants' docblock. */\n    public static function channelForTenant(?Tenant $tenant): string\n",
+  "marker": "* Paid money that does not come back on cancellation:"
+ },
+ {
+  "file": "app/Domains/Booking/Services/CancellationPolicyService.php",
+  "anchor": "            ->minus($flatFee);\n\n        if ($refundAmount->isNegative()) {\n            $refundAmount = BigDecimal::of('0.00');\n",
+  "text": "            ->minus($flatFee);\n\n        // Visa fees and non-refundable fares: nothing comes back by policy.\n        // Staff can still refund airline-returned taxes by hand (Reports).\n        if ($booking->isNonRefundable()) {\n            $refundPercentage = BigDecimal::of('0');\n            $flatFee = BigDecimal::of('0');\n            $refundAmount = BigDecimal::of('0.00');\n            $band = ['label' => $booking->module === Booking::MODULE_FLIGHT\n                ? 'Non-refundable fare: any taxes the airline returns are refunded by our team, less our fee'\n                : 'Non-refundable', 'refund_percentage' => 0, 'flat_fee' => 0];\n        }\n\n        if ($refundAmount->isNegative()) {\n            $refundAmount = BigDecimal::of('0.00');\n",
+  "marker": "// Visa fees and non-refundable fares: nothing comes back by policy."
+ },
+ {
+  "file": "app/Domains/Commission/Services/CommissionService.php",
+  "anchor": "        // — a channel can't be paid more than the margin the booking\n        // actually generated.\n        $marginCeiling = BigDecimal::of((string) $booking->markup_amount);\n\n        if ($amount->isGreaterThan($marginCeiling)) {\n",
+  "text": "        // — a channel can't be paid more than the margin the booking\n        // actually generated.\n        // Savings already given on the booking (coupon, points) come out of\n        // that same margin first, so together they never take the booking\n        // below cost (audit 29 Dec 2026, ACC-4).\n        $marginCeiling = BigDecimal::of((string) $booking->markup_amount)\n            ->minus((string) ($booking->discount_amount ?? '0'))\n            ->minus((string) ($booking->loyalty_discount ?? '0'));\n        if ($marginCeiling->isNegative()) {\n            $marginCeiling = BigDecimal::zero();\n        }\n\n        if ($amount->isGreaterThan($marginCeiling)) {\n",
+  "marker": "// Savings already given on the booking (coupon, points) come out of"
+ },
+ {
+  "file": "app/Domains/Coupons/Services/CouponService.php",
+  "anchor": "    {\n        return DB::transaction(function () use ($code, $tenant, $user, $booking, $discountAmount) {\n            $coupon = $this->validate($code, $tenant, $user, $booking->module, (string) $booking->gross_amount);\n\n",
+  "text": "    {\n        return DB::transaction(function () use ($code, $tenant, $user, $booking, $discountAmount) {\n            // Lock the coupon row first so two payments at the same moment\n            // can't both pass the usage limits (audit 29 Dec 2026, SEC-4).\n            Coupon::query()->where('code', $code)\n                ->where(fn ($q) => $q->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))\n                ->lockForUpdate()->get(['id']);\n            $coupon = $this->validate($code, $tenant, $user, $booking->module, (string) $booking->gross_amount);\n\n",
+  "marker": "// Lock the coupon row first so two payments at the same moment"
+ },
+ {
+  "file": "app/Domains/PaymentOffers/Services/PaymentOfferService.php",
+  "anchor": "            }\n            $paidWith = ($txn->raw_gateway_response ?? [])['paid_with'] ?? ['method' => $txn->method];\n            foreach ($this->liveFor($booking, $user)->where('kind', 'cashback') as $offer) {\n                if (PaymentOfferClaim::query()->where('payment_offer_id', $offer->id)->where('booking_id', $booking->id)->exists()) {\n",
+  "text": "            }\n            $paidWith = ($txn->raw_gateway_response ?? [])['paid_with'] ?? ['method' => $txn->method];\n            // One cashback offer per booking, and never more than the margin\n            // left after the coupon and points (audit 29 Dec 2026, ACC-3).\n            $alreadyCredited = PaymentOfferClaim::query()->where('booking_id', $booking->id)->where('status', 'credited')->exists();\n            $room = (float) (string) $booking->promotionRoomLeft();\n            foreach ($this->liveFor($booking, $user)->where('kind', 'cashback') as $offer) {\n                if (PaymentOfferClaim::query()->where('payment_offer_id', $offer->id)->where('booking_id', $booking->id)->exists()) {\n",
+  "marker": "// One cashback offer per booking, and never more than the margin"
+ },
+ {
+  "file": "app/Domains/PaymentOffers/Services/PaymentOfferService.php",
+  "anchor": "                }\n                [$ok, $why] = $this->matches($offer, $paidWith);\n                $amount = $ok ? $offer->rewardOn((float) $txn->amount) : 0.0;\n                DB::transaction(function () use ($offer, $booking, $user, $txn, $paidWith, $ok, $why, $amount) {\n                    $entry = null;\n",
+  "text": "                }\n                [$ok, $why] = $this->matches($offer, $paidWith);\n                if ($ok && $alreadyCredited) {\n                    [$ok, $why] = [false, 'Only one cashback offer applies to a booking.'];\n                }\n                $amount = $ok ? min($offer->rewardOn((float) $txn->amount), $room) : 0.0;\n                if ($ok && $amount <= 0) {\n                    [$ok, $why] = [false, 'No room left for cashback on this booking after other savings.'];\n                }\n                if ($ok) {\n                    $alreadyCredited = true;\n                    $room -= $amount;\n                }\n                DB::transaction(function () use ($offer, $booking, $user, $txn, $paidWith, $ok, $why, $amount) {\n                    $entry = null;\n",
+  "marker": "if ($ok && $alreadyCredited) {"
+ },
+ {
+  "file": "app/Domains/Payments/Services/OfflinePaymentService.php",
+  "anchor": "    {\n        return DB::transaction(function () use ($submittedBy, $wallet, $data, $attachments) {\n            $request = OfflinePaymentRequest::query()->create([\n                'tenant_id' => $wallet->tenant_id,\n",
+  "text": "    {\n        return DB::transaction(function () use ($submittedBy, $wallet, $data, $attachments) {\n            abort_if($this->sameReferenceExists((string) $data['transaction_ref_number']), 422,\n                'A payment with this bank reference has already been sent for checking. Please contact support if it was a different transfer.');\n            $request = OfflinePaymentRequest::query()->create([\n                'tenant_id' => $wallet->tenant_id,\n",
+  "marker": "abort_if($this->sameReferenceExists((string) $data['transaction_ref_number']), 422,"
+ },
+ {
+  "file": "app/Domains/Payments/Services/OfflinePaymentService.php",
+  "anchor": "            $request->setRawAttributes($locked->getAttributes(), true);\n\n            $wallet = Wallet::withoutTenantScope()->lockForUpdate()->findOrFail($request->wallet_id);\n\n",
+  "text": "            $request->setRawAttributes($locked->getAttributes(), true);\n\n            abort_if($this->sameReferenceExists((string) $request->transaction_ref_number, $request->id, [OfflinePaymentRequest::STATUS_APPROVED]), 422,\n                'Another payment with this bank reference was already approved. Check the bank statement before crediting it again.');\n\n            $wallet = Wallet::withoutTenantScope()->lockForUpdate()->findOrFail($request->wallet_id);\n\n",
+  "marker": "abort_if($this->sameReferenceExists((string) $request->transaction_ref_number, $request->id, [OfflinePaymentRequest::STATUS_APPROVED]), 422,"
+ },
+ {
+  "file": "app/Domains/Payments/Services/OfflinePaymentService.php",
+  "anchor": "            return $request;\n        });\n    }\n\n",
+  "text": "            return $request;\n        });\n    }\n\n    /**\n     * One bank reference (UTR / UPI ref / cheque no.) is one receipt: it can't\n     * be sent for checking or approved twice, from any account (audit\n     * 29 Dec 2026, SEC-6). Spaces and case are ignored.\n     *\n     * @param array<int, string>|null $statuses defaults to pending + approved\n     */\n    public function sameReferenceExists(string $reference, ?int $exceptId = null, ?array $statuses = null): bool\n    {\n        $normalised = strtoupper(preg_replace('/\\s+/', '', $reference) ?? '');\n        if ($normalised === '') {\n            return false;\n        }\n\n        return OfflinePaymentRequest::withoutTenantScope()\n            ->whereIn('status', $statuses ?? [OfflinePaymentRequest::STATUS_PENDING, OfflinePaymentRequest::STATUS_APPROVED])\n            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))\n            ->whereRaw(\"UPPER(REPLACE(transaction_ref_number, ' ', '')) = ?\", [$normalised])\n            ->exists();\n    }\n\n",
+  "marker": "* One bank reference (UTR / UPI ref / cheque no.) is one receipt: it can't"
+ },
+ {
+  "file": "app/Domains/Reporting/Services/ReportSummaryService.php",
+  "anchor": "        // net — same reasoning Booking::recalculateTotal()'s docblock gives\n        // for building total_amount up from gross_amount + extras - discount.\n        $netProfitAmount = BigDecimal::of((string) $totals->markup_amount)\n            ->minus((string) $totals->commission_amount)\n            ->minus((string) $totals->discount_amount)\n            // Loyalty points used at checkout cost the platform the same way.\n            ->minus((string) $totals->loyalty_discount)\n            ->toScale(2, RoundingMode::HALF_UP);\n\n        $profitMarginPct = ((float) $totals->total_amount) > 0\n",
+  "text": "        // net — same reasoning Booking::recalculateTotal()'s docblock gives\n        // for building total_amount up from gross_amount + extras - discount.\n        // Audit 29 Dec 2026 (ACC-9): net profit counts only bookings that were\n        // kept (not cancelled or refunded), and takes out the GST that sits\n        // inside our markup, since that is owed to the government, not ours.\n        $netProfitAmount = $this->netProfit(clone $paidQuery);\n\n        $profitMarginPct = ((float) $totals->total_amount) > 0\n",
+  "marker": "// Audit 29 Dec 2026 (ACC-9): net profit counts only bookings that were"
+ },
+ {
+  "file": "app/Domains/Reporting/Services/ReportSummaryService.php",
+  "anchor": "        return $query;\n    }\n}\n",
+  "text": "        return $query;\n    }\n\n    /**\n     * Profit we keep: markup less the GST inside it, less commission,\n     * coupon and points, on bookings that were not cancelled or refunded.\n     * Cancellation fees kept and gateway costs are not in this figure yet.\n     */\n    protected function netProfit(\\Illuminate\\Database\\Eloquent\\Builder $paidQuery): string\n    {\n        $tax = app(\\App\\Domains\\Settings\\Services\\TaxService::class);\n        $profit = BigDecimal::zero();\n        $paidQuery\n            ->whereNotIn('status', [Booking::STATUS_CANCELLED, Booking::STATUS_REFUNDED, Booking::STATUS_REFUND_PROCESSING])\n            ->select(['id', 'module', 'markup_amount', 'commission_amount', 'discount_amount', 'loyalty_discount'])\n            ->orderBy('id')\n            ->chunk(500, function ($rows) use (&$profit, $tax) {\n                foreach ($rows as $b) {\n                    $markup = BigDecimal::of((string) ($b->markup_amount ?? '0'));\n                    $rate = $tax->gstRate((string) $b->module);\n                    $gst = $markup->isPositive() && $rate > 0\n                        ? $markup->minus($markup->dividedBy(BigDecimal::of((string) (1 + $rate / 100)), 4, RoundingMode::HALF_UP))\n                        : BigDecimal::zero();\n                    $profit = $profit->plus($markup)->minus($gst)\n                        ->minus((string) ($b->commission_amount ?? '0'))\n                        ->minus((string) ($b->discount_amount ?? '0'))\n                        ->minus((string) ($b->loyalty_discount ?? '0'));\n                }\n            });\n\n        return (string) $profit->toScale(2, RoundingMode::HALF_UP);\n    }\n}\n",
+  "marker": "* Profit we keep: markup less the GST inside it, less commission,"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ActivityBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/BusBookingController.php",
+  "anchor": "    {\n        $user = $request->user();\n        $this->authorizeInventory($user, $busInventoryItem);\n\n",
+  "text": "    {\n        $user = $request->user();\n        // Manual booking against inventory skips payment, so only platform\n        // staff may use it (audit 29 Dec 2026, SEC-1). Everyone else books\n        // through hold -> confirm/pay on /bus/bookings.\n        abort_unless($user->isPlatformStaff(), 403, 'Only staff can create manual inventory bookings.');\n        $this->authorizeInventory($user, $busInventoryItem);\n\n",
+  "marker": "// Manual booking against inventory skips payment, so only platform"
+ },
+ {
+  "file": "app/Http/Controllers/Api/BusBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CabBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CatalogBookingPaymentController.php",
+  "anchor": "        ]);\n\n        if ($requested->isGreaterThan(0) && $requested->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requested->isGreaterThan(0) && $requested->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requested->isGreaterThan(0) && $requested->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/CruiseBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "    public function removeCoupon(Request $request, Booking $booking)\n    {\n        $booking->coupon_code = null;\n        $booking->discount_amount = '0.00';\n",
+  "text": "    public function removeCoupon(Request $request, Booking $booking)\n    {\n        // Same rule as applyCoupon: once paid, the price is fixed. Removing a\n        // coupon later would raise total_amount and so the refund (audit\n        // 29 Dec 2026, SEC-2 / ACC-1).\n        if ($booking->status !== Booking::STATUS_HELD) {\n            return response()->json(['message' => \"A coupon can only be removed while a booking is 'held'; it is currently '{$booking->status}'.\"], 409);\n        }\n\n        $booking->coupon_code = null;\n        $booking->discount_amount = '0.00';\n",
+  "marker": "// Same rule as applyCoupon: once paid, the price is fixed. Removing a"
+ },
+ {
+  "file": "app/Http/Controllers/Api/FlightBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HotelBookingController.php",
+  "anchor": "    {\n        $user = $request->user();\n        $this->authorizeInventory($user, $hotelInventoryItem);\n\n",
+  "text": "    {\n        $user = $request->user();\n        // Manual booking against inventory skips payment, so only platform\n        // staff may use it (audit 29 Dec 2026, SEC-1). Everyone else books\n        // through hold -> confirm/pay on /hotels/bookings.\n        abort_unless($user->isPlatformStaff(), 403, 'Only staff can create manual inventory bookings.');\n        $this->authorizeInventory($user, $hotelInventoryItem);\n\n",
+  "marker": "// Manual booking against inventory skips payment, so only platform"
+ },
+ {
+  "file": "app/Http/Controllers/Api/HotelBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/InsuranceBookingController.php",
+  "anchor": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "text": "        ]);\n\n        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)\n            return response()->json([\n                'message' => 'Wallet amount exceeds your available balance.',\n",
+  "marker": "if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "        // Made and paid on the old website: support cancels it by hand.\n        if ($booking->isImported()) {\n            return false;\n        }\n",
+  "text": "        // Made and paid on the old website: support cancels it by hand.\n        if ($booking->isImported()) {\n            return false;\n        }\n        // Paid visa fees are non-refundable (owner's rule): support helps instead.\n        // Non-refundable fares can still be cancelled; the quote shows ₹0 back.\n        if ($booking->status !== Booking::STATUS_HELD && $booking->module === Booking::MODULE_VISA) {\n            return false;\n        }\n",
+  "marker": "// Paid visa fees are non-refundable (owner's rule): support helps instead."
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "        $cashback = $booking->createdBy?->is_guest\n            ? BigDecimal::zero()\n            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'));\n        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);\n        if ($refund->isNegative()) {\n",
+  "text": "        $cashback = $booking->createdBy?->is_guest\n            ? BigDecimal::zero()\n            : BigDecimal::of((string) (CashbackCredit::query()->where('booking_id', $booking->id)->sum('amount') ?: '0'))\n                // Payment-offer cashback (card, UPI, wallet offers) is kept back too\n                // (audit 29 Dec 2026, ACC-3 / SEC-3).\n                ->plus((string) (\\App\\Domains\\PaymentOffers\\Models\\PaymentOfferClaim::query()\n                    ->where('booking_id', $booking->id)->where('status', 'credited')->sum('amount') ?: '0'));\n        $refund = BigDecimal::of($quote['refund_amount'])->minus($cashback);\n        if ($refund->isNegative()) {\n",
+  "marker": "// Payment-offer cashback (card, UPI, wallet offers) is kept back too"
+ },
+ {
+  "file": "app/Http/Controllers/Api/MyBookingCancellationController.php",
+  "anchor": "            in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true) => 'This booking is already cancelled.',\n            $booking->status === Booking::STATUS_FAILED => 'This booking did not go through, so there is nothing to cancel.',\n            in_array($booking->status, self::CANCELLABLE, true) => 'This trip has already started, so it can no longer be cancelled online. Please raise a support ticket.',\n            default => 'This booking cannot be cancelled online.',\n",
+  "text": "            in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_REFUND_PROCESSING, Booking::STATUS_REFUNDED], true) => 'This booking is already cancelled.',\n            $booking->status === Booking::STATUS_FAILED => 'This booking did not go through, so there is nothing to cancel.',\n            $booking->module === Booking::MODULE_VISA && in_array($booking->status, self::CANCELLABLE, true) => 'Visa embassy fees and our service charge are non-refundable once paid. Please raise a support ticket if you need help with your application.',\n            in_array($booking->status, self::CANCELLABLE, true) => 'This trip has already started, so it can no longer be cancelled online. Please raise a support ticket.',\n            default => 'This booking cannot be cancelled online.',\n",
+  "marker": "$booking->module === Booking::MODULE_VISA && in_array($booking->status, self::CANCELLABLE, true) => 'Visa embassy fees and our service charge are non-refundable once paid. Please raise a support ticket if you need help with your application.',"
+ },
+ {
+  "file": "app/Http/Controllers/Api/ProfileController.php",
+  "anchor": "    }\n\n    // ------------------------------------------------------------ permissions\n\n",
+  "text": "    }\n\n    // ----------------------------------------------------------------- history\n\n    /**\n     * Full history behind a profile (owner's ask, 29 Dec 2026): ?section=\n     * summary | bookings | ledger | payments | refunds | cancellations |\n     * deposits | commission | api_keys, with &page= and optional &from= &to=\n     * (YYYY-MM-DD). Same permission as opening the profile itself.\n     */\n    public function accountHistory(Request $request, Tenant $tenant)\n    {\n        $this->authorizeAccountView($request->user(), $tenant);\n        $wallets = DB::table('wallets')->where(fn ($q) => $q\n            ->where(fn ($w) => $w->where('owner_type', 'tenant')->where('owner_id', $tenant->id))\n            ->orWhere(fn ($w) => $w->where('owner_type', 'user')->where('tenant_id', $tenant->id)))\n            ->pluck('id')->map(fn ($id) => (int) $id)->all();\n\n        return $this->history($request, [\n            'bookings' => fn () => $this->bookingRows($request)->where(fn ($w) => $w->where('bookings.tenant_id', $tenant->id)->orWhere('bookings.agent_tenant_id', $tenant->id)),\n            'wallets' => $wallets,\n            'tenant' => (int) $tenant->id,\n        ]);\n    }\n\n    public function userHistory(Request $request, User $target)\n    {\n        $this->authorizeUserView($request->user(), $target);\n        $wallets = DB::table('wallets')->where('owner_type', 'user')->where('owner_id', $target->id)->pluck('id')->map(fn ($id) => (int) $id)->all();\n\n        return $this->history($request, [\n            'bookings' => fn () => $this->bookingRows($request)->where('bookings.created_by_user_id', $target->id),\n            'wallets' => $wallets,\n            'tenant' => null,\n        ]);\n    }\n\n    /** A traveller's trips: this booking and others with the same name and date of birth. */\n    public function travellerHistory(Request $request, BookingPassenger $passenger)\n    {\n        $user = $request->user();\n        $booking = Booking::query()->withoutGlobalScopes()->findOrFail($passenger->booking_id);\n        $this->authorizeBooking($user, $booking);\n        $first = trim((string) ($passenger->first_name ?: $passenger->name));\n        $last = trim((string) $passenger->last_name);\n        $ids = [$booking->id];\n        if ($first !== '' && $passenger->dob) {\n            $ids = array_merge($ids, DB::table('booking_passengers')->where('first_name', $first)->where('last_name', $last)\n                ->whereDate('dob', $passenger->dob)->pluck('booking_id')->map(fn ($id) => (int) $id)->all());\n        }\n\n        return $this->history($request, [\n            'bookings' => fn () => $this->bookingRows($request)->whereIn('bookings.id', array_unique($ids))\n                ->when(! $user->isPlatformStaff(), fn ($q) => $q->where(fn ($w) => $w->whereIn('bookings.tenant_id', $this->branch($user))->orWhereIn('bookings.agent_tenant_id', $this->branch($user))))\n                ->when($user->role === User::ROLE_CUSTOMER, fn ($q) => $q->where('bookings.created_by_user_id', $user->id)),\n            // A traveller has no wallet of their own: money sits with whoever booked.\n            'wallets' => [],\n            'tenant' => null,\n        ]);\n    }\n\n    protected function history(Request $request, array $scope)\n    {\n        $data = $request->validate([\n            'section' => ['sometimes', 'string', 'in:'.implode(',', \\App\\Domains\\Reporting\\Services\\ProfileHistoryService::SECTIONS)],\n            'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],\n            'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],\n            'to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],\n        ]);\n        $scope['from'] = $data['from'] ?? null;\n        $scope['to'] = $data['to'] ?? null;\n\n        return response()->json(['data' => app(\\App\\Domains\\Reporting\\Services\\ProfileHistoryService::class)\n            ->section($data['section'] ?? 'summary', $scope, $request->user(), (int) ($data['page'] ?? 1))]);\n    }\n\n    /** Bookings that took (or may take) money, within the optional date range. */\n    protected function bookingRows(Request $request): \\Illuminate\\Database\\Query\\Builder\n    {\n        return DB::table('bookings')->whereNull('bookings.deleted_at')->whereNotIn('bookings.status', ['cart', 'failed'])\n            ->when($request->query('from'), fn ($q, $d) => $q->where('bookings.created_at', '>=', $d))\n            ->when($request->query('to'), fn ($q, $d) => $q->where('bookings.created_at', '<', $d.' 23:59:59'));\n    }\n\n    // ------------------------------------------------------------ permissions\n\n",
+  "marker": "// ----------------------------------------------------------------- history"
+ },
+ {
+  "file": "app/Http/Middleware/RestrictCustomerSessions.php",
+  "anchor": "        [['GET', 'POST'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings$#'],\n        [['GET', 'POST', 'DELETE'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings/\\d+(/[a-z.\\-]+)?$#'],\n        [['POST'], '#^inventory/(hotels|buses)/\\d+/bookings$#'],\n        [['POST'], '#^packages/[^/]+/bookings$#'],\n        [['POST'], '#^(holiday|visa)-bookings/\\d+/(confirm|pay)$#'],\n",
+  "text": "        [['GET', 'POST'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings$#'],\n        [['GET', 'POST', 'DELETE'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings/\\d+(/[a-z.\\-]+)?$#'],\n        // Manual inventory bookings (inventory/hotels|buses/{id}/bookings) are staff-only since 29 Dec 2026 (audit SEC-1).\n        [['POST'], '#^packages/[^/]+/bookings$#'],\n        [['POST'], '#^(holiday|visa)-bookings/\\d+/(confirm|pay)$#'],\n",
+  "marker": "// Manual inventory bookings (inventory/hotels|buses/{id}/bookings) are staff-only since 29 Dec 2026 (audit SEC-1)."
+ },
+ {
+  "file": "app/Http/Resources/BookingResource.php",
+  "anchor": "    public function toArray(Request $request): array\n    {\n        $showMargin = self::canSeeMargin($request);\n\n        return [\n",
+  "text": "    public function toArray(Request $request): array\n    {\n        $showMargin = self::canSeeBookingMargin($request);\n\n        return [\n",
+  "marker": "$showMargin = self::canSeeBookingMargin($request);"
+ },
+ {
+  "file": "app/Http/Resources/BookingResource.php",
+  "anchor": "            // The supplier cost and the margin earned on it are never sent to\n            // a traveller (customers, sub-agents, staff users) — only to\n            // people who run margins (see canSeeMargin()). Search results\n            // already withheld them; the booking itself used to leak them.\n            'supplier_net_amount' => $this->when($showMargin, fn () => (string) $this->supplier_net_amount),\n",
+  "text": "            // The supplier cost and the margin earned on it are never sent to\n            // a traveller (customers, sub-agents, staff users) — only to\n            // people with the accounts level (see canSeeBookingMargin()). Search results\n            // already withheld them; the booking itself used to leak them.\n            'supplier_net_amount' => $this->when($showMargin, fn () => (string) $this->supplier_net_amount),\n",
+  "marker": "// people with the accounts level (see canSeeBookingMargin()). Search results"
+ },
+ {
+  "file": "app/Http/Resources/BookingResource.php",
+  "anchor": "    }\n\n    /** Super admin (pricing.view_margin) and anyone who manages margin rules. */\n    public static function canSeeMargin(Request $request): bool\n    {\n",
+  "text": "    }\n\n    /**\n     * Catalogue cost (visa and holiday net prices, markup %): super admin\n     * (pricing.view_margin) and our own staff who manage margin rules.\n     * Partners and agents also hold markup.manage (for their own markup),\n     * but must never see FyndMyTrip's cost (audit 29 Dec 2026, SEC-5).\n     */\n    public static function canSeeMargin(Request $request): bool\n    {\n",
+  "marker": "* Catalogue cost (visa and holiday net prices, markup %): super admin"
+ },
+ {
+  "file": "app/Http/Resources/BookingResource.php",
+  "anchor": "        $user = $request->user();\n\n        return $user !== null && ($user->hasPermission('pricing.view_margin') || $user->hasPermission('markup.manage'));\n    }\n}\n",
+  "text": "        $user = $request->user();\n\n        return $user !== null && (\n            $user->hasPermission('pricing.view_margin')\n            || ($user->hasPermission('markup.manage') && $user->isPlatformStaff())\n        );\n    }\n\n    /**\n     * Supplier cost and our margin on a booking: super admins and logins with\n     * the \"Booking accounts\" right only (owner's rule, 26 Dec 2026). The same\n     * level the booking activity and accounts pages use.\n     */\n    public static function canSeeBookingMargin(Request $request): bool\n    {\n        $user = $request->user();\n\n        return $user !== null\n            && \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::levelFor($user)\n                === \\App\\Domains\\BookingAccounts\\Services\\BookingActivityService::LEVEL_ACCOUNTS;\n    }\n}\n",
+  "marker": "|| ($user->hasPermission('markup.manage') && $user->isPlatformStaff())"
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::delete('/admin/profiles/users/{target}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'deleteUser'])->whereNumber('target');\n        Route::get('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'traveller'])->whereNumber('passenger');\n        Route::put('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');\n        // Phase 3: rewards, fare alerts, marketing tags.\n",
+  "text": "        Route::delete('/admin/profiles/users/{target}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'deleteUser'])->whereNumber('target');\n        Route::get('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'traveller'])->whereNumber('passenger');\n        // Full history behind each profile (bookings, wallet, payments, refunds, cancellations, deposits, commission, API keys).\n        Route::get('/admin/profiles/accounts/{tenant}/history', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'accountHistory'])->whereNumber('tenant');\n        Route::get('/admin/profiles/users/{target}/history', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'userHistory'])->whereNumber('target');\n        Route::get('/admin/profiles/travellers/{passenger}/history', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'travellerHistory'])->whereNumber('passenger');\n        Route::put('/admin/profiles/travellers/{passenger}', [\\App\\Http\\Controllers\\Api\\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');\n        // Phase 3: rewards, fare alerts, marketing tags.\n",
+  "marker": "// Full history behind each profile (bookings, wallet, payments, refunds, cancellations, deposits, commission, API keys)."
+ },
+ {
+  "file": "routes/api.php",
+  "anchor": "        Route::get('/flights/bookings/{booking}/seatmap', [FlightBookingController::class, 'seatMap']);\n        Route::post('/flights/bookings/{booking}/extras', [FlightBookingController::class, 'extras']);\n        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon']);\n        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon']);\n        Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm'])->middleware('booking.lock');\n        Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);\n",
+  "text": "        Route::get('/flights/bookings/{booking}/seatmap', [FlightBookingController::class, 'seatMap']);\n        Route::post('/flights/bookings/{booking}/extras', [FlightBookingController::class, 'extras']);\n        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon'])->middleware('booking.lock');\n        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon'])->middleware('booking.lock');\n        Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm'])->middleware('booking.lock');\n        Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);\n",
+  "marker": "Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon'])->middleware('booking.lock');"
+ }
+]

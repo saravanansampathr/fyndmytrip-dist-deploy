@@ -7,7 +7,9 @@ use App\Http\Controllers\Concerns\ListsRecords;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantService;
 use App\Domains\Wallet\Models\Wallet;
+use App\Domains\Wallet\Exceptions\InsufficientBalanceException;
 use App\Domains\Wallet\Models\WalletCreditAuditLog;
+use App\Domains\Wallet\Services\CreditInterestService;
 use App\Domains\Wallet\Services\WalletNotificationService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\WalletCreditAuditLogResource;
@@ -146,6 +148,56 @@ class CreditController extends Controller
         $this->notifier->notifyCreditChange($wallet, $before, $data['remarks'] ?? null);
 
         return $wallet;
+    }
+
+    /**
+     * Charges the interest built up on a partner's overdue credit to their wallet
+     * (Partner terms: 18% a year from the due date). Money approvals apply.
+     */
+    public function chargeInterest(Request $request, User $targetUser)
+    {
+        return $this->interestAction($request, $targetUser, 'charge');
+    }
+
+    /** Lets the built-up interest go, with a reason. Money approvals apply. */
+    public function waiveInterest(Request $request, User $targetUser)
+    {
+        return $this->interestAction($request, $targetUser, 'waive');
+    }
+
+    protected function interestAction(Request $request, User $targetUser, string $action)
+    {
+        $this->authorizeManage($request->user());
+        $data = $request->validate(['reason' => [$action === 'waive' ? 'required' : 'nullable', 'string', 'max:255']]);
+        $open = app(CreditInterestService::class)->openSummary($this->resolveWallet($targetUser));
+        abort_if((float) $open['amount'] <= 0, 422, 'There is no interest to '.$action.' on this account.');
+
+        $label = ($action === 'charge' ? 'Charge' : 'Waive').' interest on overdue credit for '.$targetUser->email.': '.$open['amount'];
+        if ($pending = $this->approvals->intercept($request->user(), 'credit_interest', 'user', $targetUser->id, $targetUser->tenant_id,
+            $open['amount'], $label, ['action' => $action, 'reason' => $data['reason'] ?? null], $data['reason'] ?? null)) {
+            return $pending;
+        }
+
+        $message = $this->settleInterest($targetUser, $action, $request->user(), $data['reason'] ?? null);
+
+        return (new WalletResource($this->resolveWallet($targetUser)->fresh()))->additional(['message' => $message]);
+    }
+
+    /** Called straight away by a super admin, or by MoneyApprovalService once approved. */
+    public function settleInterest(User $targetUser, string $action, User $by, ?string $reason): string
+    {
+        $wallet = $this->resolveWallet($targetUser);
+        $interest = app(CreditInterestService::class);
+        if ($action === 'waive') {
+            return 'Interest of ₹'.$interest->waive($wallet, $by, (string) $reason).' waived.';
+        }
+        try {
+            $entry = $interest->charge($wallet, $by);
+        } catch (InsufficientBalanceException) {
+            abort(422, 'The interest is more than the credit room left on this wallet, so nothing was charged. Charge it after the partner pays in, or raise the limit first.');
+        }
+
+        return $entry ? 'Interest of ₹'.$entry->amount.' charged to the wallet.' : 'There was no interest to charge.';
     }
 
     protected function resolveWallet(User $targetUser): Wallet

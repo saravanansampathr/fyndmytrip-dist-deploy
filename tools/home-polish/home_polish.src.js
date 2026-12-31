@@ -54,7 +54,7 @@ var FMT_FOOT_MAX=10;
 function fmtFootSlug(t){return String(t||``).toLowerCase().normalize(`NFKD`).replace(/[̀-ͯ]/g,``).replace(/[^a-z0-9]+/g,`-`).replace(/^-|-$/g,``)}
 function fmtCountry(code){try{return new Intl.DisplayNames([`en`],{type:`region`}).of(String(code).toUpperCase())}catch(_){return code}}
 var FMT_COUNTRY_NAMES=null;
-function fmtIsCountry(t){if(!FMT_COUNTRY_NAMES){FMT_COUNTRY_NAMES=new Set([`dubai`,`bali`,`phuket`,`bangkok`,`london`,`paris`,`europe`,`schengen`,`uae`,`usa`]);try{let dn=new Intl.DisplayNames([`en`],{type:`region`}),A=`ABCDEFGHIJKLMNOPQRSTUVWXYZ`;for(let a of A)for(let b of A){let n=dn.of(a+b);n&&n!==a+b&&FMT_COUNTRY_NAMES.add(n.toLowerCase())}}catch(_){}FMT_COUNTRY_NAMES.delete(`india`)}
+function fmtIsCountry(t){if(!FMT_COUNTRY_NAMES){FMT_COUNTRY_NAMES=new Set([`dubai`,`bali`,`phuket`,`bangkok`,`london`,`paris`,`europe`,`schengen`,`uae`,`usa`,`turkey`,`czech republic`,`holland`,`ivory coast`,`burma`,`swaziland`,`macedonia`,`korea`,`scotland`,`england`,`kyoto`,`istanbul`,`cappadocia`,`krabi`,`pattaya`,`langkawi`,`kuala lumpur`,`abu dhabi`,`baku`,`almaty`,`tashkent`,`bishkek`,`nadi`,`fiji`,`mauritius`,`seychelles`,`zanzibar`,`cairo`,`hong kong`,`macau`,`tokyo`,`seoul`,`sydney`,`melbourne`,`new york`,`las vegas`,`zurich`,`venice`,`rome`,`amsterdam`,`prague`,`vienna`,`budapest`]);try{let dn=new Intl.DisplayNames([`en`],{type:`region`}),A=`ABCDEFGHIJKLMNOPQRSTUVWXYZ`;for(let a of A)for(let b of A){let n=dn.of(a+b);n&&n!==a+b&&FMT_COUNTRY_NAMES.add(n.toLowerCase())}}catch(_){}FMT_COUNTRY_NAMES.delete(`india`)}
  return FMT_COUNTRY_NAMES.has(String(t).toLowerCase())}
 function FmtFooterLive(){let[d,setD]=(0,x.useState)({dest:[],visa:[],paths:null});
  (0,x.useEffect)(()=>{let live=!0;

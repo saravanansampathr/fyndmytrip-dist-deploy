@@ -1,0 +1,14 @@
+[
+ {
+  "file": "app/Providers/AppServiceProvider.php",
+  "anchor": "        // Caches each account's inventory switches for one request.\n        $this->app->scoped(\\App\\Domains\\Tenancy\\Services\\InventoryAccessService::class);\n    }\n\n",
+  "text": "        // Caches each account's inventory switches for one request.\n        $this->app->scoped(\\App\\Domains\\Tenancy\\Services\\InventoryAccessService::class);\n\n        // MySQL: wait and try again when the shared database server is full\n        // (see App\\Database\\RetryingMySqlConnector, 30 Dec 2026).\n        $this->app->bind('db.connector.mysql', fn () => new \\App\\Database\\RetryingMySqlConnector);\n    }\n\n",
+  "marker": "// MySQL: wait and try again when the shared database server is full"
+ },
+ {
+  "file": "config/database.php",
+  "anchor": "        'mysql' => [\n            'driver' => 'mysql',\n            'url' => env('DB_URL'),\n            'host' => env('DB_HOST', '127.0.0.1'),\n",
+  "text": "        'mysql' => [\n            'driver' => 'mysql',\n            // Extra connect tries when the shared MySQL server is full (App\\Database\\RetryingMySqlConnector).\n            'connect_retries' => (int) env('DB_CONNECT_RETRIES', 4),\n            'url' => env('DB_URL'),\n            'host' => env('DB_HOST', '127.0.0.1'),\n",
+  "marker": "// Extra connect tries when the shared MySQL server is full (App\\Database\\RetryingMySqlConnector)."
+ }
+]

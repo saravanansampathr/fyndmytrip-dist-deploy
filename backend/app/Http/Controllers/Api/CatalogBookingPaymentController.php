@@ -68,7 +68,7 @@ class CatalogBookingPaymentController extends Controller
             'owner_id' => $user->id,
         ]);
 
-        if ($requested->isGreaterThan(0) && $requested->isGreaterThan(BigDecimal::of($wallet->balance))) {
+        if ($requested->isGreaterThan(0) && $requested->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)
             return response()->json([
                 'message' => 'Wallet amount exceeds your available balance.',
                 'wallet_balance' => (string) $wallet->balance,

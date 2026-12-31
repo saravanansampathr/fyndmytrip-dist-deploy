@@ -335,6 +335,40 @@ class TwoStepMoneyApprovalTest extends TestCase
         $this->assertEquals(25000, $this->balance($this->agent));
     }
 
+    public function test_a_daily_total_stops_many_approvals_just_under_the_limit(): void
+    {
+        // ₹50,000 per action and ₹1,00,000 a day (audit SEC-7, 30 Dec 2026).
+        $this->as($this->owner)->putJson("/api/money-approvals/checkers/{$this->staff->id}", ['amount_limit' => 50000, 'daily_amount_limit' => 100000])
+            ->assertOk()->assertJsonPath('data.daily_amount_limit', 100000);
+
+        foreach (['49999', '49999'] as $amt) {
+            $d = $this->deposit($amt);
+            $this->as($this->staff)->postJson("/api/offline-payments/{$d->id}/approve")->assertOk();
+        }
+        $this->assertEquals(99998, $this->balance($this->agent));
+
+        // The third would take the day past ₹1,00,000: it waits for a check and a super admin.
+        $third = $this->deposit('49999');
+        $this->as($this->staff)->postJson("/api/offline-payments/{$third->id}/approve")->assertStatus(202)
+            ->assertJsonPath('data.status', MoneyApproval::STATUS_PENDING_CHECK);
+        $this->assertEquals(99998, $this->balance($this->agent));
+
+        // A day later the total starts again.
+        $this->travel(25)->hours();
+        $next = $this->deposit('49999');
+        $this->as($this->staff)->postJson("/api/offline-payments/{$next->id}/approve")->assertOk();
+    }
+
+    public function test_without_a_daily_total_only_the_per_action_limit_applies(): void
+    {
+        $this->setLimits($this->staff, 50000);
+        foreach (['49999', '49999', '49999'] as $amt) {
+            $d = $this->deposit($amt);
+            $this->as($this->staff)->postJson("/api/offline-payments/{$d->id}/approve")->assertOk();
+        }
+        $this->assertEquals(149997, $this->balance($this->agent));
+    }
+
     public function test_an_accountant_completes_a_request_within_their_limit_at_the_check(): void
     {
         $this->setLimits($this->accountant, 50000);

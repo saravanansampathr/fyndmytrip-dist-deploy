@@ -41,6 +41,7 @@
     '.fmt-mb-grid{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:14px}' +
     '.fmt-mb-grid dt{color:#64748b}.fmt-mb-grid dd{margin:0;font-weight:600}' +
     '.fmt-mb-code{font-family:ui-monospace,monospace;font-size:18px;font-weight:700;letter-spacing:.04em}' +
+    '.fmt-mb-check{display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 0;min-height:32px}' +
     '@media(max-width:520px){.fmt-mb-card{padding:18px}.fmt-mb-grid{grid-template-columns:1fr}.fmt-mb-grid dd{margin-bottom:6px}}';
 
   function h(tag, attrs, kids) {
@@ -211,7 +212,61 @@
       cancelCard.appendChild(qb);
     }
     wrap.appendChild(cancelCard);
+    var paxCard = travellersCard(wrap, s, b);
+    if (paxCard) wrap.appendChild(paxCard);
     wrap.appendChild(h('p', {}, [h('a', { href: '#', 'data-testid': 'mb-done', onclick: function (ev) { ev.preventDefault(); writeSession(null); showForm(wrap, ''); }, text: 'Finished? Close this booking on this device' })]));
+  }
+
+  // Cancel some travellers (Dec 30 2026): flights and buses. The guest ticks who,
+  // sees an estimate, and our team confirms the final refund with the supplier.
+  function travellersCard(wrap, s, b) {
+    var list = b.travellers || [];
+    var marked = list.filter(function (t) { return t.cancelled || t.cancel_requested; });
+    if (!b.can_cancel_travellers && !marked.length) return null;
+    var card = h('div', { class: 'fmt-mb-card', 'data-testid': 'mb-pax-card' }, [h('h2', { text: 'Cancel some travellers' })]);
+    marked.forEach(function (t) {
+      card.appendChild(h('p', { text: t.name + (t.cancelled ? ': cancelled' : ': cancellation asked, our team is confirming the refund') }));
+    });
+    if (!b.can_cancel_travellers) return card;
+    card.appendChild(h('p', { text: 'The others keep their seats. At least one adult has to stay on the booking.' }));
+    var picks = [];
+    list.filter(function (t) { return !t.cancelled && !t.cancel_requested; }).forEach(function (t) {
+      var box = h('input', { type: 'checkbox', value: String(t.id), 'data-testid': 'mb-pax-' + t.id });
+      picks.push(box);
+      card.appendChild(h('label', { class: 'fmt-mb-check' }, [box, ' ' + t.name + (t.type && t.type !== 'adult' ? ' (' + t.type + ')' : '')]));
+    });
+    var chosen = function () { return picks.filter(function (x) { return x.checked; }).map(function (x) { return Number(x.value); }); };
+    var out = h('div', {});
+    var est = h('button', { class: 'fmt-mb-btn sec', type: 'button', 'data-testid': 'mb-pax-quote' }, ['See refund estimate']);
+    est.onclick = function () {
+      var ids = chosen();
+      out.innerHTML = '';
+      if (!ids.length) { alertBox(card, 'Choose at least one traveller.'); return; }
+      est.disabled = true;
+      api().get('/my-bookings/' + b.id + '/travellers/cancel-quote', Object.assign({ params: { passenger_ids: ids } }, auth(s))).then(function (r) {
+        var q = r.data.data, dl = h('dl', { class: 'fmt-mb-grid' });
+        dl.appendChild(h('dt', { text: 'Estimated refund' })); dl.appendChild(h('dd', { 'data-testid': 'mb-pax-estimate', text: money(q.currency, q.estimate_amount) }));
+        if (q.band_label) { dl.appendChild(h('dt', { text: 'Policy' })); dl.appendChild(h('dd', { text: q.band_label })); }
+        out.appendChild(dl);
+        out.appendChild(h('p', { text: q.note + ' The refund goes back to the card, UPI or bank account you paid with.' }));
+        var go = h('button', { class: 'fmt-mb-btn danger', type: 'button', 'data-testid': 'mb-pax-cancel' }, ['Cancel these travellers']);
+        go.onclick = function () {
+          go.disabled = true; go.textContent = 'Sending…';
+          api().post('/my-bookings/' + b.id + '/travellers/cancel', { passenger_ids: ids, reason: 'Asked by the guest from Find my booking' }, auth(s)).then(function (r2) {
+            loadBooking(wrap, s, r2.data.message);
+          }).catch(function (e) {
+            go.disabled = false; go.textContent = 'Cancel these travellers';
+            alertBox(card, errText(e, 'We could not send this just now. Please contact support.'));
+          });
+        };
+        out.appendChild(go);
+      }).catch(function (e) {
+        alertBox(card, errText(e, 'We could not work out the refund just now. Please try again.'));
+      }).then(function () { est.disabled = false; });
+    };
+    card.appendChild(est);
+    card.appendChild(out);
+    return card;
   }
 
   function showQuote(card, s, b, qt, wrap) {

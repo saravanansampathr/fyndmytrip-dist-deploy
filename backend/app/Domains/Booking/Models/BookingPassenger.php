@@ -22,6 +22,9 @@ class BookingPassenger extends Model
         'first_name',
         'last_name',
         'passenger_type',
+        // Cancelled on its own while the rest of the booking travels (PassengerCancellationService).
+        'cancellation_id',
+        'cancelled_at',
         'dob',
         // Plain numeric age — Bus/Cab/Hotel's passenger-details step
         // captures this instead of a full date of birth; Flight is the

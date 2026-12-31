@@ -245,8 +245,12 @@ class GatewayClient
 
             $res = Http::withBasicAuth($c['key_id'], $c['key_secret'])->acceptJson()->get("https://api.razorpay.com/v1/payments/{$paymentId}");
             $this->ensureOk($res, 'Razorpay');
-            // Less than the order only when one of our own Razorpay Offers took it off (recorded by AfterPaymentService).
-            $offerCut = \App\Domains\PaymentOffers\Services\PaymentOfferService::gatewayOffer('razorpay', $res->json('offer_id')) !== null;
+            // Less than the order only when one of our own Razorpay Offers took it off (recorded by
+            // AfterPaymentService), and by no more than that offer gives on this amount, plus ₹1 for
+            // rounding: a wrongly set offer on Razorpay's side can't let a far smaller payment through.
+            $offer = \App\Domains\PaymentOffers\Services\PaymentOfferService::gatewayOffer('razorpay', $res->json('offer_id'));
+            $offerCut = $offer !== null
+                && $expected - (int) $res->json('amount') <= (int) round($offer->rewardOn($expected / 100) * 100) + 100;
             if ($res->json('order_id') !== $txn->gateway_order_id || ((int) $res->json('amount') < $expected && ! $offerCut)
                 || strtoupper((string) $res->json('currency')) !== strtoupper((string) ($txn->charge_currency ?? $txn->currency))
                 || ! in_array($res->json('status'), ['captured', 'authorized'], true)) {

@@ -56,6 +56,7 @@ case "${2:-}" in
     cp "$S/index.html" "$T/"; cp "$S/assets/$MAIN" "$T/assets/"
     python3 "$U/site/booking-list/patch_booking_list.py" "$T" check || { rm -rf "${T:?}"; echo "booking list: the bundle changed, stop and check"; exit 1; }
     python3 "$U/site/tenant_name_link.py" "$T" check || { rm -rf "${T:?}"; echo "accounts list: stop and check"; exit 1; }
+    python3 "$U/site/tenant_list_phone.py" "$S" check || { rm -rf "${T:?}"; echo "accounts list css: stop and check"; exit 1; }
     rm -rf "${T:?}"
     python3 "$U/site/profile/patch_profile.py" "$S" check
     echo "site bundle now: $MAIN"
@@ -79,6 +80,7 @@ case "${2:-}" in
     (cd "$API" && "$PHP" artisan optimize:clear >/dev/null) && echo "api caches cleared"
     python3 "$U/site/booking-list/patch_booking_list.py" "$S"
     python3 "$U/site/tenant_name_link.py" "$S"
+    python3 "$U/site/tenant_list_phone.py" "$S"
     python3 "$U/site/profile/patch_profile.py" "$S"
     python3 "$U/site/name_bundle.py" "$S"
     MAIN=$(main_bundle)

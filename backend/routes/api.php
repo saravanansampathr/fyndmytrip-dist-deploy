@@ -277,6 +277,7 @@ Route::middleware('tenant')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');
+        Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');
         Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
         // Privacy: consent, download my data, delete my account.
         Route::get('/privacy', [\App\Http\Controllers\Api\PrivacyController::class, 'show']);
@@ -381,6 +382,10 @@ Route::middleware('tenant')->group(function () {
         Route::get('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'user'])->whereNumber('target');
         Route::delete('/admin/profiles/users/{target}', [\App\Http\Controllers\Api\ProfileController::class, 'deleteUser'])->whereNumber('target');
         Route::get('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'traveller'])->whereNumber('passenger');
+        // Full history behind each profile (bookings, wallet, payments, refunds, cancellations, deposits, commission, API keys).
+        Route::get('/admin/profiles/accounts/{tenant}/history', [\App\Http\Controllers\Api\ProfileController::class, 'accountHistory'])->whereNumber('tenant');
+        Route::get('/admin/profiles/users/{target}/history', [\App\Http\Controllers\Api\ProfileController::class, 'userHistory'])->whereNumber('target');
+        Route::get('/admin/profiles/travellers/{passenger}/history', [\App\Http\Controllers\Api\ProfileController::class, 'travellerHistory'])->whereNumber('passenger');
         Route::put('/admin/profiles/travellers/{passenger}', [\App\Http\Controllers\Api\ProfileController::class, 'updateTraveller'])->whereNumber('passenger');
         // Phase 3: rewards, fare alerts, marketing tags.
         Route::get('/loyalty', [\App\Http\Controllers\Api\LoyaltyController::class, 'show']);
@@ -498,6 +503,9 @@ Route::middleware('tenant')->group(function () {
         Route::post('/reports/bookings/{booking}/refunds', [ReportsController::class, 'initiateRefund'])->middleware('booking.lock');
         Route::post('/reports/bookings/{booking}/refunds/{refund}/complete', [ReportsController::class, 'completeRefund'])->middleware('booking.lock');
         Route::post('/reports/bookings/{booking}/refunds/{refund}/fail', [ReportsController::class, 'failRefund']);
+        Route::get('/reports/traveller-cancellations', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'index']);
+        Route::post('/reports/traveller-cancellations/{id}/confirm', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'confirm'])->whereNumber('id');
+        Route::post('/reports/traveller-cancellations/{id}/reject', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'reject'])->whereNumber('id');
         Route::post('/reports/bookings/{booking}/reschedule', [ReportsController::class, 'reschedule']);
         Route::post('/reports/bookings/{booking}/reissue', [ReportsController::class, 'reissue']);
         Route::get('/reports/payments', [ReportsController::class, 'payments']);
@@ -560,6 +568,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/credit', [CreditController::class, 'index']);
         Route::get('/credit/{targetUser}', [CreditController::class, 'show']);
         Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);
+        Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
+        Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
 
         // Flight group bookings, staff-quoted flow — "These group bookings
         // only shown to b2b not to b2c users." See GroupBookingController/
@@ -600,6 +610,9 @@ Route::middleware('tenant')->group(function () {
         Route::get('/my-bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'quote']);
         Route::get('/manage-booking/{booking}', [\App\Http\Controllers\Api\ManageBookingController::class, 'show'])->whereNumber('booking');
         Route::post('/my-bookings/{booking}/cancel', [\App\Http\Controllers\Api\MyBookingCancellationController::class, 'cancel'])->middleware('booking.lock');
+        // Cancel some travellers (Dec 30): the booker asks, staff confirm the refund with the supplier.
+        Route::get('/my-bookings/{booking}/travellers/cancel-quote', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'quote'])->whereNumber('booking');
+        Route::post('/my-bookings/{booking}/travellers/cancel', [\App\Http\Controllers\Api\PassengerCancellationController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
         // Manage trip: web check-in / flight status links, refund tracker, change requests.
         // Quotations (agents, partners, staff): build, share, track.
         Route::get('/quotes', [\App\Http\Controllers\Api\QuoteController::class, 'index']);
@@ -657,8 +670,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/flights/bookings/{booking}/ticket.pdf', [FlightBookingController::class, 'ticketPdf']);
         Route::get('/flights/bookings/{booking}/seatmap', [FlightBookingController::class, 'seatMap']);
         Route::post('/flights/bookings/{booking}/extras', [FlightBookingController::class, 'extras']);
-        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon']);
-        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon']);
+        Route::post('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'applyCoupon'])->middleware('booking.lock');
+        Route::delete('/flights/bookings/{booking}/coupon', [FlightBookingController::class, 'removeCoupon'])->middleware('booking.lock');
         Route::post('/flights/bookings/{booking}/confirm', [FlightBookingController::class, 'confirm'])->middleware('booking.lock');
         Route::post('/flights/bookings/{booking}/pay', [FlightBookingController::class, 'payGateway'])->middleware(['throttle:payment', 'booking.lock']);
 
@@ -879,14 +892,14 @@ Route::prefix('partner/v1')->group(function () {
             Route::get('/bookings', [\App\Http\Controllers\Api\PartnerApiController::class, 'index']);
             Route::get('/bookings/{booking}', [\App\Http\Controllers\Api\PartnerApiController::class, 'show'])->whereNumber('booking');
             Route::get('/bookings/{booking}/cancellation-quote', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancellationQuote'])->whereNumber('booking');
-            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking')->middleware('booking.lock');
+            Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\PartnerApiController::class, 'cancel'])->whereNumber('booking')->middleware(['partner.idempotent', 'booking.lock']);
         });
 
         foreach (\App\Http\Controllers\Api\PartnerApiController::MODULES as $service => [$module]) {
             Route::middleware("partner.api:{$module}")->group(function () use ($service) {
                 Route::post("/{$service}/search", [\App\Http\Controllers\Api\PartnerApiController::class, 'search'])->defaults('service', $service);
-                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service)->middleware('hold.limit');
-                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware('booking.lock');
+                Route::post("/{$service}/bookings", [\App\Http\Controllers\Api\PartnerApiController::class, 'hold'])->defaults('service', $service)->middleware(['partner.idempotent', 'hold.limit']);
+                Route::post("/{$service}/bookings/{booking}/confirm", [\App\Http\Controllers\Api\PartnerApiController::class, 'confirm'])->defaults('service', $service)->whereNumber('booking')->middleware(['partner.idempotent', 'booking.lock']);
             });
         }
     });

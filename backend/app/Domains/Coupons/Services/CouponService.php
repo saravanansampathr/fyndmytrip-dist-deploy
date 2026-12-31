@@ -123,6 +123,11 @@ class CouponService
     public function redeemWithAmount(string $code, Tenant $tenant, User $user, Booking $booking, string $discountAmount): CouponRedemption
     {
         return DB::transaction(function () use ($code, $tenant, $user, $booking, $discountAmount) {
+            // Lock the coupon row first so two payments at the same moment
+            // can't both pass the usage limits (audit 29 Dec 2026, SEC-4).
+            Coupon::query()->where('code', $code)
+                ->where(fn ($q) => $q->where('tenant_id', $tenant->id)->orWhereNull('tenant_id'))
+                ->lockForUpdate()->get(['id']);
             $coupon = $this->validate($code, $tenant, $user, $booking->module, (string) $booking->gross_amount);
 
             return CouponRedemption::query()->create([

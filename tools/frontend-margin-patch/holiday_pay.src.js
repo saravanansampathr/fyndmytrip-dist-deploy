@@ -46,15 +46,37 @@ date&&(0,U.jsx)(FmtPaxPassportNote,{last:date,what:`travel date`}),
 (0,U.jsx)(J,{className:`w-full`,onClick:go,disabled:busy,children:busy?`Submitting…`:`Continue to payment`}),
 (0,U.jsx)(Jp,{message:err})]})}
 
+// Cancel some travellers on a flight or bus booking (Dec 30 2026). The booker picks who,
+// sees an estimate, and our team confirms the final refund with the supplier.
+function FmtPaxCancel({booking:b,onDone:done,onClose:close}){
+let left=(b.travellers||[]).filter(t=>!t.cancelled&&!t.cancel_requested),[pick,setPick]=(0,x.useState)([]),[quote,setQuote]=(0,x.useState)(null),[reason,setReason]=(0,x.useState)(``),[err,setErr]=(0,x.useState)(null),[busy,setBusy]=(0,x.useState)(!1);
+let money=v=>`₹`+parseFloat(v||0).toFixed(2),ids=()=>pick.map(i=>`passenger_ids[]=${i}`).join(`&`);
+let toggle=id=>{setQuote(null);setErr(null);setPick(pick.includes(id)?pick.filter(i=>i!==id):[...pick,id])};
+async function estimate(){setErr(null);if(!pick.length){setErr(`Choose at least one traveller.`);return}setBusy(!0);try{let{data:r}=await K.get(`/my-bookings/${b.id}/travellers/cancel-quote?`+ids());setQuote(r.data)}catch(e){setErr(q(e))}finally{setBusy(!1)}}
+async function send(){setErr(null);setBusy(!0);try{let{data:r}=await K.post(`/my-bookings/${b.id}/travellers/cancel`,{passenger_ids:pick,reason:reason.trim()||void 0});done(r.message)}catch(e){setErr(q(e))}finally{setBusy(!1)}}
+return(0,U.jsxs)(`div`,{className:`space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm`,"data-testid":`pax-cancel`,children:[
+(0,U.jsx)(`div`,{className:`font-semibold text-amber-800`,children:`Which travellers should we cancel?`}),
+(0,U.jsx)(`p`,{className:`text-xs text-slate-600`,children:`The others keep their seats. At least one adult has to stay on the booking.`}),
+(0,U.jsx)(`fieldset`,{className:`space-y-1`,children:left.map(t=>(0,U.jsxs)(`label`,{className:`flex items-center gap-2`,children:[(0,U.jsx)(`input`,{type:`checkbox`,checked:pick.includes(t.id),onChange:()=>toggle(t.id),"data-testid":`pax-cancel-${t.id}`}),t.name+(t.type&&t.type!==`adult`?` (${t.type})`:``)]},t.id))}),
+quote&&(0,U.jsxs)(`div`,{className:`space-y-1 rounded border border-amber-200 bg-white p-2`,"data-testid":`pax-cancel-quote`,children:[
+(0,U.jsxs)(`div`,{className:`flex justify-between`,children:[(0,U.jsx)(`span`,{className:`text-slate-600`,children:`Their share of the booking`}),(0,U.jsx)(`span`,{children:money(quote.share_amount)})]}),
+(0,U.jsxs)(`div`,{className:`flex justify-between font-semibold`,children:[(0,U.jsx)(`span`,{children:`Estimated refund`+(quote.band_label?` (${quote.band_label})`:``)}),(0,U.jsx)(`span`,{"data-testid":`pax-cancel-estimate`,children:money(quote.estimate_amount)})]}),
+(0,U.jsx)(`p`,{className:`text-xs text-slate-600`,children:quote.note}),
+(0,U.jsx)(`input`,{className:`w-full rounded border border-slate-300 px-2 py-1`,placeholder:`Reason (optional)`,maxLength:500,value:reason,onChange:e=>setReason(e.target.value),"aria-label":`Reason for cancelling`})]}),
+(0,U.jsxs)(`div`,{className:`flex justify-end gap-2`,children:[(0,U.jsx)(J,{variant:`secondary`,onClick:close,children:`Back`}),quote?(0,U.jsx)(J,{onClick:send,disabled:busy,className:`bg-red-600 hover:bg-red-700`,children:busy?`Sending…`:`Cancel these travellers`}):(0,U.jsx)(J,{onClick:estimate,disabled:busy||!pick.length,children:busy?`Checking…`:`See refund estimate`})]}),
+(0,U.jsx)(Jp,{message:err})]})}
 function FmtTripActions({booking:b}){
 let qc=vr(),[mode,setMode]=(0,x.useState)(null),[quote,setQuote]=(0,x.useState)(null),[err,setErr]=(0,x.useState)(null),[busy,setBusy]=(0,x.useState)(!1),[done,setDone]=(0,x.useState)(null),[refundTo,setRefundTo]=(0,x.useState)(`wallet`);
 let refresh=()=>{qc.invalidateQueries({queryKey:[`my-bookings`]});qc.invalidateQueries({queryKey:[`wallet`]})};
 if(done)return(0,U.jsx)(`div`,{className:`mt-4 rounded-md bg-emerald-50 p-3 text-sm font-medium text-emerald-700`,"data-testid":`trip-action-done`,children:done});
-if(!b.pay_path&&!b.can_cancel)return null;
+let paxNotes=(b.travellers||[]).filter(t=>t.cancelled||t.cancel_requested);
+if(!b.pay_path&&!b.can_cancel&&!b.can_cancel_travellers&&!paxNotes.length)return null;
 let money=v=>`₹`+parseFloat(v||0).toFixed(2);
 async function openCancel(){setErr(null);setBusy(!0);try{let{data:r}=await K.get(`/my-bookings/${b.id}/cancellation-quote`);setQuote(r.data);setMode(`cancel`)}catch(e){setErr(q(e))}finally{setBusy(!1)}}
 async function doCancel(){setErr(null);setBusy(!0);try{let{data:r}=await K.post(`/my-bookings/${b.id}/cancel`,{refund_to:refundTo});setDone(r.message);refresh()}catch(e){setErr(q(e))}finally{setBusy(!1)}}
 return(0,U.jsxs)(`div`,{className:`mt-4 space-y-3 border-t border-slate-100 pt-4`,"data-testid":`trip-actions`,children:[
+paxNotes.length>0&&(0,U.jsx)(`ul`,{className:`space-y-1 text-xs`,"data-testid":`pax-cancel-status`,children:paxNotes.map(t=>(0,U.jsx)(`li`,{className:t.cancelled?`text-slate-500 line-through`:`text-amber-700`,children:t.name+(t.cancelled?` · cancelled`:` · cancellation asked, our team is confirming the refund`)},t.id))}),
+mode===`pax`&&(0,U.jsx)(FmtPaxCancel,{booking:b,onClose:()=>setMode(null),onDone:m=>{setDone(m);refresh()}}),
 mode===`pay`&&(0,U.jsx)(FmtHolidayPay,{booking:{...b,status:`held`},base:b.pay_path,title:`Complete your payment`,next:`Your booking is confirmed.`,onPaid:()=>{setDone(`✓ Payment received — your booking is confirmed.`);refresh()}}),
 mode===`cancel`&&quote&&(0,U.jsxs)(`div`,{className:`space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm`,"data-testid":`cancel-quote`,children:[
 (0,U.jsx)(`div`,{className:`font-semibold text-red-700`,children:`Cancel this booking?`}),
@@ -66,6 +88,7 @@ parseFloat(quote.cashback_deducted||0)>0&&(0,U.jsxs)(`div`,{className:`flex just
 quote.reason&&(0,U.jsx)(`p`,{className:`text-xs text-red-700`,children:quote.reason}),
 (0,U.jsxs)(`div`,{className:`flex justify-end gap-2`,children:[(0,U.jsx)(J,{variant:`secondary`,onClick:()=>setMode(null),children:`Keep booking`}),quote.cancellable&&(0,U.jsx)(J,{onClick:doCancel,disabled:busy,className:`bg-red-600 hover:bg-red-700`,children:busy?`Cancelling…`:`Yes, cancel booking`})]})]}),
 !mode&&(0,U.jsxs)(`div`,{className:`flex flex-wrap justify-end gap-2`,children:[
+b.can_cancel_travellers&&(0,U.jsx)(J,{variant:`secondary`,onClick:()=>{setErr(null);setMode(`pax`)},"data-testid":`pax-cancel-open`,children:`Cancel some travellers`}),
 b.can_cancel&&(0,U.jsx)(J,{variant:`secondary`,onClick:openCancel,disabled:busy,children:busy?`Checking…`:`Cancel booking`}),
 b.pay_path&&(0,U.jsx)(J,{onClick:()=>setMode(`pay`),children:`Pay now `+money(b.total_amount)})]}),
 (0,U.jsx)(Jp,{message:err})]})}

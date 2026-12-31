@@ -7,6 +7,7 @@
 //   Login:     details + Edit (name, email, phone, status), wallet, bookings, Delete or Deactivate.
 //   Traveller: details (passport last 4 only), booking, who booked it, other trips,
 //              Edit only before the ticket is issued.
+//   Every kind: Full history (src/components/ProfileHistory.tsx, Dec 29 2026).
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -19,6 +20,7 @@ import { ROLE_LABEL } from '../src/roles';
 import { openProfile } from '../src/nav';
 import { Button, Card, Choice, Empty, H1, H2, Input, Muted, Row, SkeletonCards, Tag } from '../src/components/ui';
 import { C } from '../src/theme';
+import ProfileHistory from '../src/components/ProfileHistory';
 
 type Kind = 'account' | 'user' | 'traveller';
 const PATH: Record<Kind, string> = { account: 'accounts', user: 'users', traveller: 'travellers' };
@@ -54,6 +56,7 @@ export default function Profile() {
       {kind === 'account' ? <Account d={d} edit={edit} setEdit={setEdit} reload={load} toast={toast} /> : null}
       {kind === 'user' ? <Login d={d} edit={edit} setEdit={setEdit} reload={load} toast={toast} /> : null}
       {kind === 'traveller' ? <Traveller d={d} edit={edit} setEdit={setEdit} reload={load} toast={toast} /> : null}
+      <ProfileHistory kind={kind} id={id} d={d} />
     </ScrollView>
   );
 }

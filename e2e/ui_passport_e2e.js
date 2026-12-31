@@ -216,8 +216,8 @@ const reviewValues = (box) => box.evaluate((b) => Object.fromEntries([...b.query
     const box = await upload(p, 'india-clean.png');
     await box.locator('[data-fpp-confirm]').click(); await box.locator('[data-fpp-done]').waitFor();
     const pax = p.locator('[data-pax="0"]');
-    const got = { first: await pax.locator('[name=first_name]').inputValue(), doc: await pax.locator('[name=document_number]').inputValue(), dob: await pax.locator('[name=dob]').inputValue(), exp: await pax.locator('[name=passport_expiry_date]').inputValue(), gender: await pax.locator('select[name=gender]').inputValue() };
-    check(`${tag}: details filled in`, got.first === india.first_name && got.doc === india.passport_number && got.dob === india.dob && got.exp === india.passport_expiry_date && got.gender === 'female', JSON.stringify(got));
+    const got = { first: await pax.locator('[name=first_name]').inputValue(), doc: await pax.locator('[name=document_number]').inputValue(), dob: await pax.locator('[name=dob]').inputValue(), exp: await pax.locator('[name=passport_expiry_date]').inputValue(), title: await pax.locator('select[name=title]').inputValue(), genderBox: await pax.locator('select[name=gender]').count() };
+    check(`${tag}: details filled in, title from the passport, no gender box`, got.first === india.first_name && got.doc === india.passport_number && got.dob === india.dob && got.exp === india.passport_expiry_date && got.title === 'Ms' && got.genderBox === 0, JSON.stringify(got));
     await p.screenshot({ path: path.join(OUT, `07-${guest ? 'sf-guest' : 'sf-member'}.png`), fullPage: true });
     await p.fill('[name=contact_email]', 'e2e@example.com');
     if (guest) await p.fill('[name=guest_name]', 'Priya Sharma').catch(() => {});

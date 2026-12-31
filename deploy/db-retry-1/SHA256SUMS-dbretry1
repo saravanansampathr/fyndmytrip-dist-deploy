@@ -1,0 +1,4 @@
+d913981f263a5803a3c33edbc67bb63b84674b155a182234c533df6a3a45bb0d  ./api/app/Database/RetryingMySqlConnector.php
+38f0ff5063acf96aceab102915f0c435524defc0c345c9feb9aafc19d6432f0c  ./apply_edits.php
+501e9a98f25b4d7b2f276e6287c7adb3f9f5543b519689288340bae7ae785f87  ./deploy-dbretry1.sh
+1e0805263f24cfb5287af91c9bd3e7f3aeb51469ef03e50bc58ab45215d9d2cd  ./edits-dbretry1.json

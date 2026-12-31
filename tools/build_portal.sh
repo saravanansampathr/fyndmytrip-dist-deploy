@@ -74,6 +74,10 @@ python3 "$ROOT/tools/id-cards/patch_id_cards.py" "$TMP/out"
 python3 "$ROOT/tools/launch-readiness/patch_launch_readiness.py" "$TMP/out"
 # Money approvals (/money-approvals): staff money actions wait for a check and a super admin approval.
 python3 "$ROOT/tools/money-approvals/patch_money_approvals.py" "$TMP/out"
+# Traveller cancellations (/traveller-cancellations): staff confirm refunds for travellers cancelled one by one.
+python3 "$ROOT/tools/traveller-cancellations/patch_traveller_cancellations.py" "$TMP/out"
+# Overdue credit interest (Dec 31): Credit page Charge / Waive, partner wallet line.
+python3 "$ROOT/tools/credit-interest/patch_credit_interest.py" "$TMP/out"
 # Booking activity (/booking-activity) and Booking accounts (/booking-accounts): timeline, money statement, supplier refunds (Dec 26).
 python3 "$ROOT/tools/booking-accounts/patch_booking_accounts.py" "$TMP/out"
 # Premium UI: one look for search boxes, dates, sliders and header links (last UI layer).
@@ -129,6 +133,8 @@ python3 "$ROOT/tools/tracking/patch_tracking.py" "$TMP/out"
 python3 "$ROOT/tools/agent-price/patch_agent_price.py" "$TMP/out"
 # Profile pages (Dec 28): click a traveller's, login's or account's name to open its profile with edit, services and delete.
 python3 "$ROOT/tools/profile/patch_profile.py" "$TMP/out"
+# Mobile numbers (Dec 29): every phone box becomes country code (flag, ISO, dial code) + number, kept as +<code><number>.
+python3 "$ROOT/tools/phone/patch_phone.py" "$TMP/out"
 # Partner API keys (Dec 28): test or live, and partner server addresses, on Accounts > API partner > Keys.
 python3 "$ROOT/tools/partner-keys/patch_partner_keys.py" "$TMP/out"
 # Staff sign-in code by email (Dec 28): the second sign-in step shows the API's words when the code went by email.
@@ -137,6 +143,8 @@ python3 "$ROOT/tools/login-code/patch_login_code.py" "$TMP/out"
 python3 "$ROOT/tools/payment-offers/patch_payment_offers.py" "$TMP/out"
 # Checkout polish: review step opens at the top; no wallet button or wallet text for guests.
 python3 "$ROOT/tools/checkout-polish/patch_checkout_polish.py" "$TMP/out"
+# Holidays page filter boxes get their own names for screen readers (Dec 30).
+python3 "$ROOT/tools/a11y/patch_holiday_filter_names.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"

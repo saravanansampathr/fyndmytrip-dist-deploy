@@ -293,6 +293,88 @@ class ProfileController extends Controller
         return $this->traveller($request, $passenger->fresh());
     }
 
+    // ----------------------------------------------------------------- history
+
+    /**
+     * Full history behind a profile (owner's ask, 29 Dec 2026): ?section=
+     * summary | bookings | ledger | payments | refunds | cancellations |
+     * deposits | commission | api_keys, with &page= and optional &from= &to=
+     * (YYYY-MM-DD). Same permission as opening the profile itself.
+     */
+    public function accountHistory(Request $request, Tenant $tenant)
+    {
+        $this->authorizeAccountView($request->user(), $tenant);
+        $wallets = DB::table('wallets')->where(fn ($q) => $q
+            ->where(fn ($w) => $w->where('owner_type', 'tenant')->where('owner_id', $tenant->id))
+            ->orWhere(fn ($w) => $w->where('owner_type', 'user')->where('tenant_id', $tenant->id)))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return $this->history($request, [
+            'bookings' => fn () => $this->bookingRows($request)->where(fn ($w) => $w->where('bookings.tenant_id', $tenant->id)->orWhere('bookings.agent_tenant_id', $tenant->id)),
+            'wallets' => $wallets,
+            'tenant' => (int) $tenant->id,
+        ]);
+    }
+
+    public function userHistory(Request $request, User $target)
+    {
+        $this->authorizeUserView($request->user(), $target);
+        $wallets = DB::table('wallets')->where('owner_type', 'user')->where('owner_id', $target->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return $this->history($request, [
+            'bookings' => fn () => $this->bookingRows($request)->where('bookings.created_by_user_id', $target->id),
+            'wallets' => $wallets,
+            'tenant' => null,
+        ]);
+    }
+
+    /** A traveller's trips: this booking and others with the same name and date of birth. */
+    public function travellerHistory(Request $request, BookingPassenger $passenger)
+    {
+        $user = $request->user();
+        $booking = Booking::query()->withoutGlobalScopes()->findOrFail($passenger->booking_id);
+        $this->authorizeBooking($user, $booking);
+        $first = trim((string) ($passenger->first_name ?: $passenger->name));
+        $last = trim((string) $passenger->last_name);
+        $ids = [$booking->id];
+        if ($first !== '' && $passenger->dob) {
+            $ids = array_merge($ids, DB::table('booking_passengers')->where('first_name', $first)->where('last_name', $last)
+                ->whereDate('dob', $passenger->dob)->pluck('booking_id')->map(fn ($id) => (int) $id)->all());
+        }
+
+        return $this->history($request, [
+            'bookings' => fn () => $this->bookingRows($request)->whereIn('bookings.id', array_unique($ids))
+                ->when(! $user->isPlatformStaff(), fn ($q) => $q->where(fn ($w) => $w->whereIn('bookings.tenant_id', $this->branch($user))->orWhereIn('bookings.agent_tenant_id', $this->branch($user))))
+                ->when($user->role === User::ROLE_CUSTOMER, fn ($q) => $q->where('bookings.created_by_user_id', $user->id)),
+            // A traveller has no wallet of their own: money sits with whoever booked.
+            'wallets' => [],
+            'tenant' => null,
+        ]);
+    }
+
+    protected function history(Request $request, array $scope)
+    {
+        $data = $request->validate([
+            'section' => ['sometimes', 'string', 'in:'.implode(',', \App\Domains\Reporting\Services\ProfileHistoryService::SECTIONS)],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $scope['from'] = $data['from'] ?? null;
+        $scope['to'] = $data['to'] ?? null;
+
+        return response()->json(['data' => app(\App\Domains\Reporting\Services\ProfileHistoryService::class)
+            ->section($data['section'] ?? 'summary', $scope, $request->user(), (int) ($data['page'] ?? 1))]);
+    }
+
+    /** Bookings that took (or may take) money, within the optional date range. */
+    protected function bookingRows(Request $request): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('bookings')->whereNull('bookings.deleted_at')->whereNotIn('bookings.status', ['cart', 'failed'])
+            ->when($request->query('from'), fn ($q, $d) => $q->where('bookings.created_at', '>=', $d))
+            ->when($request->query('to'), fn ($q, $d) => $q->where('bookings.created_at', '<', $d.' 23:59:59'));
+    }
+
     // ------------------------------------------------------------ permissions
 
     protected function authorizeAccountView(User $user, Tenant $tenant): void

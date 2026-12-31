@@ -51,7 +51,7 @@ class AuthController extends Controller
             // instead of failing with a database error.
             'phone' => [
                 'nullable', 'string', 'max:20',
-                Rule::unique('users')->where('tenant_id', $tenant->id),
+                new \App\Rules\UniquePhone($tenant->id),
             ],
             'password' => ['required', 'string', 'min:8'],
             'marketing_consent' => ['nullable', 'boolean'],
@@ -476,7 +476,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:100', \App\Support\Security\SafeText::PERSON],
             'phone' => [
                 'nullable', 'string', 'max:20',
-                Rule::unique('users')->where('tenant_id', $user->tenant_id)->ignore($user->id),
+                new \App\Rules\UniquePhone($user->tenant_id, $user->id),
             ],
             'email' => [
                 'nullable', 'email', 'max:191',
@@ -485,23 +485,68 @@ class AuthController extends Controller
         ]);
 
         // A new email or mobile number decides where reset links and sign-in
-        // codes go. For business logins it needs the current password, so a
-        // stolen session cannot quietly take the account over for good.
+        // codes go, so it needs proof that the account owner is asking, not
+        // someone holding a stolen session: the current password, or (for
+        // travellers, many of whom sign in with codes only) a code sent to the
+        // email or mobile already on the account (POST /auth/profile/contact-code).
         $changesContact = (array_key_exists('email', $data) && $data['email'] !== $user->email)
             || (array_key_exists('phone', $data) && $data['phone'] !== $user->phone);
-        if ($changesContact && $user->role !== User::ROLE_CUSTOMER) {
-            $pw = (string) $request->input('current_password', '');
-            if (! $user->password_hash || ! Hash::check($pw, $user->password_hash)) {
-                throw ValidationException::withMessages([
-                    'current_password' => ['Enter your current password to change your email or mobile number, or ask your admin to change it.'],
-                ]);
-            }
+        if ($changesContact) {
+            $this->confirmContactChange($request, $user);
             \App\Support\Security\SecurityEvents::record('contact_changed', ['email' => $user->email, 'new_email' => $data['email'] ?? $user->email], $user->id, $user->tenant_id);
         }
 
         $user->forceFill($data)->save();
 
         return new UserResource($user->fresh());
+    }
+
+    /** Throws unless the request carries the current password, or for a traveller a valid contact code. */
+    protected function confirmContactChange(Request $request, User $user): void
+    {
+        $pw = (string) $request->input('current_password', '');
+        if ($pw !== '' && $user->password_hash && Hash::check($pw, $user->password_hash)) {
+            return;
+        }
+        $isTraveller = $user->role === User::ROLE_CUSTOMER;
+        $code = (string) $request->input('contact_code', '');
+        if ($isTraveller && $code !== '' && app(\App\Domains\Auth\Services\LoginOtpService::class)->verify(collect([$user]), $code)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'current_password' => [$isTraveller
+                ? 'To change your email or mobile number, enter your current password, or the code we send to the email or mobile already on your account.'
+                : 'Enter your current password to change your email or mobile number, or ask your admin to change it.'],
+        ])->status(422);
+    }
+
+    /**
+     * Sends a traveller a one-time code to the email (and mobile, if any)
+     * already on the account, to confirm a change of email or mobile number
+     * without the password. Same limits as the sign-in code.
+     */
+    public function sendContactCode(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->role === User::ROLE_CUSTOMER, 403, 'Use your current password to change your email or mobile number.');
+
+        $gapKey = 'contact-code-gap:'.$user->id;
+        if (RateLimiter::tooManyAttempts($gapKey, 1)) {
+            $s = RateLimiter::availableIn($gapKey);
+
+            return response()->json(['message' => "Please wait {$s} seconds before asking for another code.", 'resend_after' => $s], 429);
+        }
+        RateLimiter::hit($gapKey, max(1, (int) config('security.otp_login.resend_seconds')));
+
+        $sent = app(\App\Domains\Auth\Services\LoginOtpService::class)->issue($user, null, $user->phone ? 'phone' : 'email', $request->ip());
+        abort_if(! $sent, 422, 'We could not send a code just now. Please try again, or use your password.');
+
+        return response()->json([
+            'message' => 'We sent a code to the email or mobile already on your account.',
+            'sent_to' => array_values($sent),
+            'resend_after' => (int) config('security.otp_login.resend_seconds'),
+        ]);
     }
 
     /**

@@ -53,6 +53,8 @@ class RefundTransaction extends Model
         'notes',
         'failure_reason',
         'completed_at',
+        // Set for the refund of some travellers only: the booking itself stays as it is.
+        'passenger_cancellation_id',
     ];
 
     protected $casts = [

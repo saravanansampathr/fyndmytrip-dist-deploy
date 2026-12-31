@@ -165,6 +165,17 @@ class CancellationPolicyService
             ->dividedBy(100, 2, RoundingMode::HALF_UP)
             ->minus($flatFee);
 
+        // Visa fees and non-refundable fares: nothing comes back by policy.
+        // Staff can still refund airline-returned taxes by hand (Reports).
+        if ($booking->isNonRefundable()) {
+            $refundPercentage = BigDecimal::of('0');
+            $flatFee = BigDecimal::of('0');
+            $refundAmount = BigDecimal::of('0.00');
+            $band = ['label' => $booking->module === Booking::MODULE_FLIGHT
+                ? 'Non-refundable fare: any taxes the airline returns are refunded by our team, less our fee'
+                : 'Non-refundable', 'refund_percentage' => 0, 'flat_fee' => 0];
+        }
+
         if ($refundAmount->isNegative()) {
             $refundAmount = BigDecimal::of('0.00');
         }

@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceDocument extends Model
 {
+    use \App\Support\Ledger\AppendOnly;
+
     public const TYPE_INVOICE = 'invoice';
 
     public const TYPE_CREDIT_NOTE = 'credit_note';

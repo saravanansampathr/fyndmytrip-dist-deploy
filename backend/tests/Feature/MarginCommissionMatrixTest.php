@@ -337,6 +337,15 @@ class MarginCommissionMatrixTest extends TestCase
 
         foreach (self::SERVICES as $service) {
             foreach ($routes as $route => $cancel) {
+                // Paid visa fees are non-refundable, so the traveller can't cancel
+                // a visa online (audit 29 Dec 2026, ACC-2); staff routes still apply.
+                if ($service === 'visa' && $route === 'traveller cancels in My Trips') {
+                    $b = $this->payInFull($this->searchAndHold($service, $agent)['booking']);
+                    Sanctum::actingAs($agent, ['*']);
+                    $this->postJson("/api/my-bookings/{$b->id}/cancel")->assertStatus(422);
+
+                    continue;
+                }
                 $b = $this->payInFull($this->searchAndHold($service, $agent)['booking']);
                 $credit = CommissionCredit::query()->where('booking_id', $b->id)->firstOrFail();
                 $before = $agencyWallet();

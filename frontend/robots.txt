@@ -72,6 +72,7 @@ Disallow: /support-tickets
 Disallow: /tenants
 Disallow: /theme-preview
 Disallow: /theme-studio
+Disallow: /traveller-cancellations
 Disallow: /verify-card
 Disallow: /wallet
 Disallow: /webhooks

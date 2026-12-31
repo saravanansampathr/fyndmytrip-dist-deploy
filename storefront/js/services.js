@@ -14,7 +14,11 @@ const clean = (p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !=
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // This month and the next 17, as [YYYY-MM, "Jan 2027"] (cruise sail month).
-const sailMonths = (n = 18) => { const d = new Date(); return Array.from({ length: n }, (_, i) => { const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
+// A month with fewer than 5 days left has few or no sailings, so the search starts on the
+// next month then (as the portal's cruise card does); on its last day it isn't offered at all.
+const sailMonths = (n = 18) => { const d = new Date(); if (d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) d.setDate(d.getDate() + 1); return Array.from({ length: n }, (_, i) => { const y = d.getFullYear() + Math.floor((d.getMonth() + i) / 12), m = (d.getMonth() + i) % 12; return [`${y}-${String(m + 1).padStart(2, '0')}`, `${MONTHS[m]} ${y}`]; }); };
+
+const defaultSailMonth = () => { const d = new Date(), left = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(), m = sailMonths(2); return left < 5 && left > 0 ? m[1][0] : m[0][0]; };
 
 // Dec 25 2026 (Saravanan's list, as in the portal and the app): hotel children with ages,
 // cab trip types and times, adults / children / infants for cruises and holidays, every
@@ -74,14 +78,14 @@ export const SERVICES = {
     facts: (o) => [o.stops ? `${o.stops} stop${o.stops > 1 ? 's' : ''}${o.layover_city ? ' via ' + o.layover_city : ''}` : 'Non-stop', dur(o.duration_minutes), o.baggage_allowance_kg ? `${o.baggage_allowance_kg} kg bag` : '', o.meal_included ? 'Meal included' : '', `${o.fare_basis} fare`].filter(Boolean),
     // International flights ask for date of birth and passport up front; the
     // optional passport upload fills those same fields.
-    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master', 'Dr']], ['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 'select', ['male', 'female', 'other']],
+    traveller: (o) => [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms', 'Miss', 'Master']], ['first_name', 'First name'], ['last_name', 'Last name'],
       ...(o && o.is_international ? [['dob', 'Date of birth', 'date'], ['document_number', 'Passport number'], ['passport_expiry_date', 'Passport expiry', 'date']] : [['dob', 'Date of birth (optional)', 'date', null, true]])],
     paxRules: (o, q) => ({ passport: !!(o && o.is_international), dobRequired: !!(o && o.is_international), last: q.departure_date, who: 'Passenger' }),
     passport: {
       when: (o) => !!o.is_international, date: (q) => q.departure_date,
       fields: [],
       hidden: ['document_type', 'passport_issue_date', 'passport_country', 'nationality', 'passport_scan_id'],
-      fill: (f, s) => ({ first_name: f.first_name, last_name: f.last_name, gender: f.gender, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s && s.id }),
+      fill: (f, s) => ({ title: { female: 'Ms', male: 'Mr' }[f.gender], first_name: f.first_name, last_name: f.last_name, dob: f.dob, document_type: 'passport', document_number: f.passport_number, passport_issue_date: f.passport_issue_date, passport_expiry_date: f.passport_expiry_date, passport_country: f.issuing_country, nationality: f.nationality, passport_scan_id: s && s.id }),
     },
     hold: (o, q, pax) => ({ legs: [{ supplier_code: o.supplier_code, external_id: o.external_id, segments: o.segments }], travel_date: q.departure_date, passengers: pax.map((p) => { const x = { ...clean(p), passenger_type: 'adult' }; if (x.document_number) x.document_type = 'passport'; return x; }) }),
   },
@@ -123,7 +127,7 @@ export const SERVICES = {
     subtitle: (o) => o.bus_type,
     times: (o) => { const s = o.segments[0]; return { from: s.origin, to: s.destination, dep: hm(s.departure_at), arr: hm(s.arrival_at), dur: dur(o.duration_minutes) }; },
     facts: (o) => [o.bus_type, dur(o.duration_minutes), `${o.seats_available} seats left`, o.is_ac ? 'AC' : 'Non-AC', o.boarding_point ? `Boards at ${o.boarding_point}` : ''].filter(Boolean),
-    traveller: [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms']], ['name', 'Full name'], ['age', 'Age', 'number'], ['gender', 'Gender', 'select', ['male', 'female']]],
+    traveller: [['title', 'Title', 'select', ['Mr', 'Mrs', 'Ms']], ['name', 'Full name'], ['age', 'Age', 'number']],
     seatmapBody: (o, q) => ({ supplier_code: o.supplier_code, external_id: o.external_id, travel_date: q.departure_date, bus_type: o.bus_type, seats_available: o.seats_available }),
     hold: (o, q, pax, extra) => ({
       supplier_code: o.supplier_code, external_id: o.external_id, segment: o.segments[0], travel_date: q.departure_date, bus_type: o.bus_type, seats_available: o.seats_available,
@@ -160,7 +164,7 @@ export const SERVICES = {
     // Search card (Dec 22): destination by city, sail month and nights.
     fields: [
       { name: 'destination', label: 'Destination or river', value: 'Chennai', kind: 'place', placeholder: 'Enter city' },
-      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => sailMonths()[0][0], options: sailMonths() },
+      { name: 'sail_month', label: 'Sail month', type: 'select', value: () => defaultSailMonth(), options: sailMonths() },
       { name: 'nights', label: 'Nights', type: 'select', value: '', options: [['', 'Any length'], ['1-3', '1-3 nights'], ['4-6', '4-6 nights'], ['7-9', '7-9 nights'], ['10-13', '10-13 nights'], ['14+', '14+ nights']] },
       ...MIX(12),
     ],

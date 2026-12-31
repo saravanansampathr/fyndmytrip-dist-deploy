@@ -18,6 +18,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Caches each account's inventory switches for one request.
         $this->app->scoped(\App\Domains\Tenancy\Services\InventoryAccessService::class);
+
+        // MySQL: wait and try again when the shared database server is full
+        // (see App\Database\RetryingMySqlConnector, 30 Dec 2026).
+        $this->app->bind('db.connector.mysql', fn () => new \App\Database\RetryingMySqlConnector);
     }
 
     /**
@@ -51,6 +55,9 @@ class AppServiceProvider extends ServiceProvider
                 $class::$event(fn ($model) => app(\App\Domains\Audit\Services\AuditTrail::class)->record($model, $event));
             }
         }
+
+        // Every change to a booking's money, old and new (Admin > Audit log, "Booking money").
+        \App\Domains\Booking\Models\Booking::updated(fn ($b) => app(\App\Domains\Audit\Services\BookingMoneyTrail::class)->recordUpdated($b));
 
         $this->configureRateLimits();
 

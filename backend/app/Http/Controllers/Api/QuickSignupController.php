@@ -168,7 +168,7 @@ class QuickSignupController extends Controller
 
     private function phoneTaken(int $tenantId, string $phone): bool
     {
-        return User::query()->where('tenant_id', $tenantId)->where('phone', trim($phone))->exists();
+        return \App\Rules\UniquePhone::taken($tenantId, $phone);
     }
 
     private function mailCode($site, string $email, string $name, string $code): void

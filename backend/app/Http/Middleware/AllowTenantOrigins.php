@@ -57,7 +57,7 @@ class AllowTenantOrigins
     {
         try {
             return Cache::remember('security:tenant-domains', 300, fn () => Tenant::query()
-                ->whereNotNull('custom_domain')->where('status', Tenant::STATUS_ACTIVE)
+                ->whereNotNull('custom_domain')->where('status', Tenant::STATUS_ACTIVE)->where('dns_status', Tenant::DNS_VERIFIED)
                 ->pluck('custom_domain')->map(fn ($d) => strtolower(trim($d)))->filter()->values()->all());
         } catch (\Throwable) {
             return [];

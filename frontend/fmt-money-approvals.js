@@ -76,7 +76,7 @@
       if (e && e.response && e.response.status === 403 && d && d.two_factor_setup_required && location.pathname !== '/account-security') {
         location.assign('/account-security');
       }
-      if (needsPassword(e)) return askPassword(e.config);
+      if (needsPassword(e)) return askPassword(e.config, ((e.response.data.errors || {}).current_password || [])[0]);
       return Promise.reject(e);
     });
     return true;
@@ -89,7 +89,10 @@
     var body = typeof c.data === 'string' ? JSON.parse(c.data || '{}') : (c.data || {});
     return !!(r.data && r.data.errors && r.data.errors.current_password) && !body.current_password;
   }
-  function askPassword(config) {
+  // Travellers may confirm with a code sent to the email or mobile already on
+  // the account instead (many sign in with codes and have no password).
+  function askPassword(config, firstError) {
+    var traveller = /code we send/i.test(firstError || '');
     return new Promise(function (resolve, reject) {
       var wrap = document.createElement('div');
       wrap.setAttribute('role', 'dialog');
@@ -98,9 +101,10 @@
       wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
       wrap.innerHTML = '<form class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">' +
         '<h2 id="fmt-pw-title" class="text-base font-semibold text-slate-900">Confirm it\'s you</h2>' +
-        '<p class="mt-1 text-sm text-slate-600">Enter your current password to change your email or mobile number.</p>' +
-        '<label class="mt-4 block text-sm font-medium text-slate-700" for="fmt-pw">Current password</label>' +
+        '<p class="mt-1 text-sm text-slate-600">' + (traveller ? 'Enter your current password, or a code we send to the email or mobile already on your account.' : 'Enter your current password to change your email or mobile number.') + '</p>' +
+        '<label class="mt-4 block text-sm font-medium text-slate-700" for="fmt-pw">' + (traveller ? 'Current password or code' : 'Current password') + '</label>' +
         '<input id="fmt-pw" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">' +
+        (traveller ? '<button type="button" data-code class="mt-2 text-sm font-medium text-sky-700 underline">Send me a code instead</button><p data-sent class="mt-1 hidden text-sm text-emerald-700"></p>' : '') +
         '<p data-err class="mt-2 hidden text-sm text-rose-600"></p>' +
         '<div class="mt-4 flex justify-end gap-2">' +
         '<button type="button" data-cancel class="rounded-lg px-3 py-2 text-sm text-slate-700">Cancel</button>' +
@@ -109,6 +113,19 @@
       var form = wrap.querySelector('form'), input = wrap.querySelector('input'), err = wrap.querySelector('[data-err]');
       input.focus();
       function close() { wrap.remove(); }
+      var codeBtn = wrap.querySelector('[data-code]'), sent = wrap.querySelector('[data-sent]');
+      if (codeBtn) codeBtn.addEventListener('click', function () {
+        codeBtn.disabled = true;
+        window.FMTApi.post('/auth/profile/contact-code').then(function (r) {
+          sent.textContent = (r.data && r.data.message) || 'Code sent.';
+          sent.classList.remove('hidden'); err.classList.add('hidden');
+          input.type = 'text'; input.setAttribute('inputmode', 'numeric'); input.setAttribute('autocomplete', 'one-time-code'); input.value = ''; input.focus();
+          setTimeout(function () { codeBtn.disabled = false; }, ((r.data && r.data.resend_after) || 60) * 1000);
+        }, function (e3) {
+          codeBtn.disabled = false;
+          err.textContent = errText(e3); err.classList.remove('hidden');
+        });
+      });
       wrap.querySelector('[data-cancel]').addEventListener('click', function () {
         close();
         reject({ response: { status: 422, data: { message: 'Email and mobile were not changed.' } }, config: config });
@@ -117,6 +134,7 @@
         ev.preventDefault();
         var body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : Object.assign({}, config.data);
         body.current_password = input.value;
+        if (traveller && /^\d{6}$/.test(input.value.trim())) body.contact_code = input.value.trim();
         window.FMTApi.request(Object.assign({}, config, { data: body })).then(function (r) { close(); resolve(r); }, function (e2) {
           var m = e2 && e2.response && e2.response.data;
           err.textContent = (m && m.errors && m.errors.current_password && m.errors.current_password[0]) || errText(e2);
@@ -160,7 +178,7 @@
     html += '<div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">' +
       '<p><b>How it works:</b> when a staff login approves a deposit, changes a credit limit, adds points, refunds or marks a settlement paid, it happens straight away only if it is within that person\'s own limit. ' +
       'Above it, nothing happens yet: an accountant or manager checks it (and completes it if it is within their limit), otherwise a super admin approves it. The person who asked never approves their own request.</p>' +
-      (you.amount_limit != null || you.points_limit != null ? '<p class="mt-2">Your own limit: ' + (you.amount_limit != null ? '₹' + Number(you.amount_limit).toLocaleString('en-IN') : 'none') + ' · ' + (you.points_limit != null ? you.points_limit + ' points' : 'no points limit') + '.</p>' : '') +
+      (you.amount_limit != null || you.points_limit != null ? '<p class="mt-2">Your own limit: ' + (you.amount_limit != null ? '₹' + Number(you.amount_limit).toLocaleString('en-IN') : 'none') + ' · ' + (you.points_limit != null ? you.points_limit + ' points' : 'no points limit') + (you.daily_amount_limit != null ? ' · ₹' + Number(you.daily_amount_limit).toLocaleString('en-IN') + ' a day, ₹' + Number(you.used_today || 0).toLocaleString('en-IN') + ' used in the last 24 hours' : '') + '.</p>' : '') +
       '<p class="mt-2">Money approval is <b>' + (meta.enabled ? 'on' : 'off') + '</b>.' + (meta.enabled ? ' Staff without a limit send every money action here for approval; a super admin can approve it straight away.' : ' Staff actions happen straight away until a super admin turns this on.') +
       (you.can_approve ? ' <button data-ma-toggle="' + (meta.enabled ? '0' : '1') + '" class="ml-2 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700">' + (meta.enabled ? 'Turn off' : 'Turn on') + '</button>' : '') +
       '</p></div>' + (you.can_approve ? '<section class="rounded-2xl border border-slate-200 bg-white p-4" data-ma-checkers><h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Who checks (accountant / manager)</h2><p class="text-sm text-slate-500">Loading staff logins…</p></section>' : '');
@@ -209,7 +227,7 @@
       var input = 'class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-sm"';
       var h = '<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Accountants and managers</h2>' +
         '<p class="mb-3 text-sm text-slate-500">Within their own limit a staff login approves money actions itself. Above it, a super admin approves. ' +
-        'Leave a limit empty and everything they do goes for approval. Tick "Checks requests" for the people who check other staff members\' requests.</p>';
+        'Leave a limit empty and everything they do goes for approval. "Per day" adds up what they do on their own in any 24 hours; above it, the rest goes for approval too. Tick "Checks requests" for the people who check other staff members\' requests.</p>';
       h += list.length ? '<ul class="divide-y divide-slate-100">' + list.map(function (u) {
         return '<li class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between" data-ma-person="' + u.id + '">' +
           '<div class="text-sm text-slate-700">' + esc(u.name) + ' <span class="text-slate-400">' + esc(u.email) + (u.status !== 'active' ? ' · ' + esc(u.status) : '') + '</span></div>' +
@@ -217,6 +235,8 @@
           '<label class="flex items-center gap-1"><input type="checkbox" data-f="can_check"' + (u.can_check ? ' checked' : '') + '> Checks requests</label>' +
           '<label class="flex items-center gap-1">Limit ₹ <input type="number" min="0" step="1" inputmode="numeric" data-f="amount_limit" ' + input + ' value="' + (u.amount_limit == null ? '' : esc(u.amount_limit)) + '" placeholder="none"></label>' +
           '<label class="flex items-center gap-1">Points <input type="number" min="0" step="1" inputmode="numeric" data-f="points_limit" ' + input + ' value="' + (u.points_limit == null ? '' : esc(u.points_limit)) + '" placeholder="none"></label>' +
+          '<label class="flex items-center gap-1">Per day ₹ <input type="number" min="0" step="1" inputmode="numeric" data-f="daily_amount_limit" ' + input + ' value="' + (u.daily_amount_limit == null ? '' : esc(u.daily_amount_limit)) + '" placeholder="no total"></label>' +
+          '<label class="flex items-center gap-1">Points per day <input type="number" min="0" step="1" inputmode="numeric" data-f="daily_points_limit" ' + input + ' value="' + (u.daily_points_limit == null ? '' : esc(u.daily_points_limit)) + '" placeholder="no total"></label>' +
           '<button type="button" data-ma-save class="rounded-lg bg-slate-900 px-3 py-1 text-sm font-semibold text-white">Save</button></div></li>';
       }).join('') + '</ul>' : '<p class="text-sm text-slate-500">No staff logins yet. Add one in Tenants → FyndMyTrip (Master) → Manage users.</p>';
       box.innerHTML = h;
@@ -227,6 +247,7 @@
           btn.disabled = true; btn.textContent = 'Saving…';
           window.FMTApi.put('/money-approvals/checkers/' + row.getAttribute('data-ma-person'), {
             can_check: row.querySelector('[data-f="can_check"]').checked, amount_limit: val('amount_limit'), points_limit: val('points_limit'),
+            daily_amount_limit: val('daily_amount_limit'), daily_points_limit: val('daily_points_limit'),
           }).then(function () { btn.textContent = 'Saved'; setTimeout(function () { btn.textContent = 'Save'; btn.disabled = false; }, 1500); })
             .catch(function (e) { window.alert(errText(e)); btn.textContent = 'Save'; btn.disabled = false; });
         });

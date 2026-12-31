@@ -54,6 +54,14 @@ class PartnerApiController extends Controller
             \App\Support\Security\SecurityEvents::record('partner_key_bad', ['client_id' => mb_substr((string) $data['client_id'], 0, 80)], null, $credential?->tenant_id);
             return response()->json(['message' => 'Invalid client_id or client_secret.'], 401);
         }
+        if (! $credential->worksOnThisServer()) {
+            return response()->json(['message' => \App\Http\Middleware\AuthenticatePartnerApi::wrongServerMessage($credential)], 403);
+        }
+        if (! $credential->ipAllowed($request->ip())) {
+            \App\Support\Security\SecurityEvents::record('partner_key_ip', ['client_id' => $credential->client_id], null, $credential->tenant_id);
+
+            return response()->json(['message' => 'Requests from this server address are not allowed for this API credential.'], 403);
+        }
 
         $user = User::query()
             ->where('tenant_id', $credential->tenant_id)
@@ -85,6 +93,7 @@ class PartnerApiController extends Controller
         return response()->json(['data' => [
             'account' => $user->tenant?->name,
             'client_id' => $credential->client_id,
+            'environment' => $credential->environment ?: 'live',
             'allowed_services' => $credential->allowed_scopes,
             'rate_limit_per_min' => $credential->rate_limit_per_min,
             'wallet' => ['balance' => (string) $wallet->balance, 'currency' => $wallet->currency ?? 'INR'],
@@ -171,8 +180,16 @@ class PartnerApiController extends Controller
 <redoc spec-url="{$spec}"></redoc>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.1.5/bundles/redoc.standalone.js"></script>
 </body></html>
-HTML)->header('Content-Type', 'text/html; charset=utf-8');
+HTML)->header('Content-Type', 'text/html; charset=utf-8')
+            // Its own policy, so the API's deny-everything default (SecurityHeaders)
+            // doesn't leave a blank page: Redoc's script from jsDelivr, the spec from
+            // this host, Redoc's inline styles and its search worker.
+            ->header('Content-Security-Policy', self::DOCS_CSP);
     }
+
+    public const DOCS_CSP = "default-src 'none'; script-src https://cdn.jsdelivr.net; connect-src 'self'; "
+        ."style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; worker-src blob:; "
+        ."frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
     protected function controllerFor(string $service): string
     {

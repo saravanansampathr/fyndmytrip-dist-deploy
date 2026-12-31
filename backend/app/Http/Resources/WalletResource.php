@@ -37,6 +37,8 @@ class WalletResource extends JsonResource
             'credit_used' => $this->creditUsed(),
             'credit_available' => $this->creditAvailable(),
             'available_to_spend' => $this->availableToSpend(),
+            // Interest built up on overdue credit and not yet charged or waived.
+            'overdue_interest' => app(\App\Domains\Wallet\Services\CreditInterestService::class)->openSummary($this->resource),
             // Whether "Add money" credits the wallet at once (test servers only, see
             // WalletController::topup). When false the page sends agents to Offline payments.
             'instant_topup' => (bool) config('security.allow_simulated_payments') && (bool) config('security.allow_free_wallet_topup'),

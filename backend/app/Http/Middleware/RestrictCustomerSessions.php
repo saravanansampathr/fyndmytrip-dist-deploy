@@ -24,9 +24,13 @@ class RestrictCustomerSessions
 {
     /** [methods, path pattern relative to /api]. */
     public const ALLOWED = [
+        // Cancel some travellers of an own booking (Dec 30 2026).
+        [['GET'], '#^my-bookings/\d+/travellers/cancel-quote$#'],
+        [['POST'], '#^my-bookings/\d+/travellers/cancel$#'],
         // Own account, privacy and two-factor login.
         [['GET', 'POST'], '#^auth/(me|logout)$#'],
         [['PUT'], '#^auth/profile$#'],
+        [['POST'], '#^auth/profile/contact-code$#'],
         [['POST'], '#^auth/change-password$#'],
         [['GET', 'POST'], '#^auth/two-factor(/(setup|confirm|recovery-codes|disable))?$#'],
         [['GET', 'PUT', 'POST'], '#^privacy(/(consent|export|delete-account))?$#'],
@@ -65,7 +69,7 @@ class RestrictCustomerSessions
         [['GET'], '#^flights/ancillary-catalog$#'],
         [['GET', 'POST'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings$#'],
         [['GET', 'POST', 'DELETE'], '#^(flights|hotels|bus|cabs|insurance|cruises|activities)/bookings/\d+(/[a-z.\-]+)?$#'],
-        [['POST'], '#^inventory/(hotels|buses)/\d+/bookings$#'],
+        // Manual inventory bookings (inventory/hotels|buses/{id}/bookings) are staff-only since 29 Dec 2026 (audit SEC-1).
         [['POST'], '#^packages/[^/]+/bookings$#'],
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^visa/\d+/applications$#'],

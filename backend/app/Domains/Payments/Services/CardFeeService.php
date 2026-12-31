@@ -193,6 +193,6 @@ class CardFeeService
         }
         $booking->metadata = $meta;
         $booking->total_amount = $booking->recalculateTotal();
-        $booking->saveQuietly();
+        \App\Domains\Audit\Services\BookingMoneyTrail::saveQuietly($booking); // card fee or payment charge set
     }
 }

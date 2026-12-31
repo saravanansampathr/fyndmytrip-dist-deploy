@@ -13,6 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
  * POST /partner/v1/token, tied to one API credential. On every call this
  * checks the credential is still active, the browser Origin (when there
  * is one) is the credential's allowed domain or a subdomain of it, the
+ * key is a test key on the test server or a live key on the live server,
+ * the caller's address is on the key's server list (when it has one), the
  * service is one the credential may use, and the per-minute rate limit.
  */
 class AuthenticatePartnerApi
@@ -34,6 +36,14 @@ class AuthenticatePartnerApi
         $credential = ApiPartnerCredential::withoutTenantScope()->find($credentialId);
         if (! $credential || ! $credential->is_active || (int) $credential->tenant_id !== (int) $user->tenant_id) {
             return response()->json(['message' => 'This API credential has been revoked.'], 401);
+        }
+
+        if (! $credential->worksOnThisServer()) {
+            return response()->json(['message' => self::wrongServerMessage($credential)], 403);
+        }
+
+        if (! $credential->ipAllowed($request->ip())) {
+            return response()->json(['message' => 'Requests from this server address are not allowed for this API credential.'], 403);
         }
 
         if (! self::originAllowed($request->headers->get('Origin'), $credential->allowed_domain)) {
@@ -59,6 +69,14 @@ class AuthenticatePartnerApi
         $response->headers->set('X-RateLimit-Remaining', (string) max(0, RateLimiter::remaining($key, $limit)));
 
         return $response;
+    }
+
+    /** Why a test key is refused on the live API, or a live key on the demo API. */
+    public static function wrongServerMessage(\App\Domains\Auth\Models\ApiPartnerCredential $credential): string
+    {
+        return ($credential->environment ?: 'live') === 'test'
+            ? 'This is a test key. Use it on the test (sandbox) API, not the live API.'
+            : 'This is a live key. Use it on the live API, not the test (sandbox) API.';
     }
 
     /** Server-to-server calls send no Origin and are allowed; browsers must come from the bound domain. */

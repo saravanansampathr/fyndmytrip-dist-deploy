@@ -100,6 +100,10 @@ class HotelBookingController extends Controller
     public function store(Request $request, HotelInventoryItem $hotelInventoryItem)
     {
         $user = $request->user();
+        // Manual booking against inventory skips payment, so only platform
+        // staff may use it (audit 29 Dec 2026, SEC-1). Everyone else books
+        // through hold -> confirm/pay on /hotels/bookings.
+        abort_unless($user->isPlatformStaff(), 403, 'Only staff can create manual inventory bookings.');
         $this->authorizeInventory($user, $hotelInventoryItem);
 
         $maxRooms = $this->maxRoomsFor($user);
@@ -670,7 +674,7 @@ class HotelBookingController extends Controller
             'owner_id' => $user->id,
         ]);
 
-        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->balance))) {
+        if ($requestedWalletAmount->isGreaterThan(0) && $requestedWalletAmount->isGreaterThan(BigDecimal::of($wallet->availableToSpend()))) { // balance + active credit limit (audit ACC-6)
             return response()->json([
                 'message' => 'Wallet amount exceeds your available balance.',
                 'wallet_balance' => (string) $wallet->balance,

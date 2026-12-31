@@ -25,11 +25,20 @@ trait InteractsWithTenants
 
     protected function createChildTenant(Tenant $parent, string $type, array $attributes = []): Tenant
     {
-        return app(TenantService::class)->createTenant(array_merge([
+        $tenant = app(TenantService::class)->createTenant(array_merge([
             'type' => $type,
             'name' => 'Test '.str($type)->headline(),
             'status' => Tenant::STATUS_ACTIVE,
         ], $attributes), $parent);
+
+        // A partner set up with its own domain stands for a live site, whose
+        // DNS check has passed (only checked domains are trusted, SEC-12).
+        // Pass dns_status explicitly to test an unchecked one.
+        if ($tenant->custom_domain && ! array_key_exists('dns_status', $attributes)) {
+            $tenant->forceFill(['dns_status' => Tenant::DNS_VERIFIED, 'dns_verified_at' => now()])->save();
+        }
+
+        return $tenant;
     }
 
     protected function createUserForTenant(Tenant $tenant, string $role, array $attributes = []): User
