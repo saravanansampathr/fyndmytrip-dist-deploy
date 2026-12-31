@@ -568,6 +568,8 @@ Route::middleware('tenant')->group(function () {
         Route::get('/credit', [CreditController::class, 'index']);
         Route::get('/credit/{targetUser}', [CreditController::class, 'show']);
         Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);
+        Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
+        Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
 
         // Flight group bookings, staff-quoted flow — "These group bookings
         // only shown to b2b not to b2c users." See GroupBookingController/

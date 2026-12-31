@@ -45,6 +45,7 @@ class MoneyApprovalService
         'passenger_refund' => 'Refund travellers cancelled on their own',
         'failed_booking_refund' => 'Refund a paid booking that failed',
         'settlement_paid' => 'Mark a partner settlement as paid',
+        'credit_interest' => 'Charge or waive interest on overdue credit',
     ];
 
     public function __construct(protected SettingsService $settings) {}
@@ -317,6 +318,11 @@ class MoneyApprovalService
                 $refund = app(\App\Http\Controllers\Api\FailedBookingController::class)->performRefund($booking, $p, $by);
 
                 return 'Refund #'.$refund->id.' ('.$refund->method.') started.';
+
+            case 'credit_interest':
+                $target = User::query()->findOrFail($a->subject_id);
+
+                return app(\App\Http\Controllers\Api\CreditController::class)->settleInterest($target, (string) $p['action'], $by, $p['reason'] ?? null);
 
             case 'settlement_paid':
                 $s = \App\Domains\Payments\Models\GatewaySettlement::query()->findOrFail($a->subject_id);
