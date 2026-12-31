@@ -45,6 +45,7 @@ Disallow: /id-cards
 Disallow: /insurance/checkout
 Disallow: /launch-readiness
 Disallow: /loyalty-programme
+Disallow: /mailbox
 Disallow: /manage-booking
 Disallow: /manage-trip
 Disallow: /marketing-kit

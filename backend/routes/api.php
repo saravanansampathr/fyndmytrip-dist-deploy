@@ -592,6 +592,25 @@ Route::middleware('tenant')->group(function () {
         Route::post('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/downloads/{download}/file', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'file'])->whereNumber('download');
 
+        // Staff mailbox (Dec 31 2026): each login's own webmail inside the portal (MailboxController).
+        Route::prefix('mailbox')->controller(\App\Http\Controllers\Api\MailboxController::class)->group(function () {
+            Route::get('/settings', 'settings');
+            Route::put('/settings', 'saveOwn')->middleware('throttle:10,1');
+            Route::delete('/settings', 'deleteOwn');
+            Route::get('/accounts', 'accounts');
+            Route::put('/accounts/{user}', 'saveFor')->whereNumber('user')->middleware('throttle:20,1');
+            Route::delete('/accounts/{user}', 'deleteFor')->whereNumber('user');
+            Route::match(['get', 'put'], '/defaults', 'defaults');
+            Route::get('/folders', 'folders')->middleware('throttle:60,1');
+            Route::get('/messages', 'messages')->middleware('throttle:120,1');
+            Route::get('/messages/{uid}', 'show')->whereNumber('uid')->middleware('throttle:120,1');
+            Route::get('/messages/{uid}/attachments/{index}', 'attachment')->whereNumber(['uid', 'index']);
+            Route::post('/messages/{uid}/flags', 'flags')->whereNumber('uid');
+            Route::post('/messages/{uid}/move', 'move')->whereNumber('uid');
+            Route::delete('/messages/{uid}', 'destroy')->whereNumber('uid');
+            Route::post('/send', 'send')->middleware('throttle:30,1');
+        });
+
         // The bell in the portal header (Dec 31 2026, gaps-2): every login's own notifications.
         Route::get('/notifications', [\App\Http\Controllers\Api\NotificationBellController::class, 'index']);
         Route::get('/notifications/count', [\App\Http\Controllers\Api\NotificationBellController::class, 'count']);

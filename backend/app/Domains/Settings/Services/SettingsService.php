@@ -97,6 +97,18 @@ class SettingsService
                     'require_pan' => true,
                 ],
             ],
+            // Staff mailbox (Dec 31 2026): the company webmail server, so staff only type their address and password.
+            // allowed_hosts: when set, mailboxes may use only these servers.
+            'mailbox' => [
+                'enabled' => true,
+                'imap_host' => '',
+                'imap_port' => 993,
+                'imap_encryption' => 'ssl',
+                'smtp_host' => '',
+                'smtp_port' => 465,
+                'smtp_encryption' => 'ssl',
+                'allowed_hosts' => [],
+            ],
             'security' => [
                 'login_max_attempts' => 5,
                 'login_lockout_minutes' => 15,

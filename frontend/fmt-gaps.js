@@ -19,7 +19,7 @@
  * what the API answers. A 202 "sent for approval" answer is shown by fmt-money-approvals.js.
  *
  *   FMTGaps.mount(el, 'gst-claims' | 'credit-bills' | 'tds-centre' | 'account-managers' | 'dashboard' | 'deposit'
- *                 | 'booking-finder' | 'download-centre' | 'partner-staff' | 'markup-types')
+ *                 | 'booking-finder' | 'download-centre' | 'partner-staff' | 'markup-types' | 'mailbox')
  */
 (function () {
   'use strict';
@@ -609,6 +609,188 @@
     }).catch(function () { root.innerHTML = ''; });
   }
 
+  /* ---------------- Staff mailbox (Dec 31 2026) ----------------
+     Own webmail only. Mail HTML is shown in a sandboxed frame with no scripts, and
+     outside pictures stay blocked until "Show pictures" is pressed. */
+  var MB_CSS = '.mb{display:grid;grid-template-columns:190px 340px 1fr;gap:10px;min-height:520px}.mb>div{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:auto;max-height:75vh}'
+    + '.mb-f button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;cursor:pointer;border-radius:8px}.mb-f button.on{background:#f1f5f9;font-weight:700}'
+    + '.mb-l .it{padding:9px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer}.mb-l .it.on{background:#eff6ff}.mb-l .it.unread b{font-weight:800}.mb-l .it small{color:#64748b;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.mb-r{padding:14px}.mb-r iframe{width:100%;min-height:420px;border:0}.mb-back{display:none}'
+    + '@media(max-width:900px){.mb{grid-template-columns:1fr}.mb.read .mb-f,.mb.read .mb-l,.mb:not(.read) .mb-r{display:none}.mb-back{display:inline-block}}';
+  function fmtWhen(iso) { if (!iso) return ''; var d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
+  function nameOf(addr) { var m = String(addr || '').match(/^\s*"?([^"<]+?)"?\s*</); return m ? m[1] : String(addr || ''); }
+  function emailOf(addr) { var m = String(addr || '').match(/<([^>]+)>/); return m ? m[1] : String(addr || '').trim(); }
+
+  function mailbox(root) {
+    if (!document.getElementById('mb-css')) { var st = document.createElement('style'); st.id = 'mb-css'; st.textContent = MB_CSS; document.head.appendChild(st); }
+    root.innerHTML = '<div class="fg" style="max-width:none"><div class="fg-row" style="justify-content:space-between"><div><h1>Mailbox</h1><p class="fg-lead" id="mb-who">Your own webmail, only in your login.</p></div>'
+      + '<div class="fg-row"><button type="button" class="fg-btn" id="mb-new">Write</button><button type="button" class="fg-btn sec" id="mb-set">Mailbox settings</button></div></div><div id="fg-m"></div><div id="mb-body"><p>Loading…</p></div></div>';
+    var m = root.querySelector('#fg-m'), body = root.querySelector('#mb-body'), state = { folder: 'INBOX', page: 1, search: '', folders: [], uid: null, msg: null };
+    root.querySelector('#mb-set').onclick = function () { settingsView(); };
+    root.querySelector('#mb-new').onclick = function () { compose({}); };
+
+    api().get('/mailbox/settings').then(function (r) {
+      if (!r.data.data) { settingsView(r.data); return; }
+      root.querySelector('#mb-who').textContent = r.data.data.email + ' · only you can open this mailbox';
+      start();
+    }).catch(function (e) { body.innerHTML = ''; msgBox(m, errText(e)); });
+
+    function start() {
+      body.innerHTML = '<div class="mb" id="mb"><div class="mb-f" id="mb-f"><p style="padding:10px">Loading…</p></div><div class="mb-l"><div style="padding:8px"><input class="fg-in" id="mb-s" placeholder="Search this folder" style="width:100%"></div><div id="mb-l"></div></div><div class="mb-r" id="mb-r"><p style="color:#64748b">Pick an email to read it.</p></div></div>';
+      var t; root.querySelector('#mb-s').oninput = function () { clearTimeout(t); var v = this.value; t = setTimeout(function () { state.search = v; state.page = 1; list(); }, 400); };
+      api().get('/mailbox/folders').then(function (r) {
+        state.folders = r.data.data;
+        var f = root.querySelector('#mb-f');
+        f.innerHTML = state.folders.map(function (x) { return '<button type="button" data-f="' + esc(x.name) + '">' + esc(x.role === 'inbox' ? 'Inbox' : x.label.replace(/^INBOX[.\/]/, '')) + '</button>'; }).join('');
+        [].forEach.call(f.querySelectorAll('button'), function (b) { b.onclick = function () { state.folder = b.getAttribute('data-f'); state.page = 1; list(); }; });
+        list();
+      }).catch(function (e) { msgBox(m, errText(e)); });
+    }
+    function folderRole(name) { var f = state.folders.filter(function (x) { return x.name === name; })[0]; return f && f.role; }
+    function list() {
+      [].forEach.call(root.querySelectorAll('#mb-f button'), function (b) { b.classList.toggle('on', b.getAttribute('data-f') === state.folder); });
+      var l = root.querySelector('#mb-l'); l.innerHTML = '<p style="padding:10px">Loading…</p>';
+      api().get('/mailbox/messages', { params: { folder: state.folder, page: state.page, search: state.search || undefined } }).then(function (r) {
+        var sent = folderRole(state.folder) === 'sent' || folderRole(state.folder) === 'drafts', meta = r.data.meta;
+        l.innerHTML = (r.data.data.length ? r.data.data.map(function (x) {
+          return '<div class="it' + (x.seen ? '' : ' unread') + (state.uid === x.uid ? ' on' : '') + '" data-u="' + x.uid + '"><div class="fg-row" style="justify-content:space-between;flex-wrap:nowrap"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nameOf(sent ? x.to : x.from)) + '</b><small style="display:inline;flex:none">' + (x.flagged ? '★ ' : '') + (x.has_attachments ? '📎 ' : '') + esc(fmtWhen(x.date)) + '</small></div><small>' + esc(x.subject) + '</small></div>';
+        }).join('') : '<p style="padding:10px;color:#64748b">No emails here.</p>')
+          + (meta.last_page > 1 ? '<div class="fg-row" style="padding:8px;justify-content:space-between"><button type="button" class="fg-btn sec" id="mb-prev"' + (meta.page <= 1 ? ' disabled' : '') + '>Newer</button><small>' + meta.page + ' of ' + meta.last_page + '</small><button type="button" class="fg-btn sec" id="mb-next"' + (meta.page >= meta.last_page ? ' disabled' : '') + '>Older</button></div>' : '');
+        [].forEach.call(l.querySelectorAll('.it'), function (it) { it.onclick = function () { open(Number(it.getAttribute('data-u'))); it.classList.remove('unread'); }; });
+        var pv = l.querySelector('#mb-prev'), nx = l.querySelector('#mb-next');
+        if (pv) pv.onclick = function () { state.page--; list(); };
+        if (nx) nx.onclick = function () { state.page++; list(); };
+      }).catch(function (e) { l.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    function frame(html, pictures) {
+      var csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:" + (pictures ? ' https: http:' : '') + '; font-src data:';
+      return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;color:#0f172a;margin:0;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>' + html + '</body></html>';
+    }
+    function open(uid) {
+      state.uid = uid;
+      var r = root.querySelector('#mb-r'); r.innerHTML = '<p>Loading…</p>'; root.querySelector('#mb').classList.add('read');
+      api().get('/mailbox/messages/' + uid, { params: { folder: state.folder } }).then(function (res) {
+        var d = res.data.data; state.msg = d;
+        var others = state.folders.filter(function (x) { return x.name !== state.folder; });
+        r.innerHTML = '<button type="button" class="fg-btn sec mb-back" id="mb-back">Back</button>'
+          + '<h2 style="font-size:17px;margin:6px 0">' + esc(d.subject) + '</h2><div style="font-size:13px;color:#334155"><b>' + esc(d.from || '') + '</b><br>To: ' + esc(d.to || '') + (d.cc ? '<br>Cc: ' + esc(d.cc) : '') + '<br><small>' + (d.date ? new Date(d.date).toLocaleString('en-IN') : '') + '</small></div>'
+          + '<div class="fg-row" style="margin:10px 0"><button type="button" class="fg-btn" id="mb-rep">Reply</button><button type="button" class="fg-btn sec" id="mb-all">Reply all</button><button type="button" class="fg-btn sec" id="mb-fwd">Forward</button>'
+          + '<button type="button" class="fg-btn sec" id="mb-unr">Mark unread</button><button type="button" class="fg-btn sec" id="mb-del">Delete</button>'
+          + (others.length ? '<select class="fg-in" id="mb-mv"><option value="">Move to…</option>' + others.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc(x.label.replace(/^INBOX[.\/]/, '')) + '</option>'; }).join('') + '</select>' : '') + '</div>'
+          + (d.attachments.length ? '<div class="fg-row" style="margin:0 0 10px">' + d.attachments.map(function (a) { return '<button type="button" class="fg-btn sec" data-a="' + a.index + '" data-n="' + esc(a.filename) + '">📎 ' + esc(a.filename) + ' <small>(' + Math.max(1, Math.round(a.size / 1024)) + ' KB)</small></button>'; }).join('') + '</div>' : '')
+          + (d.html ? '<div class="fg-row" style="margin:0 0 6px"><small style="color:#64748b">Pictures from the internet are hidden.</small><button type="button" class="fg-btn sec" id="mb-pics" style="padding:4px 10px">Show pictures</button></div><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email" id="mb-if"></iframe>'
+            : '<pre style="white-space:pre-wrap;font-family:inherit">' + esc(d.text || '') + '</pre>');
+        var ifr = r.querySelector('#mb-if');
+        if (ifr) { ifr.srcdoc = frame(d.html, false); r.querySelector('#mb-pics').onclick = function () { ifr.srcdoc = frame(d.html, true); this.parentNode.style.display = 'none'; }; }
+        r.querySelector('#mb-back').onclick = function () { root.querySelector('#mb').classList.remove('read'); };
+        r.querySelector('#mb-rep').onclick = function () { compose(replyOf(d, false)); };
+        r.querySelector('#mb-all').onclick = function () { compose(replyOf(d, true)); };
+        r.querySelector('#mb-fwd').onclick = function () { compose({ subject: /^fwd?:/i.test(d.subject) ? d.subject : 'Fwd: ' + d.subject, quoted: '---------- Forwarded message ----------\nFrom: ' + (d.from || '') + '\nDate: ' + (d.date ? new Date(d.date).toLocaleString('en-IN') : '') + '\nSubject: ' + d.subject + '\nTo: ' + (d.to || '') + '\n\n' + (d.text || '') }); };
+        r.querySelector('#mb-unr').onclick = function () { api().post('/mailbox/messages/' + uid + '/flags', { folder: state.folder, seen: false }).then(function () { msgBox(m, 'Marked unread.', true); list(); }); };
+        r.querySelector('#mb-del').onclick = function () { api().delete('/mailbox/messages/' + uid, { params: { folder: state.folder } }).then(function (x) { msgBox(m, x.data.message, true); r.innerHTML = ''; state.uid = null; root.querySelector('#mb').classList.remove('read'); list(); }).catch(function (e) { msgBox(m, errText(e)); }); };
+        var mv = r.querySelector('#mb-mv');
+        if (mv) mv.onchange = function () { if (!mv.value) return; api().post('/mailbox/messages/' + uid + '/move', { folder: state.folder, to: mv.value }).then(function () { msgBox(m, 'Moved.', true); r.innerHTML = ''; root.querySelector('#mb').classList.remove('read'); list(); }).catch(function (e) { msgBox(m, errText(e)); }); };
+        [].forEach.call(r.querySelectorAll('button[data-a]'), function (b) {
+          b.onclick = function () {
+            api().get('/mailbox/messages/' + uid + '/attachments/' + b.getAttribute('data-a'), { params: { folder: state.folder }, responseType: 'blob' }).then(function (x) {
+              var url = URL.createObjectURL(x.data), a = document.createElement('a'); a.href = url; a.download = b.getAttribute('data-n'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+            }).catch(function (e) { msgBox(m, errText(e)); });
+          };
+        });
+      }).catch(function (e) { r.innerHTML = ''; msgBox(m, errText(e)); });
+    }
+    function replyOf(d, all) {
+      var me = (root.querySelector('#mb-who').textContent.split(' ')[0] || '').toLowerCase();
+      var to = d.reply_to || d.from || '', cc = '';
+      if (all) cc = [d.to, d.cc].filter(Boolean).join(', ').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function (x) { return x.trim(); }).filter(function (x) { return x && emailOf(x).toLowerCase() !== me && emailOf(x).toLowerCase() !== emailOf(to).toLowerCase(); }).join(', ');
+      return { to: to, cc: cc, subject: /^re:/i.test(d.subject) ? d.subject : 'Re: ' + d.subject, in_reply_to: d.message_id, references: d.references, reply_to_uid: d.uid, reply_to_folder: state.folder,
+        quoted: 'On ' + (d.date ? new Date(d.date).toLocaleString('en-IN') : '') + ', ' + (d.from || '') + ' wrote:\n' + String(d.text || '').split('\n').map(function (x) { return '> ' + x; }).join('\n') };
+    }
+    function compose(p) {
+      var r = root.querySelector('#mb-r') || body; if (root.querySelector('#mb')) root.querySelector('#mb').classList.add('read');
+      r.innerHTML = '<button type="button" class="fg-btn sec mb-back" id="mb-back2">Back</button><h2 style="font-size:17px;margin:6px 0">' + (p.in_reply_to ? 'Reply' : 'New email') + '</h2>'
+        + '<div style="display:grid;gap:8px"><label>To<input class="fg-in" id="c-to" value="' + esc(p.to || '') + '" placeholder="name@example.com, another@example.com"></label><label>Cc<input class="fg-in" id="c-cc" value="' + esc(p.cc || '') + '"></label><label>Bcc<input class="fg-in" id="c-bcc"></label>'
+        + '<label>Subject<input class="fg-in" id="c-sub" value="' + esc(p.subject || '') + '" maxlength="250"></label><label>Message<textarea class="fg-in" id="c-body" rows="10"></textarea></label>'
+        + (p.quoted ? '<details><summary style="cursor:pointer;font-size:12px">Earlier message (sent with yours)</summary><pre style="white-space:pre-wrap;font-size:12px;color:#475569">' + esc(p.quoted) + '</pre></details>' : '')
+        + '<label>Attachments (up to 10 files, 20 MB)<input class="fg-in" id="c-files" type="file" multiple></label><div class="fg-row"><button type="button" class="fg-btn" id="c-send">Send</button><button type="button" class="fg-btn sec" id="c-cancel">Cancel</button></div></div>';
+      var back = function () { if (root.querySelector('#mb')) { root.querySelector('#mb').classList.remove('read'); r.innerHTML = '<p style="color:#64748b">Pick an email to read it.</p>'; } else start(); };
+      r.querySelector('#mb-back2').onclick = back; r.querySelector('#c-cancel').onclick = back;
+      r.querySelector('#c-send').onclick = function () {
+        var btn = this, fd = new FormData();
+        fd.append('to', r.querySelector('#c-to').value); fd.append('cc', r.querySelector('#c-cc').value); fd.append('bcc', r.querySelector('#c-bcc').value);
+        fd.append('subject', r.querySelector('#c-sub').value); fd.append('body', r.querySelector('#c-body').value);
+        ['quoted', 'in_reply_to', 'references', 'reply_to_uid', 'reply_to_folder'].forEach(function (k) { if (p[k]) fd.append(k, p[k]); });
+        [].forEach.call(r.querySelector('#c-files').files, function (f) { fd.append('files[]', f); });
+        btn.disabled = true; btn.textContent = 'Sending…';
+        api().post('/mailbox/send', fd).then(function () { msgBox(m, 'Sent.', true); back(); if (root.querySelector('#mb')) list(); })
+          .catch(function (e) { btn.disabled = false; btn.textContent = 'Send'; msgBox(m, errText(e)); });
+      };
+    }
+    function settingsView(pre) {
+      var load = pre ? Promise.resolve({ data: pre }) : api().get('/mailbox/settings');
+      load.then(function (r) {
+        var d = r.data.data || {}, meta = r.data.meta || {}, def = meta.defaults || {};
+        var f = function (k, label, type, ph) { return '<label>' + label + '<input class="fg-in" id="s-' + k + '" type="' + (type || 'text') + '" value="' + esc(d[k] != null ? d[k] : '') + '" placeholder="' + esc(ph || def[k] || '') + '"' + (type === 'password' ? ' autocomplete="new-password"' : '') + '></label>'; };
+        var enc = function (k) { var v = d[k] || def[k] || 'ssl'; return '<label>' + (k === 'imap_encryption' ? 'Incoming security' : 'Outgoing security') + '<select class="fg-in" id="s-' + k + '"><option value="ssl"' + (v === 'ssl' ? ' selected' : '') + '>SSL/TLS</option><option value="tls"' + (v === 'tls' ? ' selected' : '') + '>STARTTLS</option></select></label>'; };
+        body.innerHTML = '<div class="fg-card"><h3 style="margin:0 0 6px">Your mailbox</h3><p class="fg-lead">Enter your webmail address and password. We check them with the mail server before saving, store the password encrypted, and never show it again. Only you can open this mailbox.</p>'
+          + '<div class="fg-grid">' + f('email', 'Email address', 'email', 'you@yourcompany.com') + '<label>Password<input class="fg-in" id="s-password" type="password" autocomplete="new-password" placeholder="' + (d.password_set ? 'Saved. Type only to change it' : '') + '"></label>' + f('display_name', 'Name on your emails') + '</div>'
+          + '<details style="margin:10px 0"><summary style="cursor:pointer;font-weight:600">Mail server (only if different from the company settings)</summary><div class="fg-grid" style="margin-top:8px">' + f('username', 'Login name (usually the email address)')
+          + f('imap_host', 'Incoming server (IMAP)') + f('imap_port', 'Incoming port', 'number') + enc('imap_encryption') + f('smtp_host', 'Outgoing server (SMTP)') + f('smtp_port', 'Outgoing port', 'number') + enc('smtp_encryption') + '</div></details>'
+          + '<label>Signature<textarea class="fg-in" id="s-signature" rows="3">' + esc(d.signature || '') + '</textarea></label>'
+          + (d.last_error ? '<div class="fg-msg fg-bad" style="margin-top:8px">Last problem: ' + esc(d.last_error) + '</div>' : '')
+          + '<div class="fg-row" style="margin-top:10px"><button type="button" class="fg-btn" id="s-save">Check and save</button>' + (d.email ? '<button type="button" class="fg-btn sec" id="s-open">Open mailbox</button><button type="button" class="fg-btn sec" id="s-del">Remove from my login</button>' : '') + '</div></div>'
+          + (meta.is_super_admin ? '<div class="fg-card" id="s-company"></div>' : '') + (meta.can_manage_others ? '<div class="fg-card" id="s-others"></div>' : '');
+        var val = function (k) { var el = body.querySelector('#s-' + k); return el ? el.value.trim() : ''; };
+        body.querySelector('#s-save').onclick = function () {
+          var b = this, payload = {};
+          ['email', 'password', 'display_name', 'username', 'imap_host', 'smtp_host', 'imap_encryption', 'smtp_encryption', 'signature'].forEach(function (k) { if (val(k) !== '' || k === 'signature') payload[k] = val(k) || null; });
+          ['imap_port', 'smtp_port'].forEach(function (k) { if (val(k)) payload[k] = Number(val(k)); });
+          b.disabled = true; b.textContent = 'Checking…';
+          api().put('/mailbox/settings', payload).then(function (x) { msgBox(m, x.data.message, true); root.querySelector('#mb-who').textContent = x.data.data.email + ' · only you can open this mailbox'; start(); })
+            .catch(function (e) { b.disabled = false; b.textContent = 'Check and save'; msgBox(m, errText(e)); });
+        };
+        var o = body.querySelector('#s-open'); if (o) o.onclick = start;
+        var del = body.querySelector('#s-del'); if (del) del.onclick = function () { api().delete('/mailbox/settings').then(function (x) { msgBox(m, x.data.message, true); settingsView(); }); };
+        if (meta.is_super_admin) companyServer(body.querySelector('#s-company'));
+        if (meta.can_manage_others) others(body.querySelector('#s-others'));
+      }).catch(function (e) { msgBox(m, errText(e)); });
+    }
+    function companyServer(el) {
+      api().get('/mailbox/defaults').then(function (r) {
+        var d = r.data.data;
+        el.innerHTML = '<h3 style="margin:0 0 6px">Company mail server</h3><p class="fg-lead">Staff then type only their email address and password. List servers under "Only these servers" to stop mailboxes using any other.</p><div class="fg-grid">'
+          + '<label>Incoming server (IMAP)<input class="fg-in" id="d-imap_host" value="' + esc(d.imap_host || '') + '" placeholder="mail.yourdomain.com"></label><label>Incoming port<input class="fg-in" id="d-imap_port" type="number" value="' + esc(d.imap_port) + '"></label>'
+          + '<label>Outgoing server (SMTP)<input class="fg-in" id="d-smtp_host" value="' + esc(d.smtp_host || '') + '" placeholder="mail.yourdomain.com"></label><label>Outgoing port<input class="fg-in" id="d-smtp_port" type="number" value="' + esc(d.smtp_port) + '"></label>'
+          + '<label>Only these servers (comma separated)<input class="fg-in" id="d-allowed" value="' + esc((d.allowed_hosts || []).join(', ')) + '"></label><label>Mailbox for staff<select class="fg-in" id="d-enabled"><option value="1"' + (d.enabled ? ' selected' : '') + '>On</option><option value="0"' + (!d.enabled ? ' selected' : '') + '>Off</option></select></label></div>'
+          + '<button type="button" class="fg-btn sec" id="d-save" style="margin-top:10px">Save company server</button>';
+        el.querySelector('#d-save').onclick = function () {
+          var g = function (k) { return el.querySelector('#d-' + k).value.trim(); };
+          api().put('/mailbox/defaults', { imap_host: g('imap_host'), imap_port: Number(g('imap_port')), smtp_host: g('smtp_host'), smtp_port: Number(g('smtp_port')), enabled: g('enabled') === '1',
+            allowed_hosts: g('allowed').split(',').map(function (x) { return x.trim(); }).filter(Boolean) }).then(function () { msgBox(m, 'Company mail server saved.', true); }).catch(function (e) { msgBox(m, errText(e)); });
+        };
+      }).catch(function () { el.remove(); });
+    }
+    function others(el) {
+      api().get('/mailbox/accounts').then(function (r) {
+        el.innerHTML = '<h3 style="margin:0 0 6px">Set up a mailbox for a login</h3><p class="fg-lead">You can connect a login to its webmail. You cannot read its mail or see the password afterwards.</p><div class="fg-scroll"><table><thead><tr><th>Login</th><th>Mailbox</th><th>Webmail address</th><th>Password</th><th></th></tr></thead><tbody>'
+          + r.data.data.filter(function (u) { return u.id !== user().id; }).map(function (u) {
+            return '<tr data-u="' + u.id + '"><td>' + esc(u.name) + '<br><small>' + esc(u.login_email) + '</small></td><td>' + (u.mailbox ? esc(u.mailbox.email) + (u.mailbox.last_error ? '<br><small style="color:#be123c">' + esc(u.mailbox.last_error) + '</small>' : '') : '<small>Not set up</small>') + '</td>'
+              + '<td><input class="fg-in" data-k="email" type="email" value="' + esc(u.mailbox ? u.mailbox.email : u.login_email) + '"></td><td><input class="fg-in" data-k="password" type="password" autocomplete="new-password" placeholder="' + (u.mailbox ? 'Saved' : '') + '"></td>'
+              + '<td style="white-space:nowrap"><button type="button" class="fg-btn sec" data-save="1">Check and save</button>' + (u.mailbox ? ' <button type="button" class="fg-btn sec" data-del="1">Remove</button>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+        [].forEach.call(el.querySelectorAll('tr[data-u]'), function (tr) {
+          var id = tr.getAttribute('data-u');
+          tr.querySelector('[data-save]').onclick = function () {
+            var pw = tr.querySelector('[data-k="password"]').value, payload = { email: tr.querySelector('[data-k="email"]').value.trim() };
+            if (pw) payload.password = pw;
+            api().put('/mailbox/accounts/' + id, payload).then(function (x) { msgBox(m, x.data.message, true); others(el); }).catch(function (e) { msgBox(m, errText(e)); });
+          };
+          var d = tr.querySelector('[data-del]'); if (d) d.onclick = function () { api().delete('/mailbox/accounts/' + id).then(function () { msgBox(m, 'Mailbox removed.', true); others(el); }); };
+        });
+      }).catch(function () { el.remove(); });
+    }
+  }
+
   /* ---------------- Code to confirm a new login (gaps-4) ----------------
      The server answers 422 {verification_code_required} when a partner admin adds a login;
      ask for the emailed code and send the same request again with it. */
@@ -630,7 +812,7 @@
   }
   codeInterceptor();
 
-  var PAGES = { 'partner-staff': partnerStaff, 'markup-types': markupTypes, 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
+  var PAGES = { mailbox: mailbox, 'partner-staff': partnerStaff, 'markup-types': markupTypes, 'booking-finder': bookingFinder, 'download-centre': downloadCentre, 'gst-claims': gstClaims, 'credit-bills': creditBills, 'tds-centre': tdsCentre, 'account-managers': accountManagers, dashboard: dashboard, deposit: deposit };
   window.FMTGaps = {
     mount: function (el, page) {
       if (!el || !PAGES[page]) return;
