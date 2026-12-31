@@ -12,6 +12,12 @@
 .flc-f input{width:100%;box-sizing:border-box;border:1.5px solid var(--fsp-line,#e5e7eb);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:#0f172a;background:#fff}
 .flc-f input:focus{outline:0;border-color:var(--fsp-acc,#e11d48);box-shadow:0 0 0 3px color-mix(in srgb,var(--fsp-acc,#e11d48) 15%,transparent)}
 .flc-phone label{font-size:12px!important;font-weight:700!important;letter-spacing:.04em;text-transform:uppercase;color:#64748b!important}
+/* The code button and the number read as one box, shaped like the name and email boxes (Dec 31). */
+.flc-phone div.flex{align-items:stretch}
+.flc-phone div.flex>.relative{display:flex}
+.flc-phone div.flex>.relative>button{height:auto;min-height:100%;align-items:center;padding:0 10px 0 12px;border:1.5px solid var(--fsp-line,#e5e7eb);border-right:0;border-radius:10px 0 0 10px;background:#f8fafc;box-shadow:none;font-size:15px}
+.flc-phone div.flex>input{border-radius:0 10px 10px 0;box-shadow:none}
+.flc-phone div.flex:focus-within>.relative>button,.flc-phone div.flex>.relative>button:focus{border-color:var(--fsp-acc,#e11d48)}
 .flc-opt{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#475569;line-height:1.45;cursor:pointer}
 .flc-opt input{margin-top:3px;width:16px;height:16px;accent-color:var(--fsp-acc,#e11d48);flex:0 0 auto}
 .flc-btn{display:flex;width:100%;align-items:center;justify-content:center;margin-top:16px;padding:12px 18px;border:0;border-radius:var(--brand-button-radius,10px);background:var(--fsp-acc,#e11d48);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}

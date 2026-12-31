@@ -113,12 +113,24 @@
     if (document.getElementById('fmt-ph-css')) return;
     var s = document.createElement('style');
     s.id = 'fmt-ph-css';
-    s.textContent = '.fmt-ph{display:flex;gap:6px;align-items:stretch;width:100%}'
-      + '.fmt-ph select{flex:0 0 auto;max-width:42%;min-width:96px;font:inherit;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a}'
-      + '.fmt-ph input{flex:1 1 auto;min-width:0}'
+    // Code and number read as one box: no gap, joined edges, and shape() gives the code the
+    // number box's own border, corners and background, so it matches the page's other fields.
+    s.textContent = '.fmt-ph{display:flex;gap:0;align-items:stretch;width:100%}'
+      + '.fmt-ph select{flex:0 0 auto;max-width:42%;min-width:96px;margin:0;font:inherit;padding:0 8px 0 10px;border:1px solid #cbd5e1;border-right:0;border-radius:8px 0 0 8px;background:#f8fafc;color:#0f172a;box-shadow:none}'
+      + '.fmt-ph input{flex:1 1 auto;min-width:0;margin:0!important;border-top-left-radius:0!important;border-bottom-left-radius:0!important}'
       + '.fmt-ph-err{color:#b91c1c;font-size:12px;margin-top:4px}'
       + '.fmt-ph input[aria-invalid=true]{border-color:#dc2626!important}';
     document.head.appendChild(s);
+  }
+
+  // Copy the number box's border and corners onto the code box once the page has styled it.
+  function shape(sel, num) {
+    var cs = getComputedStyle(num);
+    if (!cs || cs.borderTopStyle === 'none' && !num.offsetHeight) return;
+    var r = cs.borderTopRightRadius || '8px';
+    sel.style.borderTop = sel.style.borderBottom = sel.style.borderLeft = cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor;
+    sel.style.borderRadius = r + ' 0 0 ' + r;
+    sel.style.fontSize = cs.fontSize;
   }
 
   function upgrade(orig) {
@@ -197,6 +209,10 @@
       var lab = document.querySelector('label[for="' + CSS.escape(orig.id) + '"]');
       if (lab) { num.id = orig.id + '-fmt-number'; lab.htmlFor = num.id; }
     }
+    shape(sel, num);
+    requestAnimationFrame(function () { shape(sel, num); });
+    num.addEventListener('focus', function () { shape(sel, num); });
+    num.addEventListener('blur', function () { shape(sel, num); });
     // A bare Indian number already in the box becomes +91… straight away.
     if (start.number) sync(false);
   }
