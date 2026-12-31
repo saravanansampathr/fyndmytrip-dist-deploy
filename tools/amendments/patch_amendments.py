@@ -94,7 +94,7 @@ if robots.exists():
     r = robots.read_text(encoding='utf-8')
     for p in PATHS:
         if f'Disallow: {p}\n' not in r:
-            r = r.rstrip('\n') + f'\nDisallow: {p}\n'
+            r = r.replace('Disallow: /verify-card\n', f'Disallow: {p}\nDisallow: /verify-card\n', 1) if 'Disallow: /verify-card\n' in r else r.rstrip('\n') + f'\nDisallow: {p}\n'
     robots.write_text(r, encoding='utf-8')
 pages = site / 'seo' / 'pages.json'
 if pages.exists():
