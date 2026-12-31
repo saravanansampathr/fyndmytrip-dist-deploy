@@ -22,11 +22,10 @@ class PartnerStaffServiceProvider extends ServiceProvider
             if (! $b->created_by_user_id || in_array($b->status, self::NOT_COUNTED, true)) {
                 return;
             }
-            if ($b->exists && ! $b->isDirty('status') && ! $b->isDirty('gross_amount')) {
+            // Checked once, when the booking first becomes real (new, or out of the cart). Never later:
+            // a price change after it is held or paid must not stop a booking that is already paid for.
+            if ($b->exists && (! $b->isDirty('status') || ! in_array($b->getOriginal('status'), self::NOT_COUNTED, true))) {
                 return;
-            }
-            if ($b->exists && in_array($b->getOriginal('status'), [Booking::STATUS_HELD, Booking::STATUS_CONFIRMED, Booking::STATUS_TICKETED], true) && ! $b->isDirty('gross_amount')) {
-                return; // already counted when it was first held
             }
             $user = User::query()->find($b->created_by_user_id);
             if (! $user || $user->daily_booking_limit === null || (float) $user->daily_booking_limit <= 0) {
