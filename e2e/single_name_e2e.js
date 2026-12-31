@@ -88,7 +88,10 @@ const expected = (rule, kase, name, title = 'Mr') => {
     await p.locator('[data-testid="anr-save"]').click(); await settle(p, 1000);
     const row = p.locator(`[data-testid="anr-row-${code}"]`);
     await row.waitFor({ timeout: 8000 }).catch(() => {});
-    check('admin: the new rule is saved and listed', await row.isVisible() && /MR \/ Ranveer/.test(await row.innerText()));
+    const rowText = await row.innerText().catch(() => '');
+    const ids = await p.locator('[data-testid^="anr-row-"]').evaluateAll((els) => els.map((e) => e.dataset.testid.slice(8)).join(','));
+    check('admin: the new rule is saved and listed', /MR \/ Ranveer/.test(rowText),
+      `code ${code}; row "${rowText}"; rows ${ids}; page says ${(await p.locator('[data-testid="airline-name-rules"]').innerText().catch(() => '')).slice(0, 300)}`);
     await p.screenshot({ path: path.join(OUT, '2-admin-list.png'), fullPage: true });
     check('admin: no sideways scroll', await noSideScroll(p));
     await ctx.close();
