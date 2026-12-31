@@ -165,6 +165,8 @@ class EmailRenderer
             // The FyndMyTrip wordmark is the white version, made for the navy header; a
             // partner's own logo sits on a white panel so any colours stay readable.
             'logo_on_panel' => (bool) $tenant?->logo_url,
+            // The colour wordmark (with TM) for the light footer; a partner's own logo is used as is.
+            'logo_dark_url' => $tenant?->logo_url ? null : (self::masterLogo($tenant) ? str_replace('/logo-light.png', '/logo.png', (string) self::masterLogo($tenant)) : null),
             'primary_color' => $ok($theme['primary_color'] ?? null) ?? '#1e1c66',
             'accent_color' => $ok($theme['accent_color'] ?? null) ?? '#ff234f',
             'site_url' => $site,

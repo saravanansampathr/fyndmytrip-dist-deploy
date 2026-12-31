@@ -50,7 +50,10 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist --no-progress
           cp .env.example .env && php artisan key:generate --force
-          PLATFORM_SITE_URL=http://127.0.0.1:8020 DB_CONNECTION=sqlite DB_DATABASE=/tmp/none.sqlite php artisan email:previews ../e2e/results/email-previews
+          PLATFORM_SITE_URL=https://fyndmytrip.com DB_CONNECTION=sqlite DB_DATABASE=/tmp/none.sqlite php artisan email:previews ../e2e/results/email-previews
+          # Text and links keep the real website; images load from this run's copy of frontend/
+          # (the live site turns automated browsers away, and the new icons aren't live yet).
+          sed -i 's#src="https://fyndmytrip.com/#src="http://127.0.0.1:8020/#g' ../e2e/results/email-previews/*.html
       - name: Install the browser
         working-directory: e2e/ux
         run: |

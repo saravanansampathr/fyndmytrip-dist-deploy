@@ -43,7 +43,6 @@ class VisaChecklistController extends Controller
 
         $site = $request->attributes->get('resolved_tenant') ?? app(TenantContext::class)->get();
         $brand = TenantMailBranding::resolve($site);
-        $support = trim(($brand['support_phone'] ?? '').(! empty($brand['support_phone']) && ! empty($brand['support_email']) ? ' or ' : '').($brand['support_email'] ?? ''));
 
         $lines = ['Hi '.self::greetingName($request, $data).',', '', "Here is the document checklist for a {$name} visa for Indian passport holders. Keep these ready before you apply.", ''];
         if ($product) {
@@ -82,10 +81,8 @@ class VisaChecklistController extends Controller
         }
         $lines[] = '';
         $lines[] = 'Visa rules, fees and documents are set by each country and can change. Our visa desk confirms the latest list before you apply.';
-        if ($support !== '') {
-            $lines[] = '';
-            $lines[] = "Questions? Reach our visa desk on {$support}.";
-        }
+        $lines[] = '';
+        $lines[] = 'Questions? Chat with our visa desk on our website'.(! empty($brand['support_email']) ? ", or write to {$brand['support_email']}." : '.');
 
         // The country's visa page: its own page when we sell that visa, else the visa list filtered to it.
         $siteUrl = BrandedMail::siteUrl($site);

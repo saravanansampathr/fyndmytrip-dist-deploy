@@ -244,7 +244,6 @@ class HolidayPackageSearchController extends Controller
 
         $tenant = $package->tenant ?? (app(TenantContext::class)->get());
         $supportEmail = $tenant?->support_email ?? 'care@fyndmytrip.com';
-        $supportPhone = $tenant?->support_phone ?? '9841811880';
 
         $lines = [];
         $lines[] = "Hi {$data['name']},";
@@ -306,7 +305,7 @@ class HolidayPackageSearchController extends Controller
             $lines[] = '';
         }
 
-        $lines[] = "Ready to book, or have questions? Call us on {$supportPhone} or reply to {$supportEmail}.";
+        $lines[] = 'Ready to book, or have questions? Chat with us on our website, or reply to this email.';
 
         // Kept in the CRM's holiday enquiries so the desk can follow up.
         \App\Domains\Holiday\Models\HolidayEnquiry::query()->create([

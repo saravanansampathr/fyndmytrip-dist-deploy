@@ -36,7 +36,7 @@ class BrandedMail
     {
         $branding = TenantMailBranding::resolve($tenant);
         $html = self::html($subject, $text, $tenant, $opts, $branding);
-        $text = self::plainText($text, $branding, $opts);
+        $text = self::plainText($text, $branding, $opts + ['tenant' => $tenant]);
 
         Mail::send([], [], function (Message $m) use ($to, $subject, $text, $html, $branding, $opts) {
             $m->to($to)->subject($subject)->text($text);
@@ -69,10 +69,13 @@ class BrandedMail
             array_pop($lines);
         }
         $team = $opts['team'] ?? (EmailRenderer::teamFor($opts['event'] ?? null));
-        $contact = array_filter([$branding['support_email'] ?? null, $branding['support_phone'] ?? null]);
+        // Website and email only: help goes to the website (contact page with the chat open), not a phone number.
+        $site = self::siteUrl($opts['tenant'] ?? null);
+        $contact = array_filter([preg_replace('#^https?://(www\.)?#', '', $site), $branding['support_email'] ?? null]);
 
         return implode("\n", $lines)."\n\nWarm regards,\n".($team ? $name.' '.$team : 'Team '.$name)
-            .($contact ? "\n".implode(' | ', $contact) : '')."\n";
+            .($contact ? "\n".implode(' | ', $contact) : '')
+            ."\nChat with us or get help: {$site}/contact-us?chat=1\n";
     }
 
     /** The website a tenant's customers use (a partner's own domain, else the main site). */

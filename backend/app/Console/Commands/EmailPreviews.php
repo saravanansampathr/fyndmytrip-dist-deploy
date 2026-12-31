@@ -77,8 +77,8 @@ class EmailPreviews extends Command
 
         // 2. The built-in emails (BrandedMail), with text shaped like the code that sends them.
         $b = $brand['brand_name'];
-        $help = trim(($brand['support_phone'] ?? '').' or '.($brand['support_email'] ?? ''), ' or');
-        foreach ($this->builtIns($b, $help, $site) as $name => [$subject, $text, $opts]) {
+        $mail = (string) ($brand['support_email'] ?? '');
+        foreach ($this->builtIns($b, $mail, $site) as $name => [$subject, $text, $opts]) {
             $out[$name] = [$subject, $renderer->render($opts['event'] ?? $name, $subject, $text, $opts['vars'] ?? [], $brand, $opts)];
         }
 
@@ -86,14 +86,14 @@ class EmailPreviews extends Command
     }
 
     /** @return array<string, array{0:string, 1:string, 2:array}> */
-    protected function builtIns(string $b, string $help, string $site): array
+    protected function builtIns(string $b, string $mail, string $site): array
     {
         return [
             'visa_checklist' => ['Russia visa: your document checklist',
-                "Hi Saravanan,\n\nHere is the document checklist for a Russia visa for Indian passport holders. Keep these ready before you apply.\n\nVisa type: 30 days tourist (e-Visa)\nProcessing time: 5 working days\nStay allowed: 30 days\nValidity: 90 days\nEntry: Single entry\n\nMust-have documents:\n- Passport copy\n- Photograph: The photo must be rectangular (with the 35x45 aspect ratio)\n- Personal Details: Personal Details, including Job Details, Educational Details, Parents' Details, and Spouse Details (if married).\n\nVisa rules, fees and documents are set by each country and can change. Our visa desk confirms the latest list before you apply.\n\nQuestions? Reach our visa desk on {$help}.",
+                "Hi Saravanan,\n\nHere is the document checklist for a Russia visa for Indian passport holders. Keep these ready before you apply.\n\nVisa type: 30 days tourist (e-Visa)\nProcessing time: 5 working days\nStay allowed: 30 days\nValidity: 90 days\nEntry: Single entry\n\nMust-have documents:\n- Passport copy\n- Photograph: The photo must be rectangular (with the 35x45 aspect ratio)\n- Personal Details: Personal Details, including Job Details, Educational Details, Parents' Details, and Spouse Details (if married).\n\nVisa rules, fees and documents are set by each country and can change. Our visa desk confirms the latest list before you apply.\n\nQuestions? Chat with our visa desk on our website, or write to {$mail}.",
                 ['event' => 'visa_checklist', 'heading' => 'Your Russia visa checklist', 'cta' => ['label' => 'See visa options', 'url' => $site.'/visa?q=Russia']]],
             'holiday_details' => ['Your requested details: Magical Kerala 5N/6D',
-                "Hi Asha,\n\nThank you for your interest in Magical Kerala 5N/6D. The full itinerary is attached as a PDF.\n\nDuration: 5 nights / 6 days\nDestinations: Cochin, Munnar, Thekkady, Alleppey\nStarting from: INR 24,999 per person\n\nDay-by-day itinerary:\n- Day 1: Arrive in Cochin, Fort Kochi walk and Kathakali show\n- Day 2: Drive to Munnar, tea gardens and Mattupetty dam\n- Day 3: Eravikulam National Park and spice plantation\n- Day 4: Thekkady, Periyar lake boat ride\n- Day 5: Alleppey houseboat with all meals\n- Day 6: Drop at Cochin airport\n\nInclusions:\n+ 5 nights in 3-star hotels and houseboat\n+ Daily breakfast, all meals on the houseboat\n+ Private car with driver for the whole trip\n\nExclusions:\n- Flights and train tickets\n- Entry tickets and camera fees\n\nPricing by occupancy:\nTwin sharing: INR 24,999 per person\nSingle: INR 38,500 per person\n\nReady to book, or have questions? Call us on {$help}.",
+                "Hi Asha,\n\nThank you for your interest in Magical Kerala 5N/6D. The full itinerary is attached as a PDF.\n\nDuration: 5 nights / 6 days\nDestinations: Cochin, Munnar, Thekkady, Alleppey\nStarting from: INR 24,999 per person\n\nDay-by-day itinerary:\n- Day 1: Arrive in Cochin, Fort Kochi walk and Kathakali show\n- Day 2: Drive to Munnar, tea gardens and Mattupetty dam\n- Day 3: Eravikulam National Park and spice plantation\n- Day 4: Thekkady, Periyar lake boat ride\n- Day 5: Alleppey houseboat with all meals\n- Day 6: Drop at Cochin airport\n\nInclusions:\n+ 5 nights in 3-star hotels and houseboat\n+ Daily breakfast, all meals on the houseboat\n+ Private car with driver for the whole trip\n\nExclusions:\n- Flights and train tickets\n- Entry tickets and camera fees\n\nPricing by occupancy:\nTwin sharing: INR 24,999 per person\nSingle: INR 38,500 per person\n\nReady to book, or have questions? Chat with us on our website, or reply to this email.",
                 ['event' => 'holiday_details', 'heading' => 'Magical Kerala 5N/6D', 'cta' => ['label' => 'View the package', 'url' => $site.'/packages']]],
             'holiday_customise' => ['Your customised quote request: Magical Kerala 5N/6D',
                 "Hi Asha,\n\nWe have your request to customise Magical Kerala 5N/6D (reference HE-24117).\n\n- Nights: 5 to 6\n- Hotel: 3-star to 4-star\n- Note: We are travelling with our parents, please add a wheelchair-friendly car.\n\nOur holiday desk will send your revised quote shortly. You can confirm the booking once you are happy with it.",

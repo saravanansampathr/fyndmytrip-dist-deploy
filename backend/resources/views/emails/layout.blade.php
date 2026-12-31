@@ -19,7 +19,11 @@
   $a = $brand['accent_color'] ?? '#ff234f';
   $name = $brand['brand_name'] ?? 'FyndMyTrip';
   $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif";
-  $phoneHref = !empty($brand['support_phone']) ? preg_replace('/[^0-9+]/', '', $brand['support_phone']) : null;
+  // Help goes to the website (contact page with the assistant chat open), never a phone number.
+  $helpUrl = !empty($brand['site_url']) ? $brand['site_url'].'/contact-us?chat=1' : null;
+  // The same wordmark (with TM) in the header and the footer: the white copy on the navy
+  // header, the colour copy on the light footer; a partner's own logo in both places.
+  $footLogo = !empty($brand['logo_on_panel']) ? ($brand['logo_url'] ?? null) : ($brand['logo_dark_url'] ?? null);
   $signTeam = $team ? $name.' '.$team : 'Team '.$name;
 @endphp
 <!doctype html>
@@ -61,6 +65,8 @@
     .fmt-line{border-color:#374151!important;}
     .fmt-foot{background:#0f172a!important;}
     .fmt-link{color:#93c5fd!important;}
+    .fmt-help{border-color:#93c5fd!important;}
+    .fmt-help a{color:#93c5fd!important;}
   }
   [data-ogsc] .fmt-text,[data-ogsc] .fmt-text p,[data-ogsc] .fmt-text li{color:#e5e7eb!important;}
   [data-ogsc] .fmt-h1,[data-ogsc] .fmt-h2,[data-ogsc] .fmt-strong{color:#f9fafb!important;}
@@ -93,10 +99,10 @@
             <span style="font-family:{{ $font }};font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-.01em;">{{ $name }}</span>
           @endif
         </td>
-        @if(!empty($brand['support_phone']) && !$internal)
+        @if($helpUrl && !$internal)
         <td align="right" valign="middle" style="font-family:{{ $font }};font-size:12px;line-height:1.4;color:#c7d2fe;">
           <span style="color:#c7d2fe;">Need help?</span><br>
-          <a href="tel:{{ $phoneHref }}" style="color:#ffffff;font-weight:700;text-decoration:none;white-space:nowrap;">{{ $brand['support_phone'] }}</a>
+          <a href="{{ $helpUrl }}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:700;text-decoration:none;white-space:nowrap;">Chat with us</a>
         </td>
         @endif
       </tr></table>
@@ -180,16 +186,25 @@
           <div class="fmt-muted" style="font-size:14px;line-height:20px;color:#64748b;">Warm regards,</div>
           <div class="fmt-strong" style="margin-top:2px;font-size:16px;line-height:22px;font-weight:700;color:#0f172a;">{{ $signTeam }}</div>
           <div class="fmt-text" style="margin-top:8px;font-size:14px;line-height:22px;color:#475569;">
-            @if(!empty($brand['support_email']))<a class="fmt-link" href="mailto:{{ $brand['support_email'] }}" style="color:{{ $c }};font-weight:600;text-decoration:none;">{{ $brand['support_email'] }}</a>@endif
-            @if(!empty($brand['support_phone']))@if(!empty($brand['support_email'])) <span class="fmt-muted" style="color:#cbd5e1;">&nbsp;|&nbsp;</span> @endif<a class="fmt-link" href="tel:{{ $phoneHref }}" style="color:{{ $c }};font-weight:600;text-decoration:none;white-space:nowrap;">{{ $brand['support_phone'] }}</a>@endif
-            @if(!empty($brand['site_url']))<br><a class="fmt-link" href="{{ $brand['site_url'] }}" target="_blank" style="color:{{ $c }};font-weight:600;text-decoration:none;">{{ $brand['site_label'] }}</a>@endif
+            @if(!empty($brand['site_url']))<a class="fmt-link" href="{{ $brand['site_url'] }}" target="_blank" rel="noopener" style="color:{{ $c }};font-weight:600;text-decoration:none;">{{ $brand['site_label'] }}</a>@endif
+            @if(!empty($brand['support_email']))@if(!empty($brand['site_url'])) <span class="fmt-muted" style="color:#cbd5e1;">&nbsp;|&nbsp;</span> @endif<a class="fmt-link" href="mailto:{{ $brand['support_email'] }}" style="color:{{ $c }};font-weight:600;text-decoration:none;">{{ $brand['support_email'] }}</a>@endif
           </div>
+          @if($helpUrl && !$internal)
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:14px;"><tr>
+            <td class="fmt-help" style="border:1.5px solid {{ $c }};border-radius:10px;">
+              <a href="{{ $helpUrl }}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 18px;font-family:{{ $font }};font-size:14px;line-height:18px;font-weight:700;color:{{ $c }};text-decoration:none;border-radius:10px;">Chat with us or get help &rarr;</a>
+            </td>
+          </tr></table>
+          @endif
         </td></tr>
       </table>
     </td></tr>
 
     {{-- Footer: social icons, safety line, company line --}}
     <tr><td class="fmt-pad fmt-foot" align="center" style="background:#f8fafc;padding:24px 32px 28px;font-family:{{ $font }};" bgcolor="#f8fafc">
+      @if($footLogo)
+      <a href="{{ $brand['site_url'] ?? '#' }}" target="_blank" rel="noopener" style="text-decoration:none;"><img src="{{ $footLogo }}" alt="{{ $name }}" height="24" style="display:block;margin:0 auto 16px;height:24px;width:auto;max-width:160px;border:0;font-family:{{ $font }};font-size:14px;font-weight:700;color:{{ $c }};"></a>
+      @endif
       @if(!empty($brand['social']))
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 16px;"><tr>
         @foreach($brand['social'] as $s)

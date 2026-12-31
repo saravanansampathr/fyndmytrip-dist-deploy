@@ -61,6 +61,13 @@ class BrandedEmailsTest extends TestCase
         $this->assertStringContainsString('See visa options', $html);
         $this->assertStringContainsString('FyndMyTrip Visa desk', $html);
         $this->assertStringContainsString('mailto:care@fyndmytrip.com', $html);
+        // Signature (Saravanan, Dec 31): no phone number, a button to the website's contact page with the chat open, in a new tab.
+        $this->assertStringNotContainsString('98405', strip_tags($html), 'no phone number shown (the WhatsApp icon links to wa.me)');
+        $this->assertStringNotContainsString('tel:', $html);
+        $this->assertStringContainsString('href="https://fyndmytrip.com/contact-us?chat=1" target="_blank"', $html);
+        $this->assertStringContainsString('Chat with us or get help', $html);
+        // The same wordmark with TM in the header (white copy) and the footer (colour copy).
+        $this->assertStringContainsString('src="https://fyndmytrip.com/logo.png"', $html);
         $this->assertStringNotContainsString('— FyndMyTrip', $html);
         // Social icons: only https links the tenant saved, plus WhatsApp.
         $this->assertStringContainsString('https://fyndmytrip.com/email/social/facebook.png', $html);
@@ -70,6 +77,7 @@ class BrandedEmailsTest extends TestCase
         $this->assertStringContainsString('a product of AFYND PRIVATE LIMITED', $html);
         // The plain-text part stays readable, with the same signature.
         $this->assertStringContainsString("Warm regards,\nFyndMyTrip Visa desk", $text);
+        $this->assertStringNotContainsString('98405', $text);
         $this->assertStringContainsString('- Passport copy', $text);
     }
 
@@ -135,6 +143,6 @@ class BrandedEmailsTest extends TestCase
     public function test_plain_text_part_drops_the_old_sign_off_and_adds_the_signature(): void
     {
         $text = BrandedMail::plainText("Hello,\n\nDone.\n\n— FyndMyTrip", ['brand_name' => 'FyndMyTrip', 'support_email' => 'care@fyndmytrip.com', 'support_phone' => '+91 98405 94820'], ['event' => 'wallet']);
-        $this->assertSame("Hello,\n\nDone.\n\nWarm regards,\nFyndMyTrip Accounts team\ncare@fyndmytrip.com | +91 98405 94820\n", $text);
+        $this->assertSame("Hello,\n\nDone.\n\nWarm regards,\nFyndMyTrip Accounts team\nfyndmytrip.com | care@fyndmytrip.com\nChat with us or get help: https://fyndmytrip.com/contact-us?chat=1\n", $text);
     }
 }

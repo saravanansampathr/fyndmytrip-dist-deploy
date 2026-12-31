@@ -21,6 +21,7 @@
  *   FMTAssistant.mount(element)   draws the button + window inside element
  *   FMTAssistant.unmount()
  *   FMTAssistant.open(text?)      opens the window (and sends text, if given)
+ *   ?chat=1 or #chat in the page address opens the window once (email "Chat with us" links)
  */
 (function () {
   'use strict';
@@ -363,10 +364,18 @@
   hide.textContent = OLD + '{display:none!important}';
   (document.head || document.documentElement).appendChild(hide);
 
+  // A link with ?chat=1 (or #chat) opens the chat window once, for example the
+  // "Chat with us" button in every email (/contact-us?chat=1).
+  var askedOpen = /[?&]chat=1(&|$)/.test(location.search) || location.hash === '#chat';
+  function openIfAsked() {
+    if (askedOpen && root && !root.hidden) { askedOpen = false; toggle(true); }
+  }
+
   function sync() {
     var publicPage = !!document.querySelector(OLD);
     if (publicPage && !root) window.FMTAssistant.mount(document.body);
     if (root) root.hidden = !publicPage || (cfg && cfg.enabled === false);
+    openIfAsked();
   }
   function boot() {
     if (document.querySelector('script[src*="/assets/index-"]')) {
@@ -374,6 +383,7 @@
       new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
     } else {
       window.FMTAssistant.mount(document.body); // template storefront: every page is public
+      openIfAsked();
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
