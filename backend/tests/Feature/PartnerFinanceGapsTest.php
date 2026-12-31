@@ -77,7 +77,7 @@ class PartnerFinanceGapsTest extends TestCase
         $c = CommissionCredit::query()->create(['booking_id' => $b->id, 'amount' => bcsub($gross, $tds, 2), 'gross_amount' => $gross,
             'tds_amount' => $tds, 'tds_rate' => $tds === '0' ? 0 : 2, 'pan' => 'ABCDE1234F', 'financial_year' => '2026-27']);
         // Money rows can't be changed through the model; back-date it in the table directly.
-        \Illuminate\Support\Facades\DB::table($c->getTable())->where('id', $c->id)->update(['created_at' => Carbon::parse($when), 'updated_at' => Carbon::parse($when)]);
+        \Illuminate\Support\Facades\DB::table($c->getTable())->where('id', $c->id)->update(['created_at' => Carbon::parse($when)]);
 
         return $c->fresh();
     }

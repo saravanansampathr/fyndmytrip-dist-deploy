@@ -102,26 +102,8 @@ class ProfileController extends Controller
             'business_registration_no' => ['sometimes', 'nullable', 'string', 'max:50'],
             'pan' => ['sometimes', 'nullable', 'string', 'size:10', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'],
         ]);
-        if (isset($data['pan'])) {
-            $data['pan'] = strtoupper($data['pan']);
-        }
-        // GSTIN, PAN and legal name (gaps-4, like TripJack): a GSTIN must be a real one and carry
-        // the account's PAN; once the business is verified they are locked for the partner,
-        // because invoices, TDS and GST claims are issued in those details.
-        if (! empty($data['business_registration_no']) && strtoupper(preg_replace('/\s+/', '', (string) $data['business_registration_no'])) !== strtoupper((string) $tenant->business_registration_no)) {
-            $gstin = \App\Domains\Booking\Services\GstService::gstin($data['business_registration_no']);
-            abort_unless($gstin, 422, 'That GSTIN does not look right: 15 characters, like 33ABCDE1234F1Z5.');
-            $data['business_registration_no'] = $gstin;
-            $pan = $data['pan'] ?? $tenant->pan;
-            abort_if($pan && substr($gstin, 2, 10) !== strtoupper((string) $pan), 422, 'The GSTIN must carry the account\'s PAN ('.strtoupper((string) $pan).').');
-        }
-        if (! $user->isPlatformStaff() && data_get($tenant->config, 'signup.kyc', 'verified') === 'verified') {
-            foreach (['business_registration_no' => 'GSTIN', 'pan' => 'PAN', 'legal_name' => 'legal name'] as $field => $label) {
-                if (array_key_exists($field, $data) && (string) $tenant->{$field} !== '' && strtoupper((string) $data[$field]) !== strtoupper((string) $tenant->{$field})) {
-                    abort(422, "Your {$label} is locked after verification. Raise a support ticket with the new certificate to change it.");
-                }
-            }
-        }
+        // GSTIN must be real and carry the PAN; locked for the partner once verified (gaps-4).
+        \App\Domains\Tenancy\Support\TaxIdentityGuard::check($user, $tenant, $data);
 
         $before = $tenant->only(array_keys($data));
         $tenant->fill($data)->save();

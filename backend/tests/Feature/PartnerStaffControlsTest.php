@@ -116,17 +116,21 @@ class PartnerStaffControlsTest extends TestCase
 
     public function test_gstin_must_be_real_carry_the_pan_and_locks_after_verification(): void
     {
-        $this->agency->forceFill(['pan' => 'ABCDE1234F', 'business_registration_no' => null])->save();
-        $url = "/api/admin/profiles/accounts/{$this->agency->id}";
-        $this->as($this->admin)->putJson($url, ['business_registration_no' => '12345'])->assertStatus(422);
-        $this->as($this->admin)->putJson($url, ['business_registration_no' => '33ZZZZZ9999Z1Z5'])->assertStatus(422); // another PAN
-        $this->as($this->admin)->putJson($url, ['business_registration_no' => '33abcde1234f1z5'])->assertOk();
-        $this->assertSame('33ABCDE1234F1Z5', $this->agency->fresh()->business_registration_no);
+        // A white-label admin saves its own details on Website & branding.
+        $wl = $this->createChildTenant($this->master, Tenant::TYPE_WHITE_LABEL);
+        $wlAdmin = $this->createUserForTenant($wl, User::ROLE_PARTNER_ADMIN);
+        $wl->forceFill(['pan' => 'ABCDE1234F', 'business_registration_no' => null])->save();
+        $url = "/api/tenants/{$wl->id}/whitelabel";
+        $this->as($wlAdmin)->putJson($url, ['business_registration_no' => '12345'])->assertStatus(422);
+        $this->as($wlAdmin)->putJson($url, ['business_registration_no' => '33ZZZZZ9999Z1Z5'])->assertStatus(422); // another PAN
+        $this->as($wlAdmin)->putJson($url, ['business_registration_no' => '33abcde1234f1z5'])->assertOk();
+        $this->assertSame('33ABCDE1234F1Z5', $wl->fresh()->business_registration_no);
         // Now set: locked for the partner, still changeable by FyndMyTrip staff.
-        $this->as($this->admin)->putJson($url, ['business_registration_no' => '29ABCDE1234F1Z9'])->assertStatus(422);
-        $this->as($this->admin)->putJson($url, ['pan' => 'ZZZZZ9999Z'])->assertStatus(422);
-        $this->as($this->admin)->putJson($url, ['business_registration_no' => '33ABCDE1234F1Z5', 'support_phone' => '9876543210'])->assertOk(); // same value: fine
-        $this->as($this->owner)->putJson($url, ['business_registration_no' => '29ABCDE1234F1Z9'])->assertOk();
+        $this->as($wlAdmin)->putJson($url, ['business_registration_no' => '29ABCDE1234F1Z9'])->assertStatus(422);
+        $this->as($wlAdmin)->putJson($url, ['pan' => 'ZZZZZ9999Z'])->assertStatus(422);
+        $this->as($wlAdmin)->putJson($url, ['business_registration_no' => '33ABCDE1234F1Z5', 'support_phone' => '9876543210'])->assertOk(); // same value: fine
+        $this->as($this->owner)->putJson("/api/admin/profiles/accounts/{$wl->id}", ['business_registration_no' => '29ABCDE1234F1Z9'])->assertOk();
+        $this->assertSame('29ABCDE1234F1Z9', $wl->fresh()->business_registration_no);
     }
 
     public function test_per_traveller_margin_by_traveller_type(): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
 use App\Domains\Auth\Support\PartnerStaffRoles;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Models\User;

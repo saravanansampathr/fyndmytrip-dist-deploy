@@ -97,7 +97,9 @@ class WalletService
             // rule; a credit entry never needs the floor at all.
             $floor = $entryType === WalletLedgerEntry::DEBIT ? $locked->debitFloor() : BigDecimal::zero();
 
-            if ($newBalance->isLessThan($floor)) {
+            // Only a debit can go below the floor. A credit always raises the balance, so a part
+            // repayment by a partner who is on credit (balance still below zero after it) goes through.
+            if ($entryType === WalletLedgerEntry::DEBIT && $newBalance->isLessThan($floor)) {
                 throw InsufficientBalanceException::forWallet($locked->id, (string) $amountDecimal, (string) $currentBalance);
             }
 
