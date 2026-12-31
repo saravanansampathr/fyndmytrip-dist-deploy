@@ -61,7 +61,14 @@ check('direct customer blocked from creating margins (403)', c == 403, (c, j))
 
 # partner admin creates a staff_user login (exercises tenant user management)
 pa = login('admin@acmetravel.fyndmytrip.com')
-c, j = call('POST', '/tenants/2/users', pa, {'name': 'Acme Desk Staff', 'email': 'desk@acmetravel.fyndmytrip.com', 'password': 'password', 'password_confirmation': 'password', 'role': 'staff_user'})
+new_login = {'name': 'Acme Desk Staff', 'email': 'desk@acmetravel.fyndmytrip.com', 'password': 'password', 'password_confirmation': 'password', 'role': 'staff_user'}
+c, j = call('POST', '/tenants/2/users', pa, new_login)
+# A partner admin confirms a new login with a code emailed to them (gaps-4). MAIL_MAILER=log here, so read it from the log.
+check('adding a login asks the partner admin for an emailed code', c == 422 and (j or {}).get('verification_code_required') is True, (c, j))
+import re as _re
+_log = open(os.path.join(BACKEND, 'storage', 'logs', 'laravel.log'), encoding='utf-8', errors='replace').read()
+_codes = _re.findall(r'Subject: (\d{6}) is your code to add a login', _log)
+c, j = call('POST', '/tenants/2/users', pa, {**new_login, 'verification_code': _codes[-1] if _codes else '000000'})
 check('white-label admin creates a staff user', c in (200, 201), (c, j))
 PASSWORDS['desk@acmetravel.fyndmytrip.com'] = (j or {}).get('temporary_password', 'password')
 import subprocess

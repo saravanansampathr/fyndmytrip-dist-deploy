@@ -102,9 +102,8 @@ class ProfileController extends Controller
             'business_registration_no' => ['sometimes', 'nullable', 'string', 'max:50'],
             'pan' => ['sometimes', 'nullable', 'string', 'size:10', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'],
         ]);
-        if (isset($data['pan'])) {
-            $data['pan'] = strtoupper($data['pan']);
-        }
+        // GSTIN must be real and carry the PAN; locked for the partner once verified (gaps-4).
+        \App\Domains\Tenancy\Support\TaxIdentityGuard::check($user, $tenant, $data);
 
         $before = $tenant->only(array_keys($data));
         $tenant->fill($data)->save();

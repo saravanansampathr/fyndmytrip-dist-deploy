@@ -1,0 +1,74 @@
+# Android phone test (Dec 30): a customer signs in, books a test flight,
+# pays, and downloads the ticket and the invoice. 1.1.4 showed "status 401"
+# on Download ticket. (Name and email are filled from the account, so the
+# test types nothing on the booking form; the browser tests cover a guest.)
+appId: com.fyndmytrip
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
+- extendedWaitUntil:
+    visible: { id: "tab-account" }
+    timeout: 120000
+- tapOn: { id: "tab-account" }
+- extendedWaitUntil:
+    visible: { id: "a-email" }
+    timeout: 20000
+- tapOn: { id: "a-email" }
+- inputText: "customer@fyndmytrip.com"
+- tapOn: { id: "a-password" }
+- inputText: "password"
+- hideKeyboard
+- tapOn: { id: "a-submit" }
+- extendedWaitUntil:
+    visible: { id: "acct-name" }
+    timeout: 30000
+- tapOn: { id: "tab-home" }
+- extendedWaitUntil:
+    visible: { id: "svc-flight" }
+    timeout: 30000
+- tapOn: { id: "svc-flight" }
+- scrollUntilVisible:
+    element: { id: "search-btn" }
+    direction: DOWN
+    timeout: 20000
+- tapOn: { id: "search-btn" }
+- extendedWaitUntil:
+    visible: { id: "result-card" }
+    timeout: 60000
+- tapOn: { id: "result-card", index: 0 }
+- extendedWaitUntil:
+    visible: { id: "to-payment" }
+    timeout: 30000
+- takeScreenshot: 01-booking-form
+- tapOn: { id: "to-payment" }
+- extendedWaitUntil:
+    visible: { id: "pay-total" }
+    timeout: 40000
+- takeScreenshot: 02-payment
+- scrollUntilVisible: { element: { id: "pm-upi" }, direction: DOWN }
+- tapOn: { id: "pm-upi" }
+- tapOn: { id: "pay-btn" }
+- extendedWaitUntil:
+    visible: { id: "done-status" }
+    timeout: 60000
+- takeScreenshot: 03-confirmed
+- scrollUntilVisible: { element: { id: "dl-doc" }, direction: DOWN }
+- tapOn: { id: "dl-doc" }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 04-after-ticket-download
+- assertNotVisible: { text: "Download failed.*" }
+- assertVisible: { text: ".*ticket.*pdf.*|Share.*|.*PDF.*" }
+- back
+- extendedWaitUntil:
+    visible: { id: "dl-invoice" }
+    timeout: 15000
+- tapOn: { id: "dl-invoice" }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 05-after-invoice-download
+- assertNotVisible: { text: "Download failed.*" }
+- assertVisible: { text: ".*invoice.*pdf.*|Share.*|.*PDF.*" }

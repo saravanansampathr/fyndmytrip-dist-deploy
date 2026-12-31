@@ -27,13 +27,19 @@ export function useStickyAfter(at: number, cover = 64): Sticky {
   useEffect(() => { Animated.timing(shown, { toValue: on ? 1 : 0, duration: 160, useNativeDriver: true }).start(); }, [on, shown]);
   const was = useRef(false);
   const atRef = useRef(at); atRef.current = at;
-  const onScroll = useRef(Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
-    useNativeDriver: true,
-    listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const v = e.nativeEvent.contentOffset.y > atRef.current - cover;
-      if (v !== was.current) { was.current = v; setOn(v); }
-    },
-  })).current as any;
+  // A plain function, never Animated.event with the native driver: on a
+  // phone that returns an object, not a function, and a screen that calls
+  // two of these from one onScroll (the partner Dashboard) crashed the app
+  // on Android (Dec 29). The fade itself still runs on the native driver.
+  const onScroll = useRef((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    y.setValue(contentOffset.y);
+    // At the very bottom of a short page (tall phones, few bookings) the
+    // tiles can stop part-way under the top bar: show the row there too.
+    const atEnd = !!layoutMeasurement && !!contentSize && contentOffset.y + layoutMeasurement.height >= contentSize.height - 4;
+    const v = contentOffset.y > atRef.current - cover || (atEnd && contentOffset.y > atRef.current - cover - 96);
+    if (v !== was.current) { was.current = v; setOn(v); }
+  }).current;
   return { y, on, shown, at, onScroll };
 }
 

@@ -65,22 +65,39 @@ class User extends Authenticatable
         'marketing_consent' => 'boolean',
         'is_guest' => 'boolean',
         'permission_overrides' => 'array',
+        'daily_booking_limit' => 'decimal:2',
         'money_limits' => 'array',
         'last_active_at' => 'datetime',
         'engagement_opt_out' => 'boolean',
     ];
 
     /**
-     * A login token that expires after the session length set in admin
-     * (Security settings): shorter for staff and agents, longer for
-     * customers.
+     * Agents and partner owners (B2B) who keep the long app sign-in. Staff
+     * of any kind (FyndMyTrip's own or an agency's staff logins) are not in
+     * it: Saravanan, Dec 30: "for staff auto 12 hours, Only agents, pax have
+     * 30 days".
      */
-    public function issueApiToken(string $name = 'api'): string
+    public const PARTNER_LOGIN_ROLES = [self::ROLE_AGENT, self::ROLE_SUB_AGENT, self::ROLE_PARTNER_ADMIN];
+
+    /**
+     * A login token that expires after the session length set in admin
+     * (Security settings): customers in days, staff and admins in hours,
+     * in the app and on the website alike. Agents in the phone app get the
+     * app length in days (Saravanan, Dec 30: "Agents 30 days in app not in
+     * desktop or mobileweb"); on the website they get the staff hours. App tokens are
+     * named 'api-app' so a renewal knows where they came from.
+     */
+    public function issueApiToken(string $name = 'api', bool $fromApp = false): string
     {
         $security = app(\App\Domains\Settings\Services\SettingsService::class)->get('security');
-        $expiresAt = $this->role === self::ROLE_CUSTOMER
-            ? now()->addDays(max(1, (int) $security['customer_session_days']))
-            : now()->addHours(max(1, (int) $security['staff_session_hours']));
+        if ($fromApp && $name === 'api') {
+            $name = 'api-app';
+        }
+        $expiresAt = match (true) {
+            $this->role === self::ROLE_CUSTOMER => now()->addDays(max(1, (int) $security['customer_session_days'])),
+            $name === 'api-app' && in_array($this->role, self::PARTNER_LOGIN_ROLES, true) => now()->addDays(max(1, (int) ($security['app_partner_session_days'] ?? 30))),
+            default => now()->addHours(max(1, (int) $security['staff_session_hours'])),
+        };
 
         return $this->createToken($name, ['*'], $expiresAt)->plainTextToken;
     }

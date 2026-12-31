@@ -298,6 +298,9 @@ class WhiteLabelController extends Controller
             }
         }
 
+        // GSTIN must be real and carry the PAN; locked for the partner once verified (gaps-4).
+        \App\Domains\Tenancy\Support\TaxIdentityGuard::check($request->user(), $tenant, $data);
+
         $tenant->update($data);
 
         return response()->json(['data' => new TenantResource($tenant->fresh())]);

@@ -46,6 +46,7 @@ class MoneyApprovalService
         'failed_booking_refund' => 'Refund a paid booking that failed',
         'settlement_paid' => 'Mark a partner settlement as paid',
         'credit_interest' => 'Charge or waive interest on overdue credit',
+        'gst_claim' => 'Pay GST on commission against a partner\'s GST invoice',
     ];
 
     public function __construct(protected SettingsService $settings) {}
@@ -324,6 +325,12 @@ class MoneyApprovalService
 
                 return app(\App\Http\Controllers\Api\CreditController::class)->settleInterest($target, (string) $p['action'], $by, $p['reason'] ?? null);
 
+            case 'gst_claim':
+                $claim = \App\Domains\PartnerFinance\Models\CommissionGstClaim::query()->findOrFail($a->subject_id);
+                $claim = app(\App\Domains\PartnerFinance\Services\CommissionGstClaimService::class)->approve($claim, $by);
+
+                return 'GST of '.$claim->gst_amount.' paid into the partner wallet.';
+
             case 'settlement_paid':
                 $s = \App\Domains\Payments\Models\GatewaySettlement::query()->findOrFail($a->subject_id);
                 app(\App\Http\Controllers\Api\PartnerGatewayController::class)->markSettled($s, $by, $p['note'] ?? null);
@@ -336,6 +343,20 @@ class MoneyApprovalService
 
     protected function record(string $event, MoneyApproval $a, User $by): void
     {
+        // The bell (gaps-2): checkers and super admins when something waits for them, the requester when it is done.
+        $bell = app(\App\Domains\Notifications\Services\InAppNotifier::class);
+        $money = ($a->currency && $a->currency !== 'INR' ? $a->currency.' ' : '₹').number_format((float) $a->amount, 2);
+        $text = mb_substr((string) $a->summary, 0, 200).' · '.$money;
+        match ($event) {
+            'money_requested' => $bell->notify($a->status === MoneyApproval::STATUS_PENDING_FINAL ? $bell->staff()->filter(fn (User $u) => $u->isSuperAdmin())
+                : $bell->staff()->filter(fn (User $u) => $u->isSuperAdmin() || $this->canCheck($u)), 'money_approval', 'Money request waiting: '.(self::KINDS[$a->kind] ?? $a->kind), $text, '/money-approvals', 'money_approval', $a->id, $by->id),
+            'money_checked' => $bell->notify($bell->staff()->filter(fn (User $u) => $u->isSuperAdmin()), 'money_approval_checked', 'Checked, waiting for your approval', $text, '/money-approvals', 'money_approval', $a->id, $by->id),
+            'money_approved', 'money_rejected', 'money_failed' => $bell->notify(User::query()->find($a->requested_by_user_id), $event,
+                ['money_approved' => 'Approved and done', 'money_rejected' => 'Turned down', 'money_failed' => 'Could not be done'][$event].': '.(self::KINDS[$a->kind] ?? $a->kind),
+                $text.($a->rejection_reason ? ' · '.$a->rejection_reason : ''), '/money-approvals', 'money_approval', $a->id, $by->id),
+            default => null,
+        };
+
         SecurityEvents::record($event, ['label' => '#'.$a->id.' '.$a->summary, 'approval_id' => $a->id, 'kind' => $a->kind,
             'amount' => (string) $a->amount, 'status' => $a->status, 'by' => $by->email], $by->id, $a->tenant_id);
     }

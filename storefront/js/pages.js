@@ -13,6 +13,7 @@ import * as kit from './kit.js';
 import * as home2 from './home.js';
 import { mountPassport, fillBlock } from './passport.js';
 import * as paxr from './pax.js';
+import * as single from './pax-names.js';
 
 export const go = (hash) => { location.hash = hash; };
 const qs = (o) => new URLSearchParams(o).toString();
@@ -348,6 +349,8 @@ export async function travellers(root, ctx) {
       });
     });
   }
+  // Passports with only one name: names filled the way the flight's airline wants (pax-names.js).
+  if (svc.key === 'flight') single.mountPaxNames(f, pick.offer);
   f.querySelector('[data-login]')?.addEventListener('click', async (e) => {
     busy(e.currentTarget, true, 'Signing in…');
     try { const r = await api('POST', '/auth/login', { email: f.login_email.value, password: f.login_password.value }); auth.save(r.token, r.user); travellers(root, ctx); ctx.refreshChrome?.(); }
@@ -370,7 +373,7 @@ export async function travellers(root, ctx) {
       toast(empty.name === 'contact_email' ? 'Please enter a contact email.' : 'Please fill in every traveller\'s details.');
       return;
     }
-    const bad = paxr.problem(pp, rules);
+    const bad = single.problem(pp) || paxr.problem(pp, rules);
     if (bad) { toast(bad); return; }
     const guest = !auth.member;
     if (guest && !svc.guest) { toast(`Please sign in or create an account to book ${svc.label.toLowerCase()}.`); return; }

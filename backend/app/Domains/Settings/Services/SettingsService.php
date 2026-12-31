@@ -46,6 +46,12 @@ class SettingsService
             'finance' => [
                 'low_supplier_balance' => 50000,
                 'low_wallet_balance' => 5000,
+                // GST on partner commission ("Claim GST", gaps-1): off until the CA confirms.
+                'commission_gst_claim' => ['enabled' => false, 'rate' => 18],
+                // Monthly credit statement emails to partners that owe credit (1st of the month).
+                'credit_statement_emails' => false,
+                // Labels of FyndMyTrip's own bank accounts offered on the deposit form (e.g. "HDFC 1234 current").
+                'our_bank_accounts' => [],
             ],
             'tax' => [
                 // State code of the platform's own GST registration, used
@@ -91,12 +97,31 @@ class SettingsService
                     'require_pan' => true,
                 ],
             ],
+            // Staff mailbox (Dec 31 2026): the company webmail server, so staff only type their address and password.
+            // allowed_hosts: when set, mailboxes may use only these servers.
+            'mailbox' => [
+                'enabled' => true,
+                'imap_host' => '',
+                'imap_port' => 993,
+                'imap_encryption' => 'ssl',
+                'smtp_host' => '',
+                'smtp_port' => 465,
+                'smtp_encryption' => 'ssl',
+                'allowed_hosts' => [],
+            ],
             'security' => [
                 'login_max_attempts' => 5,
                 'login_lockout_minutes' => 15,
                 // How long a login stays valid before signing in again.
                 'staff_session_hours' => 12,
                 'customer_session_days' => 30,
+                // Agents and partner logins in the phone app only (Dec 30).
+                'app_partner_session_days' => 30,
+                // Roles whose login renews itself while they keep using the
+                // app or website (Dec 30): signed out only after a full
+                // session length without use. Staff and agents stay on a fixed
+                // session until the super admin adds them here.
+                'renew_session_roles' => [\App\Models\User::ROLE_CUSTOMER],
                 // Roles that must set up two-factor login.
                 'require_2fa_roles' => [],
                 // Roles that also enter a 6-digit code sent to their email after
@@ -117,6 +142,8 @@ class SettingsService
                 // points, refunds and settlement payouts wait for a check by a
                 // login with the money.check right, then a super admin's approval.
                 'two_step_money_approval' => true,
+                // A partner admin adding a login confirms it with a code sent to its own email (gaps-4).
+                'partner_user_add_code' => true,
             ],
             // Values that used to be .env-only; applyPlatformConfig() puts
             // whatever is saved here over the config defaults at boot.

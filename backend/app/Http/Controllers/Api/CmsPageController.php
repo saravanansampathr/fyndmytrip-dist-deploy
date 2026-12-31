@@ -112,6 +112,9 @@ class CmsPageController extends Controller
             'privacy_email' => ['nullable', 'email', 'max:191'],
         ]);
 
+        // GSTIN must be real and carry the PAN; locked for the partner once verified (gaps-4).
+        \App\Domains\Tenancy\Support\TaxIdentityGuard::check($request->user(), $tenant, $data);
+
         $columns = [];
         foreach (['legal_name', 'business_address', 'business_registration_no', 'support_email', 'support_phone'] as $f) {
             if (array_key_exists($f, $data)) {

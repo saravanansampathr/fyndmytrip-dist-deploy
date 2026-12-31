@@ -144,6 +144,11 @@ module.exports = ({ config }) => {
 // logins to another server or over plain http. Extra hosts for a test server:
 // APP_EXTRA_API_HOSTS=host1,host2.
 function checkedApiBase(url) {
+  // The app tests (.github/workflows/app-tests.yml) run the browser build
+  // against a throwaway API on this machine. Never for a store build.
+  if (process.env.APP_LOCAL_TEST_API === '1' && !process.env.APP_BUILD_NUMBER && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(String(url || ''))) {
+    return url;
+  }
   const allowed = ['api.fyndmytrip.com', 'api-demo.fyndmytrip.com', ...String(process.env.APP_EXTRA_API_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean)];
   const m = /^https:\/\/([^/:]+)(\/|$)/i.exec(String(url || ''));
   if (!m || !allowed.includes(m[1].toLowerCase())) {

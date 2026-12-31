@@ -28,7 +28,7 @@ class RestrictCustomerSessions
         [['GET'], '#^my-bookings/\d+/travellers/cancel-quote$#'],
         [['POST'], '#^my-bookings/\d+/travellers/cancel$#'],
         // Own account, privacy and two-factor login.
-        [['GET', 'POST'], '#^auth/(me|logout)$#'],
+        [['GET', 'POST'], '#^auth/(me|logout|refresh)$#'],
         [['PUT'], '#^auth/profile$#'],
         [['POST'], '#^auth/profile/contact-code$#'],
         [['POST'], '#^auth/change-password$#'],
@@ -74,6 +74,9 @@ class RestrictCustomerSessions
         [['POST'], '#^(holiday|visa)-bookings/\d+/(confirm|pay)$#'],
         [['POST'], '#^visa/\d+/applications$#'],
         [['GET'], '#^bookings/\d+/invoice\.pdf$#'],
+        // The bell in the header: own notifications only (Dec 31 2026, gaps-2).
+        [['GET'], '#^notifications(/count)?$#'],
+        [['POST'], '#^notifications/(read-all|\d+/read)$#'],
     ];
 
     public function handle(Request $request, Closure $next): Response

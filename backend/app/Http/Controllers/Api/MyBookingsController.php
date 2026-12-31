@@ -72,6 +72,8 @@ class MyBookingsController extends Controller
         } else {
             $tenantIds = $this->resolveTenantIds($request, $user);
             $baseQuery->when($tenantIds !== null, fn ($q) => $q->whereIn('tenant_id', $tenantIds));
+            // A counter-staff login set to its own bookings (Staff roles and limits, gaps-4).
+            $baseQuery->when(! $user->isPlatformStaff() && $user->bookings_scope === 'own', fn ($q) => $q->where('created_by_user_id', $user->id));
         }
 
         // "custom" with neither from nor to given means "no date filter at

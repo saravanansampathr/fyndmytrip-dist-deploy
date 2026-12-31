@@ -23,6 +23,12 @@ class BookingLifecycle
 
     public function handle(Booking $booking, string $from, string $to, ?string $reason = null): void
     {
+        // The bell (gaps-2): steps that send no customer message of their own.
+        if (in_array($to, [Booking::STATUS_TICKETED, Booking::STATUS_HELD], true)) {
+            $name = \App\Domains\Notifications\Services\InAppNotifier::bookingName($booking);
+            app(\App\Domains\Notifications\Services\InAppNotifier::class)->forBooking($booking, 'booking_'.$to,
+                $to === Booking::STATUS_TICKETED ? "Ticket issued: {$name}" : "{$name} is on hold until it is paid");
+        }
         try {
             $this->documents($booking, $to);
         } catch (Throwable $e) {

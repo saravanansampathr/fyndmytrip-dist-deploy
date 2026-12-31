@@ -40,6 +40,13 @@ class OfflinePaymentService
                 'amount' => $data['amount'],
                 'transaction_date' => $data['transaction_date'],
                 'transaction_ref_number' => $data['transaction_ref_number'],
+                'bank_name' => $data['bank_name'] ?? null,
+                'branch' => $data['branch'] ?? null,
+                'our_bank_account' => $data['our_bank_account'] ?? null,
+                'cheque_number' => $data['cheque_number'] ?? null,
+                'cheque_date' => $data['cheque_date'] ?? null,
+                'card_last4' => $data['card_last4'] ?? null,
+                'booking_reference' => isset($data['booking_reference']) ? strtoupper(trim((string) $data['booking_reference'])) : null,
                 'remarks' => $data['remarks'] ?? null,
             ]);
 

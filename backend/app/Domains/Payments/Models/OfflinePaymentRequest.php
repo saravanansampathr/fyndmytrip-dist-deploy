@@ -27,6 +27,12 @@ class OfflinePaymentRequest extends Model
     public const MODE_RTGS = 'rtgs';
     public const MODE_IMPS = 'imps';
     public const MODE_UPI = 'upi';
+    public const MODE_CHEQUE = 'cheque';
+
+    public const MODE_CARD = 'card';
+
+    public const MODE_CREDIT_MEMO = 'credit_memo';
+
     public const MODE_OTHER = 'other';
 
     public const MODES = [
@@ -36,6 +42,9 @@ class OfflinePaymentRequest extends Model
         self::MODE_RTGS,
         self::MODE_IMPS,
         self::MODE_UPI,
+        self::MODE_CHEQUE,
+        self::MODE_CARD,
+        self::MODE_CREDIT_MEMO,
         self::MODE_OTHER,
     ];
 
@@ -51,6 +60,13 @@ class OfflinePaymentRequest extends Model
         'amount',
         'transaction_date',
         'transaction_ref_number',
+        'bank_name',
+        'branch',
+        'our_bank_account',
+        'cheque_number',
+        'cheque_date',
+        'card_last4',
+        'booking_reference',
         'remarks',
         'status',
         'reviewed_by_user_id',
@@ -62,6 +78,7 @@ class OfflinePaymentRequest extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'transaction_date' => 'date',
+        'cheque_date' => 'date',
         'reviewed_at' => 'datetime',
     ];
 

@@ -116,6 +116,7 @@ class Booking extends Model
         'is_international',
         'supplier_code',
         'supplier_booking_ref',
+        'supplier_pcc',
         'status',
         'gross_amount',
         'supplier_net_amount',

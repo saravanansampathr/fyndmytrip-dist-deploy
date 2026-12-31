@@ -21,6 +21,9 @@ class BookingPassenger extends Model
         'name',
         'first_name',
         'last_name',
+        // Passport with only one name (no_surname / no_first_name) and that name (Dec 31 2026).
+        'name_case',
+        'passport_name',
         'passenger_type',
         // Cancelled on its own while the rest of the booking travels (PassengerCancellationService).
         'cancellation_id',
@@ -41,6 +44,10 @@ class BookingPassenger extends Model
         'document_type',
         'document_number',
         'seat_number',
+        // Per traveller (gaps-3): ticket number, PAN and EMD numbers for paid seats, meals and bags.
+        'ticket_number',
+        'pan',
+        'emd_numbers',
     ];
 
     protected $casts = [
@@ -50,6 +57,8 @@ class BookingPassenger extends Model
         'passport_issue_date' => 'date',
         'passport_expiry_date' => 'date',
         'document_number' => 'encrypted',
+        'pan' => 'encrypted',
+        'emd_numbers' => 'array',
         'created_at' => 'datetime',
     ];
 

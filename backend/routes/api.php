@@ -210,6 +210,8 @@ Route::middleware('tenant')->group(function () {
     Route::patch('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'update'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::delete('/passport-scans/{uuid}', [\App\Http\Controllers\Api\PassportScanController::class, 'destroy'])->whereUuid('uuid')->middleware('throttle:public-write');
     Route::get('/currency-rates', [CurrencyRateController::class, 'index']);
+    // How each airline wants a single-name passport filled in (AirlineNameRuleController).
+    Route::get('/flights/name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'public'])->middleware('throttle:60,1,get-flights-name-rules');
     Route::get('/visa-service-fees', [VisaProductSearchController::class, 'serviceFees']);
     Route::get('/visa', [VisaProductSearchController::class, 'index']);
     Route::get('/visa/{visaProduct}', [VisaProductSearchController::class, 'show']);
@@ -276,6 +278,7 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:10,1,post-auth-refresh')->name('auth.refresh');
         Route::put('/auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile.update');
         Route::post('/auth/profile/contact-code', [AuthController::class, 'sendContactCode'])->middleware('throttle:5,10')->name('auth.profile.contact-code');
         Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->name('auth.change-password');
@@ -548,6 +551,7 @@ Route::middleware('tenant')->group(function () {
         // reject." See OfflinePaymentController/Service.
         Route::get('/offline-payments', [OfflinePaymentController::class, 'index']);
         Route::post('/offline-payments', [OfflinePaymentController::class, 'store']);
+        Route::get('/offline-payments/form-options', [OfflinePaymentController::class, 'formOptions']);
         Route::get('/offline-payments/{offlinePayment}', [OfflinePaymentController::class, 'show']);
         Route::post('/offline-payments/{offlinePayment}/approve', [OfflinePaymentController::class, 'approve']);
         Route::post('/offline-payments/{offlinePayment}/reject', [OfflinePaymentController::class, 'reject']);
@@ -570,6 +574,74 @@ Route::middleware('tenant')->group(function () {
         Route::patch('/credit/{targetUser}', [CreditController::class, 'update']);
         Route::post('/credit/{targetUser}/interest/charge', [CreditController::class, 'chargeInterest']);
         Route::post('/credit/{targetUser}/interest/waive', [CreditController::class, 'waiveInterest']);
+
+        // Staff roles and daily limits for a partner's own logins (Dec 31 2026, gaps-4).
+        Route::get('/partner-staff', [\App\Http\Controllers\Api\PartnerStaffController::class, 'index']);
+        Route::put('/partner-staff/{user}', [\App\Http\Controllers\Api\PartnerStaffController::class, 'update']);
+
+        // Manage bookings, saved filters and the download centre (Dec 31 2026, gaps-3).
+        Route::get('/booking-finder', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'index']);
+        Route::get('/booking-finder/counts', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'counts']);
+        Route::put('/booking-finder/{booking}/travellers/{passenger}', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'updateTraveller'])->whereNumber(['booking', 'passenger']);
+        Route::put('/booking-finder/{booking}/pcc', [\App\Http\Controllers\Api\Bookings\BookingFinderController::class, 'updatePcc'])->whereNumber('booking');
+        Route::get('/saved-filters', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'index']);
+        Route::post('/saved-filters', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'store']);
+        Route::delete('/saved-filters/{filter}', [\App\Http\Controllers\Api\Bookings\SavedFilterController::class, 'destroy'])->whereNumber('filter');
+        Route::get('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'index']);
+        Route::get('/downloads/kinds', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'kinds']);
+        Route::post('/downloads', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/downloads/{download}/file', [\App\Http\Controllers\Api\Bookings\DownloadCentreController::class, 'file'])->whereNumber('download');
+
+        // gaps-5 (Dec 31 2026): partner earnings, GSTR-2B match, suggested credit limits.
+        Route::get('/my-earnings', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'earnings']);
+        Route::get('/gst-match', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'gstMatch']);
+        Route::post('/gst-match', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'gstMatch'])->middleware('throttle:20,1');
+        Route::get('/credit-suggestions', [\App\Http\Controllers\Api\PartnerFinance\PartnerInsightsController::class, 'creditSuggestions']);
+
+        // Staff mailbox (Dec 31 2026): each login's own webmail inside the portal (MailboxController).
+        Route::prefix('mailbox')->controller(\App\Http\Controllers\Api\MailboxController::class)->group(function () {
+            Route::get('/settings', 'settings');
+            Route::put('/settings', 'saveOwn')->middleware('throttle:10,1');
+            Route::delete('/settings', 'deleteOwn');
+            Route::get('/accounts', 'accounts');
+            Route::put('/accounts/{user}', 'saveFor')->whereNumber('user')->middleware('throttle:20,1');
+            Route::delete('/accounts/{user}', 'deleteFor')->whereNumber('user');
+            Route::match(['get', 'put'], '/defaults', 'defaults');
+            Route::get('/folders', 'folders')->middleware('throttle:60,1');
+            Route::get('/messages', 'messages')->middleware('throttle:120,1');
+            Route::get('/messages/{uid}', 'show')->whereNumber('uid')->middleware('throttle:120,1');
+            Route::get('/messages/{uid}/attachments/{index}', 'attachment')->whereNumber(['uid', 'index']);
+            Route::post('/messages/{uid}/flags', 'flags')->whereNumber('uid');
+            Route::post('/messages/{uid}/move', 'move')->whereNumber('uid');
+            Route::delete('/messages/{uid}', 'destroy')->whereNumber('uid');
+            Route::post('/send', 'send')->middleware('throttle:30,1');
+        });
+
+        // The bell in the portal header (Dec 31 2026, gaps-2): every login's own notifications.
+        Route::get('/notifications', [\App\Http\Controllers\Api\NotificationBellController::class, 'index']);
+        Route::get('/notifications/count', [\App\Http\Controllers\Api\NotificationBellController::class, 'count']);
+        Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationBellController::class, 'readAll']);
+        Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\NotificationBellController::class, 'read'])->whereNumber('notification');
+
+        // Partner finance gaps from the TripJack comparison (Dec 31 2026, gaps-1):
+        // credit bills with ageing, GST on commission, TDS centre, low balance alert, account manager.
+        Route::get('/credit-bills', [\App\Http\Controllers\Api\PartnerFinance\CreditBillController::class, 'index']);
+        Route::get('/credit-bills/overview', [\App\Http\Controllers\Api\PartnerFinance\CreditBillController::class, 'overview']);
+        Route::get('/gst-claims', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'index']);
+        Route::post('/gst-claims/build', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'build']);
+        Route::get('/gst-claims/{claim}', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'show'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/invoice', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'uploadInvoice'])->whereNumber('claim');
+        Route::get('/gst-claims/{claim}/invoice', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'invoice'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/approve', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'approve'])->whereNumber('claim');
+        Route::post('/gst-claims/{claim}/reject', [\App\Http\Controllers\Api\PartnerFinance\CommissionGstClaimController::class, 'reject'])->whereNumber('claim');
+        Route::get('/tds-centre', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'index']);
+        Route::get('/tds-centre/partners', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'partners']);
+        Route::post('/tds-centre/certificates', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'upload']);
+        Route::get('/tds-centre/certificates/{certificate}', [\App\Http\Controllers\Api\PartnerFinance\TdsCentreController::class, 'download'])->whereNumber('certificate');
+        Route::get('/partner-dashboard/extras', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'extras']);
+        Route::put('/wallet/low-balance-alert', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'setLowBalance']);
+        Route::get('/account-managers', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'managers']);
+        Route::put('/tenants/{tenant}/account-manager', [\App\Http\Controllers\Api\PartnerFinance\PartnerDashboardController::class, 'setAccountManager']);
 
         // Flight group bookings, staff-quoted flow — "These group bookings
         // only shown to b2b not to b2c users." See GroupBookingController/
@@ -684,6 +756,7 @@ Route::middleware('tenant')->group(function () {
         Route::apiResource('commission-rules', CommissionRuleController::class)->only(['index', 'store', 'update', 'destroy']);
         // Partner pricing and finance (PartnerFinanceController / OwnMarkupController).
         Route::get('/markup-rules/{markup_rule}/history', [MarkupRuleController::class, 'history'])->whereNumber('markup_rule');
+        Route::put('/markup-rules/{markup_rule}/traveller-types', [MarkupRuleController::class, 'travellerTypes'])->whereNumber('markup_rule');
         Route::get('/commission-rules/{commission_rule}/history', [CommissionRuleController::class, 'history'])->whereNumber('commission_rule');
         Route::get('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'index']);
         Route::post('/own-markup-rules', [\App\Http\Controllers\Api\OwnMarkupController::class, 'store']);
@@ -721,6 +794,11 @@ Route::middleware('tenant')->group(function () {
         Route::apiResource('cancellation-policies', CancellationPolicyController::class)->only(['index', 'store', 'update', 'destroy']);
         // International card markup (Stripe): extra margin per service / currency.
         // Payment charges passed to the customer, and payment page offers (Dec 28 2026).
+        // Airline name rules (Dec 31 2026): passports with only one name.
+        Route::get('/admin/airline-name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'index']);
+        Route::post('/admin/airline-name-rules', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'store']);
+        Route::put('/admin/airline-name-rules/{airlineNameRule}', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'update'])->whereNumber('airlineNameRule');
+        Route::delete('/admin/airline-name-rules/{airlineNameRule}', [\App\Http\Controllers\Api\AirlineNameRuleController::class, 'destroy'])->whereNumber('airlineNameRule');
         Route::get('/admin/payment-charges', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'index']);
         Route::put('/admin/payment-charges/settings', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'settings']);
         Route::post('/admin/payment-charges/preview', [\App\Http\Controllers\Api\PaymentChargeAdminController::class, 'preview']);

@@ -128,6 +128,29 @@ class MarkupRuleController extends Controller
         return response()->json(['data' => $this->present($markupRule->fresh())]);
     }
 
+    /**
+     * PUT /markup-rules/{rule}/traveller-types {child_amount, infant_amount}: a per-traveller
+     * rule's amount for a child and an infant (gaps-4). Empty = the same as an adult.
+     */
+    public function travellerTypes(Request $request, MarkupRule $markupRule)
+    {
+        $user = $this->authorizeManage($request);
+        $this->authorizeAccess($user, $markupRule);
+        abort_unless($markupRule->rule_type === MarkupRule::TYPE_FLAT_PER_PAX, 422, 'Only a per-traveller rule has amounts by traveller type.');
+        $data = $request->validate(['child_amount' => ['nullable', 'numeric', 'min:0'], 'infant_amount' => ['nullable', 'numeric', 'min:0']]);
+        $config = (array) $markupRule->config;
+        foreach (['child_amount', 'infant_amount'] as $k) {
+            if (isset($data[$k]) && $data[$k] !== '') {
+                $config[$k] = number_format((float) $data[$k], 2, '.', '');
+            } else {
+                unset($config[$k]);
+            }
+        }
+        $markupRule->update(['config' => $config]);
+
+        return response()->json(['message' => 'Saved.', 'data' => $this->present($markupRule->fresh())]);
+    }
+
     /** Every change ever made to this rule, newest first. */
     public function history(Request $request, MarkupRule $markupRule)
     {
@@ -318,6 +341,9 @@ class MarkupRuleController extends Controller
             'applies_to_role' => ['required', 'in:'.implode(',', MarkupRule::ROLES)],
             'percentage' => ['required_if:rule_type,percentage', 'nullable', 'numeric', 'min:0', 'max:100'],
             'amount' => ['required_unless:rule_type,percentage', 'nullable', 'numeric', 'min:0'],
+            // Per traveller only (gaps-4): a different amount for a child or an infant; empty = the same as an adult.
+            'child_amount' => ['nullable', 'numeric', 'min:0'],
+            'infant_amount' => ['nullable', 'numeric', 'min:0'],
             'origin' => ['nullable', 'string', 'max:10'],
             'destination' => ['required_if:rule_type,flat_per_destination', 'nullable', 'string', 'max:10'],
             'booking_scope' => ['nullable', 'in:'.implode(',', MarkupRule::BOOKING_SCOPES)],
@@ -332,6 +358,15 @@ class MarkupRuleController extends Controller
         $config = $data['rule_type'] === MarkupRule::TYPE_PERCENTAGE
             ? ['percentage' => number_format((float) $data['percentage'], 2, '.', '')]
             : ['amount' => number_format((float) $data['amount'], 2, '.', '')];
+        if ($data['rule_type'] === MarkupRule::TYPE_FLAT_PER_PAX) {
+            foreach (['child_amount', 'infant_amount'] as $k) {
+                if (isset($data[$k]) && $data[$k] !== '') {
+                    $config[$k] = number_format((float) $data[$k], 2, '.', '');
+                } elseif (! $request->has($k) && $existing && isset($existing->config[$k])) {
+                    $config[$k] = $existing->config[$k]; // the older form doesn't send these: keep them
+                }
+            }
+        }
 
         $result = [
             'module' => $data['module'],

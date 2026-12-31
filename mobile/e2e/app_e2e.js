@@ -5,6 +5,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { completeSearch } = require('./search_helpers');
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:8040';
 const OUT = process.env.RESULTS_DIR || path.join(__dirname, 'results');
@@ -69,8 +70,7 @@ async function signIn(page, email = CUSTOMER) {
 async function searchAndPick(page, svc) {
   await click(page, 'svc-' + svc);
   await page.locator(tid('search-btn')).waitFor({ timeout: 15000 });
-  await click(page, 'search-btn');
-  await page.locator(tid('result-card')).first().waitFor({ timeout: 30000 });
+  await completeSearch(page);
   const count = await text(page, 'result-count');
   await page.locator(tid('result-card')).first().click();
   await page.locator(tid('to-payment')).waitFor();
@@ -173,6 +173,13 @@ async function payAndConfirm(page, method) {
     const r = await payAndConfirm(page, 'upi');
     await shot(page, '11-confirmed');
     if (!/Base Fare/.test(r.summary)) throw new Error('no Base Fare line');
+    // Dec 30: the guest downloads the ticket and invoice right after booking.
+    for (const id of ['dl-doc', 'dl-invoice']) {
+      const dl = page.waitForEvent('download', { timeout: 20000 });
+      await click(page, id);
+      const head = require('fs').readFileSync(await (await dl).path()).subarray(0, 5).toString();
+      if (head !== '%PDF-') throw new Error(`guest ${id} did not give a PDF (${head})`);
+    }
     // a guest is never signed in: My Trips asks to sign in; the search is in Recent
     await page.goto(APP + '/');
     await page.locator(tid('recent-card')).first().waitFor({ timeout: 10000 });

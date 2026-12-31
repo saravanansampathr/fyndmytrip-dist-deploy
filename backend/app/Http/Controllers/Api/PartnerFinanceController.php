@@ -402,7 +402,16 @@ class PartnerFinanceController extends Controller
         $data = $request->validate([
             'low_supplier_balance' => ['sometimes', 'numeric', 'min:0'],
             'low_wallet_balance' => ['sometimes', 'numeric', 'min:0'],
+            // gaps-1 (Dec 31 2026): GST on commission, credit statement emails, our bank accounts on the deposit form.
+            'commission_gst_claim' => ['sometimes', 'array'],
+            'commission_gst_claim.enabled' => ['sometimes', 'boolean'],
+            'commission_gst_claim.rate' => ['sometimes', 'numeric', 'min:0', 'max:28'],
+            'credit_statement_emails' => ['sometimes', 'boolean'],
+            'our_bank_accounts' => ['sometimes', 'array', 'max:10'],
+            'our_bank_accounts.*' => ['string', 'max:80'],
         ]);
+        // Paying GST out of FyndMyTrip's money is a super admin's switch (after the CA confirms).
+        abort_if(array_key_exists('commission_gst_claim', $data) && ! $user->isSuperAdmin(), 403, 'Only a super admin can switch GST on commission on or off.');
 
         return response()->json(['data' => $this->settings->put('finance', $data, $user->id)]);
     }

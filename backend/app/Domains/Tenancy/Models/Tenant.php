@@ -100,6 +100,7 @@ class Tenant extends Model
         'business_address',
         'business_registration_no',
         'pan',
+        'account_manager_user_id',
         'dns_status',
         'dns_verified_at',
         'enabled_modules',
