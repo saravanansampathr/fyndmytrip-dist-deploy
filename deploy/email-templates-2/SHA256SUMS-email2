@@ -1,7 +1,7 @@
 9a8a2068196f74a06c1969178d88f86403d24b359bbacfe8447dfc678ca5c2ba  ./api/app/Console/Commands/EmailPreviews.php
 7674da58d113637b3c04f553b7b696f595d5add1d7d2cd3826dc180b217f4c78  ./api/app/Domains/Notifications/Services/BrandedMail.php
-2a70cc45d5ce1d69abfcd1933f61d8741abaf24f1d09dd1bdc4a2ad9dc434403  ./api/app/Domains/Notifications/Services/EmailRenderer.php
-47625727126169b33fbe85e63e0529f8a95d961f7c554581a2d26588b26016ef  ./api/resources/views/emails/layout.blade.php
+f3a0569169a6f58a76335ac1865055cd5e728fef10d28244da88a406005f881e  ./api/app/Domains/Notifications/Services/EmailRenderer.php
+8568312f9e8e9fe1bc04a186db203cd724a8014f9820378b20772c13a5411c99  ./api/resources/views/emails/layout.blade.php
 0a0209b9652e239694bf54f46a8382ca05f907dcc7883057c72b82e50683240c  ./apply_edits.php
 84c7ab7cf9c094652f154a8812a02898f313cdacebfe4466a2d6a70782cde267  ./base0/app/Domains/Notifications/Services/EmailRenderer.php
 f98664f4b31f8c1e2f1ffddef0bbf2b7cea4f7a155c2863d0f796d81148829df  ./base0/resources/views/emails/layout.blade.php
