@@ -169,6 +169,7 @@ class PassengerCancellationService
                 app(TaxService::class)->creditNoteFor($booking, (float) $amount, 'traveller cancellation refund');
             }
             BookingEvent::log($booking->id, BookingEvent::TYPE_MANUAL_NOTE, "Traveller cancellation confirmed; refund {$booking->currency} {$amount}.", $by);
+            // Amendment desk: the matching request is done too.
             app(\App\Domains\Amendments\Services\AmendmentService::class)->syncTravellerCancellation($c->fresh(), $by);
 
             return $c->fresh();
@@ -183,6 +184,7 @@ class PassengerCancellationService
             BookingPassenger::query()->whereIn('id', $c->passenger_ids)->where('cancellation_id', $c->id)->update(['cancellation_id' => null]);
             $c->update(['status' => PassengerCancellation::STATUS_REJECTED, 'decided_by_user_id' => $by->id, 'decided_at' => now(), 'decision_note' => mb_substr($reason, 0, 500)]);
             BookingEvent::log($c->booking_id, BookingEvent::TYPE_MANUAL_NOTE, "Traveller cancellation not done: {$reason}", $by);
+            // Amendment desk: the matching request is closed as not possible.
             app(\App\Domains\Amendments\Services\AmendmentService::class)->syncTravellerCancellation($c->fresh(), $by);
 
             return $c->fresh();
