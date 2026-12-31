@@ -87,6 +87,7 @@ const expected = (rule, kase, name, title = 'Mr') => {
     await p.screenshot({ path: path.join(OUT, '1-admin-form.png'), fullPage: true });
     await p.locator('[data-testid="anr-save"]').click(); await settle(p, 1000);
     const row = p.locator(`[data-testid="anr-row-${code}"]`);
+    await row.waitFor({ timeout: 8000 }).catch(() => {});
     check('admin: the new rule is saved and listed', await row.isVisible() && /MR \/ Ranveer/.test(await row.innerText()));
     await p.screenshot({ path: path.join(OUT, '2-admin-list.png'), fullPage: true });
     check('admin: no sideways scroll', await noSideScroll(p));

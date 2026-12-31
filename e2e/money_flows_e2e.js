@@ -119,7 +119,8 @@ async function reportTransfer(page, amount, ref) {
 
   // ---- 3. book a bus from the wallet ----
   const s = await api(at, 'POST', '/bus/search', { origin: 'Chennai', destination: 'Bengaluru', departure_date: day(6) });
-  const o = s.json?.data?.offers?.[0];
+  // Mock fares are refundable or not by the date; step 4 expects a refund, so take a refundable one.
+  const o = (s.json?.data?.offers || []).find(x => x.is_refundable) || s.json?.data?.offers?.[0];
   check('bus search returns seats', !!o, s.status);
   const m = await api(at, 'POST', '/bus/seatmap', { supplier_code: o.supplier_code, external_id: o.external_id, travel_date: day(6), bus_type: o.bus_type, seats_available: o.seats_available });
   const seat = m.json.data.rows.flatMap(r => r.seats).find(x => x.state === 'available').seat_number;
