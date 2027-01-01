@@ -254,6 +254,8 @@ Route::middleware('tenant')->group(function () {
     Route::get('/public/quotes/{token}', [\App\Http\Controllers\Api\QuoteController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1,get-public-quotes-token');
     Route::get('/public/quotes/{token}/pdf', [\App\Http\Controllers\Api\QuoteController::class, 'publicPdf'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1,get-public-quotes-token-pdf');
     Route::post('/public/quotes/{token}/respond', [\App\Http\Controllers\Api\QuoteController::class, 'respond'])->where('token', '[A-Za-z0-9]{32}')->middleware(['throttle:public-write', 'captcha']);
+    // CRM payment link a customer pays (no sign-in): routes/crm_public.php.
+    require __DIR__.'/crm_public.php';
     // Verified traveller reviews (approved only) for a package, hotel, airline or bus operator.
     Route::get('/public/reviews', [\App\Http\Controllers\Api\ReviewController::class, 'publicIndex'])->middleware('throttle:60,1,get-public-reviews');
     Route::post('/public/reviews/{id}/helpful', [\App\Http\Controllers\Api\ReviewController::class, 'helpful'])->whereNumber('id')->middleware(['throttle:10,1,post-public-reviews-id-helpful', 'captcha']);
@@ -927,6 +929,8 @@ Route::middleware('tenant')->group(function () {
         // CRM leads from the website (holiday itinerary, visa checklist, visa apply).
         Route::get('/leads', [\App\Http\Controllers\Api\LeadController::class, 'index']);
         Route::get('/leads/export', [\App\Http\Controllers\Api\LeadController::class, 'export']);
+        // One lead's details and pipeline, payment requests: routes/crm_staff.php.
+        require __DIR__.'/crm_staff.php';
         // Group pricing slabs for every service (Admin → Group pricing).
         Route::post('/group-pricing/preview', [\App\Http\Controllers\Api\GroupPricingController::class, 'preview']);
         Route::get('/group-pricing', [\App\Http\Controllers\Api\GroupPricingController::class, 'index']);

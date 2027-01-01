@@ -36,6 +36,10 @@ class ExpireHeldBookings extends Command
             ->where('created_at', '<=', now()->subMinutes($minutes))
             ->orderBy('id')->chunkById(100, function ($bookings) use ($status, &$n) {
                 foreach ($bookings as $b) {
+                    // A CRM payment request holds its booking until the link's own date (crm:payment-requests).
+                    if (! empty(($b->metadata ?? [])['payment_request_id'])) {
+                        continue;
+                    }
                     $paying = PaymentTransaction::withoutTenantScope()->where('booking_id', $b->id)
                         ->where('status', PaymentTransaction::STATUS_INITIATED)->where('updated_at', '>', now()->subMinutes(30))->exists();
                     if ($paying || BookingLifecycle::wasPaid($b)) {

@@ -7,13 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 
-/** CRM → Leads: website leads (holiday itinerary, visa checklist, visa apply), with CSV export. */
+/** CRM → Leads: website leads (holiday itinerary, visa checklist, visa apply), with CSV export. One lead's details and pipeline: Crm\\LeadPipelineController. */
 class LeadController extends Controller
 {
     public function index(Request $request)
     {
         $user = $this->staff($request);
-        $rows = $this->query($request, $user)->orderByDesc('id')
+        $rows = $this->query($request, $user)->with('assignee:id,name')->orderByDesc('id')
             ->paginate(max(1, min($request->integer('per_page', 25), 200)));
         $counts = Lead::query()->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
             ->selectRaw('source, count(*) as n')->groupBy('source')->pluck('n', 'source');
@@ -24,11 +24,12 @@ class LeadController extends Controller
     public function export(Request $request)
     {
         $user = $this->staff($request);
-        $rows = $this->query($request, $user)->orderByDesc('id')->limit(20000)->get();
+        $rows = $this->query($request, $user)->with('assignee:id,name')->orderByDesc('id')->limit(20000)->get();
         $out = fopen('php://temp', 'r+');
-        \App\Support\Security\CsvSafe::put($out, ['Date', 'Source', 'For', 'Name', 'Email', 'Phone', 'Offers consent', 'Account']);
+        \App\Support\Security\CsvSafe::put($out, ['Date', 'Source', 'For', 'Name', 'Email', 'Phone', 'Offers consent', 'Account', 'Stage', 'Assigned to', 'Follow up']);
         foreach ($rows as $r) {
-            \App\Support\Security\CsvSafe::put($out, [$r->created_at?->format('Y-m-d H:i'), $r->source, $r->subject, $r->name, $r->email, $r->phone, $r->marketing_consent ? 'yes' : 'no', $r->user_id ? 'yes' : 'no']);
+            \App\Support\Security\CsvSafe::put($out, [$r->created_at?->format('Y-m-d H:i'), $r->source, $r->subject, $r->name, $r->email, $r->phone, $r->marketing_consent ? 'yes' : 'no', $r->user_id ? 'yes' : 'no',
+                $r->stage, $r->assignee?->name, $r->follow_up_at?->format('Y-m-d H:i')]);
         }
         rewind($out);
         $csv = stream_get_contents($out);
@@ -42,6 +43,11 @@ class LeadController extends Controller
             ->when(! $user->isPlatformStaff(), fn ($q) => $q->where('tenant_id', $user->tenant_id))
             ->when($request->filled('source') && $request->query('source') !== 'all', fn ($q) => $q->where('source', $request->string('source')))
             ->when($request->query('consent') === 'yes', fn ($q) => $q->where('marketing_consent', true))
+            // CRM pipeline (Jan 2027): stage, owner, follow-ups due.
+            ->when($request->filled('stage') && $request->query('stage') !== 'all', fn ($q) => $q->where('stage', $request->string('stage')))
+            ->when($request->query('assigned') === 'me', fn ($q) => $q->where('assigned_to', $user->id))
+            ->when($request->query('assigned') === 'none', fn ($q) => $q->whereNull('assigned_to'))
+            ->when($request->query('follow_up') === 'due', fn ($q) => $q->whereNotNull('follow_up_at')->where('follow_up_at', '<=', now()->endOfDay())->whereNotIn('stage', [Lead::STAGE_WON, Lead::STAGE_LOST]))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->string('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->string('to')))
             ->when($request->filled('q'), function ($q) use ($request) {

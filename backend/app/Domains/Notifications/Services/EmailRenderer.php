@@ -76,6 +76,7 @@ class EmailRenderer
         'wallet' => [null, ['Wallet', 'brand'], 'Open my wallet', 'Accounts team'],
         'wallet_credit' => [null, ['Credit terms', 'brand'], 'Open my wallet', 'Accounts team'],
         'offline_payment' => [null, ['Payment not approved', 'warning'], 'Open', 'Accounts team'],
+        'payment_request' => ['Your payment link', ['Payment request', 'brand'], 'Pay now', 'Accounts team'],
         // Partners and staff
         'agent_application' => [null, ['Partner application', 'brand'], 'Open', 'Partner team'],
         'kyc_reminder' => [null, ['Action needed', 'warning'], 'Open', 'Partner team'],
