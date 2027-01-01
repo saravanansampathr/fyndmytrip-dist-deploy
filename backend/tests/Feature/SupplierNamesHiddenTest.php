@@ -29,7 +29,8 @@ class SupplierNamesHiddenTest extends TestCase
     protected function master(): Tenant
     {
         $master = $this->createMasterTenant();
-        $s = Supplier::create(['code' => 'TRIPJACK', 'name' => 'TripJack', 'supported_modules' => ['flight'], 'adapter_class' => MockFlightSupplierAdapter::class]);
+        // The TRIPJACK catalogue row comes with the migrations; point it at the mock for the test.
+        $s = Supplier::query()->updateOrCreate(['code' => 'TRIPJACK'], ['name' => 'TripJack', 'supported_modules' => ['flight'], 'adapter_class' => MockFlightSupplierAdapter::class]);
         TenantSupplierConfig::create(['tenant_id' => $master->id, 'supplier_id' => $s->id, 'credentials_encrypted' => ['api_key' => 't'], 'is_active' => true, 'priority_order' => 1]);
 
         return $master;
@@ -65,7 +66,7 @@ class SupplierNamesHiddenTest extends TestCase
     public function test_the_partner_api_gets_stand_ins_and_still_books_with_them(): void
     {
         $master = $this->createMasterTenant();
-        $s = Supplier::create(['code' => 'TRIPJACK', 'name' => 'TripJack', 'supported_modules' => ['hotel'], 'adapter_class' => MockHotelSupplierAdapter::class]);
+        $s = Supplier::query()->updateOrCreate(['code' => 'TRIPJACK'], ['name' => 'TripJack', 'supported_modules' => ['hotel'], 'adapter_class' => MockHotelSupplierAdapter::class]);
         TenantSupplierConfig::create(['tenant_id' => $master->id, 'supplier_id' => $s->id, 'credentials_encrypted' => ['api_key' => 'x'], 'is_active' => true, 'priority_order' => 1]);
         $partner = $this->createChildTenant($master, Tenant::TYPE_API_PARTNER);
         $this->createUserForTenant($partner, User::ROLE_API_USER);
