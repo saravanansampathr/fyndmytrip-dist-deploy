@@ -43,6 +43,39 @@ class SupplierAlias
         return $map[$alias] ?? null;
     }
 
+    /** @return array<string, string> real code (upper case) => its stand-in, for every supplier on file */
+    public static function knownCodes(): array
+    {
+        $out = [];
+        foreach (self::map() as $alias => $code) {
+            $out[strtoupper($code)] = $alias;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Supplier names on file (for example "TripJack") => the stand-in of that supplier, so a
+     * name sent to a guest or an agent is swapped as well. Names shorter than four letters are
+     * left out, because they could be part of an ordinary word.
+     *
+     * @return array<string, string>
+     */
+    public static function knownNames(): array
+    {
+        return Cache::remember(self::cacheKey().':names', 600, function () {
+            $out = [];
+            foreach (DB::table('suppliers')->get(['code', 'name']) as $row) {
+                $name = trim((string) $row->name);
+                if (mb_strlen($name) >= 4 && ! self::isPublic((string) $row->code)) {
+                    $out[mb_strtolower($name)] = self::encode((string) $row->code);
+                }
+            }
+
+            return $out;
+        });
+    }
+
     /** @return array<string, string> stand-in => real code */
     protected static function map(): array
     {

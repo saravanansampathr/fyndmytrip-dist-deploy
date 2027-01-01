@@ -390,7 +390,7 @@
       '<label class="ba-small">From<br><input type="date" name="from" value="' + esc(f.from || '') + '"></label><label class="ba-small">To<br><input type="date" name="to" value="' + esc(f.to || '') + '"></label>' +
       '<label class="ba-small">Service<br><select name="module">' + opts(MODULES, f.module, function (v) { return v ? label(v) : 'All'; }) + '</select></label>' +
       '<label class="ba-small">Status<br><select name="status">' + opts(STATUSES, f.status, function (v) { return v ? label(v) : 'All'; }) + '</select></label>' +
-      '<label class="ba-small">Supplier code<br><input name="supplier" value="' + esc(f.supplier || '') + '" placeholder="e.g. TRIPJACK"></label>' +
+      '<label class="ba-small">Supplier code<br><input name="supplier" value="' + esc(f.supplier || '') + '" placeholder="Supplier code"></label>' +
       '<label class="ba-small">Search<br><input name="search" value="' + esc(f.search || '') + '" placeholder="Booking ID, PNR, email"></label>' +
       '<label class="ba-small">Show<br><select name="issue">' + ISSUES.map(function (i) { return '<option value="' + i[0] + '"' + ((f.issue || '') === i[0] ? ' selected' : '') + '>' + esc(i[1]) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="ba-row" style="margin-top:10px"><button class="ba-primary" type="submit">Apply</button><button type="button" data-bc="reset">Clear</button><span class="ba-grow"></span><button type="button" data-bc="csv">Download CSV</button></div></form>';

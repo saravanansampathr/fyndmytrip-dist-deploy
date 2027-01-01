@@ -131,6 +131,19 @@ return [
         .'CCBot,Bytespider,Amazonbot,meta-externalagent,FacebookBot,Diffbot,cohere-ai,AI2Bot,'
         .'ImagesiftBot,Timpibot,omgili,PanguBot,Webzio-Extended,img2dataset,GoogleOther,Scrapy'))))),
 
+    // Supplier brand words guests, travellers, agents and partner API users must never read
+    // (HideSupplierCodes, Jan 2027: the owner's rule that the public never learns which
+    // suppliers we use). Each is a regular expression; a match becomes "our supplier".
+    'supplier_brand_words' => [
+        '/\bTrip\s?Jack\b/i',
+        '/\bTripSafe\b/i',
+        '/\bAkbar\s+Travels(\s+Online)?\b/i',
+        '/\bakbartravels\w*\b/i',
+        '/\bTBO\b/',
+        '/\bTek\s?Travels\b/i',
+        '/\bRiya\s+(Travels?|Connect)\b/i',
+    ],
+
     'uploads' => [
         'virus_scanner' => (string) env('UPLOADS_VIRUS_SCANNER', ''),
         // When the virus scanner is set but cannot run: true = refuse the upload.
