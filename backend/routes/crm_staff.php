@@ -25,6 +25,7 @@ Route::prefix('leads/{id}')->whereNumber('id')->controller(LeadPipelineControlle
 Route::controller(PaymentRequestController::class)->group(function () {
     Route::get('/payment-requests', 'index');
     Route::get('/payment-requests/visa-price', 'visaPrice');
+    Route::get('/payment-requests/form-options', 'formOptions');
     Route::post('/payment-requests', 'store')->middleware('throttle:60,1,crm-pay-store');
     Route::get('/payment-requests/{id}', 'show')->whereNumber('id');
     Route::post('/payment-requests/{id}/send', 'send')->whereNumber('id')->middleware('throttle:30,1,crm-pay-send');

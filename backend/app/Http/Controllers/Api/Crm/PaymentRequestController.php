@@ -109,6 +109,18 @@ class PaymentRequestController extends Controller
         return response()->json(['data' => self::row($pr->fresh(['booking']), true), 'message' => "Payment request {$pr->code} cancelled. Its held booking was released."]);
     }
 
+    /** GST rate on our service charge per service (Tax settings; visa from the visa settings), for the form's live total. */
+    public function formOptions(Request $request)
+    {
+        $this->staff($request);
+
+        return response()->json(['data' => [
+            'gst_rates' => collect(Tenant::ALL_MODULES)->mapWithKeys(fn ($m) => [$m => $this->requests->gstRate($m)]),
+            'modules' => Tenant::ALL_MODULES,
+            'default_expiry_days' => 3,
+        ]]);
+    }
+
     /** Embassy fee and our service charge for a country from the visa catalogue, to fill the form. */
     public function visaPrice(Request $request)
     {
