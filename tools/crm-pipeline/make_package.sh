@@ -22,6 +22,7 @@ while IFS=$'\t' read -r st f; do
   esac
 done < /tmp/crm-changes.txt
 python3 tools/deploy/make_anchored_edits.py "$BASE" HEAD "$OUT/edits-crm.json" "${MOD[@]}"
+python3 tools/crm-pipeline/split_lead_edit.py "$OUT/edits-crm.json"
 cp deploy/credit-interest-1/apply_edits.php "$OUT/"
 cp tools/crm-pipeline/fmt-crm.src.js tools/crm-pipeline/patch_crm.py tools/release/name_bundle.py "$OUT/site/"
 cp tools/crm-pipeline/deploy-crm.sh tools/crm-pipeline/HANDOFF.md "$OUT/"

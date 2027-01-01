@@ -75,3 +75,12 @@ Live: the same with `live`, only with Saravanan's yes. Rollback lines are at the
 - The mobile app: the CRM is for staff in the web portal (desktop and phone browser). Customers open
   the payment link in their phone's browser; a paid booking shows in their app's trips when it is under
   their account (leads who have an account).
+
+## Server notes (found on the Jan 1 2027 demo run)
+
+- The server's `python3` is 3.6. Site patch scripts must not use newer syntax (no `:=`, no
+  `str.removeprefix`, no `capture_output=`). `patch_crm.py` and `name_bundle.py` run fine on it.
+- The servers carry WhatsApp code that is not on this branch (for example `Lead::SOURCE_WHATSAPP`).
+  `split_lead_edit.py` turns the Lead.php change into small edits that fit both versions, and
+  `make_package.sh` runs it. Package shipped: crm1b.tgz (sha d6fab804…).
+- The home folder on the server is `/home/saisaran1987`; upload to `~/deploy-uploads` there.
