@@ -66,9 +66,11 @@ Disallow: /partner-finance
 Disallow: /partner-gateways
 Disallow: /partner-staff
 Disallow: /passport-uploads
+Disallow: /pay
 Disallow: /payment-charges
 Disallow: /payment-method-routes
 Disallow: /payment-offers
+Disallow: /payment-requests
 Disallow: /platform-settings
 Disallow: /profile
 Disallow: /quote

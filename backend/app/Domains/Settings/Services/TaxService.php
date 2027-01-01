@@ -74,7 +74,9 @@ class TaxService
         return $this->issue($booking, InvoiceDocument::TYPE_INVOICE, (string) $this->settings->value('tax', 'invoice_prefix', 'FMT'), (float) $booking->total_amount, $tax, (float) ($booking->metadata['tcs_amount'] ?? 0), $issuedAt, null, [
             'gst_rate' => $rate,
             'sac' => $this->sac($booking->module),
-        ]);
+        ] + (($pure = \App\Support\CustomerFare::passThrough($booking)) > 0
+            // Embassy / visa fees passed on as a pure agent: not part of the taxable value.
+            ? ['pure_agent_amount' => $pure, 'pure_agent_label' => \App\Support\CustomerFare::passThroughLabel($booking)] : []));
     }
 
     /**
@@ -101,7 +103,7 @@ class TaxService
             'reason' => $reason,
             'gst_rate' => $invoice->details['gst_rate'] ?? $this->gstRate($booking->module),
             'sac' => $invoice->details['sac'] ?? $this->sac($booking->module),
-        ]);
+        ] + (! empty($invoice->details['pure_agent_amount']) ? ['pure_agent_amount' => round((float) $invoice->details['pure_agent_amount'] * $share, 2)] : []));
     }
 
     protected function issue(Booking $booking, string $type, string $prefix, float $amount, float $tax, float $tcs, ?CarbonInterface $issuedAt, ?int $originalId, array $details): InvoiceDocument

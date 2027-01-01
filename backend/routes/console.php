@@ -78,3 +78,7 @@ Schedule::command(\App\Console\Commands\SendCreditStatements::class)->monthlyOn(
 Schedule::command(\App\Console\Commands\PruneUserNotifications::class)->dailyAt('03:40')->withoutOverlapping();
 // Download centre (gaps-3): files are kept 30 days.
 Schedule::command(\App\Console\Commands\PruneReportDownloads::class)->dailyAt('03:50')->withoutOverlapping();
+
+// CRM lead to cash (Jan 2027): confirm payment links the gateway reported paid, expire old links,
+// and put due lead follow-ups on the assignee's bell.
+Schedule::command(\App\Console\Commands\RunPaymentRequests::class)->everyFiveMinutes()->withoutOverlapping();

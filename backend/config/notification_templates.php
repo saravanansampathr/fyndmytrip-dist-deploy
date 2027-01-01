@@ -183,6 +183,19 @@ return [
                 'body' => "Dear {{customer_name}},\n\nYour {{service}} booking for {{trip}} is held but not paid yet. Pay before {{hold_expires}} to keep this fare.\n\nBooking ID: {{booking_code}}\nTravel date: {{travel_date}}\nAmount due: {{amount}}\n\nPay now: {{pay_url}}\n\nIf you have changed your plans, you can ignore this email and the hold will be released automatically.\n\n{{brand_name}}",
             ],
         ],
+        // CRM payment request (Jan 2027): staff send a gateway link by email, WhatsApp or SMS.
+        // A WhatsApp message to a customer who has not written first needs a Meta-approved
+        // template: put its name in "DLT / WhatsApp template ID" in Admin settings → Messages.
+        'payment_request' => [
+            'label' => 'Payment request (link staff send from CRM)',
+            'audience' => 'customer',
+            'email' => [
+                'subject' => 'Payment request {{request_code}}: {{title}}',
+                'body' => "Dear {{customer_name}},\n\nHere is your payment link for {{title}}.\n\n{{breakdown}}\nTotal: {{amount}}\n\nPay securely here: {{pay_url}}\n\nThe link works until {{expires}}. Once you pay, your booking {{booking_code}} is confirmed and we email your invoice.\n\n{{brand_name}}",
+            ],
+            'whatsapp' => ['body' => 'Hi {{customer_name}}, here is your payment link for {{title}}: {{amount}}. Pay securely here: {{pay_url}} (valid until {{expires}}). – {{brand_name}}'],
+            'sms' => ['body' => '{{brand_name}}: pay {{amount}} for {{title}} here: {{pay_url}} (valid till {{expires}}).'],
+        ],
         'abandoned_search' => [
             'label' => 'Abandoned search (signed-in customers who agreed to offers)',
             'audience' => 'customer',

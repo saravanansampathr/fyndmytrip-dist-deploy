@@ -45,7 +45,29 @@ class CustomerFare
         $markup = self::markup($booking);
 
         $rows = [];
-        if (self::packageGst($booking) > 0) {
+        if (($passThrough = self::passThrough($booking)) > 0) {
+            // Visa / embassy fees and other amounts paid on the customer's behalf (pure agent,
+            // Jan 2027): their own line with no GST; GST only on our service charge, for
+            // direct customers and partners alike.
+            $rows[] = ['label' => self::passThroughLabel($booking).' (reimbursement, no GST)', 'amount' => $passThrough];
+            $other = round($supplierBase - $passThrough, 2);
+            if ($other > 0.005) {
+                $rows[] = ['label' => 'Other charges', 'amount' => $other];
+            }
+            [$fee, $gst] = self::splitFee($booking, $markup);
+            if ($fee > 0) {
+                $rows[] = ['label' => 'Service charge', 'amount' => $fee];
+                $gstLines = app(GstService::class)->breakdown(
+                    $booking->module,
+                    $gst,
+                    $sellerReg ?? self::sellerReg(),
+                    $buyerReg ?? (self::isB2B($booking) ? Tenant::query()->whereKey($booking->tenant_id)->value('business_registration_no') : null),
+                )['lines'];
+                foreach ($gstLines as $line) {
+                    $rows[] = ['label' => $line['label'].' on service charge', 'amount' => $line['amount']];
+                }
+            }
+        } elseif (self::packageGst($booking) > 0) {
             // Holiday package billed "+ 5% GST" like the suppliers: the
             // package price (our margin inside), then GST on all of it.
             $rows[] = ['label' => $fareLabel, 'amount' => round($supplierBase + $markup, 2)];
@@ -128,6 +150,33 @@ class CustomerFare
     }
 
     /** GST added on top of a holiday package (0 for everything else). */
+    /**
+     * Money on the booking that was only passed on (embassy / visa fee, or an amount a
+     * payment request marked as paid on the customer's behalf): no GST, a reimbursement
+     * on the invoice. A payment request records it in metadata; a visa booked on the site
+     * takes the embassy fee from its visa product (one per traveller).
+     */
+    public static function passThrough(Booking $booking): float
+    {
+        $meta = $booking->metadata ?? [];
+        if (isset($meta['pass_through_amount'])) {
+            return round(max(0.0, min((float) $meta['pass_through_amount'], (float) $booking->supplier_net_amount)), 2);
+        }
+        if ($booking->module === Booking::MODULE_VISA && ! empty($meta['visa_product_id'])) {
+            $fee = \App\Domains\Visa\Models\VisaProduct::query()->whereKey($meta['visa_product_id'])->value('government_fee');
+            if ($fee !== null) {
+                return round(max(0.0, min((float) $fee * max(1, (int) $booking->passenger_count), (float) $booking->supplier_net_amount)), 2);
+            }
+        }
+
+        return 0.0;
+    }
+
+    public static function passThroughLabel(Booking $booking): string
+    {
+        return (string) (($booking->metadata['pass_through_label'] ?? null) ?: ($booking->module === Booking::MODULE_VISA ? 'Embassy visa fee' : 'Amount paid on your behalf'));
+    }
+
     public static function packageGst(Booking $booking): float
     {
         return round((float) ($booking->metadata['package_gst_amount'] ?? 0), 2);

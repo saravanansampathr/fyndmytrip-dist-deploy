@@ -157,6 +157,10 @@ class InvoiceController extends Controller
         $totalLabel = null;
         $summaryRows = [];
         $footNote = null;
+        if (! $creditNote && \App\Support\CustomerFare::passThrough($bookingModel) > 0) {
+            // Pure agent (Rule 33, CGST Rules): the embassy / visa fee is paid on the customer's behalf.
+            $footNote = \App\Support\CustomerFare::passThroughLabel($bookingModel).' is collected and paid on your behalf as a pure agent, at actual cost, and is not part of our taxable value. GST is charged on our service charge only.';
+        }
         $total = $creditNote ? (float) $creditNote->amount : (float) $bookingModel->total_amount;
         $invoiceNumber = $creditNote ? $creditNote->number : $document->number;
         $brandName = $issuingTenant?->legal_name ?? $issuingTenant?->name ?? 'FyndMyTrip';

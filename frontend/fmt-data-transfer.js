@@ -603,7 +603,7 @@
         C('currency', 'Currency', { example: 'INR' }),
         C('documents_required', 'Documents', { type: 'list', example: 'Passport front; Photo', help: 'Separate with ;' }),
         C('included_services', 'Included', { type: 'list' }), C('excluded_services', 'Not included', { type: 'list' }),
-        C('notes', 'Notes'), C('supplier_code', 'Supplier', { options: ['manual', 'akbar', 'tripjack'] }), C('supplier_product_ref', 'Supplier reference'),
+        C('notes', 'Notes'), C('supplier_code', 'Supplier', { example: 'manual', help: 'manual, or the supplier code from Admin > Suppliers' }), C('supplier_product_ref', 'Supplier reference'),
         C('status', 'Status', { options: ['draft', 'active', 'paused', 'expired'], example: 'active' })
       ]
     },

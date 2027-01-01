@@ -362,7 +362,9 @@ class AdminSettingsController extends Controller
                 'buyer_gstin' => $buyer,
                 'sac' => $d->details['sac'] ?? null,
                 'gst_rate' => $d->details['gst_rate'] ?? null,
-                'taxable_value' => round((float) $d->amount - (float) $d->tax_amount - (float) $d->tcs_amount, 2),
+                // Embassy / visa fees passed on as a pure agent are not taxable (Jan 2027).
+                'pure_agent' => round((float) ($d->details['pure_agent_amount'] ?? 0), 2),
+                'taxable_value' => round((float) $d->amount - (float) $d->tax_amount - (float) $d->tcs_amount - (float) ($d->details['pure_agent_amount'] ?? 0), 2),
                 'gst' => (float) $d->tax_amount,
                 'tcs' => (float) $d->tcs_amount,
                 'total' => (float) $d->amount,
@@ -371,7 +373,7 @@ class AdminSettingsController extends Controller
 
         if ($request->query('format') === 'csv') {
             $out = fopen('php://temp', 'r+');
-            \App\Support\Security\CsvSafe::put($out, ['Number', 'Type', 'Date', 'Against invoice', 'Booking', 'Service', 'Buyer GSTIN', 'SAC', 'GST rate %', 'Taxable value', 'GST', 'TCS', 'Total']);
+            \App\Support\Security\CsvSafe::put($out, ['Number', 'Type', 'Date', 'Against invoice', 'Booking', 'Service', 'Buyer GSTIN', 'SAC', 'GST rate %', 'Reimbursements (pure agent, no GST)', 'Taxable value', 'GST', 'TCS', 'Total']);
             foreach ($rows as $r) {
                 \App\Support\Security\CsvSafe::put($out, array_values($r));
             }

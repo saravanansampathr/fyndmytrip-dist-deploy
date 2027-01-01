@@ -1,0 +1,14 @@
+[
+ {
+  "file": "config/whatsapp_templates.php",
+  "anchor": "    'examples' => [\n",
+  "text": "    'examples' => [\n        'title' => 'Dubai visa for 2 travellers',\n        'expires' => '08 Jan 2027',\n",
+  "marker": "'title' => 'Dubai visa for 2 travellers',"
+ },
+ {
+  "file": "config/whatsapp_templates.php",
+  "anchor": "    'templates' => [\n",
+  "text": "    'templates' => [\n        // ---- CRM payment links (Jan 2027; wording approved by the owner on Jan 1) ----\n        'fmt_payment_request' => [\n            'event' => 'payment_request',\n            'category' => 'UTILITY',\n            'stage' => 'Booking and payment',\n            'when' => 'Staff send a customer a payment link from CRM (Payment requests)',\n            'body' => \"Hi {{customer_name}}, here is your payment link for {{title}}. The amount due is {{amount}}, and the link is valid until {{expires}}.\\n\\nTap Pay now below to pay securely. If you have already paid, please ignore this message.\",\n            'buttons' => [\n                ['type' => 'URL', 'text' => 'Pay now', 'url_placeholder' => 'pay_url'],\n            ],\n        ],\n",
+  "marker": "'fmt_payment_request' => ["
+ }
+]

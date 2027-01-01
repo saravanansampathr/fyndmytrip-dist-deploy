@@ -149,6 +149,10 @@ python3 "$ROOT/tools/a11y/patch_holiday_filter_names.py" "$TMP/out"
 python3 "$ROOT/tools/pax-names/patch_pax_names.py" "$TMP/out"
 # Partner finance (Dec 31, TripJack gaps-1): GST on commission, credit bills, TDS centre, account managers, low balance banner, deposit form.
 python3 "$ROOT/tools/gaps/patch_gaps.py" "$TMP/out"
+# CRM lead to cash (Jan 2027): leads with stages and details, payment requests, the customer payment page /pay/:token.
+python3 "$ROOT/tools/crm-pipeline/patch_crm.py" "$TMP/out"
+# No supplier name in public files (Jan 2027, owner's rule): staff hints say "supplier" instead.
+python3 "$ROOT/tools/supplier-names/patch_supplier_names.py" "$TMP/out"
 # The bundle is named after its final content, so no browser keeps an older copy.
 python3 "$ROOT/tools/release/name_bundle.py" "$TMP/out"
 python3 "$ROOT/tools/seo/build_seo.py" "$TMP/out" "${SITE_URL:-https://demo.fyndmytrip.com}"

@@ -1,5 +1,5 @@
 /*
- * FyndMyTrip portal: partner finance pages from the TripJack comparison (Dec 31 2026, gaps-1).
+ * FyndMyTrip portal: partner finance pages from the supplier comparison (Dec 31 2026, gaps-1).
  * Built into frontend/fmt-gaps.js by tools/gaps/patch_gaps.py.
  *
  *   /gst-claims        GST on commission: partners see each month's statement and upload their GST

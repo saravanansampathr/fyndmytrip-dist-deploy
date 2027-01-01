@@ -86,6 +86,7 @@ jobs:
           run dec29-prefix-and-phone node e2e/phone_prefix_e2e.js
           run dec30-cancel-some-travellers node e2e/ui_traveller_cancel_e2e.js
           run dec31-single-name-passports node e2e/single_name_e2e.js
+          run jan01-crm-lead-to-cash node e2e/crm_e2e.js
       - name: Pass/fail report
         if: always()
         run: python3 e2e/booking_report.py "$RESULTS_DIR" | tee -a "$GITHUB_STEP_SUMMARY"; ! grep -q '=[1-9]' "$RESULTS_DIR/steps.txt"
