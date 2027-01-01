@@ -1,0 +1,8 @@
+[
+ {
+  "file": "config/security.php",
+  "anchor": "\n    'uploads' => [\n        'virus_scanner' =>",
+  "text": "\n    // Supplier brand words guests, travellers, agents and partner API users must never read\n    // (HideSupplierCodes, Jan 2027: the owner's rule that the public never learns which\n    // suppliers we use). Each is a regular expression; a match becomes \"our supplier\".\n    'supplier_brand_words' => [\n        '/\\bTrip\\s?Jack\\b/i',\n        '/\\bTripSafe\\b/i',\n        '/\\bAkbar\\s+Travels(\\s+Online)?\\b/i',\n        '/\\bakbartravels\\w*\\b/i',\n        '/\\bTBO\\b/',\n        '/\\bTek\\s?Travels\\b/i',\n        '/\\bRiya\\s+(Travels?|Connect)\\b/i',\n    ],\n\n    'uploads' => [\n        'virus_scanner' =>",
+  "marker": "'supplier_brand_words' => ["
+ }
+]
