@@ -227,13 +227,25 @@ class PaymentRequestService
     {
         $brand = TenantMailBranding::resolve($pr->tenant);
         $tz = config('app.display_timezone', 'Asia/Kolkata');
+        $payUrl = $pr->payUrl();
 
         return [
             'customer_name' => $pr->customer_name, 'title' => $pr->title, 'request_code' => $pr->code,
             'booking_code' => (string) ($pr->booking?->booking_code ?? ''), 'amount' => self::inr((float) $pr->total_amount),
-            'breakdown' => $this->breakdownText($pr), 'pay_url' => $pr->payUrl(),
+            'breakdown' => $this->breakdownText($pr), 'pay_url' => $payUrl,
+            // The WhatsApp template's Pay now button is approved as https://<site>/{{1}}; the
+            // catalogue takes the site from manage_url and sends the rest of pay_url (pay/<token>).
+            'manage_url' => self::siteOf($payUrl).'/my-trips',
             'expires' => $pr->expires_at?->timezone($tz)->format('d M Y') ?? '', 'brand_name' => $brand['brand_name'] ?? 'FyndMyTrip',
         ];
+    }
+
+    /** https://host of a link (the tenant's website). */
+    public static function siteOf(string $url): string
+    {
+        $p = parse_url($url);
+
+        return isset($p['host']) ? ($p['scheme'] ?? 'https').'://'.$p['host'].(isset($p['port']) ? ':'.$p['port'] : '') : rtrim((string) config('app.frontend_url'), '/');
     }
 
     public function breakdownText(PaymentRequest $pr): string

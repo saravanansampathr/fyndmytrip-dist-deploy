@@ -106,6 +106,10 @@ class CrmLeadToCashTest extends TestCase
         $pr = $this->request($lead);
         $this->assertSame(['270.00', '7770.00', 'draft'], [$pr['gst_amount'], $pr['total_amount'], $pr['status']]);
         $this->assertStringStartsWith('https://fyndmytrip.test/pay/', $pr['pay_url']);
+        // The WhatsApp template's Pay now button: site from manage_url, the rest of the link per message.
+        $vars = app(\App\Domains\Crm\Services\PaymentRequestService::class)->vars(PaymentRequest::query()->find($pr['id']));
+        $this->assertSame('https://fyndmytrip.test/my-trips', $vars['manage_url']);
+        $this->assertStringStartsWith(substr($vars['manage_url'], 0, -strlen('my-trips')), $vars['pay_url']);
 
         $booking = Booking::withoutTenantScope()->findOrFail($pr['booking']['id']);
         $this->assertSame([Booking::STATUS_HELD, '6000.00', '1770.00', '7770.00'], [$booking->status, (string) $booking->supplier_net_amount, (string) $booking->markup_amount, (string) $booking->total_amount]);
