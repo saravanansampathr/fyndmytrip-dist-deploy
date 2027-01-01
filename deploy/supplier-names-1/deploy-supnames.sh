@@ -69,11 +69,11 @@ case "${2:-}" in
     python3 "$U/site/patch_supplier_names.py" "$S" --check | tail -1 || ok=0
     for f in fmt-booking-accounts.js fmt-data-transfer.js fmt-gaps.js; do
       [ -f "$S/$f" ] || continue
-      c=$(curl -s "https://$HOST/$f" | grep -c -i -E 'tripjack|akbar' || true); echo "$f as served: $c supplier name(s)"; [ "$c" = 0 ] || ok=0
+      c=$(curl -s "https://$HOST/$f" | grep -c -i -E 'tripjack|akbar' || true); c=${c:-0}; echo "$f as served: $c supplier name(s)"; [ "$c" = 0 ] || ok=0
     done
     c=$(curl -s "https://$HOST/assets/$(main_bundle)" | grep -c -i -E 'tripjack|akbar|tripsafe' || true); echo "bundle as served: $c line(s) with a supplier name"; [ "$c" = 0 ] || ok=0
     q=$(curl -s -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' -d "{\"origin\":\"DEL\",\"destination\":\"BOM\",\"departure_date\":\"$(date -d '+20 days' +%F)\"}" "https://$APIHOST/api/flights/search" || true)
-    n=$(printf '%s' "$q" | grep -o -i -E 'tripjack|akbar|"TBO"|tripsafe' | wc -l); echo "flight search as a guest: $n supplier name(s), $(printf '%s' "$q" | grep -o '"supplier_code":"[^"]*"' | sort -u | head -5 | tr '\n' ' ')"
+    n=$(printf '%s' "$q" | grep -o -i -E 'tripjack|akbar|"TBO"|tripsafe' | wc -l || true); echo "flight search as a guest: $n supplier name(s), $(printf '%s' "$q" | grep -o '"supplier_code":"[^"]*"' | sort -u | head -5 | tr '\n' ' ')"
     [ "$n" = 0 ] || ok=0
     for u in "https://$HOST/" "https://$HOST/assets/$(main_bundle)"; do c=$(curl -s -o /dev/null -w '%{http_code}' "$u"); echo "$c $u"; [ "$c" = 200 ] || ok=0; done
     [ $ok = 1 ] && echo VERIFY-OK || { echo VERIFY-FAILED; exit 1; };;
