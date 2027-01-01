@@ -29,8 +29,9 @@ class SupplierNamesHiddenTest extends TestCase
     protected function master(): Tenant
     {
         $master = $this->createMasterTenant();
-        // The TRIPJACK catalogue row comes with the migrations; point it at the mock for the test.
-        $s = Supplier::query()->updateOrCreate(['code' => 'TRIPJACK'], ['name' => 'TripJack', 'supported_modules' => ['flight'], 'adapter_class' => MockFlightSupplierAdapter::class]);
+        $s = Supplier::create(['code' => 'MOCKAIR', 'name' => 'Mock Air Desk', 'supported_modules' => ['flight'], 'adapter_class' => MockFlightSupplierAdapter::class]);
+        // The TRIPJACK catalogue row comes with the migrations; its name is what the public must not read.
+        Supplier::query()->updateOrCreate(['code' => 'TRIPJACK'], ['name' => 'TripJack', 'supported_modules' => ['flight'], 'adapter_class' => \App\Domains\Suppliers\Adapters\TripJackSupplierAdapter::class]);
         TenantSupplierConfig::create(['tenant_id' => $master->id, 'supplier_id' => $s->id, 'credentials_encrypted' => ['api_key' => 't'], 'is_active' => true, 'priority_order' => 1]);
 
         return $master;
@@ -52,7 +53,8 @@ class SupplierNamesHiddenTest extends TestCase
         Sanctum::actingAs($admin, ['*']);
         $offer = $this->search();
         $this->assertTrue(SupplierAlias::isAlias($offer['supplier_code']));
-        $this->assertStringNotContainsStringIgnoringCase('tripjack', json_encode($offer));
+        $this->assertStringNotContainsString('MOCKAIR', json_encode($offer));
+        $this->assertStringNotContainsString('Mock Air Desk', json_encode($offer));
     }
 
     public function test_master_back_office_keeps_the_real_code(): void
@@ -60,13 +62,13 @@ class SupplierNamesHiddenTest extends TestCase
         $master = $this->master();
         $this->assertTrue(HideSupplierCodes::seesRealCodes($this->createUserForTenant($master, User::ROLE_STAFF_USER)));
         Sanctum::actingAs($this->createUserForTenant($master, User::ROLE_SUPER_ADMIN), ['*']);
-        $this->assertSame('TRIPJACK', $this->search()['supplier_code']);
+        $this->assertSame('MOCKAIR', $this->search()['supplier_code']);
     }
 
     public function test_the_partner_api_gets_stand_ins_and_still_books_with_them(): void
     {
         $master = $this->createMasterTenant();
-        $s = Supplier::query()->updateOrCreate(['code' => 'TRIPJACK'], ['name' => 'TripJack', 'supported_modules' => ['hotel'], 'adapter_class' => MockHotelSupplierAdapter::class]);
+        $s = Supplier::create(['code' => 'MOCKHOTEL', 'name' => 'MOCKHOTEL', 'supported_modules' => ['hotel'], 'adapter_class' => MockHotelSupplierAdapter::class]);
         TenantSupplierConfig::create(['tenant_id' => $master->id, 'supplier_id' => $s->id, 'credentials_encrypted' => ['api_key' => 'x'], 'is_active' => true, 'priority_order' => 1]);
         $partner = $this->createChildTenant($master, Tenant::TYPE_API_PARTNER);
         $this->createUserForTenant($partner, User::ROLE_API_USER);
@@ -80,9 +82,10 @@ class SupplierNamesHiddenTest extends TestCase
         $res = $this->postJson('/api/partner/v1/hotels/search', [
             'city' => 'Goa', 'check_in_date' => now()->addDays(15)->toDateString(), 'check_out_date' => now()->addDays(17)->toDateString(), 'rooms' => 1, 'guests' => 2,
         ], $auth)->assertOk();
-        $this->assertStringNotContainsStringIgnoringCase('tripjack', $res->getContent());
-        $this->assertTrue(SupplierAlias::isAlias($res->json('data.offers.0.supplier_code')));
-        $this->assertSame('TRIPJACK', SupplierAlias::decode($res->json('data.offers.0.supplier_code')));
+        $this->assertStringNotContainsString('MOCKHOTEL', $res->getContent());
+        $code = (string) $res->json('data.offers.0.supplier_code');
+        $this->assertTrue(SupplierAlias::isAlias($code));
+        $this->assertSame('MOCKHOTEL', SupplierAlias::decode($code));
     }
 
     public function test_names_under_supplier_keys_and_brand_words_in_text_are_swapped(): void
